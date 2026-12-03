@@ -22,6 +22,7 @@
 
 #include "json.hpp"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -114,6 +115,15 @@ struct Event {
     Event(Kind k, int s = 0) : kind(k), seq(s) {}
 };
 
+// Tool arguments, cut down to a head plus the size. `write_file` carries the whole
+// file in its arguments, so an uncut copy turns one JSONL line into the file and
+// one transcript line into the file as well. The payload stays in the database;
+// this event says which tool ran and roughly with what.
+inline std::string toolArgsHead(const std::string& args, size_t head = 400) {
+    if (args.size() <= head) return args;
+    return args.substr(0, head) + " ...(+" + std::to_string(args.size() - head) + " chars)";
+}
+
 // Serialize one event as one line (trailing '\n' included). Keys are sorted by
 // nlohmann::json, so the output is deterministic without any extra bookkeeping.
 inline std::string toLine(const Event& e, bool withTimestamp) {
@@ -166,7 +176,7 @@ inline const std::vector<KindDoc>& schemaTable() {
         {"turn_start", "turn, model, session, schema"},
         {"thinking_delta", "seq, text"},
         {"text_delta", "seq, text"},
-        {"tool_call", "seq, id, name, text(args)"},
+        {"tool_call", "seq, id, name, text(args head)"},
         {"tool_result", "seq, id, name, ok, has_diff"},
         {"diff", "seq, id, path, text"},
         {"approval_request", "seq, id, name, cmd, mode"},

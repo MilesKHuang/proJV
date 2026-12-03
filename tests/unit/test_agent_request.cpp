@@ -61,6 +61,33 @@ TEST_CASE("R2: clearSession clears overview/TODO/briefs/user-request context") {
     CHECK(cleared.activeUserPrompt.empty());
 }
 
+// The tool schemas ride along in every request and are not part of the
+// conversation. The estimate used to forget them entirely, which made the status
+// bar report a number the send gate would refuse -- the exact drift the context
+// budget was reorganised to remove.
+TEST_CASE("the context estimate counts the tool schemas the request carries") {
+    DeepSeekClient client;
+    ToolRegistry tools;
+    Agent agent(client, tools); // constructor registers update_todo
+    agent.startTurn("hi");
+    const size_t before = agent.getEstimatedContextTokens();
+
+    ToolDefinition def;
+    def.name = "big_tool";
+    def.description = std::string(4000, 'x');
+    def.parameters = {{"path", "string", std::string(4000, 'y'), true}};
+    tools.registerTool(def, [](const std::string&) { return std::string("ok"); });
+
+    // The estimate is cached; a new message forces a fresh one.
+    Message extra;
+    extra.role = "user";
+    extra.content = "one more line";
+    agent.addPersistedMessage(extra);
+
+    const size_t after = agent.getEstimatedContextTokens();
+    CHECK(after > before + 1000); // 8000 chars of schema is ~2400 tokens
+}
+
 TEST_CASE("R2: cleared TodoData produces no injected system messages") {
     DeepSeekClient client;
     ToolRegistry tools;

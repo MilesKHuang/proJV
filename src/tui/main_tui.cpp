@@ -493,6 +493,12 @@ int runHeadless(const cli_args::RunOptions& o, IProcessRunner* runner) {
         std::fwrite(s.data(), 1, s.size(), stdout);
         std::fflush(stdout);
     };
+    // Which band the transcript is in. Streaming arrives one delta at a time, so
+    // the label is printed when the KIND changes, never per token: "[thinking] a
+    // [thinking] b" is not a transcript. Without this the reasoning and the answer
+    // ran together with no way to tell which was which.
+    enum class Band { None, Thinking, Answer };
+    Band band = Band::None;
     rt.onEvent = [&](const events::Event& e) {
         if (o.jsonl) {
             writeLine(events::toLine(e, !o.noTs));
@@ -500,14 +506,32 @@ int runHeadless(const cli_args::RunOptions& o, IProcessRunner* runner) {
         }
         switch (e.kind) {
         case events::Kind::TextDelta:
+            if (band != Band::Answer) {
+                writeLine("\n[answer] ");
+                band = Band::Answer;
+            }
+            writeLine(e.text);
+            break;
         case events::Kind::ThinkingDelta:
+            if (band != Band::Thinking) {
+                writeLine("\n[thinking] ");
+                band = Band::Thinking;
+            }
             writeLine(e.text);
             break;
         case events::Kind::ToolCall:
+            band = Band::None;
             writeLine("\n[tool] " + e.name + " " + e.text + "\n");
             break;
         case events::Kind::ToolResult:
+            band = Band::None;
             writeLine(std::string("[") + (e.ok ? "ok" : "error") + "] " + e.name + "\n");
+            break;
+        case events::Kind::Diff:
+            band = Band::None;
+            // The unified diff has its own event so `tool_result` stays one short
+            // line; in a readable transcript it belongs right under that line.
+            writeLine(e.text + "\n");
             break;
         case events::Kind::Notice:
             writeLine(e.text + "\n");

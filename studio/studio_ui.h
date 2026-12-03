@@ -41,6 +41,8 @@ struct Frame {
     layout::Rect leftSessions;
     layout::Rect leftFiles;
     layout::Rect leftSplit; // drag handle: sessions <-> files
+    layout::Rect leftEdge;  // drag handle: left column <-> chat (the gutter)
+    layout::Rect dockEdge;  // drag handle: chat <-> dock (the gutter)
     // One pane's row in the Sessions panel: a title line plus three thin metric
     // bars. Published so the band's height and the rows it draws agree.
     float sessionsRowH = 0.0f;
@@ -57,6 +59,9 @@ struct Frame {
     layout::Rect chatColumn; // centred reading column inside `chat`
     bool dockOpen = false;
     tokens::Metrics metrics;
+    // The width the drags divide by, published so a handle converts a pixel delta
+    // into a fraction with the same number computeFrame used.
+    float contentWidth = 1.0f;
 
     // Visual rows the prompt field needs for the text it holds (wrap + explicit
     // newlines, clamped). The composer is multi-line, so its band is sized from

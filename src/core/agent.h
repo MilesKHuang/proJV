@@ -68,7 +68,14 @@ class Agent {
     size_t getContextWindowSize() const { return contextBudget.windowTokens; }
 
     bool handleQuickCommand(const std::string& input);
-    bool compactSession(bool force = false);
+
+    // Three states, not a bool: "there was nothing worth compressing" and "the
+    // compactor call failed" need opposite reactions. Only Done may drop the
+    // original messages (see doCompaction); a failure keeps the history intact
+    // and is reported, because losing the transcript to a network error is worse
+    // than a turn that stops.
+    enum class CompactionResult { Done, Skipped, Failed };
+    CompactionResult compactSession(bool force = false);
 
     void setModel(const std::string& model);
     void setRequestParams(int maxTokens, double temperature);
@@ -176,6 +183,15 @@ class Agent {
     // Called (from the agent thread) whenever streamed reasoning/content
     // updates the status snapshot. The TUI uses it to post a redraw event.
     std::function<void()> onStreamingTick;
+    // The stream itself, one delta at a time. Separate from onStreamingTick
+    // because that one is a repaint request with no payload: the headless event
+    // stream needs the text, and an in-process front-end must not pay for it.
+    std::function<void(const std::string& text, bool thinking)> onDelta;
+    // One event before the tool runs and one after, both on the agent thread.
+    // The runtime projects them onto the headless stream; nothing in-process
+    // listens, so they are unset in the TUI and the studio.
+    std::function<void(const ToolCall& call)> onToolCallStart;
+    std::function<void(const ToolCall& call, const ToolResult& result)> onToolResultDone;
     // Called (from the agent thread) on every loop phase change, so the TUI can
     // mirror the state into the hosting terminal (OSC 7501). `msg` is a short,
     // single-line, human-readable summary; empty means "use the phase default".
@@ -227,9 +243,27 @@ class Agent {
     void reloadAllowedTools() { allowedTools_ = parseAvailableTools(systemPrompt_); }
     StreamCallbacks makeCallbacks();
     ChatRequest buildChatRequest() const;
-    void doCompaction(bool force = false);
+    CompactionResult doCompaction(bool force = false);
     void checkContextWarning();
     ToolResult executeTool(const ToolCall& call);
+    ToolResult executeToolInner(const ToolCall& call);
+
+    // The one send-time gate (see design 08.7 §2): called with the request that
+    // is about to go out, on every path -- the loop, the retry, the overflow
+    // recovery. It owns two thresholds, both relative to availableInput:
+    //   90% -> inject the checkpoint protocol once and keep going;
+    //   95% -> compact; and 95% IS the send ceiling, so a request that stays over
+    //          it is not sent at all. Returns false when the turn must not send.
+    // The estimate is the request's own payload, so "what we check" and "what we
+    // send" cannot drift apart again.
+    bool ensureRequestFits(ChatRequest& req);
+    size_t estimateRequestTokens(const ChatRequest& req) const;
+    // Compaction for a request the API has already rejected: the summary is a
+    // bonus here, shrinking is the point, so the prune runs either way.
+    void emergencyShrink();
+    // The 90% protocol, injected once per crossing: write the state down and keep
+    // working. The model writes the file; this only says what belongs in it.
+    void injectCheckpoint();
 
     // Shell-command policy. Red lines are refused outright; destructive
     // commands are asked one exact command at a time (see delete_guard.h).
@@ -291,6 +325,11 @@ class Agent {
 
     mutable size_t cachedContextTokens_ = 0;
     mutable bool contextTokensDirty_ = true;
+    // One-shot guards. A warning repeated on every turn above the line is noise
+    // the model learns to skip, and a checkpoint written twice a turn is the same
+    // file rewritten for nothing. Both reset when the pressure goes away.
+    bool contextWarningSent_ = false;
+    bool checkpointSent_ = false;
 
     std::atomic<bool> cancelRequested_{false};
     std::atomic<bool> compactRequested_{false};

@@ -43,7 +43,7 @@
 | `/undo` | 撤销上一轮的文件改动；`/undo!` 连你手动改过的也一起丢弃 |
 | `/restore N` | 把工作区回滚到第 N 轮开始前；需要 `/restore N confirm` |
 | `/workspace` | 打印当前工作区 |
-| `/wish <想要的成品>` | 许愿模式：要你自己定下待决问题、一直做到 TODO 清单清空。单独 `/wish` 看进度，`/wish cancel` 停下并保留清单 |
+| `/wish <想要的成品>` | 许愿模式：要你自己定下待决问题、一直做到 TODO 清单清空。单独 `/wish` 看进度，`/wish cancel` 停下并保留清单。上限 50 轮，且模型能看到自己在第几轮，所以"轮次不够"不再是它能给的理由 |
 | `/end_task <id>` / `/end_task all` | 停掉后台任务（整棵进程树一起杀） |
 | `/approval` | 查看当前审批档位和"永久允许"的命令；`/approval clear` 全部忘掉 |
 | `/skill list` | 列出已安装技能 |
@@ -152,6 +152,11 @@ projv run -p "say hi" [--jsonl] [--no-ts] [--max-turns N]
 
 退出码：`0` 正常、`1` 出错、`2` 被取消、`3` 需要审批但 `--approve never` 拒绝了。
 `projv run --schema` 列出全部事件与字段；CI 解析的是 `projv run -p "..." --jsonl`。
+
+不加 `--jsonl` 时，转录按种类打标：`[thinking]` 是模型的思考，`[answer]` 是它
+真正在说的话，`[tool] 名字 参数` 是一次调用，`[ok]` / `[error]` 是它的结果，写了
+文件的话后面紧跟 diff。每种标只在种类切换时打一次，不会逐字重复。工具参数只留开头
+和大小，所以 `write_file` 显示的是一行、不是整个文件；正文留在会话库里。
 
 ## 窗口：`proJV_studio`
 

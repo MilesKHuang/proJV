@@ -172,6 +172,11 @@
   对象，`t` 是事件名，空字段不写，`toLine(e, withTimestamp=false)` 去掉时间戳，
   所以两次运行可以直接比对。schema 版本只写在 `turn_start` 里，`run --schema`
   打印整张表。
+- **生产点。** 有五类事件来自 Agent 自己的回调，而不是运行时轮询：
+  `text_delta` / `thinking_delta` 来自 `Agent::onDelta`（原始流式增量，从不落库），
+  `tool_call` / `tool_result` / `diff` 来自 `executeTool` 前后调用的
+  `Agent::onToolCallStart` / `onToolResultDone`。进程内的前端一个都不订阅——它们读
+  `AgentStatus` 和数据库——所以这些回调在那里是空的，只值一次空指针判断。
 - **所有权。** 运行时持有唯一一份 `AppConfig`、`Agent`、工具注册表、`ToolPaths`、
   MCP 进程池、存储、后台任务注册表、技能引擎、待处理队列与能力图。`TuiApp` 只是
   视图：气泡、滚动位置、主题与弹窗，其余全部转发。

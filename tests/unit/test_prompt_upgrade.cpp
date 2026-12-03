@@ -136,6 +136,23 @@ TEST_CASE("prompt upgrade: compactor gains the image marker instruction once") {
     CHECK(twice == once);
 }
 
+// The old scaffold ended in "Progress / In Progress / Blocked", which reads to a
+// model like a handover report. An install made before 0.8.4 keeps that file
+// forever otherwise (ensureDefaultPrompts never overwrites), so the shape is
+// replaced as a whole -- while a rewritten prompt with no anchor is left alone.
+TEST_CASE("prompt upgrade: the old handover scaffold is replaced") {
+    const std::string oldText =
+        "# compactor\n\n### Progress\n#### Done\n[a]\n#### In Progress\n[b]\n"
+        "#### Blocked\n[c]\n\n### Next step\n[d]\n";
+    const std::string up = upgradeSeededPrompt("compactor.md", oldText);
+    CHECK(up != oldText);
+    CHECK(up.find("#### Blocked") == std::string::npos);
+    CHECK(up.find("### Remaining") != std::string::npos);
+    CHECK(up.find("WORK LOG") != std::string::npos);
+    // Idempotent: the replacement does not carry the anchor.
+    CHECK(upgradeSeededPrompt("compactor.md", up) == up);
+}
+
 TEST_CASE("prompt upgrade: a rewritten compactor prompt is left alone") {
     const std::string custom = "# my compactor\n\nDo whatever you want.\n";
     CHECK(upgradeSeededPrompt("compactor.md", custom) == custom);

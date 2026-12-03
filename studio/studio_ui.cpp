@@ -24,6 +24,7 @@
 #include "debug_log.h"
 #include "core/speaker_slots.h"
 #include "design/actions.h"
+#include "design/chrome.h"
 #include "design/fit.h"
 #include "design/layout.h"
 #include "design/tokens.h"
@@ -1163,6 +1164,7 @@ Frame computeFrame(App& app, const Metrics& m) {
     f.dockOpen = s.dock;
 
     const float contentW = std::max(1.0f, f.window.w - 2.0f * page);
+    f.contentWidth = contentW;
     const float gap = tokens::spacePx(m, Space::Sm);
 
     // --- measured content -------------------------------------------------
@@ -1192,15 +1194,15 @@ Frame computeFrame(App& app, const Metrics& m) {
     // multi-line: its height is the number of rows the text needs (wrap plus the
     // newlines typed with Shift+Enter), measured before anything is drawn so the
     // chat column gives up exactly that height on this frame.
-    const float dockActual = f.dockOpen ? std::max(m.dockW, 220.0f * m.factor) : 0.0f;
+    const float dockActual =
+        chrome::dockWidth(f.dockOpen, app.dockWidthPx() > 0.0f ? app.dockWidthPx() : m.dockW,
+                          contentW, m.factor);
     // The transcript column's width has to be known BEFORE the footer is measured,
     // because the prompt and the status line share that width. The left column used
     // to be subtracted later by the row solver, so this number was the whole
     // remaining window: the prompt then overhung its own column and the status
     // column came out negative and drew nothing.
-    const float leftW =
-        app.leftOpen() ? std::min(std::max(340.0f * m.factor, contentW * 0.26f), contentW * 0.40f)
-                       : 0.0f;
+    const float leftW = chrome::leftWidth(app.leftOpen(), contentW, app.leftWidthFrac(), m.factor);
     // The footer spans the transcript AND the dock. Since the dock ends where the
     // transcript ends, the strip under it was dead space: the prompt and its two
     // status areas take it, and the prompt gets that much more room.
@@ -1265,6 +1267,12 @@ Frame computeFrame(App& app, const Metrics& m) {
     f.chat = topNode.children[0].rect;
     if (f.dockOpen && topNode.children.size() > 1) f.dock = topNode.children[1].rect;
     f.footer = restNode.children[1].rect;
+    // The gutters ARE the grab areas. A handle laid over a panel would steal its
+    // clicks -- the transcript's scroll and its text selection both live there.
+    if (f.leftOpen && !f.left.empty())
+        f.leftEdge = layout::Rect{f.left.x + f.left.w, f.left.y, m.gutter, f.left.h};
+    if (f.dockOpen && !f.dock.empty())
+        f.dockEdge = layout::Rect{f.dock.x - m.gutter, f.dock.y, m.gutter, f.dock.h};
     // --- the left column's own stack: sessions / handle / files ----------------
     // The Sessions panel is as tall as its content (a minimal wrapper: one row per
     // pane plus the header) and the file tree gets every pixel that is left, capped
@@ -1280,7 +1288,12 @@ Frame computeFrame(App& app, const Metrics& m) {
         const float sessionsWanted =
             m.rowH + static_cast<float>(app.paneCount()) * f.sessionsRowH + 3.0f * gap;
         const float sessionsMax = std::max(6.0f * m.rowH, f.left.h * 0.45f);
-        const float sessionsH = std::min(sessionsWanted, sessionsMax);
+        // Content-sized until the user drags the handle; a share takes over from
+        // then on (0 = "as tall as its content", so a fresh window looks unchanged).
+        const float sessionsH =
+            app.sessionsShareFrac() > 0.0f
+                ? chrome::sessionsHeight(f.left.h, app.sessionsShareFrac(), m.rowH, m.factor)
+                : std::min(sessionsWanted, sessionsMax);
         layout::Node col = layout::Node::col(0.0f);
         col.add(layout::Node::none().height(sessionsH));
         col.add(layout::Node::none().height(handleH));
@@ -1330,6 +1343,47 @@ Frame computeFrame(App& app, const Metrics& m) {
 
 } // namespace
 
+// A gutter the mouse can grab. Same contract as the sessions/files handle in
+// studio_leftbar.cpp: InvisibleButton + IsItemActive + MouseDelta, double click to
+// get the default back. The arithmetic lives in design/chrome.cpp, so the limits a
+// drag stops at are exactly the limits computeFrame respects.
+void drawChromeHandles(App& app, const Frame& f) {
+    const Metrics& m = f.metrics;
+    const Palette p = ui::palette();
+    ImGuiIO& io = ImGui::GetIO();
+
+    if (f.leftOpen && !f.leftEdge.empty()) {
+        ui::fill(layout::Rect{f.leftEdge.x + f.leftEdge.w * 0.5f, f.leftEdge.y, m.hairline,
+                              f.leftEdge.h},
+                 p.divider);
+        ImGui::SetCursorScreenPos(ImVec2(f.leftEdge.x, f.leftEdge.y));
+        ImGui::InvisibleButton("##left_edge", ImVec2(f.leftEdge.w, f.leftEdge.h));
+        if (ImGui::IsItemHovered() || ImGui::IsItemActive())
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+        if (ImGui::IsItemActive())
+            app.setLeftWidthFrac(chrome::dragLeftWidth(app.leftWidthFrac(), io.MouseDelta.x,
+                                                       f.contentWidth, m.factor));
+        else if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+            app.setLeftWidthFrac(chrome::kLeftDefaultFrac);
+    }
+
+    if (f.dockOpen && !f.dockEdge.empty()) {
+        ui::fill(layout::Rect{f.dockEdge.x + f.dockEdge.w * 0.5f, f.dockEdge.y, m.hairline,
+                              f.dockEdge.h},
+                 p.divider);
+        ImGui::SetCursorScreenPos(ImVec2(f.dockEdge.x, f.dockEdge.y));
+        ImGui::InvisibleButton("##dock_edge", ImVec2(f.dockEdge.w, f.dockEdge.h));
+        if (ImGui::IsItemHovered() || ImGui::IsItemActive())
+            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
+        if (ImGui::IsItemActive())
+            app.setDockWidthPx(chrome::dragDockWidth(
+                app.dockWidthPx() > 0.0f ? app.dockWidthPx() : f.dock.w, io.MouseDelta.x,
+                f.contentWidth, m.factor));
+        else if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
+            app.setDockWidthPx(chrome::kDockDefaultPx);
+    }
+}
+
 const Frame& lastFrame() {
     return g_frame;
 }
@@ -1363,6 +1417,9 @@ void drawFrame(App& app) {
         if (g_frame.leftOpen) drawLeftBar(app, g_frame);
         drawChat(app, g_frame);
         if (g_frame.dockOpen) drawDock(app, g_frame);
+        // Last, so the handles sit on top of the panels they separate: they live in
+        // the gutters, but only the draw order decides who sees a click there.
+        drawChromeHandles(app, g_frame);
         // After the prompt, not before: the prompt paints its own filled box and a
         // frame, and anything drawn earlier in the same row is covered by it.
         drawQueued(app, g_frame);

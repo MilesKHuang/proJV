@@ -217,7 +217,15 @@ class App {
     void setTreeSelected(int index) { treeSelected_ = index; }
     bool leftOpen() const { return leftOpen_; }
     void setLeftOpen(bool open) { leftOpen_ = open; }
-    float leftSplit() const { return leftSplit_; }
+    // The three draggable sizes (design 08.7 §4). Read through these, never from
+    // the fields: the getters are the only thing computeFrame and the drag handles
+    // share, and a default of 0 for the dock means "whatever the tokens say".
+    float leftWidthFrac() const { return leftWidthFrac_; }
+    void setLeftWidthFrac(float v) { leftWidthFrac_ = v; }
+    float dockWidthPx() const { return dockWidthPx_; }
+    void setDockWidthPx(float v) { dockWidthPx_ = v; }
+    float sessionsShareFrac() const { return sessionsShareFrac_; }
+    void setSessionsShareFrac(float v) { sessionsShareFrac_ = v; }
     // One line saying what just happened, so a click never has a silent result.
     // Per pane: the service bar it lands in belongs to one session.
     void setReceipt(const std::string& text);
@@ -401,7 +409,11 @@ class App {
     ftree::Tree tree_;
     int treeSelected_ = 0;
     bool leftOpen_ = true;
-    float leftSplit_ = 0.55f;  // share of the column the session list gets
+    // Draggable chrome sizes. Not persisted on purpose: a restart is how the
+    // defaults come back, and a saved pixel width is wrong on the next monitor.
+    float leftWidthFrac_ = 0.26f;   // left column as a share of the content width
+    float dockWidthPx_ = 0.0f;      // 0 = the design token's dock width
+    float sessionsShareFrac_ = 0.55f; // sessions panel as a share of the left column
     bool beepPending_ = false; // a pane's turn just ended; the platform layer beeps
     int contextPane_ = -1;
     std::string contextPath_;

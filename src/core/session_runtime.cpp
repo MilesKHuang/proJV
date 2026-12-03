@@ -282,6 +282,44 @@ bool SessionRuntime::initialize() {
     agent_->onStreamingTick = [this] {
         if (onStreamingTick) onStreamingTick();
     };
+    // The stream itself (design 08.7 §3): text_delta / thinking_delta were the
+    // kinds `run` printed and nothing produced, so the headless transcript had no
+    // body. This is its only source -- the deltas never reach the database.
+    agent_->onDelta = [this](const std::string& text, bool thinking) {
+        events::Event e(thinking ? events::Kind::ThinkingDelta : events::Kind::TextDelta,
+                        nextSeq());
+        e.text = text;
+        emit(e);
+    };
+    agent_->onToolCallStart = [this](const ToolCall& call) {
+        events::Event e(events::Kind::ToolCall, nextSeq());
+        e.id = call.id;
+        e.name = call.name;
+        e.text = events::toolArgsHead(call.arguments);
+        emit(e);
+    };
+    agent_->onToolResultDone = [this](const ToolCall& call, const ToolResult& r) {
+        events::Event e(events::Kind::ToolResult, nextSeq());
+        e.id = call.id;
+        e.name = r.name.empty() ? call.name : r.name;
+        e.ok = !r.isError;
+        // The diff itself travels in its own event: the same text twice would
+        // double the traffic of every edit.
+        e.hasDiff = !r.diff.empty();
+        emit(e);
+        if (!r.diff.empty()) {
+            events::Event d(events::Kind::Diff, nextSeq());
+            d.id = call.id;
+            const size_t plus = r.diff.find("+++ b/");
+            if (plus != std::string::npos) {
+                const size_t end = r.diff.find('\n', plus);
+                d.path = r.diff.substr(plus + 6, end == std::string::npos ? std::string::npos
+                                                                         : end - plus - 6);
+            }
+            d.text = r.diff;
+            emit(d);
+        }
+    };
     // Mirror the agent loop outward: one event for every front-end, plus the
     // optional host-terminal record the TUI installs through onPhase.
     agent_->setPhaseCallback([this](AgentPhase p, const std::string& msg) {
@@ -848,7 +886,26 @@ void SessionRuntime::runTurnLoop() {
             const Wish w = agent_->endWishPass();
             if (w.active) {
                 const std::string stop = agent_->wishStopReason(w);
-                if (stop.empty()) continue;
+                if (stop.empty()) {
+                    // A pass that called no tool is the signal the user calls "it
+                    // silently gave up". Ending the wish on the first one hides why
+                    // from the model -- it just sees its own text and a new turn.
+                    // Say it out loud once, with the open checklist; the second one
+                    // still ends the wish (wish_mode::kMaxIdleRounds).
+                    if (w.idleRounds == 1) {
+                        std::string nudge =
+                            "[wish] That pass called no tool, so nothing advanced.";
+                        const std::string todo = agent_->unfinishedTodoText();
+                        if (!todo.empty()) nudge += " Still open:\n" + todo;
+                        nudge +=
+                            "\nA pass with no tool call is not progress. Take the next action "
+                            "now: call the tool that moves the checklist. If the work really is "
+                            "finished, mark it done with update_todo(action=\"done\"). One more "
+                            "pass without a tool call ends the wish.";
+                        agent_->setTurnNudge(nudge);
+                    }
+                    continue;
+                }
                 std::string msg = "**Wish stopped** (" + stop + ")\n";
                 const auto decisions = agent_->wishDecisions();
                 if (!decisions.empty()) {

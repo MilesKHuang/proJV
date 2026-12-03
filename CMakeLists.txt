@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(proJV VERSION 0.8.3 LANGUAGES C CXX)
+project(proJV VERSION 0.8.4 LANGUAGES C CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -90,6 +90,7 @@ set(COMMON_SOURCES
     ${SRC_DIR}/client/curl_error.cpp
     ${SRC_DIR}/core/config.cpp
     ${SRC_DIR}/core/agent.cpp
+    ${SRC_DIR}/core/api_errors.cpp
     ${SRC_DIR}/core/delete_guard.cpp
     ${SRC_DIR}/core/snapshot.cpp
     ${SRC_DIR}/core/session.cpp
@@ -382,6 +383,9 @@ set(STUDIO_SOURCES
     ${STUDIO_DIR}/design/path_text.cpp
     ${STUDIO_DIR}/design/gauges.cpp
     ${STUDIO_DIR}/design/work_clock.cpp
+    # The three draggable chrome sizes: the read path (computeFrame) and the drag
+    # handles call the same functions, so a drag stops where a resize stops.
+    ${STUDIO_DIR}/design/chrome.cpp
     # What a text selection covers: the ordering the surface, the highlight and the
     # clipboard share. ImGui-free so the unit tests can pin it (see tests/CMakeLists).
     ${STUDIO_DIR}/design/text_select.cpp

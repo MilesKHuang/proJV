@@ -125,6 +125,17 @@ static void pruneOverview(std::vector<std::string>& overviews) {
 
 // --- Tool implementation --------------------------------------------
 
+size_t countOpenTodoItems(const std::string& todo) {
+    size_t open = 0;
+    std::istringstream stream(todo);
+    std::string line;
+    while (std::getline(stream, line)) {
+        if (line.find("[*]") != std::string::npos || line.find("[ ]") != std::string::npos)
+            ++open;
+    }
+    return open;
+}
+
 void registerTodoTool(ToolRegistry& registry, TodoData* data, std::mutex* mtx) {
     ToolDefinition def;
     def.name = "update_todo";
@@ -146,6 +157,7 @@ void registerTodoTool(ToolRegistry& registry, TodoData* data, std::mutex* mtx) {
             std::string fileStructure = extractStringArg(args, "file_structure");
 
             data->pendingBriefs.clear();
+            data->doneConfirmed = false; // a new checklist has to earn its own done
 
             std::string todo;
             if (!tasks.empty()) {
@@ -170,6 +182,7 @@ void registerTodoTool(ToolRegistry& registry, TodoData* data, std::mutex* mtx) {
             std::string brief = extractStringArg(args, "brief");
             std::string task = extractStringArg(args, "task");
             std::string status = extractStringArg(args, "status");
+            data->doneConfirmed = false; // any change re-opens the done question
 
             // Append brief (truncated)
             if (!brief.empty()) {
@@ -220,6 +233,23 @@ void registerTodoTool(ToolRegistry& registry, TodoData* data, std::mutex* mtx) {
         // --- action: done -------------------------------------------
         if (action == "done") {
             std::lock_guard<std::mutex> lock(*mtx);
+            // Soft validation (design 08.7 §5): the checklist IS the definition of
+            // done, so archiving it with lines still open takes a second, explicit
+            // call. A hard refusal would trap a model that legitimately cleared
+            // every line by other means, and the reminders alone are useless
+            // without a way through.
+            const size_t open = countOpenTodoItems(data->pendingTodo);
+            if (open > 0 && !data->doneConfirmed) {
+                data->doneConfirmed = true;
+                std::string msg = "TODO not archived yet: " + std::to_string(open) +
+                                  " item(s) are still open ([*] in progress or [ ] not "
+                                  "started).\n";
+                msg += data->pendingTodo;
+                msg += "\n\nIf they really are finished, call update_todo(action=\"done\") "
+                       "again and it will archive. Otherwise do the work first.";
+                return msg;
+            }
+            data->doneConfirmed = false;
             // Extract title from TODO
             std::string title;
             if (!data->pendingTodo.empty()) {

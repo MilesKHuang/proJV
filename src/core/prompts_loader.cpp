@@ -92,13 +92,15 @@ static constexpr const char* COMPACTOR_PROMPT_DEFAULT =
     "- A message header may carry a \"[+N images]\" marker. That means the user attached N images; "
     "keep the fact that those images were part of the conversation in your summary (never invent "
     "what they showed).\n"
+    "- This is a WORK LOG for a session that continues. Never write it as a handover, a status "
+    "report or a final summary: nothing is being handed over, and a shape that reads like an "
+    "ending invites the model to stop.\n"
     "\n"
     "### Goal\n[What the user is trying to accomplish]\n\n"
     "### Constraints\n[User's explicit restrictions or requirements]\n\n"
-    "### Progress\n"
-    "#### Done\n[Completed actions with file paths and key results]\n"
-    "#### In Progress\n[Current work-in-progress]\n"
-    "#### Blocked\n[What's stuck and why]\n\n"
+    "### Done\n[Completed actions with file paths and key results]\n\n"
+    "### Remaining\n[Work that is still open, as concrete as the source allows]\n\n"
+    "### Open problems\n[What failed, and the next strategy to try about it]\n\n"
     "### Key Decisions\n[Architectural choices, design trade-offs made]\n\n"
     "### Next step\n[The single next action -- one line]\n\n";
 
@@ -153,6 +155,17 @@ static std::string upgradeCoderText(std::string content) {
 }
 
 static std::string upgradeCompactorText(std::string content) {
+    // v0.8.4: the output shape used to end in "Progress / In Progress / Blocked",
+    // which a model reads as a handover report and answers by wrapping up. The
+    // "#### Blocked" heading is the anchor: a prompt carrying it is the old
+    // scaffold whatever else was edited around it. Replaced as a whole, like the
+    // assistant seed -- keeping the handover shape is worse than losing a local
+    // tweak, and the new seed does not carry the anchor, so a second load changes
+    // nothing.
+    if (content.find("#### Blocked") != std::string::npos) {
+        debugLogf("[Prompts] compactor.md: replacing the pre-0.8.4 handover scaffold");
+        return COMPACTOR_PROMPT_DEFAULT;
+    }
     static const std::string kAnchor = "- Do NOT fabricate information not present in the input.";
     static const std::string kMarker = "[+N images]";
     static const std::string kLine =

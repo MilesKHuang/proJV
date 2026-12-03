@@ -9,6 +9,7 @@
 #include <cstdio>
 #include <algorithm>
 #include <chrono>
+#include "api_errors.h"
 #include <ctime>
 #include <filesystem>
 #include <iterator>
@@ -19,10 +20,18 @@
 // ============================================================================
 // Templates & error strings
 // ============================================================================
+// Wording rule for this file: a system message may tell the model what is true
+// and what to do next; it may never order it to stop. The old texts ("Keep
+// responses very concise", "Give your final answer now. Do not use more tools")
+// were read as "wrap up", and on a long task wrapping up is the one thing the
+// user does not want (design 08.7 §1).
 static constexpr const char* CONTEXT_WARNING_TEMPLATE =
-    "Context is getting full (~%zuK/%zuK). Keep responses very concise.";
+    "Context is at ~%zuK/%zuK. Older turns are compacted automatically, so keep working: "
+    "do not stop and do not cut the task down because of it. If you are mid-design, writing "
+    "the current state to a file is cheaper than holding it in your head.";
 static constexpr const char* ERROR_CONSECUTIVE_FAILURES =
-    "Multiple tool call errors. Give your final answer now. Do not use more tools.";
+    "Multiple tool calls failed in a row. That is a signal to change the approach, not to "
+    "stop: find why they failed, then try a different route. Do not give a final answer yet.";
 static constexpr const char* ERROR_STUCK_LOOP_PREFIX = "\xe2\x9a\xa0 [Auto-recovery] You called '";
 static constexpr const char* ERROR_STUCK_LOOP_MIDDLE = "' repeatedly and it failed ";
 static constexpr const char* ERROR_STUCK_LOOP_SUFFIX =
@@ -264,22 +273,36 @@ void Agent::run() {
         updateSnapshot();
         size_t before = getEstimatedContextTokens();
         debugLogf("[Compact] request: before=%zu tokens, %zu msgs", before, session.messageCount());
-        doCompaction(true);
+        const CompactionResult cr = doCompaction(true);
         size_t after = getEstimatedContextTokens();
         debugLogf("[Compact] request: after=%zu tokens, %zu msgs", after, session.messageCount());
-        addPersistedMessage(Message::Assistant("### Compressed\n\n"
-                                               "**Before:** ~" +
-                                               std::to_string(before) +
-                                               " tok\n"
-                                               "**After:** ~" +
-                                               std::to_string(after) +
-                                               " tok\n"
-                                               "**Saved:** ~" +
-                                               std::to_string(before > after ? before - after : 0) +
-                                               " tok\n"));
+        // Report what actually happened. This used to print "Compressed / Saved: 0"
+        // whenever the summariser call failed, which reads like a successful no-op
+        // and hides the network error that caused it.
+        if (cr == CompactionResult::Done) {
+            addPersistedMessage(Message::Assistant("### Compressed\n\n"
+                                                   "**Before:** ~" +
+                                                   std::to_string(before) +
+                                                   " tok\n"
+                                                   "**After:** ~" +
+                                                   std::to_string(after) +
+                                                   " tok\n"
+                                                   "**Saved:** ~" +
+                                                   std::to_string(before > after ? before - after : 0) +
+                                                   " tok\n"));
+        } else if (cr == CompactionResult::Skipped) {
+            addPersistedMessage(Message::Assistant(
+                "### Compression skipped\n\nThere was nothing to compress: the session is too "
+                "short, or every message is pinned (the recent turns, and the files in the "
+                "working set). History untouched.\n"));
+        } else {
+            addPersistedMessage(Message::Assistant(
+                "### Compression failed\n\nThe summariser call did not come back -- a network or "
+                "HTTP error, or an empty/too-short summary. History is intact: nothing was "
+                "dropped. Try /compress again later, or /clear to start fresh.\n"));
+        }
         setPhase(AgentPhase::Idle);
     } else {
-        doCompaction();
         checkContextWarning();
         reasoningLengthRetries_ = 0;
         setPhase(AgentPhase::Streaming);
@@ -301,26 +324,57 @@ void Agent::run() {
             lastFinishReason_.clear();
             streamPromptTokens_ = streamCompletionTokens_ = 0;
 
+            // The send-time gate: one place decides whether this request may go
+            // out, and it is the same place on every path (first send, retry,
+            // overflow recovery). Nothing below re-checks.
+            if (!ensureRequestFits(req)) {
+                setPhase(AgentPhase::Idle);
+                break;
+            }
+
             bool ok = client.streamBlocking(req, makeCallbacks());
             if (cancelRequested_.load()) break;
 
             if (!ok || streamError_) {
                 std::string err = streamError_ ? streamErrorMsg_ : "stream failed";
-                if (err.find("HTTP 4") != std::string::npos) {
-                    // Retry up to 3 times with compaction between attempts.
-                    // HTTP 400 is often caused by context overflow -- compaction
-                    // / repair can shrink the request enough to succeed.
+                int status = api_errors::statusOf(err);
+                // Only a 400 (the server refused the body as sent) and a 413 (the
+                // gateway's size limit) can be fixed by changing the request. A 401,
+                // a 402 and a 429 are facts about the key, the balance and the rate:
+                // answering those with three compactions burns four requests and
+                // hides the reason. The old test was err.find("HTTP 4"), which caught
+                // all of them, and err.find("token"), which caught "invalid token".
+                if (status == 400 || status == 413) {
                     static constexpr int MAX_HTTP_RETRIES = 3;
                     int httpRetry = 0;
+                    bool refusedToSend = false;
                     while (httpRetry < MAX_HTTP_RETRIES) {
-                        httpRetry++;
-                        repairSession();
-                        // Only compact if error is actually about context length
-                        if (err.find("maximum context") != std::string::npos ||
-                            err.find("context_length") != std::string::npos ||
-                            err.find("too long") != std::string::npos ||
-                            err.find("token") != std::string::npos) {
-                            doCompaction(true);
+                        ++httpRetry;
+                        // A 413 and a 400 that names the size are the same fact:
+                        // the request as sent is too big. DeepSeek reports an
+                        // over-long prompt as 413 ("request body too large"), so the
+                        // status code itself is a signal -- this path must shrink,
+                        // not resend the same bytes and hope.
+                        if (status == 413 || api_errors::isContextOverflow(err)) {
+                            // The overflow body prints the real window. When it is
+                            // smaller than the one we assumed, adopt it: otherwise
+                            // every long turn fails the same way. No config, no guess.
+                            const size_t apiWindow = api_errors::windowFrom(err);
+                            if (apiWindow > 0 && apiWindow < effectiveContextWindow()) {
+                                debugLogWarnf("[Context] API window %zu < assumed %zu: adopting",
+                                              apiWindow, effectiveContextWindow());
+                                configContextWindow = apiWindow;
+                                contextBudget = Session::computeContextBudget(
+                                    effectiveContextWindow(), configMaxTokens);
+                                contextTokensDirty_ = true;
+                                checkpointSent_ = false;
+                            }
+                            emergencyShrink();
+                        } else {
+                            // A malformed body is our bug; an orphaned tool pair is
+                            // the usual cause. One repair pass can fix that, and
+                            // compaction would only throw history away.
+                            repairSession();
                         }
                         req = buildChatRequest();
                         // 413 = the body is over the gateway's 48 MiB limit. The
@@ -328,10 +382,10 @@ void Agent::run() {
                         // is the belt: one attempt with every attachment replaced by
                         // a note. The text history is untouched -- that is what keeps
                         // the in-flight edit alive instead of losing the turn.
-                        if (err.find("HTTP 413") != std::string::npos) {
+                        if (status == 413) {
                             const size_t n = Session::stripAllImages(req.messages);
-                            debugLogWarnf("[Image] HTTP 413: retrying with %zu attachment(s) dropped",
-                                          n);
+                            debugLogWarnf(
+                                "[Image] HTTP 413: retrying with %zu attachment(s) dropped", n);
                         }
                         currentContent_.clear();
                         currentReasoning_.clear();
@@ -340,33 +394,50 @@ void Agent::run() {
                         streamError_ = false;
                         streamErrorMsg_.clear();
                         streamPromptTokens_ = streamCompletionTokens_ = 0;
+                        // The recovery above changed the history, so the gate runs
+                        // again: a request we know is over the ceiling is never sent.
+                        if (!ensureRequestFits(req)) {
+                            refusedToSend = true;
+                            break;
+                        }
                         ok = client.streamBlocking(req, makeCallbacks());
                         if (cancelRequested_.load()) break;
                         if (ok && !streamError_) break;
                         err = streamError_ ? streamErrorMsg_ : "stream failed";
-                        if (err.find("HTTP 4") == std::string::npos) break;
+                        status = api_errors::statusOf(err);
+                        if (status != 400 && status != 413) break;
                     }
                     if (cancelRequested_.load()) break; // bail out cleanly on cancel
-                    if (!ok || streamError_) {
+                    if (refusedToSend || !ok || streamError_) {
                         session.popLastAssistant();
-                        std::string failMsg = std::string(HTTP_RETRY_FAILED) + err;
-                        // Vision: a 400 is the usual symptom of sending images to
-                        // a model that does not accept them.
-                        if (err.find("HTTP 400") != std::string::npos) {
-                            bool hasImages = false;
-                            for (const auto& m : session.getContextMessages())
-                                if (!m.images.empty()) {
-                                    hasImages = true;
-                                    break;
-                                }
-                            if (hasImages) failMsg += IMAGE_400_HINT;
-                        } else if (err.find("HTTP 413") != std::string::npos) {
-                            // The fuse already dropped every attachment, so the text
-                            // is what is too big: only a new session can recover.
-                            failMsg +=
-                                "\nHint: the request body is over the 48 MiB gateway limit even "
-                                "with every image dropped. Start a new session (/clear) -- this "
-                                "history cannot shrink any further.";
+                        std::string failMsg;
+                        if (refusedToSend) {
+                            failMsg =
+                                "Error: the context is still over the send limit after "
+                                "compression, so this turn was not sent. Nothing was lost -- "
+                                "the history is intact. Retry with /compress, or start a new "
+                                "session (/clear).";
+                        } else {
+                            failMsg = std::string(HTTP_RETRY_FAILED) + err;
+                            // Vision: a 400 is the usual symptom of sending images to
+                            // a model that does not accept them.
+                            if (status == 400) {
+                                bool hasImages = false;
+                                for (const auto& m : session.getContextMessages())
+                                    if (!m.images.empty()) {
+                                        hasImages = true;
+                                        break;
+                                    }
+                                if (hasImages) failMsg += IMAGE_400_HINT;
+                            } else if (status == 413) {
+                                // The fuse already dropped every attachment, so the
+                                // text is what is too big: only a new session can
+                                // recover.
+                                failMsg +=
+                                    "\nHint: the request body is over the 48 MiB gateway limit "
+                                    "even with every image dropped. Start a new session "
+                                    "(/clear) -- this history cannot shrink any further.";
+                            }
                         }
                         addPersistedMessage(Message::Assistant(failMsg));
                         turnFailed_ = true;
@@ -429,10 +500,9 @@ void Agent::run() {
                     configMaxTokens = std::max(configMaxTokens, doubled);
                     addPersistedMessage(Message::System(
                         "[Auto-recovery] Reasoning consumed the entire output budget "
-                        "(finish_reason=length) and no answer was produced. "
-                        "Answer the user's request now with a concise final response. "
-                        "Do NOT produce a long chain of thought. Keep thinking to a few "
-                        "lines and output the final answer directly."));
+                        "(finish_reason=length) and no answer was produced. Act in this "
+                        "message: call the tool that makes progress, or give the final answer. "
+                        "Keep the thinking to a few lines -- do not re-plan the same step."));
                     setPhase(AgentPhase::Streaming);
                     updateSnapshot();
                     break;
@@ -597,7 +667,9 @@ void Agent::run() {
                 updateSnapshot();
                 break;
             }
-            doCompaction();
+            // No compaction here: the send-time gate (ensureRequestFits) owns
+            // both thresholds now, so a tool round cannot shrink the history
+            // behind the back of the request that was just measured.
             repairSession();
             session.validateToolCallPairs();
             pendingToolCalls_.clear();
@@ -802,6 +874,7 @@ StreamCallbacks Agent::makeCallbacks() {
     static constexpr int BATCH_INTERVAL = 1;
     cb.onText = [self, batchCnt](const std::string& t) {
         self->currentContent_ += t;
+        if (self->onDelta) self->onDelta(t, false);
         if (++(*batchCnt) % BATCH_INTERVAL == 0) {
             {
                 std::lock_guard<std::mutex> lk(self->snapshotMutex_);
@@ -814,6 +887,7 @@ StreamCallbacks Agent::makeCallbacks() {
     };
     cb.onThinking = [self, batchCnt](const std::string& t) {
         self->currentReasoning_ += t;
+        if (self->onDelta) self->onDelta(t, true);
         if (++(*batchCnt) % BATCH_INTERVAL == 0) {
             {
                 std::lock_guard<std::mutex> lk(self->snapshotMutex_);
@@ -873,13 +947,129 @@ StreamCallbacks Agent::makeCallbacks() {
 
 // ========== Compaction ==========
 
-void Agent::doCompaction(bool force) {
-    if (cancelRequested_.load()) return;
+Agent::CompactionResult Agent::doCompaction(bool force) {
+    if (cancelRequested_.load()) return CompactionResult::Skipped;
     contextTokensDirty_ = true;
-    compactSession(force);
+    // Only a finished summary may drop the originals it covers. A skipped or
+    // failed pass keeps the transcript whole: losing history to a network error
+    // is worse than a turn that stops and says so.
+    const CompactionResult r = compactSession(force);
+    if (r == CompactionResult::Done) {
+        session.pruneForContext(contextBudget.availableInput);
+        repairSession();
+        contextWarningSent_ = false;
+        checkpointSent_ = false;
+    }
+    contextTokensDirty_ = true;
+    return r;
+}
+
+// The API has already rejected the request as too big, so this is not the place
+// to be gentle: the summary is a bonus, shrinking is the job. Compaction first
+// (it keeps the meaning), then the prune, whatever the summary did.
+void Agent::emergencyShrink() {
+    compactSession(true);
     session.pruneForContext(contextBudget.availableInput);
     repairSession();
     contextTokensDirty_ = true;
+    contextWarningSent_ = false;
+    checkpointSent_ = false;
+}
+
+namespace {
+// The tool schemas travel with every request and are not part of the conversation,
+// so the estimate used to forget them entirely. Twenty tools -- plus whatever MCP
+// servers are enabled -- add several thousand tokens, and the send ceiling is a
+// hard line now, not a hint. Counting them keeps the status bar, the pressure
+// warning and the gate on the same number.
+size_t estimateToolTokens(const std::vector<ToolDefinition>& defs) {
+    size_t t = 0;
+    for (const auto& d : defs) {
+        t += Session::estimateTokens(d.name);
+        t += Session::estimateTokens(d.description);
+        t += Session::estimateTokens(d.inputSchemaJson);
+        for (const auto& p : d.parameters) {
+            t += Session::estimateTokens(p.name);
+            t += Session::estimateTokens(p.type);
+            t += Session::estimateTokens(p.description);
+        }
+    }
+    return t;
+}
+} // namespace
+
+size_t Agent::estimateRequestTokens(const ChatRequest& req) const {
+    // Exactly what goes on the wire. The old compaction trigger counted content
+    // and reasoning only, which under-read every request that carried tool-call
+    // arguments or images -- the two things that grow fastest in a long task.
+    size_t t = 0;
+    for (const auto& m : req.messages) {
+        t += Session::estimateTokens(m.content);
+        t += Session::estimateTokens(m.reasoningContent);
+        t += Session::estimateImageTokens(m.images.size());
+        for (const auto& tc : m.toolCalls)
+            t += Session::estimateTokens(tc.name) + Session::estimateTokens(tc.arguments);
+    }
+    t += estimateToolTokens(req.tools);
+    return t;
+}
+
+void Agent::injectCheckpoint() {
+    addPersistedMessage(Message::System(
+        "[context] This session is past 90% of the context budget. It is compacted "
+        "automatically, so nothing is lost and nothing has to be cut short -- keep working. "
+        "Before you continue, write the state down so a later summary cannot lose it: create "
+        "or update `doc/checkpoint.md` with (1) what is finished, (2) the decisions already "
+        "taken and why, (3) the open problems, (4) the single next step. Then carry on with "
+        "the task; update that file as the state changes instead of re-writing it every turn."));
+    debugLogf("[Context] checkpoint protocol injected");
+}
+
+bool Agent::ensureRequestFits(ChatRequest& req) {
+    const size_t avail = contextBudget.availableInput;
+    if (avail == 0) return true; // a window we cannot reason about: send, do not block
+
+    size_t est = estimateRequestTokens(req);
+    // 90%: a checkpoint. It changes what the model writes down, not what we send.
+    if (est >= avail - avail / 10) {
+        if (!checkpointSent_) {
+            injectCheckpoint();
+            checkpointSent_ = true;
+            req = buildChatRequest();
+            est = estimateRequestTokens(req);
+        }
+    } else if (checkpointSent_ && est < avail * 8 / 10) {
+        // Well below the line again (after a compaction): the next crossing is
+        // news, so it may say so once more.
+        checkpointSent_ = false;
+    }
+
+    const size_t sendMax = avail - avail / 20; // 95%
+    if (est < sendMax) {
+        contextWarningSent_ = contextWarningSent_ && est >= avail * 3 / 4;
+        return true;
+    }
+
+    // 95% is the send ceiling, not a suggestion: try to shrink, then re-measure.
+    const CompactionResult r = compactSession(true);
+    if (r == CompactionResult::Done) {
+        session.pruneForContext(avail);
+        repairSession();
+        contextWarningSent_ = false;
+        req = buildChatRequest();
+        est = estimateRequestTokens(req);
+    }
+    if (est < sendMax) return true;
+
+    char msg[512];
+    snprintf(msg, sizeof(msg),
+             "[context] Compression %s: the request is still ~%zuK of a %zuK send limit "
+             "(window %zuK), so this turn was not sent. The history is intact. Retry with "
+             "/compress, or start a new session (/clear).",
+             r == CompactionResult::Done ? "finished but did not get far enough" : "did not run",
+             est / 1000, sendMax / 1000, effectiveContextWindow() / 1000);
+    addPersistedMessage(Message::System(msg));
+    return false;
 }
 
 void Agent::checkContextWarning() {
@@ -887,39 +1077,49 @@ void Agent::checkContextWarning() {
     size_t total = 0;
     for (auto& m : msgs) {
         total += Session::estimateTokens(m.content) + Session::estimateTokens(m.reasoningContent);
+        total += Session::estimateImageTokens(m.images.size());
         for (auto& tc : m.toolCalls)
             total += Session::estimateTokens(tc.name) + Session::estimateTokens(tc.arguments);
     }
     size_t w = effectiveContextWindow();
-    if (total >= w * 3 / 4) {
-        char b[256];
-        snprintf(b, sizeof(b), CONTEXT_WARNING_TEMPLATE, total / 1000, w / 1000);
-        addPersistedMessage(Message::System(b));
+    if (total < w * 3 / 4) {
+        contextWarningSent_ = false; // pressure gone: a later crossing is news again
+        return;
     }
+    // Once per crossing. This used to fire on EVERY turn above 75%, so a long task
+    // collected one more "keep it concise" system message per turn -- context spent
+    // telling the model to stop, which is the opposite of what wish mode wants.
+    if (contextWarningSent_) return;
+    contextWarningSent_ = true;
+    char b[640];
+    snprintf(b, sizeof(b), CONTEXT_WARNING_TEMPLATE, total / 1000, w / 1000);
+    addPersistedMessage(Message::System(b));
 }
 
-bool Agent::compactSession(bool force) {
+Agent::CompactionResult Agent::compactSession(bool force) {
     if (cancelRequested_.load()) {
         debugLogWarnf("[Compact] skipped: cancelled");
-        return false;
+        return CompactionResult::Skipped;
     }
     if (!force && session.messageCount() < 8) {
         debugLogWarnf("[Compact] skipped: <8 messages (%zu)", session.messageCount());
-        return false;
+        return CompactionResult::Skipped;
     }
-    auto msgs = session.getContextMessages();
-    size_t est = 0;
-    for (auto& m : msgs)
-        est += Session::estimateTokens(m.content) + Session::estimateTokens(m.reasoningContent);
-    size_t w = effectiveContextWindow();
-    if (!force && est < w * 4 / 5) {
-        debugLogWarnf("[Compact] skipped: below threshold (%zu < %zu)", est, w * 4 / 5);
-        return false;
+    // Same basis as everything else that decides about sending: the whole request
+    // (content + reasoning + tool arguments + images), measured against
+    // availableInput. The old count here was content + reasoning against the raw
+    // window, which is why the trigger and the sender disagreed.
+    size_t est = getEstimatedContextTokens();
+    const size_t avail = contextBudget.availableInput;
+    if (!force && avail > 0 && est < avail - avail / 10) {
+        debugLogWarnf("[Compact] skipped: below 90%% of the input budget (%zu < %zu)", est,
+                      avail - avail / 10);
+        return CompactionResult::Skipped;
     }
     auto plan = session.planCompaction(4);
     if (plan.summarizeIndices.empty()) {
         debugLogWarnf("[Compact] skipped: plan has 0 messages to summarize (all pinned)");
-        return false;
+        return CompactionResult::Skipped;
     }
     std::string input;
     {
@@ -932,7 +1132,7 @@ bool Agent::compactSession(bool force) {
     input += session.buildCompactionInput(plan);
     if (input.size() < 200) {
         debugLogWarnf("[Compact] skipped: compaction input too small (%zu bytes)", input.size());
-        return false;
+        return CompactionResult::Skipped;
     }
     ChatRequest req;
     req.model = model_;
@@ -946,17 +1146,19 @@ bool Agent::compactSession(bool force) {
     if (!err.empty() || resp.messages.empty()) {
         debugLogWarnf("[Compact] LLM call failed: %s",
                       err.empty() ? "empty response" : err.c_str());
-        return false;
+        // A real failure, not a decision: the caller must keep the history and
+        // report it, never quietly drop the messages it could not summarise.
+        return CompactionResult::Failed;
     }
     std::string s = resp.messages.back().content;
     if (s.size() < 50) {
         debugLogWarnf("[Compact] summary too short (%zu bytes)", s.size());
-        return false;
+        return CompactionResult::Failed;
     }
     session.applyCompaction(plan, s);
     debugLogf("[Compact] applied: summarized %zu messages -> summary %zu bytes",
               plan.summarizeIndices.size(), s.size());
-    return true;
+    return CompactionResult::Done;
 }
 
 std::string Agent::summarizeConversationForSharing() {
@@ -1028,6 +1230,16 @@ std::string Agent::summarizeConversationForSharing() {
 
 // ========== Tool execution ==========
 ToolResult Agent::executeTool(const ToolCall& call) {
+    // One funnel, two projections: the tool row the UI shows and the headless
+    // event stream. Both callbacks are optional and both are unset in the TUI and
+    // the studio, which is why they cost a null check and nothing else.
+    if (onToolCallStart) onToolCallStart(call);
+    ToolResult r = executeToolInner(call);
+    if (onToolResultDone) onToolResultDone(call, r);
+    return r;
+}
+
+ToolResult Agent::executeToolInner(const ToolCall& call) {
     ToolResult r;
     r.toolCallId = call.id;
     r.name = call.name;
@@ -1262,6 +1474,9 @@ size_t Agent::getEstimatedContextTokens() const {
             for (auto& tc : m.toolCalls)
                 t += Session::estimateTokens(tc.name) + Session::estimateTokens(tc.arguments);
         }
+        // Same schema overhead the sender pays: without it the status bar reports a
+        // number the gate would refuse, which is the drift this budget just lost.
+        t += estimateToolTokens(getFilteredToolDefinitions());
         cachedContextTokens_ = t;
         contextTokensDirty_ = false;
     }
@@ -1335,6 +1550,7 @@ std::string Agent::wishStopReason(const Wish& w) const {
 
 std::string Agent::wishSystemMessage(const Wish& w) {
     if (!w.active) return std::string();
+    const int pass = w.passes + 1; // the pass about to run
     return std::string(WISH_SYSTEM_PREFIX) +
            "Mode: decide and proceed. This overrides the normal \"ask when ambiguous\" rule.\n"
            "Wish: " +
@@ -1345,8 +1561,17 @@ std::string Agent::wishSystemMessage(const Wish& w) {
            "- When a choice would change what you build (language, data model, public API, "
            "destructive step), do NOT ask. Pick the most defensible option, call "
            "wish_decide, and continue in the same turn.\n"
-           "- Never end a turn with a question. If you truly cannot proceed, call "
-           "wish_block.\n"
+           "- Budget: this is pass " +
+           std::to_string(pass) + " of " + std::to_string(wish_mode::kMaxPasses) +
+           ". You are not running out of turns and you are not running out of context: the "
+           "history is compacted automatically. Never report those as the reason you "
+           "stopped.\n"
+           "- Rework is normal work. When you find an earlier design was wrong, redo it and "
+           "say what changed. A redraw is progress, not a reason to stop.\n"
+           "- A pass in which you call no tool at all advances nothing. If you are not "
+           "finished, call the tool that moves the checklist.\n"
+           "- Never end a turn with a question. If the wish is impossible as written -- "
+           "not merely hard -- call wish_block with the reason.\n"
            "- The wish is done when every TODO line is marked done.\n";
 }
 

@@ -61,9 +61,13 @@ namespace wish_mode {
 
 // Two idle passes in a row: the model produced no tool call twice, so no amount of
 // further passes will advance the TODO. Reported with the remaining checklist.
+// The FIRST idle pass is not silent any more: runTurnLoop injects a nudge naming
+// the open list (design 08.7 §1), because a model that is only talking cannot
+// tell from its own transcript why the wish ended.
 constexpr int kMaxIdleRounds = 2;
 // Hard ceiling. 50 passes is roughly a day of file edits; past that the wish is
-// almost certainly mis-specified rather than unfinished.
+// almost certainly mis-specified rather than unfinished. The model is told the
+// number now (wishSystemMessage), so "not enough turns" stops being an excuse.
 constexpr int kMaxPasses = 50;
 
 } // namespace wish_mode

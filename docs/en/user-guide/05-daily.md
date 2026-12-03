@@ -63,6 +63,27 @@ Shows model, role, token counts, a cost estimate (from `[model_prices]` in
 `config.toml`) and context pressure. When pressure gets high, proJV compacts
 using the `compactor` prompt.
 
+Context is handled in two steps, and both are checked right before a request is
+sent:
+
+- at 90% of the input budget the model is asked to write its state to
+  `doc/checkpoint.md` (what is done, the decisions already taken, the open
+  problems, the single next step) and then carry on -- nothing is compacted yet;
+- at 95% the older turns are summarised with the `compactor` prompt. 95% is also
+  the send ceiling: a request still over it after compacting is not sent, and the
+  turn says so instead of gambling on an HTTP 400.
+
+Older messages are dropped only once a summary covers them, and the drop leaves a
+visible `[compacted: ...]` line in the conversation. The warning appears once per
+crossing, not once per turn.
+
+## Dragging the window
+
+In the studio, the left column's right edge, the dock's left edge and the divider
+between Sessions and Files are all draggable; the cursor changes to a two-headed
+arrow over them. Double-click a handle to go back to its default. The three sizes
+are not saved: a restart starts from the defaults.
+
 ## Diff bubbles
 
 `write_file`, `edit_file`, `md_file` and `format_file` show what they changed: a

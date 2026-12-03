@@ -97,9 +97,54 @@ TEST_SUITE("events") {
         CHECK(d["text"].get<std::string>().find("+++ b/") != std::string::npos);
     }
 
+    // The kinds `projv run` prints and nothing produced before design 08.7 §3.
+    // The serializer is what the new producers (Agent::onDelta / onToolCallStart /
+    // onToolResultDone) hand their fields to, so this pins the wire shape they emit.
+    TEST_CASE("the streamed and tool kinds keep their documented shape") {
+        events::Event delta(events::Kind::TextDelta, 7);
+        delta.text = "hello";
+        const auto d = json::parse(events::toLine(delta, false));
+        CHECK(d["t"].get<std::string>() == "text_delta");
+        CHECK(d["text"].get<std::string>() == "hello");
+
+        events::Event think(events::Kind::ThinkingDelta, 8);
+        think.text = "hmm";
+        CHECK(json::parse(events::toLine(think, false))["t"].get<std::string>() ==
+              "thinking_delta");
+
+        events::Event call(events::Kind::ToolCall, 9);
+        call.id = "call_2";
+        call.name = "exec_shell";
+        call.text = "{\"command\":\"dir\"}";
+        const auto c = json::parse(events::toLine(call, false));
+        CHECK(c["t"].get<std::string>() == "tool_call");
+        CHECK(c["text"].get<std::string>().find("command") != std::string::npos);
+
+        events::Event res(events::Kind::ToolResult, 10);
+        res.id = "call_2";
+        res.name = "exec_shell";
+        res.ok = false;
+        const auto r = json::parse(events::toLine(res, false));
+        CHECK(r["t"].get<std::string>() == "tool_result");
+        CHECK_FALSE(r.contains("has_diff")); // no diff: the field stays out
+        CHECK_FALSE(r.contains("ok"));       // a failure is an absence, not a false
+    }
+
+    // write_file carries a whole file in its arguments. The event keeps a head and
+    // the byte count so one tool call cannot turn a JSONL line -- or a transcript
+    // line -- into the file itself.
+    TEST_CASE("tool_call carries a head of the arguments, not the payload") {
+        const std::string big(2000, 'x');
+        const std::string head = events::toolArgsHead(big);
+        CHECK(head.size() < big.size());
+        CHECK(head.rfind("xxxxx", 0) == 0);
+        CHECK(head.find("+1600 chars") != std::string::npos);
+        // Short arguments are passed through byte for byte.
+        CHECK(events::toolArgsHead("{\"a\":1}") == "{\"a\":1}");
+    }
+
     TEST_CASE("false, zero and empty fields are omitted") {
-        events::Event e(events::Kind::ApprovalResult, 9);
-        e.id = "a1";
+        events::Event e(events::Kind::ApprovalResult, 9);        e.id = "a1";
         e.ok = false; // a refusal: no "ok" key, but the id must be there
         const auto j = json::parse(events::toLine(e, false));
         CHECK(j.contains("id"));

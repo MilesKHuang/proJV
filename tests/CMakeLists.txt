@@ -12,6 +12,11 @@ set(TEST_SOURCES
     unit/test_curl_error_text.cpp
     unit/test_cli_args.cpp
     unit/test_delete_guard.cpp
+    # The 400 classifier: DeepSeek shares one error code between a context overflow
+    # and a malformed body, so the wording is the only discriminator there is.
+    unit/test_api_errors.cpp
+    # update_todo(done) with open items: refuse once, archive on the second call.
+    unit/test_todo_tool.cpp
     unit/test_config.cpp
     unit/test_approval_policy.cpp
     unit/test_log_files.cpp
@@ -71,6 +76,9 @@ set(TEST_SOURCES
     # button table) is plain C++ with no ImGui include, so the geometry the window
     # is built from is pinned here without a GPU, a window or a frame.
     unit/test_studio_design.cpp
+    # The three draggable chrome sizes: the read path and the drag path share one
+    # set of limits, and both are plain arithmetic.
+    unit/test_studio_chrome.cpp
     # What a drag covers: the ordering rule the surface, the highlight and the
     # clipboard all obey. It is pure arithmetic with no ImGui include, which is the
     # only reason it can be tested at all.
@@ -83,6 +91,7 @@ set(TEST_SOURCES
     unit/test_worker_wait.cpp
     ${CMAKE_SOURCE_DIR}/studio/png_writer.cpp
     ${CMAKE_SOURCE_DIR}/studio/design/tokens.cpp
+    ${CMAKE_SOURCE_DIR}/studio/design/chrome.cpp
     ${CMAKE_SOURCE_DIR}/studio/design/layout.cpp
     ${CMAKE_SOURCE_DIR}/studio/design/fit.cpp
     ${CMAKE_SOURCE_DIR}/studio/design/actions.cpp

@@ -25,7 +25,17 @@ struct TodoData {
     // rather than in Wish so they survive the wish ending -- they are the record
     // the user reads afterwards, and the raw material for reports.
     std::vector<std::string> decisions;
+
+    // Set by the first update_todo(done) that finds open items: the second one
+    // archives anyway. Cleared by init/update, so it never carries over to a new
+    // checklist (design 08.7 §5).
+    bool doneConfirmed = false;
 };
+
+// Lines still marked [*] or [ ] in a checklist. Only those two count: init()
+// writes bare lines and a "Tasks:" title, and treating those as unfinished work
+// would refuse every honest done.
+size_t countOpenTodoItems(const std::string& todo);
 
 // Register the update_todo tool
 // data and mtx are from Agent; the tool executor locks mtx when mutating data.

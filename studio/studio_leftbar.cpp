@@ -25,6 +25,7 @@
 #include "imgui.h"
 
 #include "design/gauges.h"
+#include "design/chrome.h"
 #include "design/path_text.h"
 #include "design/tokens.h"
 #include "platform/isystem_stats.h"
@@ -441,6 +442,18 @@ void drawLeftBar(App& app, const Frame& f) {
         ImGui::InvisibleButton("##split", ImVec2(f.leftSplit.w, f.leftSplit.h));
         if (ImGui::IsItemHovered() || ImGui::IsItemActive())
             ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
+        // The click used to be thrown away here: the cursor changed and nothing
+        // moved. The share is seeded from the height actually drawn, so the first
+        // drag starts exactly where the handle is.
+        if (ImGui::IsItemActive()) {
+            const float base = app.sessionsShareFrac() > 0.0f
+                                   ? app.sessionsShareFrac()
+                                   : (f.left.h > 0.0f ? f.leftSessions.h / f.left.h : 0.0f);
+            app.setSessionsShareFrac(chrome::dragSessionsShare(
+                base, ImGui::GetIO().MouseDelta.y, f.left.h, m.rowH, m.factor));
+        } else if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
+            app.setSessionsShareFrac(chrome::kSessionsDefaultFrac);
+        }
     }
 }
 

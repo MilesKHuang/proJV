@@ -45,7 +45,7 @@ line.
 | `/workspace` | Print the current workspace |
 | `/skill list` | List installed skills |
 | `/<skill> <topic>` | Run an installed skill, e.g. `/monica D:\proj` |
-| `/wish <what you want>` | Wish mode: pick the open decisions yourself and keep working until the TODO list is empty. `/wish` alone shows progress, `/wish cancel` stops it and keeps the TODO list |
+| `/wish <what you want>` | Wish mode: pick the open decisions yourself and keep working until the TODO list is empty. `/wish` alone shows progress, `/wish cancel` stops it and keeps the TODO list. Bounded at 50 passes, and the model is told which pass it is on, so "out of turns" is not a reason it can give |
 | `/end_task <id>` / `/end_task all` | Stop a background task (process tree included) |
 | `/approval` | Show the approval mode and the commands remembered forever; `/approval clear` forgets them |
 | `@<path>` | Attach images (Flash models only) |
@@ -162,6 +162,13 @@ projv run -p "say hi" [--jsonl] [--no-ts] [--max-turns N]
 Exit codes: `0` ok, `1` error, `2` cancelled, `3` an approval was needed but
 `--approve never` refused it. `projv run --schema` lists every event and its
 fields; `projv run -p "..." --jsonl` is what a CI job parses.
+
+Without `--jsonl` the transcript is labelled by kind: `[thinking]` for the
+reasoning, `[answer]` for what the model is actually saying, `[tool] name args`
+for a call, `[ok]` / `[error]` for its result, then the diff if the call wrote a
+file. Each label prints once when the kind changes, not on every streamed word.
+Tool arguments are cut to a head plus their size, so a `write_file` call shows
+one line instead of the whole file; the payload stays in the session database.
 
 ## The window: `proJV_studio`
 

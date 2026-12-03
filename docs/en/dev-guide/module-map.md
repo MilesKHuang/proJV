@@ -224,6 +224,12 @@ the code disagree, the code wins.
   one JSON object per line, `t` is the event name, empty fields are omitted, and
   `toLine(e, withTimestamp=false)` drops timestamps so two runs compare equal.
   The schema version lives in `turn_start` only. `run --schema` prints the table.
+- **Producers.** Five kinds come from the Agent's own callbacks, not from the
+  runtime polling: `text_delta` / `thinking_delta` from `Agent::onDelta` (the raw
+  stream deltas, which never reach the database), and `tool_call` / `tool_result` /
+  `diff` from `Agent::onToolCallStart` / `onToolResultDone` around `executeTool`.
+  In-process front-ends listen to none of them -- they read `AgentStatus` and the
+  database -- so the callbacks are unset there and cost a null check.
 - **Ownership.** The runtime owns the one `AppConfig`, the `Agent`, the tool
   registry, `ToolPaths`, the MCP pool, storage, the background-task registry, the
   skill runner, the pending queues and the capability map. `TuiApp` is a view: it

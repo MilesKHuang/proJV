@@ -245,6 +245,18 @@ void Session::pruneForContext(size_t maxTokens) {
         debugLogf("[Session] prune detail: %s", summary.c_str());
     }
 
+    // Make the prune visible. The old code reported it to the log file and
+    // nowhere else, so the model lost messages -- often the original
+    // requirement -- with no trace in the conversation and no way to notice.
+    if (deletedMsgCount > 0 || truncatedUserTextCount > 0) {
+        std::string note = "[compacted: early " + std::to_string(deletedMsgCount) +
+                           " message(s) omitted and " + std::to_string(truncatedUserTextCount) +
+                           " shortened to fit the context window]";
+        size_t sysCount = 0;
+        while (sysCount < messages.size() && messages[sysCount].role == "system") ++sysCount;
+        messages.insert(messages.begin() + static_cast<long>(sysCount), Message::System(note));
+    }
+
     debugLogf("[Session] Pruned: %zu -> %zu msgs (%zuK -> %zuK tokens)", beforeMsgCount,
               messages.size(), beforeTokenCount / 1000, total / 1000);
 }
@@ -756,9 +768,12 @@ std::string Session::buildCompactionInput(const CompactionPlan& plan) const {
         if (!msg.images.empty()) out << " [+" << msg.images.size() << " images]";
         out << ":\n";
 
-        // Truncate long content
-        size_t maxLen = 2000;
-        if (msg.role == "tool") maxLen = 500;
+        // Truncate long content. These caps were 2000 / 500 / 24000 characters,
+        // which fed the compactor roughly 8K tokens -- a twentieth of the working
+        // room between the checkpoint and the send ceiling. A bigger input buys a
+        // summary of the same shape with far fewer "what was I doing" gaps.
+        size_t maxLen = 4000;
+        if (msg.role == "tool") maxLen = 2000;
         std::string text = msg.content;
         if (text.size() > maxLen) {
             text = text.substr(0, maxLen) + "\n... [truncated " +
@@ -769,12 +784,12 @@ std::string Session::buildCompactionInput(const CompactionPlan& plan) const {
         // Tool calls: show name + args
         for (const auto& tc : msg.toolCalls) {
             std::string args = tc.arguments;
-            if (args.size() > 200) args = args.substr(0, 200) + "...";
+            if (args.size() > 500) args = args.substr(0, 500) + "...";
             out << "  [tool_call: " << tc.name << " " << args << "]\n";
         }
 
-        if (out.str().size() > 24000) {
-            out << "... (truncated at 24K chars)\n";
+        if (out.tellp() > 96000) {
+            out << "... (truncated at 96K chars)\n";
             break;
         }
     }
