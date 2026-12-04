@@ -143,19 +143,3 @@ TEST_CASE("session title fallback: first user line, 24 code points, whitespace f
     empty.push_back(Message::System("only a system prompt"));
     CHECK(view_model::sessionTitleFallback(empty).empty());
 }
-
-TEST_CASE("session file: the message count is read without opening the write side") {
-    const fs::path path = freshDbPath("count");
-    {
-        Storage st;
-        REQUIRE(st.createDatabase(path.string()));
-        st.insertMessage(Message::User("one"));
-        st.insertMessage(Message::Assistant("two"));
-        st.insertMessage(Message::User("three"));
-    }
-    // Open separately: the count must come from the file, not a live connection.
-    CHECK(readSessionMessageCount(path.string()) == 3);
-    // A missing file is -1, not 0: "could not tell" and "empty" are different
-    // answers, and the caller resets a day only on a real number.
-    CHECK(readSessionMessageCount((path.parent_path() / "nope.db").string()) == -1);
-}

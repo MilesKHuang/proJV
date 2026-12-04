@@ -504,21 +504,6 @@ void Driver::poll(const Host& host, long long nowMs) {
     runDue(host, now);
     finishAbsorb(host, now);
     pruneDatabases(now);
-
-    // The conversation is not the product. A run that looped on tool calls used to
-    // leave a thousand messages behind, and the NEXT start had to load all of them
-    // before the window could paint. Past the bound the day starts over, loudly.
-    if (host.dayMessageCount && host.resetDay) {
-        const int count = host.dayMessageCount();
-        if (count > kMaxDayMessages) {
-            if (host.resetDay(dbPathFor(now))) {
-                debugLogWarnf("[daily] %d messages in one day; starting it over", count);
-                if (host.notice)
-                    host.notice("[daily] day transcript passed " + std::to_string(kMaxDayMessages) +
-                                " messages (ran away) -- started this day over");
-            }
-        }
-    }
 }
 
 void Driver::runDue(const Host& host, const Now& now) {

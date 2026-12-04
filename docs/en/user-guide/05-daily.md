@@ -201,9 +201,6 @@ projv_files/daily/
 - `projv_files/daily/` is invisible to your normal conversations: reading or
   writing it from any other session is refused, and its path is not even named
   in the environment block.
-- A day conversation that passes 400 messages counts as a run that got away: the
-  next start begins that day over instead of loading it. The record of a day is the
-  report in `reports/`, not the chat.
 
 ## Closing the window
 
