@@ -114,13 +114,13 @@ void drawPrompt(App& app, const Frame& f) {
         ImGuiInputTextFlags_WordWrap | ImGuiInputTextFlags_EscapeClearsAll;
     if (!modalOpen && wantFocus) ImGui::SetKeyboardFocusHere();
     ui::pushType(m, Type::Mono, true);
-    // While the daily view is on screen there is nothing to type into: its lines
-    // come from routine.json, not from this box. Disabled rather than hidden, so the
-    // window does not reflow the moment a session is selected.
-    if (app.showingDaily()) ImGui::BeginDisabled();
+    // The daily view is a real conversation too: its scheduled lines arrive from
+    // routine.json, and a line typed here goes into the same session. Disabled only
+    // when there is no pane behind it at all (initialize failed).
+    if (app.showingDaily() && !app.dailyReady()) ImGui::BeginDisabled();
     const bool entered =
         ImGui::InputTextMultiline("##prompt", g_buf, sizeof g_buf, ImVec2(box.w, box.h), flags);
-    if (app.showingDaily()) ImGui::EndDisabled();
+    if (app.showingDaily() && !app.dailyReady()) ImGui::EndDisabled();
     const bool edited = ImGui::IsItemEdited();
     const bool active = ImGui::IsItemActive();
     ui::popType();

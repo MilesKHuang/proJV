@@ -679,9 +679,8 @@ void App::fillSource() {
     s.input.text = active().input;
     s.input.cursor = static_cast<int>(active().input.size());
     s.input.placeholder =
-        showingDaily_
-            ? "Daily runs on its own schedule -- + New starts a session in this folder"
-            : "type a message - Enter sends, Shift+Enter starts a new line";
+        showingDaily_ ? "message the daily assistant - Enter sends; its scheduled runs keep going"
+                      : "type a message - Enter sends, Shift+Enter starts a new line";
 
     fillModalSource(s);
     active().source = std::move(s);
@@ -1247,12 +1246,6 @@ void App::applyTheme(const std::string& name) {
 // ---- actions -------------------------------------------------------------
 
 void App::send() {
-    if (showingDaily_) {
-        // Read-only by design: a typed line would be indistinguishable from a
-        // scheduled task in the daily transcript.
-        setReceipt("Daily runs on its own schedule -- + New starts a session");
-        return;
-    }
     if (!runtime_) return;
     if (active().input.empty()) return;
     const std::string text = active().input;
