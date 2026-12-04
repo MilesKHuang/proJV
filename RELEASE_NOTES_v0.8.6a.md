@@ -1,4 +1,4 @@
-# v0.8.6 - an assistant that is already there when you open the window
+# v0.8.6a - an assistant that is already there when you open the window
 
 This is the personal-assistant round. The terminal agent stayed the agent it was;
 what is new is that proJV now remembers you across sessions, gives its
@@ -6,6 +6,8 @@ conversations names, and - in the studio - opens on an assistant that runs on a
 schedule whether or not anyone is watching. Four earlier bugs had to go first,
 because each of them would have broken the new thing in a way that looks like the
 model's fault.
+
+**0.8.6a is 0.8.6 plus one fix**: the daily view is a conversation you can type into. 0.8.6 shipped it read-only - the composer was disabled and Enter was refused, which reads as a broken window however good the reason was. Everything else is identical, so treat 0.8.6 as superseded.
 
 Nothing in your `projv_files` is migrated by hand. The new files are seeded on first
 start and never overwrite what is there.
@@ -85,8 +87,9 @@ projv_files/daily/
   brief eats its own week's dailies, not every daily ever written - and only after
   its own report exists and is non-empty. A name the code does not recognise is left
   alone.
-- The pane cannot be closed, cannot be typed into, and has no shell: it runs
-  unattended, so it is given the tools that cannot block on a dialog.
+- The pane cannot be closed and has no shell: it runs unattended, so it is given the
+  tools that cannot block on a dialog. You can still talk to it - a line typed in
+  the daily view goes into the same conversation, next to the scheduled ones.
 - `projv_files/daily/` is invisible to your normal conversations: refused both ways,
   and its path is not even named in the environment block.
 - Crossing into a new day is `newChat()` and then the day's database, in that order
@@ -132,9 +135,9 @@ the headless end-to-end harness reports `0 failure(s)` across 49 checks.
   notification need an AppIndicator client and libnotify, and a tray that half-works
   is worse than none. `platform/desktop_linux.cpp` says where to plug them in, so on
   Linux closing the window quits.
-- **The daily pane is read-only.** Its lines come from `routine.json`; the composer is
-  disabled while it is on screen, so a typed line can never be mistaken for a
-  scheduled task. `+ New` is how you talk to proJV.
+- **The daily pane has no shell.** Its lines arrive from `routine.json`, and a line
+  you type goes into the same conversation; nothing it does can raise an approval
+  dialog nobody is there to answer.
 - **A missed daily brief is not retried.** If the machine is off at 08:30, that day
   simply has no brief.
 

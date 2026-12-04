@@ -1,0 +1,8 @@
+chore(release): 0.8.6a
+
+The notes file is renamed to RELEASE_NOTES_v0.8.6a.md, which is what the release
+workflow picks for tag v0.8.6a, and the note says plainly what changed since 0.8.6.
+
+The project version stays 0.8.6: CMake's VERSION field is numeric only, so 0.8.6a
+cannot be the version string. The tag, the release title and the notes carry the
+"a"; --version still prints 0.8.6.
