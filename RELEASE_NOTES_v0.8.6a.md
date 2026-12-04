@@ -92,6 +92,9 @@ projv_files/daily/
   the daily view goes into the same conversation, next to the scheduled ones.
 - `projv_files/daily/` is invisible to your normal conversations: refused both ways,
   and its path is not even named in the environment block.
+- A day conversation past 400 messages is treated as a run that got away: the day is
+  started over instead of loaded. Loading a thousand messages on the UI thread is
+  exactly what made the window sit at "not responding" for half a minute.
 - Crossing into a new day is `newChat()` and then the day's database, in that order
   and with nothing submitted in between.
 

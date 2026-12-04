@@ -87,3 +87,9 @@ class Storage {
 // only showing. "" when the file has no session_meta table (written before
 // titles existed) or the row is empty.
 std::string readSessionTitle(const std::string& dbPath);
+
+// How many message rows a session file holds, read-only and without opening its
+// write side. -1 when the file is missing or unreadable. The daily pane uses it to
+// decide that a day's transcript has run away: loading a thousand messages on the
+// UI thread is what made the window sit there saying "not responding".
+int readSessionMessageCount(const std::string& dbPath);

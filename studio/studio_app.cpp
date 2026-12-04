@@ -428,13 +428,14 @@ void App::tickDaily() {
         return started;
     };
     host.newDay = [this](const std::string& dbPath) {
-        if (dailyRt_->isBusy()) return false; // try again on the next poll
-        // Order matters: newChat() closes the database, useSessionFile() creates
-        // the new one. Nothing may be submitted in between -- a lazy-create would
-        // land in the sessions dir instead of the day's file.
-        dailyRt_->newChat();
-        applyDailyPrompt(); // newChat re-seeds the role from prompts/
-        return dailyRt_->useSessionFile(dbPath);
+        return beginDailyDay(dbPath);
+    };
+    host.resetDay = [this](const std::string& dbPath) {
+        return beginDailyDay(dbPath);
+    };
+    host.dayMessageCount = [this]() {
+        Agent* a = (dailyRt_ && dailyRt_->agent()) ? dailyRt_->agent() : nullptr;
+        return a ? a->getSession().messageCount() : 0;
     };
     host.notice = [this](const std::string& text) { dailyNotices_.push_back(text); };
     dailyDriver_->poll(host, monotonicMs());
@@ -455,6 +456,27 @@ const std::string& App::dailyTitle() const {
     static const std::string fallback = "Daily";
     if (dailyDriver_) return dailyDriver_->title();
     return fallback;
+}
+
+// Switch the daily runtime to `dbPath`, starting the day over when that file has
+// already run away. Both hooks (a new day, and a day that just blew past the bound)
+// come through here, so there is one place that decides.
+bool App::beginDailyDay(const std::string& dbPath) {
+    if (!dailyRt_ || dailyRt_->isBusy()) return false; // try again on the next poll
+    const int existing = readSessionMessageCount(dbPath);
+    if (existing > daily::kMaxDayMessages) {
+        std::error_code ec;
+        for (const char* suffix : {"", "-wal", "-shm"})
+            std::filesystem::remove(dbPath + suffix, ec);
+        debugLogWarnf("[daily] %s held %d messages; starting the day over", dbPath.c_str(),
+                      existing);
+    }
+    // Order matters: newChat() closes the database, useSessionFile() creates the
+    // day's file. Nothing may be submitted in between -- a lazy-create would land in
+    // the sessions dir instead of the day's file.
+    dailyRt_->newChat();
+    applyDailyPrompt(); // newChat re-seeds the role from prompts/
+    return dailyRt_->useSessionFile(dbPath);
 }
 
 void App::refreshDailyChat() {

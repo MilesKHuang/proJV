@@ -427,6 +427,9 @@ class App {
     // Append the daily session's new messages (and the driver's notices) to
     // dailyView_.chat, the same way the per-pane loop does.
     void refreshDailyChat();
+    // Point the daily runtime at `dbPath`, starting the day over if that file has
+    // run away (see daily::kMaxDayMessages). Returns false when a turn is running.
+    bool beginDailyDay(const std::string& dbPath);
     std::vector<std::unique_ptr<Pane>> panes_;
     int active_ = 0;
 

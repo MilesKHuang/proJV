@@ -276,6 +276,18 @@ std::string readSessionTitle(const std::string& dbPath) {
     }
 }
 
+int readSessionMessageCount(const std::string& dbPath) {
+    try {
+        SQLite::Database db(dbPath, SQLite::OPEN_READONLY);
+        SQLite::Statement st(db, "SELECT COUNT(*) FROM messages");
+        if (!st.executeStep()) return -1;
+        return st.getColumn(0).getInt();
+    } catch (const std::exception& e) {
+        debugLogWarnf("[Storage] cannot count the messages of %s: %s", dbPath.c_str(), e.what());
+        return -1;
+    }
+}
+
 // -- Vision attachments: paths only, as a JSON array -----------------
 static std::string imagePathsToJson(const std::vector<ImageAttachment>& images) {
     if (images.empty()) return std::string();

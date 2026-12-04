@@ -84,9 +84,21 @@ struct Host {
     // Switch the daily runtime to a day database (newChat + useSessionFile).
     // False = the runtime is busy; the driver retries on the next poll.
     std::function<bool(const std::string& dbPath)> newDay;
+    // Start the day over in `dbPath` (used when the transcript has run away).
+    // False = busy, try next poll.
+    std::function<bool(const std::string& dbPath)> resetDay;
+    // Messages in the conversation on screen, -1 when unknown. Cheap: it reads the
+    // runtime's in-memory session, not the file.
+    std::function<int()> dayMessageCount;
     // A one-line note for the pane's transcript (a parse error, a pruned report).
     std::function<void(const std::string&)> notice;
 };
+
+// A day conversation past this many messages is not the record of a day's work any
+// more, it is a loop that got away. Loading one of those on the UI thread is what
+// made the window sit at "not responding" for tens of seconds, so the day starts
+// over instead of being loaded. The reports on disk are the record.
+constexpr int kMaxDayMessages = 400;
 
 class Driver {
   public:
