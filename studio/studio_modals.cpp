@@ -195,8 +195,18 @@ void bodyConfig(App& app, const Metrics& m, const Palette& p) {
             }
             ImGui::SetCursorScreenPos(ImVec2(controlBox.x, controlBox.y));
             if (f.kind == "check") {
-                bool checked = form.osc;
-                if (ui::checkbox(m, f.label, &checked)) form.osc = checked;
+                // The row carries its own state; the label says which switch it is.
+                // (This used to read form.osc unconditionally, so a second checkbox
+                // would have flipped the terminal one.)
+                bool checked = f.checked;
+                if (ui::checkbox(m, f.label, &checked)) {
+                    if (f.label.rfind("desktop_notify", 0) == 0)
+                        form.notify = checked;
+                    else if (f.label.rfind("desktop_autostart", 0) == 0)
+                        form.autostart = checked;
+                    else
+                        form.osc = checked;
+                }
             } else {
                 std::string* buf = app.configBufferAt(i);
                 if (buf) {

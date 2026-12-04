@@ -101,13 +101,15 @@ covers the topic you are typing.
 | `snapshots_keep_days` | default 7. Snapshots older than this are pruned at startup |
 | `approval_mode` | `strict` / `balanced` (default) / `loose`. **strict**: every delete, overwrite, redirect and `git commit`/`push` asks, and there is no ALWAYS. **balanced**: destructive commands ask, build output such as `build > log.txt` runs. **loose**: only formatting/partitioning is refused. The old `auto_approve` key is retired and still read as `true` -> balanced, `false` -> strict |
 | `approval_grants` | commands you allowed forever with ALWAYS (exact text). Written by the dialog, listed and cleared by `/approval`, kept across restarts and across `/clear` |
+| `desktop_notify` | studio only, default `true`. A turn that ends while the window is **not** focused sends a desktop notification (Windows: flashing taskbar button + the system sound). In the foreground it only beeps |
+| `desktop_autostart` | studio only, default `true`. Start at login. Turning it off **removes** the login entry (`HKCU\...\Run` on Windows, `~/.config/autostart/projv-studio.desktop` on Linux) instead of leaving a stale one; a refusal is reported in F2 and never fatal |
 
 `F2` edits every key above except `[model_prices]`: API key, base URL, model,
 `max_tokens`, temperature, `reasoning_effort`, `context_window`, the three
-toolchain paths, the two snapshot keys, theme, `osc_status`, the approval mode and
-the remembered-command list (with a Clear button). Values are clamped to the same
-ranges the loader enforces, so the dialog can never write a value the loader would
-reject.
+toolchain paths, the two snapshot keys, theme, `osc_status`, the two desktop
+switches, the approval mode and the remembered-command list (with a Clear
+button). Values are clamped to the same ranges the loader enforces, so the dialog
+can never write a value the loader would reject.
 
 ## Exit codes / limits
 

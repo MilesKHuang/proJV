@@ -5,8 +5,10 @@
 #include "core/snapshot.h"
 #include "core/speaker_slots.h"
 #include "core/token_estimate.h"
+#include "debug_log.h"
 #include "design/path_text.h"
 #include "platform/iprocess_runner.h"
+#include "platform/idesktop.h"
 #include "platform/isystem_stats.h"
 #include "platform/isystem_util.h"
 #include "tui/approval_logic.h"
@@ -18,6 +20,7 @@
 #include <map>
 #include <cstdio>
 #include <filesystem>
+#include <fstream>
 
 namespace studio {
 namespace {
@@ -85,18 +88,28 @@ static Pane& noPane() {
 }
 
 Pane& App::active() {
+    // The daily assistant is not a member of panes_, but it IS what the chat area
+    // shows at start-up. Everything downstream (chat rows, status line, dock, clock)
+    // reads `active()`, so the view of it lives in a Pane of its own; the runtime it
+    // talks to comes from bindActive().
+    if (showingDaily_) return dailyView_;
     if (panes_.empty() || active_ < 0 || active_ >= static_cast<int>(panes_.size()))
         return noPane();
     return *panes_[static_cast<size_t>(active_)];
 }
 
 const Pane& App::active() const {
+    if (showingDaily_) return dailyView_;
     if (panes_.empty() || active_ < 0 || active_ >= static_cast<int>(panes_.size()))
         return noPane();
     return *panes_[static_cast<size_t>(active_)];
 }
 
 void App::bindActive() {
+    if (showingDaily_) {
+        runtime_ = (dailyRt_ && dailyReady_) ? dailyRt_.get() : nullptr;
+        return;
+    }
     if (panes_.empty()) {
         runtime_ = nullptr;
         active_ = 0;
@@ -131,24 +144,72 @@ void App::wireRuntime(Pane& pane) {
     // so the studio leaves the phase channel unset on purpose.
 }
 
-bool App::initialize(IProcessRunner* runner) {
-    runner_ = runner;
-    std::string why;
-    if (!newPane(std::string(), &why, true)) return false;
-    if (!runtime_) return false;
-    ThemeManager::instance().init(getThemeDir(), runtime_->config().themeName);
+bool App::initialize() {
+    // The theme comes up before any pane exists: the window draws the daily view on
+    // its first frame, and every colour comes from here.
+    AppConfig boot;
+    loadTomlConfig(boot, "");
+    ThemeManager::instance().init(getThemeDir(), boot.themeName);
     ThemeManager::instance().onThemeChanged = [this](const std::string& name) {
-        if (!runtime_) return;
-        runtime_->config().themeName = name;
-        saveConfig(runtime_->config());
+        AppConfig cfg;
+        loadTomlConfig(cfg, "");
+        cfg.themeName = name;
+        saveConfig(cfg);
         themeStatus_ = "theme: " + name;
     };
-    slashAll_ = slash_menu::all(runtime_->installedSkills(), runtime_->skillsDir());
+
+    // Frame one is the DAILY pane, not a session. Sessions start at zero, so the
+    // first thing on screen is the assistant that is always there; `+ New` or a
+    // session card is how a conversation begins.
+    ensureDaily();
+    showingDaily_ = true;
+    dailyView_.title = dailyTitle();
+    dailyView_.workspace = (std::filesystem::path(getProjvDir()) / "daily").string();
+    dailyView_.state.store(dailyReady_ ? Pane::State::Ready : Pane::State::Failed);
+    bindActive();
+    debugLogf("[boot] key=%zu daily=%d", boot.apiKey.size(), dailyReady_ ? 1 : 0);
+    // No session, so nothing has set a tree root yet: the file column would read
+    // "no workspace" on the very first frame. Point it at the launch directory,
+    // which is where + New will start a session.
+    {
+        std::string err;
+        tree_.setRoot(getWorkspaceDir(), &err);
+    }
+
+    if (boot.apiKey.empty() || !dailyReady_) {
+        // No key yet: the welcome dialog saves into a runtime, so the old "one
+        // session behind the dialog" start stays. The same fallback when the daily
+        // pane could not start -- an empty window must never be the result.
+        std::string why;
+        if (!newPane(std::string(), &why, true)) return false;
+        if (!runtime_) return false;
+        if (boot.apiKey.empty()) openWelcomeModal();
+        firstPaneReady_ = true;
+        finishStartup_ = true;
+        return true;
+    }
+
+    // Skills and models for the menus that exist before the first session does.
+    slashAll_ = slash_menu::all(dailyRt_->installedSkills(), dailyRt_->skillsDir());
     refreshModels();
-    if (!hasApiKey()) openWelcomeModal();
-    firstPaneReady_ = true;
     finishStartup_ = true;
     return true;
+}
+
+void App::showDaily() {
+    if (!dailyReady_) {
+        setReceipt("the daily pane is not running (see projv_files/logs)");
+        return;
+    }
+    showingDaily_ = true;
+    bindActive();
+    promptReload_ = true;
+}
+
+std::string App::dailyStateText() const {
+    if (!dailyReady_) return "off";
+    if (!dailyRt_) return "starting...";
+    return dailyRt_->isBusy() ? "working ..." : "idle";
 }
 
 bool App::newPane(const std::string& workspace, std::string* why, bool syncNow) {
@@ -161,7 +222,11 @@ bool App::newPane(const std::string& workspace, std::string* why, bool syncNow) 
     }
     auto pane = std::make_unique<Pane>();
     pane->rt = std::make_unique<SessionRuntime>();
-    pane->rt->setProcessRunner(runner_);
+    // One runner per pane: created here, destroyed with the Pane. A pane whose
+    // process cannot be spawned still gets a runtime -- the shell tool reports the
+    // missing runner the same way the headless paths do.
+    pane->runner.reset(CreateProcessRunner());
+    pane->rt->setProcessRunner(pane->runner.get());
     if (!workspace.empty()) pane->rt->setWorkspace(workspace);
     pane->workspace = workspace.empty() ? getWorkspaceDir() : workspace;
     pane->title = paneTitleFor(pane->workspace);
@@ -253,6 +318,7 @@ void App::adoptFinishedPanes() {
 
 void App::activatePane(int index) {
     if (index < 0 || index >= static_cast<int>(panes_.size())) return;
+    showingDaily_ = false; // a session card is the way back from the daily view
     active_ = index;
     bindActive();
     // A pane switch rebinds the prompt, the chat and the file tree: the tree follows
@@ -269,10 +335,147 @@ void App::shutdown() {
     for (auto& pane : panes_) {
         if (pane && pane->rt && pane->state == Pane::State::Ready) pane->rt->shutdown();
     }
+    if (dailyRt_) dailyRt_->shutdown();
 }
 
 bool App::hasApiKey() const {
     return runtime_ && runtime_->config().loaded && !runtime_->config().apiKey.empty();
+}
+
+// ---- the resident daily assistant (design 09, P2) -----------------------
+
+namespace {
+std::string readTextFile(const std::string& path) {
+    std::ifstream in(path, std::ios::binary);
+    if (!in) return std::string();
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+} // namespace
+
+std::string App::dailyPromptPath() const {
+    return (std::filesystem::path(getProjvDir()) / "daily" / "prompt.md").string();
+}
+
+void App::applyDailyPrompt() {
+    if (!dailyRt_ || !dailyRt_->agent()) return;
+    const std::string text = readTextFile(dailyPromptPath());
+    if (text.empty()) {
+        debugLogWarn("[daily] projv_files/daily/prompt.md is missing; the default role stands");
+        return;
+    }
+    // Replaces the first system message, which re-parses the "tools available:"
+    // line -- so the daily tool set (no exec_shell) comes from the file, not from
+    // a special case in code.
+    dailyRt_->agent()->replaceSystemPrompt(text);
+}
+
+void App::ensureDaily() {
+    if (dailyReady_ || dailyStarting_) return;
+    dailyStarting_ = true;
+    dailyRunner_.reset(CreateProcessRunner());
+    dailyRt_ = std::make_unique<SessionRuntime>();
+    dailyRt_->setProcessRunner(dailyRunner_.get());
+    const std::filesystem::path root = std::filesystem::path(getProjvDir()) / "daily";
+    // Its own database directory: a stray lazy-create can never show up in the
+    // user's session list.
+    dailyRt_->setSessionsDir((root / "db").string());
+    // Resident: owns projv_files/daily (writable, not a hidden root) and keeps no
+    // /undo snapshot store.
+    dailyRt_->setResident(true);
+    // BEFORE initialize(): the role file decides the tool allowlist, and the first
+    // run has no file yet. Seeding after initialize() would run the first turn with
+    // the default role -- which has exec_shell, the one thing this pane must not.
+    daily::ensureFiles(root.string());
+    if (!dailyRt_->initialize()) {
+        debugLogWarn("[daily] initialize() failed; the pane stays off");
+        dailyRt_.reset();
+        dailyRunner_.reset();
+        dailyStarting_ = false;
+        return;
+    }
+    applyDailyPrompt();
+    dailyDriver_ = std::make_unique<daily::Driver>(root.string());
+    dailyReady_ = true;
+    dailyStarting_ = false;
+    // The view exists before the first message does: its title and workspace are
+    // what the left column's Daily card and the service bar read.
+    dailyView_.title = dailyTitle();
+    dailyView_.workspace = root.string();
+    dailyView_.state.store(Pane::State::Ready);
+    dailyRt_->onSessionReset = [this] {
+        // A day roll closed the old database: the view must not keep yesterday's
+        // bubbles beside today's database.
+        dailyView_.chat.clear();
+        dailyView_.chatKeys.clear();
+        dailyView_.lastMessageId = 0;
+        dailyView_.followBottom = true;
+    };
+    debugLogf("[daily] pane ready (%s)", root.string().c_str());
+}
+
+void App::tickDaily() {
+    ensureDaily();
+    if (!dailyReady_ || !dailyRt_ || !dailyDriver_) return;
+    // Same per-frame housekeeping every pane gets: a queued line and a finished
+    // background task both need this to become a turn.
+    dailyRt_->drainPendingQueue();
+    dailyRt_->wakeForFinishedTasks();
+
+    daily::Host host;
+    host.submit = [this](const std::string& text) {
+        const bool started = dailyRt_->submit(text);
+        if (started) dailyRt_->startAsync();
+        return started;
+    };
+    host.newDay = [this](const std::string& dbPath) {
+        if (dailyRt_->isBusy()) return false; // try again on the next poll
+        // Order matters: newChat() closes the database, useSessionFile() creates
+        // the new one. Nothing may be submitted in between -- a lazy-create would
+        // land in the sessions dir instead of the day's file.
+        dailyRt_->newChat();
+        applyDailyPrompt(); // newChat re-seeds the role from prompts/
+        return dailyRt_->useSessionFile(dbPath);
+    };
+    host.notice = [this](const std::string& text) { dailyNotices_.push_back(text); };
+    dailyDriver_->poll(host, monotonicMs());
+    // A daily turn ending is the same event as a pane turn ending: the reader who
+    // is looking elsewhere deserves to know a scheduled brief is ready.
+    const bool busyNow = dailyRt_->isBusy();
+    if (dailyWasBusy_ && !busyNow) {
+        beepPending_ = true;
+        notifyPending_ = true;
+    }
+    dailyWasBusy_ = busyNow;
+    // The transcript is part of the frame: a line the driver submitted, a tool
+    // result, the model's answer. Cheap while nothing arrives (one id compare).
+    refreshDailyChat();
+}
+
+const std::string& App::dailyTitle() const {
+    static const std::string fallback = "Daily";
+    if (dailyDriver_) return dailyDriver_->title();
+    return fallback;
+}
+
+void App::refreshDailyChat() {
+    if (!dailyReady_ || !dailyRt_ || !dailyRt_->agent()) return;
+    // Driver notices (a task submitted, a report absorbed) belong in the transcript:
+    // they are the only trace of what the schedule did while nobody was looking.
+    for (const auto& text : dailyNotices_)
+        appendDerived(dailyView_, Message::System("[daily] " + text));
+    dailyNotices_.clear();
+
+    // Incremental, like a pane: only what arrived since the last frame.
+    for (const auto& msg : dailyRt_->agent()->getNewMessagesSince(dailyView_.lastMessageId))
+        appendDerived(dailyView_, msg);
+    if (dailyView_.chat.size() > kMaxBubbles) {
+        const long drop = static_cast<long>(dailyView_.chat.size() - kMaxBubbles);
+        dailyView_.chat.erase(dailyView_.chat.begin(), dailyView_.chat.begin() + drop);
+        const size_t n = std::min<size_t>(static_cast<size_t>(drop), dailyView_.chatKeys.size());
+        dailyView_
+            .chatKeys.erase(dailyView_.chatKeys.begin(),
+                            dailyView_.chatKeys.begin() + static_cast<long>(n));
+    }
 }
 
 bool App::paneBusy(int index) const {
@@ -332,7 +535,10 @@ bool App::closePane(int index) {
     panes_.erase(panes_.begin() + index);
     refreshPaneTitles();
     if (panes_.empty()) {
-        bindActive();
+        // Nothing left to show: the daily view is always there, so the window never
+        // falls back to an empty fake pane.
+        active_ = 0;
+        showDaily();
         return true;
     }
     activatePane(std::min(active_, static_cast<int>(panes_.size()) - 1));
@@ -472,7 +678,10 @@ void App::fillSource() {
 
     s.input.text = active().input;
     s.input.cursor = static_cast<int>(active().input.size());
-    s.input.placeholder = "type a message - Enter sends, Shift+Enter starts a new line";
+    s.input.placeholder =
+        showingDaily_
+            ? "Daily runs on its own schedule -- + New starts a session in this folder"
+            : "type a message - Enter sends, Shift+Enter starts a new line";
 
     fillModalSource(s);
     active().source = std::move(s);
@@ -522,6 +731,20 @@ void App::fillModalSource(view_model::Source& s) {
         }
         {
             view_model::ConfigField f;
+            f.label = "desktop_notify -- notify when a turn ends while unfocused";
+            f.kind = "check";
+            f.checked = form_.notify;
+            s.config.fields.push_back(std::move(f));
+        }
+        {
+            view_model::ConfigField f;
+            f.label = "desktop_autostart -- start the studio at login";
+            f.kind = "check";
+            f.checked = form_.autostart;
+            s.config.fields.push_back(std::move(f));
+        }
+        {
+            view_model::ConfigField f;
             f.label = "Command approval";
             f.kind = "radio";
             f.options = {"Strict -- everything asks, nothing remembered",
@@ -563,8 +786,8 @@ void App::fillModalSource(view_model::Source& s) {
         s.open.visible = true;
         s.open.title = "Open Session";
         s.open.hint = "Esc close | Up/Down select | Enter open";
-        for (const auto& p : sessionPaths())
-            s.open.rows.push_back(p);
+        for (const auto& r : listRows_)
+            s.open.rows.push_back(r);
         if (s.open.rows.empty()) s.open.rows.push_back("(no sessions)");
         s.open.selected = listSelected_;
         return;
@@ -773,6 +996,8 @@ void App::openConfigModal() {
     form_.theme = form_.cfg.themeName;
     form_.modeIndex = static_cast<int>(form_.cfg.approvalMode);
     form_.osc = form_.cfg.oscStatus;
+    form_.notify = form_.cfg.desktopNotify;
+    form_.autostart = form_.cfg.desktopAutostart;
     std::string curEffort = normalizeReasoningEffort(form_.cfg.reasoningEffort);
     if (curEffort.empty()) curEffort = kReasoningEffortOfficialDefault();
     const auto& values = kEffortValues();
@@ -814,6 +1039,17 @@ void App::saveConfigFromForm() {
     next.themeName = form_.theme;
     next.approvalMode = static_cast<ApprovalMode>(std::clamp(form_.modeIndex, 0, 2));
     next.oscStatus = form_.osc;
+    next.desktopNotify = form_.notify;
+    if (form_.autostart != form_.cfg.desktopAutostart) {
+        // Write (or REMOVE) the login entry the moment the user saves, so turning
+        // it off never leaves a stale entry behind. A refusal is reported, not
+        // fatal: the rest of the config still saves.
+        std::string err;
+        if (!setAutostart(form_.autostart, &err))
+            setReceipt("autostart: " + err);
+        else
+            next.desktopAutostart = form_.autostart;
+    }
     runtime_->saveFullConfig(next);
     closeModal();
 }
@@ -839,7 +1075,14 @@ void App::openMcpModal() {
 
 void App::openOpenModal() {
     listSelected_ = 0;
-    listPaths_ = sessionPaths();
+    // ONE directory scan fills both: the paths Enter needs and the rows the list
+    // draws. Doing it per frame would open every database on every repaint.
+    listPaths_.clear();
+    listRows_.clear();
+    for (const auto& info : sessionInfos()) {
+        listPaths_.push_back(info.path);
+        listRows_.push_back(view_model::formatSessionRow(info));
+    }
     modal_ = "open";
 }
 
@@ -903,16 +1146,12 @@ void App::refreshThemeRows() {
     }
 }
 
-std::vector<std::string> App::sessionPaths() const {
-    std::vector<std::string> out;
-    if (!runtime_) return out;
-    for (const auto& p : runtime_->listSessions())
-        out.push_back(std::filesystem::path(p).filename().string());
-    return out;
+std::vector<SessionInfo> App::sessionInfos() const {
+    return runtime_ ? runtime_->listSessions() : std::vector<SessionInfo>{};
 }
 
 void App::listMove(int delta) {
-    const int count = modal_ == "open"      ? static_cast<int>(sessionPaths().size())
+    const int count = modal_ == "open"      ? static_cast<int>(listPaths_.size())
                       : modal_ == "model"   ? static_cast<int>(modelRows_.size())
                       : modal_ == "theme"   ? static_cast<int>(themeRows_.size())
                       : modal_ == "mcp"     ? [&] {
@@ -938,9 +1177,9 @@ void App::listActivate() {
             closeModal();
             return;
         }
-        const auto paths = runtime_ ? runtime_->listSessions() : std::vector<std::string>{};
-        if (listSelected_ >= 0 && listSelected_ < static_cast<int>(paths.size()))
-            switchToDialog(paths[static_cast<size_t>(listSelected_)]);
+        const auto paths = runtime_ ? runtime_->listSessions() : std::vector<SessionInfo>{};
+        if (listSelected_ >= 0 && listSelected_ < static_cast<int>(listPaths_.size()))
+            switchToDialog(listPaths_[static_cast<size_t>(listSelected_)]);
         closeModal();
         return;
     }
@@ -1008,6 +1247,12 @@ void App::applyTheme(const std::string& name) {
 // ---- actions -------------------------------------------------------------
 
 void App::send() {
+    if (showingDaily_) {
+        // Read-only by design: a typed line would be indistinguishable from a
+        // scheduled task in the daily transcript.
+        setReceipt("Daily runs on its own schedule -- + New starts a session");
+        return;
+    }
     if (!runtime_) return;
     if (active().input.empty()) return;
     const std::string text = active().input;
@@ -1148,6 +1393,25 @@ bool App::handleKey(GKey key) {
             return true;
         }
         return false;
+    }
+
+    switch (key) {
+    // Sessions are the chat area's other inhabitant. While the daily view is on
+    // screen, the keys that only make sense for a session (new chat, open a saved
+    // one, switch role) say so instead of quietly acting on the daily session: its
+    // transcript is a day's scheduled work, not something a stray key should reset.
+    case GKey::F3:
+    case GKey::F4:
+    case GKey::Tab:
+        if (showingDaily_) {
+            setReceipt(key == GKey::F4
+                           ? "+ New starts a session; Daily keeps its own schedule"
+                           : "Daily runs on its own schedule -- + New starts a session");
+            return true;
+        }
+        break;
+    default:
+        break;
     }
 
     switch (key) {
@@ -1488,9 +1752,14 @@ void App::drainNotices(Pane& pane) {
 }
 
 void App::tick() {
-    if (panes_.empty()) return;
+    // The window is usable with zero sessions: the daily view is on screen instead.
+    if (panes_.empty() && !showingDaily_) return;
     bindActive();
     adoptFinishedPanes();
+    // The daily assistant first: it is not a pane, so nothing below would tick it.
+    // It never reads the active pane and never blocks (poll is throttled and only
+    // submits lines), so its position in the frame does not matter.
+    tickDaily();
     // Panes created last frame get their initialize() HERE, on the UI thread, while
     // their cards are already on screen saying "starting...": the click answered
     // immediately, and then the window is busy while the engine builds. One pane per
@@ -1562,7 +1831,12 @@ void App::tick() {
         // A turn's END is the falling edge, which is exactly what the TUI beeps on
         // (main_tui.cpp: prevBusy && !curBusy). Every pane can end a turn, so any
         // falling edge asks the platform layer for the same sound.
-        if (pane.wasBusy && !busyNow) beepPending_ = true;
+        if (pane.wasBusy && !busyNow) {
+            beepPending_ = true;
+            // The same edge asks for a desktop notification. Whether it is actually
+            // shown is the platform layer's call: a focused window only beeps.
+            notifyPending_ = true;
+        }
         pane.wasBusy = busyNow;
     }
 
@@ -1600,14 +1874,6 @@ void App::tick() {
     // exactly one pane is running a tool -- the runner's single child, which can only
     // belong to that pane.
     if (stats_) {
-        int busy = 0;
-        int busyIndex = -1;
-        for (int i = 0; i < static_cast<int>(panes_.size()); ++i) {
-            if (paneBusy(i)) {
-                ++busy;
-                busyIndex = i;
-            }
-        }
         std::vector<TrackedGroup> groups;
         groups.reserve(panes_.size());
         for (int i = 0; i < static_cast<int>(panes_.size()); ++i) {
@@ -1623,8 +1889,10 @@ void App::tick() {
                     const std::vector<int> pids = mcp->serverPids();
                     group.pids.insert(group.pids.end(), pids.begin(), pids.end());
                 }
-                if (busy == 1 && busyIndex == i && runner_) {
-                    const int child = runner_->CurrentPid();
+                // This pane's own runner holds at most one child, and it is this
+                // pane's: no "is exactly one pane busy?" guess any more.
+                if (pane.runner) {
+                    const int child = pane.runner->CurrentPid();
                     if (child > 0) group.pids.push_back(child);
                 }
             }
@@ -1696,6 +1964,12 @@ std::string App::paneActivity(int index) const {
 bool App::takeBeep() {
     const bool pending = beepPending_;
     beepPending_ = false;
+    return pending;
+}
+
+bool App::takeNotify() {
+    const bool pending = notifyPending_;
+    notifyPending_ = false;
     return pending;
 }
 

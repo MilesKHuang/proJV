@@ -206,9 +206,9 @@ bottomHeight` 的原因——那类上一帧残留状态在这个文件里已经
 
 ## 每个会话的数字能说什么、不能说什么
 
-`ISystemStats` 每个会话喂一组 pid，所以卡片上的 CPU/MEM/GPU 属于这个会话自己的子进程：它的后台任务（`bg_task::Snapshot::pid`）、它的 MCP 服务（`mcp::Manager::serverPids`），以及只有一个会话在跑工具时 runner 当前持有的那个子进程（`IProcessRunner::CurrentPid`）。两条限制写明：
+`ISystemStats` 每个会话喂一组 pid，所以卡片上的 CPU/MEM/GPU 属于这个会话自己的子进程：它的后台任务（`bg_task::Snapshot::pid`）、它的 MCP 服务（`mcp::Manager::serverPids`），以及它自己的 runner 当前持有的那个子进程（`IProcessRunner::CurrentPid`——每个 pane 各持一个，`Pane::runner`）。两条限制写明：
 
-- **工具子进程只在恰好一个会话在跑时归属。** `IProcessRunner` 按设计一次一个子进程（`src/platform/iprocess_runner.h`）；两个会话排队时，正在跑的那个属于执行它的会话。
+- **runner 是串行的，但 owner 不共享。** `IProcessRunner` 一次只跑一个子进程、且全程持锁（`src/platform/iprocess_runner.h`）。studio 给每个 pane 一个自己的 runner，所以两个 pane 的 shell 可以并行，一个 pane 的 ESC 只打到自己那个子进程。
 - **Linux 上 GPU 是 `-`。** 内核只暴露整卡占用（amdgpu 的 `gpu_busy_percent`），没有按进程的；从整卡数字里分一份给会话，是把猜测包装成测量。Windows 的 PDH 实例名带 `pid_<n>`，那里的数字是真的。
 
 ### 工具块折叠成一行

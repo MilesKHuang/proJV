@@ -140,7 +140,8 @@
 - **职责。** 屏蔽 Windows 与 POSIX 的差异。
 - **入口。** `src/platform/iprocess_runner.h` + `process_runner_win.cpp` /
   `process_runner_linux.cpp`、`system_util_*`、`isystem_util.h`。
-- **规矩。** 一个 runner，串行是刻意的（见头文件注释）。
+- **规矩。** runner 串行是刻意的（见头文件注释）。TUI 和 headless 各持一个；studio
+  每个 pane 各持一个（`Pane::runner`），所以一个 pane 的 ESC 只停自己的子进程。
 
 ## 10. MCP 客户端
 
@@ -227,6 +228,13 @@
 - **测试。** `tests/unit/test_studio_design.cpp`（字号阶梯、布局、适配、头部按钮表、
   `work_clock`）与 `tests/unit/test_png_writer.cpp`。它们都不包含 ImGui，所以不需要
   GPU 或窗口就能跑。
+
+## 13. 记忆、daily 助手与桌面集成
+
+- **`update_memory` / `[MEMORY]`。** `src/tools/memory_tool.cpp` 管文件格式、上限和工具本身；`SessionRuntime::refreshMemoryBlock()` 每轮读一次，`Agent::buildChatRequest()` 把它插在能力清单之后。文件没变时这个块字节稳定——每轮都变的块会打破 KV 前缀缓存。测试：`test_memory.cpp`。
+- **daily 助手。** `src/core/daily_routine.cpp` 把 `projv_files/daily/routine.json` 变成「现在该跑什么」（纯日期逻辑：班次、`{date}`/`{week}` 占位符、`absorb`、保留策略），外加 studio 每分钟 tick 一次的 `Driver`。面板本身就是一个普通的 `SessionRuntime`，只是 `setResident(true)` 且有自己的库目录。studio 在 `App::ensureDaily()` / `tickDaily()` 里接上它，左栏一打开就停在它的 Daily 卡片上。测试：`test_daily_driver.cpp`。
+- **隐根。** `ToolPaths::forSession(..., resident)` 给每个会话一个 `projv_files/daily` 根：读写都拒、且从 `describe()` 里剔除，路径永远不会被模型看到；只有常驻面板拿到可写的那一份。测试：`test_tool_paths.cpp`。
+- **桌面集成。** `src/platform/idesktop.h`（托盘、通知、自启）；`desktop_win.cpp` 三项全实现，`desktop_linux.cpp` 只实现自启并上报「没有托盘／没有通知器」——所以在 Linux 上关窗就是退出。studio 在 `main_studio*.cpp` 里创建它们，帧循环调 `poll()`，并把 `App::takeNotify()` 只在窗口不在前台时变成一条通知。
 
 ---
 

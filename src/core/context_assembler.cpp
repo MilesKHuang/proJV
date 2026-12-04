@@ -42,6 +42,8 @@ const BuiltinInfo kBuiltins[] = {
     {"fetch_url", "Web", "one page as Markdown, 100KB"},
     {"md_file", "Docs", ".md only, 8KB per call, append supported"},
     {"update_todo", "Plan", "init / update / done -- the panel the user watches"},
+    {"update_memory", "Memory",
+     "profile/doing/achievement; never architecture, file lists, code or logs"},
     {"wish_decide", "Plan",
      "only in /wish mode: record a decision taken on the user's behalf instead of asking"},
     {"wish_block", "Plan", "only in /wish mode: stop and say what is missing"},
@@ -58,8 +60,13 @@ const BuiltinInfo* findBuiltin(const std::string& name) {
 
 // Fixed rendering order: a byte-stable block is what keeps the KV prefix cache
 // hitting across turns.
-const char* const kGroupOrder[] = {"File",  "Run",   "Web",  "Docs", "Plan",
-                                   "Image", "Skill", "Tool", "Other"};
+//
+// EVERY group a kBuiltins row names must appear here: the render loop below walks
+// this array and nothing else, so a missing group is a tool that is registered,
+// callable, and invisible to the model. test_capabilities asserts the rendering,
+// not just groupOf(), because that is the failure mode.
+const char* const kGroupOrder[] = {"File",  "Run",   "Web",   "Docs", "Plan", "Memory",
+                                   "Image", "Skill", "Tool",  "Other"};
 
 std::string firstSentence(const std::string& s, size_t maxLen) {
     std::string out;

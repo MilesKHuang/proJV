@@ -67,8 +67,7 @@ class TuiApp {
     // Session management (new chat / switch dialog).
     void newChat();
     void switchToDialog(const std::string& dbPath);
-    std::vector<std::string> listSessions() const;
-
+    std::vector<SessionInfo> listSessions() const;
     void toggleReasoning();
     bool reasoningExpanded() const { return reasoningExpanded_; }
 

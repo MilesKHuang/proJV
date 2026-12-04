@@ -174,6 +174,10 @@ struct ChatRequest {
     // the documented way to switch thinking off, so it is translated into the
     // thinking toggle above rather than sent as an effort level.
     std::string reasoningEffort = "max";
+    // DeepSeek's conversation-title extension: sends {"title":{"enabled":true}}
+    // and the answer carries a short title. Only ever set on the FIRST request of
+    // a conversation that has no title yet -- see Agent::buildChatRequest().
+    bool title = false;
 };
 
 struct ChatResponse {
@@ -292,6 +296,15 @@ struct AppConfig {
     // silently, so this can be on by default; PROJV_NO_OSC=1 forces it off.
     bool oscStatus = true;
 
+    // Desktop (studio only). Both default to "on", because the point of the
+    // window is that it keeps working while you are looking elsewhere:
+    //   desktopNotify   -- a system notification when a turn ends while the
+    //                      window is not focused (foreground: the usual beep);
+    //   desktopAutostart-- start the studio at login. Turning it off in F2 REMOVES
+    //                      the entry, so no stale autostart is left behind.
+    bool desktopNotify = true;
+    bool desktopAutostart = true;
+
     // Snapshots (/undo). snapshotsMaxWorkspaceGb <= 0 disables the capacity
     // gate -- the gate exists because a 5 GB tree would be copied on every
     // turn; keepDays follows the log retention rule.
@@ -372,6 +385,10 @@ struct StreamCallbacks {
     std::function<void(const std::string& text)> onText;
     std::function<void(const std::string& text)> onThinking;
     std::function<void(const ToolCall& tool)> onToolCall;
+    // The conversation title (DeepSeek extension). Arrives at most once, in the
+    // last chunk of a stream that asked for it; the reader must not assume it ever
+    // fires (a refusal, an error or a tool-call-only answer can leave it out).
+    std::function<void(const std::string& title)> onTitle;
     std::function<void()> onFinish;
     std::function<void(const std::string& reason)> onFinishReason;
     std::function<void(const std::string& error)> onError;

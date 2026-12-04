@@ -205,6 +205,12 @@ std::string DeepSeekClient::buildRequestBody(const ChatRequest& request) {
         }
     }
 
+    // DeepSeek extension: ask for a short conversation title. For this ONE request
+    // the server picks the sampling parameters itself (temperature, top_p,
+    // parallel_tool_calls ...) and waits up to five seconds for the title after
+    // the answer, which is why only the first request of a session sets it.
+    if (request.title) body["title"] = {{"enabled", true}};
+
     return body.dump(2);
 }
 
@@ -901,6 +907,16 @@ size_t DeepSeekClient::parseSSEChunk(const std::string& buffer, size_t startOffs
     try {
         auto j = nlohmann::json::parse(data);
 
+        // The conversation title (DeepSeek extension) rides in the LAST chunk's
+        // delta, on the same chunk that carries finish_reason -- so it has to be
+        // read before the finish_reason branch below returns. The top-level form is
+        // accepted too: a title-only chunk may carry no choices at all, and the
+        // early return right after this would drop it.
+        if (j.contains("title") && j["title"].is_string()) {
+            const std::string title = j["title"].get<std::string>();
+            if (!title.empty() && callbacks.onTitle) callbacks.onTitle(title);
+        }
+
         if (!j.contains("choices") || !j["choices"].is_array() || j["choices"].empty())
             return consumed;
 
@@ -919,6 +935,14 @@ size_t DeepSeekClient::parseSSEChunk(const std::string& buffer, size_t startOffs
         }
 
         const auto& delta = choice["delta"];
+
+        // Same read on the documented path: the last chunk's delta.title. Placed
+        // BEFORE the finish_reason branch (which returns) and outside the content
+        // check (a title chunk usually carries no content).
+        if (delta.contains("title") && delta["title"].is_string()) {
+            const std::string title = delta["title"].get<std::string>();
+            if (!title.empty() && callbacks.onTitle) callbacks.onTitle(title);
+        }
 
         if (delta.contains("content") && delta["content"].is_string()) {
             std::string content = delta["content"].get<std::string>();

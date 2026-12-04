@@ -53,7 +53,8 @@ ToolPaths::ToolPaths(const std::string& workspace) {
     if (!workspace.empty()) addRoot(workspace, true);
 }
 
-ToolPaths ToolPaths::forSession(const std::string& workspace, const std::string& projvFilesDir) {
+ToolPaths ToolPaths::forSession(const std::string& workspace, const std::string& projvFilesDir,
+                               bool resident) {
     ToolPaths p;
     if (!workspace.empty()) p.addRoot(workspace, true);
     if (!projvFilesDir.empty()) {
@@ -62,18 +63,26 @@ ToolPaths ToolPaths::forSession(const std::string& workspace, const std::string&
         // readable (so it can answer questions about them), never writable.
         p.addRoot((fs::path(projvFilesDir) / "sessions").string(), false);
         p.addRoot((fs::path(projvFilesDir) / "logs").string(), false);
+        // The daily assistant's folder. Only the resident daily pane may read or
+        // write it; for every other session it is a hidden root, which is deeper
+        // than projv_files and therefore wins the deepest-match rule.
+        const std::string daily = (fs::path(projvFilesDir) / "daily").string();
+        if (resident)
+            p.addRoot(daily, true);
+        else
+            p.addRoot(daily, false, true); // read-only + hidden
     }
     return p;
 }
 
-void ToolPaths::addRoot(const std::string& path, bool writable) {
+void ToolPaths::addRoot(const std::string& path, bool writable, bool hidden) {
     if (path.empty()) return;
     const std::string norm = normalize(path);
     for (const auto& r : roots_) {
         if (r.path == norm) return; // no duplicates, first flag wins
     }
     if (workspace_.empty()) workspace_ = norm;
-    roots_.push_back(ToolRoot{norm, writable});
+    roots_.push_back(ToolRoot{norm, writable, hidden});
 }
 
 std::string ToolPaths::resolve(const std::string& rawPath, bool forWrite,
@@ -126,6 +135,13 @@ std::string ToolPaths::resolve(const std::string& rawPath, bool forWrite,
                "\nNothing outside those roots can be read or written. Use /workspace to see "
                "them.";
     }
+    if (best->hidden) {
+        // Refused for read AND write, and the sentence never says what lives
+        // there: a hidden root is one this session has no business knowing about.
+        return std::string(kWorkspaceViolationPrefix) + " Path '" + rawPath +
+               "' is not available in this session.\nAllowed roots: " + describe() +
+               "\nUse /workspace to see them.";
+    }
     if (forWrite && !best->writable) {
         return std::string(kWorkspaceViolationPrefix) + " Path '" + rawPath +
                "' is read-only in this session (it is under '" + best->path +
@@ -140,9 +156,10 @@ std::string ToolPaths::describe() const {
     if (roots_.empty()) return "(none -- everything is allowed)";
     std::string out;
     for (const auto& r : roots_) {
+        if (r.hidden) continue; // never name a hidden root to the model
         if (!out.empty()) out += "; ";
         out += r.path;
         out += r.writable ? " (read+write)" : " (read only)";
     }
-    return out;
+    return out.empty() ? std::string("(none -- everything is allowed)") : out;
 }

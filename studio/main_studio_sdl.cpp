@@ -18,6 +18,7 @@
 #include "core/config.h"
 #include "debug_log.h"
 #include "platform/cli_args.h"
+#include "platform/idesktop.h"
 #include "platform/iprocess_runner.h"
 #include "platform/isystem_util.h"
 #include "platform/log_files.h"
@@ -58,6 +59,16 @@ bool dumpWanted(int argc, char** argv, std::string* outPath) {
     return false;
 }
 
+// Tray callbacks. Function pointers, not lambdas: ISystemTray::setHandlers takes a
+// plain void(*)(void*), and `&lambda` is a pointer to the closure object.
+void trayShowWindow(void* w) {
+    SDL_Window* win = static_cast<SDL_Window*>(w);
+    SDL_ShowWindow(win);
+    SDL_RaiseWindow(win);
+}
+
+void trayExitApp(void* a) { static_cast<studio::App*>(a)->requestExit(); }
+
 studio::GKey translateKey() {
     if (ImGui::IsKeyPressed(ImGuiKey_F1, false)) return studio::GKey::F1;
     if (ImGui::IsKeyPressed(ImGuiKey_F2, false)) return studio::GKey::F2;
@@ -92,7 +103,6 @@ int main(int argc, char** argv) {
     ISystemUtil* sys = CreateSystemUtil();
     SystemUtil::Init(sys);
     if (!dumpOnly) sys->InstallCrashHandler();
-    IProcessRunner* runner = CreateProcessRunner();
 
     loguru::g_stderr_verbosity = loguru::Verbosity_OFF;
     loguru::g_colorlogtostderr = false;
@@ -110,9 +120,8 @@ int main(int argc, char** argv) {
     }
 
     studio::App app;
-    if (!app.initialize(runner)) {
+    if (!app.initialize()) {
         std::fputs("proJV studio: initialize() failed (see projv_files/logs)\n", stderr);
-        delete runner;
         return 1;
     }
 
@@ -127,7 +136,6 @@ int main(int argc, char** argv) {
             std::printf("view model -> %s (%zu bytes)\n", dumpPath.c_str(), json.size());
         }
         app.shutdown();
-        delete runner;
         return 0;
     }
 
@@ -137,7 +145,6 @@ int main(int argc, char** argv) {
     if (SDL_Init(SDL_INIT_VIDEO | SDL_INIT_TIMER) != 0) {
         std::fprintf(stderr, "proJV studio: SDL_Init: %s\n", SDL_GetError());
         app.shutdown();
-        delete runner;
         return 1;
     }
 
@@ -157,7 +164,6 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "proJV studio: CreateWindow: %s\n", SDL_GetError());
         SDL_Quit();
         app.shutdown();
-        delete runner;
         return 1;
     }
     SDL_GLContext gl = SDL_GL_CreateContext(window);
@@ -166,7 +172,6 @@ int main(int argc, char** argv) {
         SDL_DestroyWindow(window);
         SDL_Quit();
         app.shutdown();
-        delete runner;
         return 1;
     }
     SDL_GL_MakeCurrent(window, gl);
@@ -209,16 +214,33 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "proJV studio: font: %s\n", fontErr.c_str());
 
     bool done = false;
+    // The tray and the notifier. On this platform CreateSystemTray() currently
+    // reports "no tray" (see platform/desktop_linux.cpp): closing the window then
+    // really quits, which is the documented rule for a desktop without an
+    // AppIndicator host. The wiring below is what a real backend plugs into.
+    ISystemTray* tray = CreateSystemTray(window);
+    std::unique_ptr<ISystemNotifier> notifier(CreateSystemNotifier(window));
+    if (tray && tray->available()) {
+        // Free-function shapes, not lambdas: setHandlers takes function POINTERS,
+        // and `&lambda` is a pointer to the closure, not a function.
+        tray->setHandlers(&trayShowWindow, &trayExitApp, &app);
+        tray->show();
+    }
     while (!done && !app.wantExit()) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             ImGui_ImplSDL2_ProcessEvent(&e);
             if (e.type == SDL_QUIT) done = true;
             if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_CLOSE &&
-                e.window.windowID == SDL_GetWindowID(window))
-                done = true;
+                e.window.windowID == SDL_GetWindowID(window)) {
+                if (tray && tray->available())
+                    SDL_HideWindow(window); // hide, keep the pane running
+                else
+                    done = true;
+            }
         }
         if (done) break;
+        if (tray) tray->poll();
 
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplSDL2_NewFrame();
@@ -230,6 +252,10 @@ int main(int argc, char** argv) {
         app.tick();
         // Same cue as the Win32 half and the TUI (see main_studio.cpp).
         if (app.takeBeep()) tui::beepIdle();
+        // A finished turn tells the desktop only when the window is not focused.
+        if (app.takeNotify() && notifier && notifier->available() &&
+            (SDL_GetWindowFlags(window) & SDL_WINDOW_INPUT_FOCUS) == 0)
+            notifier->notify("proJV", "a turn finished");
         studio::drawFrame(app);
 
         ImGui::Render();
@@ -247,12 +273,16 @@ int main(int argc, char** argv) {
     }
 
     app.shutdown();
+    if (tray) {
+        tray->hide();
+        delete tray;
+        tray = nullptr;
+    }
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();
     SDL_GL_DeleteContext(gl);
     SDL_DestroyWindow(window);
     SDL_Quit();
-    delete runner;
     return 0;
 }

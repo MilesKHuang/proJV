@@ -17,6 +17,13 @@ set(TEST_SOURCES
     unit/test_api_errors.cpp
     # update_todo(done) with open items: refuse once, archive on the second call.
     unit/test_todo_tool.cpp
+    # projv_files/memory.md: the three sections, the caps, the [MEMORY] block.
+    unit/test_memory.cpp
+    # The conversation title: request rule, delta.title parsing, session_meta.
+    unit/test_session_title.cpp
+    unit/test_session_meta.cpp
+    # routine.json -> what runs now: slots, placeholders, absorb, retention.
+    unit/test_daily_driver.cpp
     unit/test_config.cpp
     unit/test_approval_policy.cpp
     unit/test_log_files.cpp

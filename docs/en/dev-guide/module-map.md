@@ -190,7 +190,9 @@ the code disagree, the code wins.
 - **Responsibility.** Hide Windows vs POSIX differences.
 - **Entry.** `src/platform/iprocess_runner.h` + `process_runner_win.cpp` /
   `process_runner_linux.cpp`, `system_util_*`, `isystem_util.h`.
-- **Rule.** One runner, serialized on purpose (see the comment in the header).
+- **Rule.** A runner is serialized on purpose (see the comment in the header). The TUI
+  and the headless paths own one; the studio owns one per pane (`Pane::runner`), so a
+  pane's ESC cancels only its own child.
 
 ## 10. MCP client
 
@@ -290,6 +292,31 @@ the code disagree, the code wins.
 - **Tests.** `tests/unit/test_studio_design.cpp` (tokens, layout, fitting, the
   header's button table, `work_clock`) and `tests/unit/test_png_writer.cpp`. None of
   them include ImGui, so they run without a GPU or a window.
+
+## 13. Memory, the daily assistant and the desktop
+
+- **`update_memory` / `[MEMORY]`.** `src/tools/memory_tool.cpp` owns the file
+  format, the caps and the tool; `SessionRuntime::refreshMemoryBlock()` reads it
+  once per turn and `Agent::buildChatRequest()` inserts it right after the
+  capability map. The block is byte-stable for an unchanged file -- a block that
+  changed every turn would break the KV prefix cache. Tests: `test_memory.cpp`.
+- **The daily assistant.** `src/core/daily_routine.cpp` turns
+  `projv_files/daily/routine.json` into "what should run now" (pure date logic:
+  slots, `{date}`/`{week}` placeholders, `absorb`, retention) plus the `Driver`
+  the studio ticks once a minute. The pane itself is an ordinary
+  `SessionRuntime` with `setResident(true)` and its own database directory. The
+  studio wires it in `App::ensureDaily()` / `tickDaily()`; the left column opens on its Daily card. Tests:
+  `test_daily_driver.cpp`.
+- **Hidden root.** `ToolPaths::forSession(..., resident)` gives every session a
+  `projv_files/daily` root that is refused both ways and left out of `describe()`,
+  so the path is never named to the model. The resident pane gets it writable.
+  Test: `test_tool_paths.cpp`.
+- **Desktop surfaces.** `src/platform/idesktop.h` (tray, notifier, autostart);
+  `desktop_win.cpp` implements all three, `desktop_linux.cpp` implements
+  autostart and reports "no tray / no notifier", which is why closing the window
+  quits there. The studio creates them in `main_studio*.cpp`; the frame loop
+  calls `poll()` and turns `App::takeNotify()` into a notification only while the
+  window is unfocused.
 
 ---
 

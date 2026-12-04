@@ -202,6 +202,15 @@ bool Storage::ensureTables() {
                 FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
             );
         )");
+        // Session metadata: one row, id = 1. A table of its own rather than a
+        // column on every message, because a title belongs to the FILE, and the
+        // messages table is append-only history.
+        writeDb_->exec(R"(
+            CREATE TABLE IF NOT EXISTS session_meta (
+                id    INTEGER PRIMARY KEY CHECK (id = 1),
+                title TEXT DEFAULT ''
+            );
+        )");
         return true;
     } catch (const SQLite::Exception& e) {
         debugLogf("[Storage] ensureTables exception: %s", e.what());
@@ -209,7 +218,63 @@ bool Storage::ensureTables() {
     }
 }
 
-// -- Message operations --------------------------------------------
+// -- Session metadata -------------------------------------------------
+
+bool Storage::setTitle(const std::string& title) {
+    if (!writeDb_) return false;
+    try {
+        // A database written before titles existed has no table yet; creating it
+        // here keeps setTitle() usable on an old session that is being continued.
+        writeDb_->exec("CREATE TABLE IF NOT EXISTS session_meta ("
+                       "id INTEGER PRIMARY KEY CHECK (id = 1), title TEXT DEFAULT '')");
+        SQLite::Statement st(*writeDb_,
+                             "INSERT INTO session_meta (id, title) VALUES (1, ?) "
+                             "ON CONFLICT(id) DO UPDATE SET title = excluded.title");
+        st.bind(1, title);
+        st.exec();
+        return true;
+    } catch (const SQLite::Exception& e) {
+        debugLogWarnf("[Storage] setTitle failed: %s", e.what());
+        return false;
+    }
+}
+
+std::string Storage::title() const {
+    if (!readDb_) return std::string();
+    try {
+        SQLite::Statement hasTable(
+            *readDb_, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = "
+                      "'session_meta'");
+        if (!hasTable.executeStep()) return std::string(); // pre-title database
+        SQLite::Statement st(*readDb_, "SELECT title FROM session_meta WHERE id = 1");
+        if (!st.executeStep()) return std::string();
+        const SQLite::Column col = st.getColumn(0);
+        if (col.isNull()) return std::string();
+        return col.getString();
+    } catch (const SQLite::Exception& e) {
+        debugLogWarnf("[Storage] title() failed: %s", e.what());
+        return std::string();
+    }
+}
+
+std::string readSessionTitle(const std::string& dbPath) {
+    try {
+        // Read-only: the picker must never create, migrate or lock the file it
+        // is only showing.
+        SQLite::Database db(dbPath, SQLite::OPEN_READONLY);
+        SQLite::Statement hasTable(
+            db, "SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'session_meta'");
+        if (!hasTable.executeStep()) return std::string();
+        SQLite::Statement st(db, "SELECT title FROM session_meta WHERE id = 1");
+        if (!st.executeStep()) return std::string();
+        const SQLite::Column col = st.getColumn(0);
+        if (col.isNull()) return std::string();
+        return col.getString();
+    } catch (const std::exception& e) {
+        debugLogWarnf("[Storage] cannot read the title of %s: %s", dbPath.c_str(), e.what());
+        return std::string();
+    }
+}
 
 // -- Vision attachments: paths only, as a JSON array -----------------
 static std::string imagePathsToJson(const std::vector<ImageAttachment>& images) {

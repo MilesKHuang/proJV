@@ -45,6 +45,15 @@ class Storage {
     // exists -- the caller substitutes a per-process fallback.
     std::string sessionId() const;
 
+    // -- Session metadata (its own table, one row) ----------------------
+    // The conversation title lives in session_meta, NOT in the messages table and
+    // NOT in the file name: a title is a label, the file keeps its timestamp name.
+    // setTitle() also makes sure the table exists, so a database written before
+    // titles existed gains one the first time it is saved.
+    bool setTitle(const std::string& title);
+    // "" when the table or the row is missing -- callers fall back to the file name.
+    std::string title() const;
+
     // -- Message operations (core data) --------------------------
     // Insert a message and return its row id, or -1 on failure.
     // If the message has toolCalls, they are automatically written
@@ -71,3 +80,10 @@ class Storage {
     // Helper: open the read-only connection from currentPath_
     bool openReadDb();
 };
+
+// Read only the title of a session file, without opening its write side and
+// without needing a Storage object: the session picker walks every .db in
+// projv_files/sessions, and a picker must never create or migrate a file it is
+// only showing. "" when the file has no session_meta table (written before
+// titles existed) or the row is empty.
+std::string readSessionTitle(const std::string& dbPath);

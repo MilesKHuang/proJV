@@ -31,8 +31,12 @@ Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
 
 ## Do not
 
-- Do not turn `IProcessRunner` into a pool or drop its lock. One child process at a time is
-  the design; the reasoning is written out in `src/platform/iprocess_runner.h`.
+- Do not turn `IProcessRunner` into a pool or drop its lock. One child process at a
+  time *per runner* is the design: `Run()` holds the runner's lock for the whole child
+  and `Cancel()` only ever targets its own child. The TUI and the headless paths own
+  one runner for the process; the studio owns one **per pane** (`Pane::runner`), so one
+  pane's ESC cannot cancel another pane's shell. Adding a runner means adding an owner,
+  never a pool. The reasoning is written out in `src/platform/iprocess_runner.h`.
 - Every extension is a file: skills, roles, themes, pytool folders, prompt files, and MCP
   servers declared in `projv_files/mcp.json`. MCP servers are external processes spoken to over
   stdio JSON-RPC -- never loaded as code, never registered through a plugin registry, never

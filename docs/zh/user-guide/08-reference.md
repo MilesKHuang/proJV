@@ -98,8 +98,10 @@
 | `snapshots_keep_days` | 默认 7。超过这个天数的快照在启动时清理 |
 | `approval_mode` | `strict` / `balanced`（默认）/ `loose`。**strict**：删除、覆盖、重定向、`git commit`/`push` 全部要审批，且**没有 ALWAYS**；**balanced**：破坏性命令要审批，`build > log.txt` 这种功能性重定向直接跑；**loose**：只有格式化和分区会被拒绝。旧键 `auto_approve` 已退役，仍按 `true` -> balanced、`false` -> strict 解读 |
 | `approval_grants` | 你点过 ALWAYS 的命令（逐字原文）。由弹窗写入，用 `/approval` 查看、`/approval clear` 清空；重启和 `/clear` 都不会丢 |
+| `desktop_notify` | 仅 studio，默认 `true`。回合结束时若窗口**不在前台**，发一条桌面通知（Windows 上是任务栏闪烁＋系统提示音）；在前台只响那一声 |
+| `desktop_autostart` | 仅 studio，默认 `true`。开机自启。关掉时**移除**自启项（Windows 写 `HKCU\...\Run`，Linux 写 `~/.config/autostart/projv-studio.desktop`），不留脏项；写失败在 F2 里提示，绝不崩 |
 
-`F2` 能改上面除 `[model_prices]` 以外的每一个键：API key、base URL、model、`max_tokens`、temperature、`reasoning_effort`、`context_window`、三个工具链路径、两个快照键、主题、`osc_status`、审批档位，以及已记住的命令列表（带清空按钮）。填的值按加载时同一套范围钳制，面板写不出加载器会拒绝的值。
+`F2` 能改上面除了 `[model_prices]` 之外的每一项：API key、base URL、model、`max_tokens`、temperature、`reasoning_effort`、`context_window`、三条工具链路径、两个快照键、主题、`osc_status`、两个桌面开关（`desktop_notify` / `desktop_autostart`）、审批档位，以及已记住的命令列表（带清空按钮）。填进去的值按载入时同一套范围钳制，所以对话框永远写不出载入会拒绝的值。
 
 ## 限制
 

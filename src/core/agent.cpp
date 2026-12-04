@@ -926,6 +926,10 @@ StreamCallbacks Agent::makeCallbacks() {
         }
     };
     cb.onFinishReason = [self](const std::string& reason) { self->lastFinishReason_ = reason; };
+    // The conversation title, when this request asked for one (first request of a
+    // session). Kept as a pending value: the turn thread stores it into
+    // session_meta after the turn, where a database handle is guaranteed.
+    cb.onTitle = [self](const std::string& title) { self->pendingTitle_ = title; };
     cb.onFinish = [self]() {
         self->streamFinished_ = true;
         // Flush final state so UI sees the complete text
@@ -1369,6 +1373,9 @@ ChatRequest Agent::buildChatRequest() const {
     req.temperature = configTemperature;
     req.reasoningEffort = configReasoningEffort;
     req.tools = getFilteredToolDefinitions();
+    // The title rule lives in requestWantsTitle() so it can be tested without a
+    // turn: "the session has no title yet" AND "nothing has been answered here".
+    req.title = requestWantsTitle(titleWanted_, req.messages);
     if (!req.messages.empty()) {
         auto td = copyTodoData();
         std::string ur = buildUserRequestSystemMessage(td), tm = buildTodoSystemMessage(td),
@@ -1376,6 +1383,11 @@ ChatRequest Agent::buildChatRequest() const {
         std::vector<Message> inj;
         // P3: the capability map. Opaque text from the TUI, one string per turn.
         if (!capabilitiesBlock_.empty()) inj.push_back(Message::System(capabilitiesBlock_));
+        // P0: the cross-session memory. Right after the map and before the wish
+        // block: it is context about the PERSON, so it must be read before the
+        // per-turn instructions that act on it. Rebuilt once per turn by the
+        // runtime, byte-stable while the file does not change.
+        if (!memoryBlock_.empty()) inj.push_back(Message::System(memoryBlock_));
         const Wish w = wishSnapshot();
         if (w.active) inj.push_back(Message::System(wishSystemMessage(w)));
         if (!ur.empty()) inj.push_back(Message::System(ur));

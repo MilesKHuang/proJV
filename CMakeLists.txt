@@ -105,6 +105,10 @@ set(COMMON_SOURCES
     ${SRC_DIR}/tools/web_tools.cpp
     ${SRC_DIR}/tools/todo_tool.cpp
     ${SRC_DIR}/tools/wish_tool.cpp
+    # The one cross-session memory file (design 09, P0): the file format, the
+    # trimming caps and the update_memory tool live together so the writer and the
+    # reader cannot disagree about the limits.
+    ${SRC_DIR}/tools/memory_tool.cpp
     # Background tasks: detached children with file-backed output. Platform-agnostic
     # (the #ifdefs live inside task_registry.cpp), so it belongs here.
     ${SRC_DIR}/core/task_registry.cpp
@@ -121,6 +125,10 @@ set(COMMON_SOURCES
     # SessionRuntime: the whole orchestration with no view attached (design 08).
     # The TUI and the `run` subcommand both drive it through submit/run/cancel.
     ${SRC_DIR}/core/session_runtime.cpp
+    # routine.json -> "what should run now": pure date logic plus the driver the
+    # studio's resident daily pane ticks. Front-end neutral (no FTXUI, no ImGui),
+    # so the unit test links it from here -- the studio only owns the pane.
+    ${SRC_DIR}/core/daily_routine.cpp
     # Bounded join (worker_wait.h): a worker that ignores its cancel flag must not
     # be able to keep the process — or the window — alive at exit.
     ${SRC_DIR}/core/worker_wait.cpp
@@ -208,6 +216,7 @@ set(HEADERS
     ${SRC_DIR}/core/task_registry.h
     ${SRC_DIR}/core/wish.h
     ${SRC_DIR}/tools/wish_tool.h
+    ${SRC_DIR}/tools/memory_tool.h
     # Headless event stream + the runtime that emits it (design 08). Header-only, so
     # they need no COMMON_SOURCES entry; listed for the IDE view.
     ${SRC_DIR}/core/events.h
@@ -402,7 +411,8 @@ set(STUDIO_BACKEND_SOURCES
 if(WIN32)
     # D1: Win32 has the only complete IME pipeline. No SDL2 on this platform.
     list(APPEND STUDIO_SOURCES ${STUDIO_DIR}/main_studio.cpp
-                               ${IMGUI_DIR}/backends/imgui_impl_win32.cpp)
+                               ${IMGUI_DIR}/backends/imgui_impl_win32.cpp
+                               ${SRC_DIR}/platform/desktop_win.cpp)
     find_package(OpenGL REQUIRED)
 else()
     # D1: SDL2, because GLFW has no IME support at all. System library, the same
@@ -411,7 +421,8 @@ else()
     # no FindSDL2 module, so the explicit form says what is actually looked for.
     find_package(SDL2 CONFIG REQUIRED)
     list(APPEND STUDIO_SOURCES ${STUDIO_DIR}/main_studio_sdl.cpp
-                               ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp)
+                               ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
+                               ${SRC_DIR}/platform/desktop_linux.cpp)
     find_package(OpenGL REQUIRED)
 endif()
 

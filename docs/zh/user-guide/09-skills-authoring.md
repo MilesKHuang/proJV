@@ -412,5 +412,5 @@ lead 的提示词里必须原话写上：**如果你用叙述结束、既没调 
 4. **模板写错是静默的**（§5）。
 5. **派发只有一层深**；driver 不能被派发。
 6. **撞到 `max_rounds` 不算错误**——进度行会写 `Done (round cap reached)`，`on_converge` 照跑，所以坏掉的停止规则看起来像"慢成功"。
-7. **同一时间只有一个子进程。** `exec_shell` 在整个应用内串行（这是设计），并行 worker 无法同时跑 shell。
+7. **每个会话同一时间只有一个子进程。** `exec_shell` 在一个会话内串行（这是设计），并行 worker 无法同时跑 shell。studio 里每个 pane 各有自己的 runner，所以两个 pane 可以各跑一个 shell；ESC 仍只停你按下的那个 pane。
 8. **模板没有条件与循环语法。** 分支用额外步骤 + `when` 表达。

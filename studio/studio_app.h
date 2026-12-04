@@ -27,12 +27,13 @@
 #include "core/config.h"
 #include "core/session_runtime.h"
 #include "core/view_model.h"
+#include "core/daily_routine.h"
 #include "design/file_tree.h"
 #include "design/work_clock.h"
 #include "models.h"
+#include "platform/iprocess_runner.h"
 #include "tui/slash_menu.h"
 
-struct IProcessRunner;
 class ISystemStats;
 struct StatsSnapshot;
 struct GroupSample;
@@ -82,10 +83,24 @@ struct ConfigForm {
     int effortIndex = 2;
     int modeIndex = 1;
     bool osc = true;
+    // Desktop switches (design 09, P3). Both default on: the window is meant to
+    // keep working while you look elsewhere.
+    bool notify = true;
+    bool autostart = true;
 };
 
 // One owned session: its runtime, and everything about it that is not shared.
 struct Pane {
+    // This pane's child-process runner, created with the pane and destroyed with it.
+    // ONE PER PANE, on purpose, and it does NOT weaken the runner's own invariant:
+    // a runner still runs exactly one child at a time and holds its lock for the
+    // whole of Run(). What changes is only who is hit by Cancel(): the ESC of pane A
+    // used to cancel pane B's shell, because both panes shared one runner and
+    // Cancel() targets "the current process" of that shared object.
+    //
+    // Declared BEFORE rt so it is destroyed AFTER it: ~SessionRuntime() cancels a
+    // running turn through the runner, and that pointer must still be alive.
+    std::unique_ptr<IProcessRunner> runner;
     std::unique_ptr<SessionRuntime> rt;
     std::vector<bubble_model::Bubble> chat;
     // One fold key per bubble, appended and trimmed with it. Bubble is the TUI's
@@ -141,7 +156,10 @@ class App {
     App();
     ~App();
 
-    bool initialize(IProcessRunner* runner);
+    // No runner argument any more: every pane creates its own (see Pane::runner).
+    // The window owns panes, the panes own runners, and one pane's ESC can no
+    // longer stop another pane's child.
+    bool initialize();
     void shutdown();
     bool hasApiKey() const;
 
@@ -238,6 +256,27 @@ class App {
     // A pane's turn just ended: true once, so the platform layer can make the same
     // sound the TUI makes (tui::beepIdle).
     bool takeBeep();
+    // A turn ended on a pane: true once, so the platform layer can decide between
+    // a beep (window focused) and a desktop notification (it is not).
+    bool takeNotify();
+    // --- the resident daily assistant (design 09, P2) ----------------------
+    // Not a member of panes_: it is always there, it cannot be closed, and it must
+    // not count against kMaxPanes or be re-titled by refreshPaneTitles(). It owns
+    // its own SessionRuntime, its own runner and its own database directory, and
+    // the driver in core/daily_routine.h only ever submits lines to it.
+    //
+    // The window opens ON it: no session is created at start-up, so the first thing
+    // on screen is the assistant that is always there. Selecting a session card or
+    // pressing + New switches the chat area back to a real pane.
+    bool dailyReady() const { return dailyReady_; }
+    bool dailyBusy() const { return dailyRt_ && dailyRt_->isBusy(); }
+    const std::string& dailyTitle() const;
+    // Is the chat area showing the daily transcript instead of a session pane?
+    bool showingDaily() const { return showingDaily_; }
+    // Switch the chat area to the daily view (its own card in the left column).
+    void showDaily();
+    // One word for the Daily card: "working ..." / "idle" / "starting...".
+    std::string dailyStateText() const;
 
     // Resource sampling (started by the window's main loop, never headless). By
     // value: the sampler copies its last snapshot under a lock, and a reference
@@ -357,14 +396,39 @@ class App {
     void openThemeModal();
     void openThemeEditorModal();
     void openHelpModal();
-    std::vector<std::string> sessionPaths() const;
+    std::vector<SessionInfo> sessionInfos() const;
+    // projv_files/daily/prompt.md: the daily role, loaded by path so it never
+    // becomes a user-selectable role (see design 09, section 3.6).
+    std::string dailyPromptPath() const;
+    void applyDailyPrompt();
 
     // The active pane's runtime, cached by bindActive() so the turn-driving code
     // reads exactly like the single-pane version it grew out of.
     SessionRuntime* runtime_ = nullptr;
+
+    // The daily assistant: its own runner, runtime, driver and view. Declared after
+    // the runtime it feeds so the runner outlives the runtime's destructor (which
+    // cancels a running turn through it).
+    std::unique_ptr<daily::Driver> dailyDriver_;
+    std::unique_ptr<SessionRuntime> dailyRt_;
+    std::unique_ptr<IProcessRunner> dailyRunner_;
+    // The view of the daily session. It is a Pane so every renderer (chat rows,
+    // status line, dock, fold keys, clock) works unchanged, but nothing ever owns a
+    // runtime through it: `rt` stays null and `runtime_` points at dailyRt_ while
+    // this one is on screen.
+    Pane dailyView_;
+    std::vector<std::string> dailyNotices_;
+    bool dailyReady_ = false;
+    bool dailyStarting_ = false;
+    bool dailyWasBusy_ = false; // last frame's busy flag: its falling edge notifies
+    bool showingDaily_ = false; // the chat area shows the daily view, not a pane
+    void ensureDaily();
+    void tickDaily();
+    // Append the daily session's new messages (and the driver's notices) to
+    // dailyView_.chat, the same way the per-pane loop does.
+    void refreshDailyChat();
     std::vector<std::unique_ptr<Pane>> panes_;
     int active_ = 0;
-    IProcessRunner* runner_ = nullptr;
 
     // Shared chrome state.
     std::string modal_ = "none";
@@ -415,6 +479,7 @@ class App {
     float dockWidthPx_ = 0.0f;      // 0 = the design token's dock width
     float sessionsShareFrac_ = 0.55f; // sessions panel as a share of the left column
     bool beepPending_ = false; // a pane's turn just ended; the platform layer beeps
+    bool notifyPending_ = false; // ... and may also want to tell the desktop
     int contextPane_ = -1;
     std::string contextPath_;
     bool contextIsDir_ = false;
@@ -424,7 +489,8 @@ class App {
     int themeField_ = 0;
     std::string themeStatus_;
     int listSelected_ = 0;
-    std::vector<std::string> listPaths_;
+    std::vector<std::string> listPaths_;   // paths, parallel to listRows_
+    std::vector<std::string> listRows_;    // what the open dialog draws
     std::vector<std::string> modelRows_;
     std::vector<std::string> themeRows_;
 

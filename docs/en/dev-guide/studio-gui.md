@@ -275,9 +275,9 @@ without a button fails the test run instead of the user's expectation.
 
 ## What the per-session numbers can and cannot say
 
-ISystemStats is fed one group of pids per session, so a card's CPU/MEM/GPU belong to that session's own child processes: its background tasks (bg_task::Snapshot::pid), its MCP servers (mcp::Manager::serverPids) and, when exactly one session is running a tool, the single child the runner holds right now (IProcessRunner::CurrentPid). Two limits are stated rather than hidden:
+ISystemStats is fed one group of pids per session, so a card's CPU/MEM/GPU belong to that session's own child processes: its background tasks (bg_task::Snapshot::pid), its MCP servers (mcp::Manager::serverPids) and the single child its own runner holds right now (IProcessRunner::CurrentPid -- each pane owns one, `Pane::runner`). Two limits are stated rather than hidden:
 
-- **The tool child is attributed only while one session is busy.** IProcessRunner is one child at a time by design (src/platform/iprocess_runner.h); with two sessions queued for it, the running child belongs to the one whose turn executes it.
+- **A runner is serial; an owner is not shared.** `IProcessRunner` runs one child at a time and holds its lock for the whole child (src/platform/iprocess_runner.h). The studio gives each pane its own runner, so two panes run their shells in parallel and one pane's ESC reaches only its own child.
 - **GPU is - on Linux.** The kernel exposes per-card utilisation (amdgpu's gpu_busy_percent), not per-process; claiming a session's share out of a card number would be a guess dressed as a measurement. On Windows the PDH instance names carry pid_<n>, so the figure is real there.
 
 ### A tool block folds to one line

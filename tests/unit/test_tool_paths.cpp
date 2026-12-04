@@ -53,11 +53,37 @@ TEST_CASE("tool paths: the matrix is workspace + projv_files, minus history") {
     const Sandbox sb("matrix");
     const ToolPaths p = sb.paths();
 
-    REQUIRE(p.roots().size() == 4);
+    // workspace, projv_files, sessions (read-only), logs (read-only), daily (hidden)
+    REQUIRE(p.roots().size() == 5);
     CHECK(p.workspace() == fs::absolute(sb.workspace).lexically_normal().string());
     // projv_files as a whole is writable ...
     std::string out;
     CHECK(p.resolve((sb.projv / "prompts" / "me.md").string(), true, out).empty());
+}
+
+TEST_CASE("tool paths: projv_files/daily is a hidden root, unless the session is the daily pane") {
+    const Sandbox sb("hidden");
+    const ToolPaths plain = sb.paths();
+    std::string out;
+    // Refused both ways ...
+    CHECK(has(plain.resolve((sb.projv / "daily" / "routine.json").string(), false, out),
+              "__WORKSPACE_VIOLATION__:"));
+    CHECK(has(plain.resolve((sb.projv / "daily" / "routine.json").string(), true, out),
+              "__WORKSPACE_VIOLATION__:"));
+    // ... and never named in the text the model reads: a hidden root must not leak
+    // its path through describe(), which lands in [ENVIRONMENT] and in every
+    // violation message. (Compare the absolute path, not the word "daily": the
+    // sandbox's own name may contain it.)
+    const std::string dailyAbs = fs::absolute(sb.projv / "daily").lexically_normal().string();
+    CHECK_FALSE(has(plain.describe(), dailyAbs));
+
+    // The resident daily pane owns that folder and sees it normally.
+    const ToolPaths resident =
+        ToolPaths::forSession(sb.workspace.string(), sb.projv.string(), true);
+    CHECK(resident.resolve((sb.projv / "daily" / "routine.json").string(), true, out).empty());
+    CHECK(resident.resolve((sb.projv / "daily" / "reports" / "a.md").string(), true, out).empty());
+    // It is still bounded: outside every root stays outside.
+    CHECK(has(resident.resolve("../../escape.txt", true, out), "__WORKSPACE_VIOLATION__:"));
 }
 
 TEST_CASE("tool paths: projv_files is writable, sessions and logs are not") {

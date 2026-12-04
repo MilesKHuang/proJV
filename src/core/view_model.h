@@ -31,6 +31,7 @@
 
 #include "models.h"
 #include "agent.h"
+#include "core/session_info.h"
 #include "tui/bubble_model.h"
 #include "tui/theme_colors.h"
 
@@ -56,6 +57,18 @@ std::string fieldName(const std::string ThemeColors::*field);
 // config save). It lives here for the same reason a label does: the reader must not
 // get different words from the terminal and from the window.
 const char* busyRefusal();
+
+// One row of a session picker (F4 in the terminal, Open in the window). The TITLE
+// when the database has one, else the file name without its extension -- the file
+// name is the identity and a pre-title session has nothing else to show. Shared so
+// the two front-ends cannot show different words for the same saved session.
+std::string formatSessionRow(const SessionInfo& info);
+
+// The label a session falls back to when the provider sent no title: the first
+// user message, whitespace flattened, cut to 24 UTF-8 code points (a Chinese
+// character is three bytes; a byte cut would end in half a glyph). "" when the
+// conversation has no user message yet.
+std::string sessionTitleFallback(const std::vector<Message>& messages);
 
 // ---- chat area -----------------------------------------------------------
 

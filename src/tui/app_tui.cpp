@@ -236,8 +236,8 @@ void TuiApp::switchToDialog(const std::string& dbPath) {
     if (runtime_) runtime_->switchToDialog(dbPath);
 }
 
-std::vector<std::string> TuiApp::listSessions() const {
-    return runtime_ ? runtime_->listSessions() : std::vector<std::string>{};
+std::vector<SessionInfo> TuiApp::listSessions() const {
+    return runtime_ ? runtime_->listSessions() : std::vector<SessionInfo>{};
 }
 
 void TuiApp::sendMessage(const std::string& text) {

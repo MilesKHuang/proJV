@@ -775,8 +775,10 @@ int main(int argc, char** argv) {
         session_names->clear();
         session_paths->clear();
         for (auto& p : app.listSessions()) {
-            session_paths->push_back(p);
-            session_names->push_back(std::filesystem::path(p).filename().string());
+            session_paths->push_back(p.path);
+            // One shared row rule for both front-ends: the title when the database
+            // has one, else the file name without its extension.
+            session_names->push_back(view_model::formatSessionRow(p));
         }
         if (session_names->empty()) {
             session_names->push_back("(no sessions)");

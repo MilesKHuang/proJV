@@ -102,6 +102,9 @@ bool loadTomlConfig(AppConfig& cfg, const std::string& path) {
         // OSC 7501 status reporting: on by default, off via osc_status = false
         // or the PROJV_NO_OSC=1 environment variable (checked in terminal_status).
         cfg.oscStatus = tbl["osc_status"].value_or<bool>(true);
+        // Desktop switches (studio only; the terminal front-end ignores them).
+        cfg.desktopNotify = tbl["desktop_notify"].value_or<bool>(true);
+        cfg.desktopAutostart = tbl["desktop_autostart"].value_or<bool>(true);
         // Snapshots (/undo): 7 days retention, 2 GB workspace gate.
         cfg.snapshotsMaxWorkspaceGb = tbl["snapshots_max_workspace_gb"].value_or<int>(2);
         cfg.snapshotsKeepDays = tbl["snapshots_keep_days"].value_or<int>(7);
@@ -229,6 +232,8 @@ bool saveApiKey(const std::string& key) {
         if (!tbl.contains("reasoning_effort"))
             tbl.insert_or_assign("reasoning_effort", kReasoningEffortDefault());
         if (!tbl.contains("osc_status")) tbl.insert_or_assign("osc_status", true);
+        if (!tbl.contains("desktop_notify")) tbl.insert_or_assign("desktop_notify", true);
+        if (!tbl.contains("desktop_autostart")) tbl.insert_or_assign("desktop_autostart", true);
         if (!tbl.contains("snapshots_max_workspace_gb"))
             tbl.insert_or_assign("snapshots_max_workspace_gb", 2);
         if (!tbl.contains("snapshots_keep_days")) tbl.insert_or_assign("snapshots_keep_days", 7);
@@ -283,6 +288,8 @@ bool saveConfig(const AppConfig& cfg) {
     tbl.insert_or_assign("context_window", static_cast<int64_t>(cfg.contextWindow));
     tbl.insert_or_assign("reasoning_effort", cfg.reasoningEffort);
     tbl.insert_or_assign("osc_status", cfg.oscStatus);
+    tbl.insert_or_assign("desktop_notify", cfg.desktopNotify);
+    tbl.insert_or_assign("desktop_autostart", cfg.desktopAutostart);
     tbl.insert_or_assign("snapshots_max_workspace_gb", cfg.snapshotsMaxWorkspaceGb);
     tbl.insert_or_assign("snapshots_keep_days", cfg.snapshotsKeepDays);
     tbl.insert_or_assign("approval_mode", approvalModeName(cfg.approvalMode));

@@ -415,5 +415,5 @@ The lead's prompt must say, in as many words: **if you finish by narrating inste
 4. **Template typos are silent** (§5).
 5. **Dispatch is one layer deep**; drivers cannot be dispatched to.
 6. **Hitting `max_rounds` is not an error** - the progress line says `Done (round cap reached)` and `on_converge` still runs, so a broken stop rule looks like a slow success.
-7. **One child process at a time.** `exec_shell` is serialized across the app on purpose; parallel workers cannot run shells concurrently.
+7. **One child process at a time per session.** `exec_shell` is serialized within a session on purpose; parallel workers cannot run shells concurrently. In the studio each pane has its own runner, so two panes can each run one shell at the same time -- ESC still stops only the pane you pressed it in.
 8. **No conditional or loop syntax** in templates. Express branching as extra steps with `when`.

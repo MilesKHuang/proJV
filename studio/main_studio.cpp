@@ -23,6 +23,7 @@
 #include "core/config.h"
 #include "debug_log.h"
 #include "platform/cli_args.h"
+#include "platform/idesktop.h"
 #include "platform/iprocess_runner.h"
 #include "platform/isystem_util.h"
 #include "platform/log_files.h"
@@ -129,6 +130,23 @@ HDC g_hdc = nullptr;
 HWND g_hwnd = nullptr;
 int g_width = 1280;
 int g_height = 800;
+// The tray and the window procedure need to reach each other: WM_CLOSE asks the
+// tray whether hiding is allowed, and the tray's callbacks reach the App.
+ISystemTray* g_tray = nullptr;
+studio::App* g_app = nullptr;
+
+void trayShow(void*) {
+    if (!g_hwnd) return;
+    ShowWindow(g_hwnd, SW_SHOW);
+    ShowWindow(g_hwnd, SW_RESTORE);
+    SetForegroundWindow(g_hwnd);
+}
+
+void trayExit(void*) {
+    // The ONLY way out once the window is hidden: the same switch the in-app Quit
+    // pulls, so wantExit() keeps meaning "really leave".
+    if (g_app) g_app->requestExit();
+}
 
 // The IME composition and candidate windows follow the caret. imgui_impl_win32
 // 1.93 does NOT install a Platform_SetImeDataFn, so without this the candidate
@@ -180,6 +198,16 @@ LRESULT WINAPI wndProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         if ((w & 0xfff0) == SC_KEYMENU) return 0; // no alt-menu
         break;
     case WM_CLOSE:
+        // With a tray icon, closing the window only hides it: the daily pane and
+        // its driver keep running, and the way out is the tray's Exit (or the
+        // in-app Quit). Without one, close really quits -- an invisible process
+        // nobody can reach is worse than losing the pane.
+        if (g_tray && g_tray->available()) {
+            ShowWindow(hwnd, SW_HIDE);
+            return 0;
+        }
+        PostQuitMessage(0);
+        return 0;
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;
@@ -310,7 +338,6 @@ int runStudio(int argc, char** argv) {
     ISystemUtil* sys = CreateSystemUtil();
     SystemUtil::Init(sys);
     if (!dumpOnly) sys->InstallCrashHandler();
-    IProcessRunner* runner = CreateProcessRunner();
 
     loguru::g_stderr_verbosity = loguru::Verbosity_OFF;
     loguru::g_colorlogtostderr = false;
@@ -328,9 +355,8 @@ int runStudio(int argc, char** argv) {
     }
 
     studio::App app;
-    if (!app.initialize(runner)) {
+    if (!app.initialize()) {
         std::fputs("proJV studio: initialize() failed (see projv_files/logs)\n", stderr);
-        delete runner;
         return 1;
     }
     // A fixed transcript for a screenshot run: the fold has nothing to show on an
@@ -359,7 +385,6 @@ int runStudio(int argc, char** argv) {
             std::fprintf(stderr, "cannot write %s\n", dumpPath.c_str());
         }
         app.shutdown();
-        delete runner;
         return 0;
     }
 
@@ -371,7 +396,6 @@ int runStudio(int argc, char** argv) {
     if (!createWindow(L"proJV (studio)")) {
         std::fputs("proJV studio: cannot create the window / GL context\n", stderr);
         app.shutdown();
-        delete runner;
         return 1;
     }
     if (!shot.path.empty()) {
@@ -443,6 +467,15 @@ int runStudio(int argc, char** argv) {
 
     bool done = false;
     int frames = 0; // --screenshot only
+    // The notification-area icon and the desktop notifier. Both are best effort: a
+    // tray that cannot be created leaves the close button doing what it always did.
+    g_app = &app;
+    g_tray = CreateSystemTray(g_hwnd);
+    std::unique_ptr<ISystemNotifier> notifier(CreateSystemNotifier(g_hwnd));
+    if (g_tray && g_tray->available()) {
+        g_tray->setHandlers(&trayShow, &trayExit, nullptr);
+        g_tray->show();
+    }
     while (!done && !app.wantExit()) {
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
@@ -451,6 +484,7 @@ int runStudio(int argc, char** argv) {
             if (msg.message == WM_QUIT) done = true;
         }
         if (done) break;
+        if (g_tray) g_tray->poll();
 
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplWin32_NewFrame();
@@ -467,6 +501,12 @@ int runStudio(int argc, char** argv) {
         // The TUI's own cue, on the same edge it uses (a turn ending): a window with
         // no sound left the user watching for a change instead of being told.
         if (app.takeBeep()) tui::beepIdle();
+        // A finished turn tells the desktop only when the window is not the place
+        // the reader is looking: focused means the beep (and the transcript) already
+        // said it.
+        if (app.takeNotify() && notifier && notifier->available() &&
+            GetForegroundWindow() != g_hwnd)
+            notifier->notify("proJV", "a turn finished");
         // One scroll request, once the layout has settled: an acceptance image of
         // an opened row has to show the row's own header, not the bottom of it.
         if (!shot.path.empty() && shot.scrollUp > 0 && frames == 3) app.scrollChat(shot.scrollUp);
@@ -519,11 +559,18 @@ int runStudio(int argc, char** argv) {
     }
 
     app.shutdown();
+    // The tray goes before the window it points at: its icon callback carries the
+    // HWND, and a dead window would make every click a no-op with a stale icon.
+    if (g_tray) {
+        g_tray->hide();
+        delete g_tray;
+        g_tray = nullptr;
+    }
+    g_app = nullptr;
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();
     destroyWindow();
-    delete runner;
     return 0;
 }
 

@@ -209,10 +209,55 @@ void drawSessionRow(App& app, const Metrics& m, const Rect& row, int index) {
     if (hovered && middleClicked) app.closePane(index);
 }
 
-void drawSessionsPanel(App& app, const Frame& f, const Rect& box) {
+void drawDailyCard(App& app, const Metrics& m, const Rect& row) {
+    const Palette p = ui::palette();
+    const bool active = app.showingDaily();
+    const float gap = tokens::spacePx(m, Space::Xs);
+    const float padX = tokens::spacePx(m, Space::Sm);
+    const float radius = tokens::radiusPx(m, Radius::Md);
+
+    ImGui::SetCursorScreenPos(ImVec2(row.x, row.y));
+    ImGui::PushID(9100);
+    const bool clicked = ImGui::InvisibleButton("##daily_card", ImVec2(row.w, row.h));
+    const bool hovered = ImGui::IsItemHovered();
+    ImGui::PopID();
+
+    if (active)
+        ui::fillRound(row, p.selected, radius);
+    else if (hovered)
+        ui::fillRound(row, p.hover, radius);
+    ui::stroke(row, active ? p.accent : p.border,
+               active ? std::max(1.0f, m.hairline * 1.5f) : m.hairline, radius);
+
+    // One line, like a session card's title row: the name on the left, its state on
+    // the right. No gauges: the daily pane's work is one process tree, not five
+    // children, and its point is the schedule, not the CPU.
+    const std::string state = app.dailyStateText();
+    const Rect top{row.x + padX, row.y + gap, std::max(1.0f, row.w - 2.0f * padX), m.rowH};
+    const float stateW = std::min(top.w * 0.45f, ui::measure(m, state, Type::Small, false));
+    const Rect nameBox{top.x, top.y, std::max(20.0f, top.w - stateW), m.rowH};
+    const std::string title = app.dailyReady() ? app.dailyTitle() : "Daily  (off)";
+    ui::textAt(m, nameBox, ui::fitLine(m, title, nameBox.w, Type::Small, false),
+               active ? p.text : p.textDim, Type::Small, false, 0.0f, 0.5f);
+    ui::textAt(m, Rect{top.right() - stateW, top.y, stateW, m.rowH},
+               ui::fitLine(m, state, stateW, Type::Small, false),
+               app.dailyBusy() ? fld(&ThemeColors::statusRunning) : p.textDim, Type::Small, false,
+               1.0f, 0.5f);
+    if (clicked) app.showDaily();
+}
+
+void drawSessionsPanel(App& app, const Frame& f, const Rect& boxIn) {
     const Metrics& m = f.metrics;
     const Palette p = ui::palette();
-    if (box.empty()) return;
+    if (boxIn.empty()) return;
+    // The Daily card sits ABOVE the Sessions panel: the assistant that is always
+    // there comes first in the column, and the sessions the user starts are the list
+    // below it. Sessions start at zero -- this card is what the window opens on.
+    const float cardH = m.rowH + 2.0f * tokens::spacePx(m, Space::Xs);
+    drawDailyCard(app, m, Rect{boxIn.x, boxIn.y, boxIn.w, cardH});
+    const float gapBelow = tokens::spacePx(m, Space::Sm);
+    const Rect box{boxIn.x, boxIn.y + cardH + gapBelow, boxIn.w,
+                   std::max(1.0f, boxIn.h - cardH - gapBelow)};
     ui::fillRound(box, p.surface, tokens::radiusPx(m, Radius::Md));
     const Panel panel = splitPanel(m, box);
     drawPanelTitle(m, panel.head, "Sessions  (" + std::to_string(app.paneCount()) + "/5)", "", p);

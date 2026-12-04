@@ -116,11 +116,12 @@ TEST_CASE("runtime initialize: a new session is stored under projv_files/session
     // sessionsDir_ was empty, so the path was "/session_<ts>.db" and this list
     // stayed empty -- that is the blank F4 / Open dialog.
     rt.submit("hello");
-    const std::vector<std::string> sessions = rt.listSessions();
+    const std::vector<SessionInfo> sessions = rt.listSessions();
     REQUIRE_FALSE(sessions.empty());
 
     bool underSessionsDir = false;
-    for (const std::string& path : sessions) {
+    for (const SessionInfo& session : sessions) {
+        const std::string& path = session.path;
         if (!contains(path, ".db")) continue;
         // Both separators accepted: the app runs on Windows and Linux.
         if (contains(path, "/sessions/") || contains(path, "\\sessions\\")) underSessionsDir = true;

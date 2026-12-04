@@ -20,6 +20,24 @@
 
 enum class AgentPhase { Idle, Streaming, ExecutingTools, AwaitApproval, Error };
 
+// Is this request allowed to ask DeepSeek for a conversation title?
+//
+// Two conditions, both cheap and both outside the request builder so the rule can
+// be tested without a live turn:
+//   - `titleWanted`: the session database has no title yet (the runtime reads it,
+//     so reopening an old session tomorrow never asks again);
+//   - the conversation has not been answered yet: the FIRST request is the only
+//     one. Round 2 of the same turn already carries an assistant message, and
+//     asking there would change that round's sampling parameters and add up to
+//     five seconds of waiting for a title nobody needs twice.
+inline bool requestWantsTitle(bool titleWanted, const std::vector<Message>& messages) {
+    if (!titleWanted) return false;
+    for (const auto& m : messages) {
+        if (m.role == "assistant") return false;
+    }
+    return true;
+}
+
 class Agent {
   public:
     Agent(DeepSeekClient& client, ToolRegistry& tools);
@@ -148,6 +166,28 @@ class Agent {
     // means one string, so the two buildChatRequest() calls of a turn (normal +
     // HTTP retry) send identical bytes.
     void setCapabilitiesBlock(std::string block) { capabilitiesBlock_ = std::move(block); }
+
+    // [MEMORY]: the cross-session memory block (projv_files/memory.md), rebuilt
+    // once per turn by the runtime that owns the file. Opaque text like the map
+    // above: the Agent never parses or regenerates it. Empty means "nothing stored
+    // yet" and inserts nothing, so a fresh install sends exactly the bytes it sent
+    // before this block existed.
+    void setMemoryBlock(std::string block) { memoryBlock_ = std::move(block); }
+
+    // --- the conversation title (DeepSeek extension) ---------------------
+    // Whether the NEXT request may ask for a title. The runtime decides: true only
+    // while the session database has no title yet. buildChatRequest() adds the
+    // second half of the rule (this must be the conversation's first request, i.e.
+    // no assistant message exists), so a title is asked for at most once per
+    // session even across restarts.
+    void setTitleWanted(bool wanted) { titleWanted_ = wanted; }
+    // The title the stream delivered, taken out in one go (empty = none arrived).
+    // Persisted by the runtime, which owns the database handle.
+    std::string takeTitle() {
+        std::string t;
+        t.swap(pendingTitle_);
+        return t;
+    }
 
     // Refresh the persisted [ENVIRONMENT] block in place (it is P1, so a config
     // save that changes a toolchain path would otherwise stay stale until F3).
@@ -348,6 +388,11 @@ class Agent {
     std::string workspacePath_;
     std::string systemPrompt_;
     std::string capabilitiesBlock_;
+    std::string memoryBlock_;
+    // Conversation title (first request only). pendingTitle_ is written from the
+    // stream callback thread, which is the turn thread, and read after run().
+    bool titleWanted_ = false;
+    std::string pendingTitle_;
     std::vector<std::string> allowedTools_;
     // Tool names that are visible because they were registered at runtime (MCP).
     // Written only at a turn boundary, on the agent thread, by McpManager.

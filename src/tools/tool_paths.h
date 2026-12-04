@@ -20,6 +20,11 @@
 struct ToolRoot {
     std::string path; // absolute, lexically normal
     bool writable = true;
+    // A root this session may not touch at all -- refused for READ and for WRITE,
+    // and left out of describe() so the path is never named to the model. It is
+    // how projv_files/daily stays invisible to every session except the resident
+    // daily pane that owns it (see SessionRuntime::setResident).
+    bool hidden = false;
 };
 
 class ToolPaths {
@@ -31,9 +36,13 @@ class ToolPaths {
 
     // workspace (read+write) + projv_files sub-roots: prompts / skills / theme /
     // pytool / mcp.json are writable, sessions and logs are read-only.
-    static ToolPaths forSession(const std::string& workspace, const std::string& projvFilesDir);
+    // `resident` marks the one session that owns projv_files/daily: it gets that
+    // directory as an ordinary writable root. Every other session gets it as a
+    // hidden root -- refused both ways, and invisible in describe().
+    static ToolPaths forSession(const std::string& workspace, const std::string& projvFilesDir,
+                                bool resident = false);
 
-    void addRoot(const std::string& path, bool writable = true);
+    void addRoot(const std::string& path, bool writable = true, bool hidden = false);
 
     const std::vector<ToolRoot>& roots() const { return roots_; }
     // The root relative paths are resolved against; empty when there is none.

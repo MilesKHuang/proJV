@@ -31,6 +31,7 @@
 #include "tools/registry.h"
 #include "tools/tool_paths.h"
 #include "tools/python_tool_manager.h"
+#include "core/session_info.h"
 
 #include <atomic>
 #include <chrono>
@@ -62,6 +63,20 @@ class SessionRuntime {
     // other session's tools (and its snapshot store) with it.
     void setWorkspace(const std::string& dir);
     const std::string& workspace() const { return workspace_; }
+
+    // Where this session writes its databases (default: projv_files/sessions).
+    // Must be called before initialize(), like setWorkspace(): the lazy-create in
+    // ensureStorage() builds the path once. The studio's daily pane points it at
+    // projv_files/daily/db, so even a stray lazy-create lands there instead of in
+    // the user's session list.
+    void setSessionsDir(const std::string& dir) { sessionsDirOverride_ = dir; }
+
+    // The resident daily pane: owns projv_files/daily (writable root), keeps no
+    // /undo snapshot store, and is the only session that may see that directory.
+    // Must be called before initialize().
+    void setResident(bool on) { resident_ = on; }
+    bool resident() const { return resident_; }
+
     // The roots this session may touch. The studio's file tree marks rows outside
     // them, so a refusal is visible before the click instead of after.
     const ToolPaths& toolPaths() const { return paths_; }
@@ -131,7 +146,11 @@ class SessionRuntime {
     std::vector<std::string> installedSkills() const;
     std::string skillStatus() const;
     std::vector<SkillRunner::AgentSnapshot> skillAgentStatuses() const;
-    std::vector<std::string> listSessions() const;
+    // Saved sessions, newest first. `title` is the database's (may be empty);
+    // view_model::formatSessionRow decides what a picker shows, so the TUI and the
+    // studio cannot drift on it.
+    std::vector<SessionInfo> listSessions() const;
+
     TodoData copyTodoData() const { return agent_ ? agent_->copyTodoData() : TodoData{}; }
     AgentStatus status() const { return agent_ ? agent_->getStatus() : AgentStatus{}; }
     AgentPhase phase() const { return agent_ ? agent_->getPhase() : AgentPhase::Idle; }
@@ -173,6 +192,8 @@ class SessionRuntime {
     std::string activePromptContent() const;
     void injectFixedBlocks();
     void refreshCapabilitiesBlock();
+    // [MEMORY]: read projv_files/memory.md, trim it, hand the block to the Agent.
+    void refreshMemoryBlock();
     void applyConfigToAgent();
     void reinitConversation(bool keepStorage);
     void runTurnLoop();
@@ -231,7 +252,9 @@ class SessionRuntime {
     TaskRegistry taskRegistry_;
 
     std::string skillsDir_;
-    std::string sessionsDir_;
+    std::string sessionsDir_;      // where the DBs go (override, else sessions/)
+    std::string sessionsDirOverride_; // setSessionsDir(); "" = projv_files/sessions
+    bool resident_ = false;        // the studio's daily pane (see setResident)
     std::vector<std::string> promptFiles_;
     int activePromptIndex_ = 0;
 

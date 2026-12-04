@@ -111,6 +111,109 @@ Narrower terminals get the single-column unified diff (`+` added, `-` removed,
 | `── Diff ──` block | what the last file write changed |
 | agent sidebar | per-role status, message count and live activity |
 
+## Long-term memory
+
+`projv_files/memory.md` is the one file that survives conversations, workspaces
+and projects. It holds three sections and nothing else:
+
+```markdown
+# Memory
+
+## Profile
+- how you work: language, timezone, stack, style, long-term direction
+
+## Doing
+- one line of recent progress per day or per project
+
+## Achievement
+- results you accepted, that can be verified
+```
+
+- The model maintains it with `update_memory(section, action, text)`: `append` adds
+  one line, `replace` rewrites a whole section (that is how it tidies).
+- Hard limits, so it cannot grow into a second copy of the codebase: 4 KiB total,
+  120 characters per item, 10 profile / 7 doing / 10 achievement items. Over a
+  limit the **oldest** entry goes, and the injected block says so.
+- What must never go in: architecture, directory trees, file lists, class or
+  function names, code, logs, config bodies. That is what `AGENTS.md` and
+  `[PROJECT]` are for, and repeating it makes the file useless in a month.
+- It is injected once per turn as a `[MEMORY]` system block, right after the
+  capability map. It is not written into the session database, so it costs no
+  history and `/clear` does **not** clear it -- `F3` starts a new conversation
+  with the same memory.
+- A fresh install has an empty memory and sends nothing; the block appears the
+  first time something is stored.
+
+## Session titles
+
+The first request of a conversation also asks DeepSeek for a short title
+(`"title": {"enabled": true}`). It is stored in the session database
+(`session_meta`), and `F4` / Open show it instead of the file name.
+
+- Asked **once** per conversation, and only while that session has no title yet:
+  reopening an old session tomorrow never asks again.
+- The file name never changes: `session_<timestamp>.db` is the identity, the
+  title is a label.
+- No title came back (the first answer was a tool call, or the server refused)?
+  The first user message is used, cut to 24 characters -- so an older or unlucky
+  session still reads as something you recognise.
+- That one request is also the only one where the provider picks the sampling
+  settings itself (it ignores `temperature` and parallel tool calls there) and
+  may wait up to five seconds for the title. The title itself is not billed.
+
+## The daily pane (studio)
+
+The studio opens on it: a **Daily** card sits above `Sessions` in the left column,
+and sessions start at zero until you press `+ New`. Its conversation, its database
+and its folder are its own.
+
+```text
+projv_files/daily/
+  prompt.md          its role (no shell: nobody is there to approve one)
+  routine.json       what runs, when, and what it writes
+  routine/*.md       optional longer instructions per period
+  state.json         when each task last ran (written by proJV)
+  db/YYYY-MM-DD.db   one conversation per day, the last 7 kept
+  reports/           daily/ weekly/ monthly/ yearly/
+```
+
+`routine.json` is a list of tasks:
+
+| Field | Meaning |
+|---|---|
+| `id` | name used in the report of what ran |
+| `period` | `daily` / `weekly` / `monthly` / `yearly` |
+| `at` | local time, `"HH:MM"` |
+| `weekday` | weekly only: 0 = Sunday .. 6 = Saturday |
+| `day`, `month` | monthly / yearly anchor |
+| `prompt` | the intent handed to the model |
+| `instructions` | optional file, relative to `projv_files/daily/` |
+| `output` | report path, relative to `projv_files/daily/`; `{date}` `{week}` `{month}` `{year}` are expanded |
+| `format` | the structure the report must have |
+| `absorb` | `daily`/`weekly`/`monthly`: after THIS report is written, delete the child reports **of the period it covers** (a weekly brief eats its own week's dailies, not every daily ever written) |
+
+- The slot is the current period's, and a missed slot is **not** caught up: a
+  brief you slept through is history, not a backlog.
+- `absorb` deletes the child reports only after the parent report exists **and is
+  non-empty** -- a failed run keeps its sources.
+- The pane is never closed and never asks you a question. It has no shell for
+  exactly that reason.
+- `projv_files/daily/` is invisible to your normal conversations: reading or
+  writing it from any other session is refused, and its path is not even named
+  in the environment block.
+
+## Closing the window
+
+- On Windows, closing the window hides it to the notification area: the daily
+  pane keeps running, and the tray icon brings the window back. `Exit` in the
+  tray menu (or Quit in the app) really quits.
+- A desktop without a tray icon keeps the old rule: closing the window quits.
+- A turn that ends while the window is **not** focused sends a desktop
+  notification (Windows: a flashing taskbar button and the system sound) instead
+  of only beeping. In the foreground it just beeps.
+- `F2` has both switches: `desktop_notify` and `desktop_autostart` (start at
+  login; turning it off removes the login entry rather than leaving a stale one).
+
 ---
 
 Next -> [06 skills](06-skills.md) | Want to change it -> [storage / config](../dev-guide/module-map.md)

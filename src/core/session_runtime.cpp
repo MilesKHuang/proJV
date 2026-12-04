@@ -15,11 +15,13 @@
 #include "core/project_context.h"
 #include "core/skill_trigger.h"
 #include "core/snapshot.h"
+#include "core/view_model.h"
 #include "core/terminal_status.h"
 #include "tools/file_tool.h"
 #include "tools/format_tool.h"
 #include "tools/json_utils.h"
 #include "tools/md_file_tool.h"
+#include "tools/memory_tool.h"
 #include "tools/shell_tool.h"
 #include "tools/web_tools.h"
 #include "debug_log.h"
@@ -68,7 +70,7 @@ void SessionRuntime::setupTools() {
     // to the exe. projv_files is writable -- that is what "add a skill" means --
     // except sessions/ and logs/, which are history and stay read-only.
     if (workspace_.empty()) workspace_ = getWorkspaceDir();
-    paths_ = ToolPaths::forSession(workspace_, getProjvDir());
+    paths_ = ToolPaths::forSession(workspace_, getProjvDir(), resident_);
     const std::string ws = workspace_;
     if (agent_) agent_->setWorkspacePath(paths_.describe());
 
@@ -79,10 +81,16 @@ void SessionRuntime::setupTools() {
     // pane on another folder gets its own and cannot see this one's files.
     {
         std::string snapErr;
-        snapshotStore_ = snapshot::open(ws, config_.snapshotsKeepDays,
-                                        config_.snapshotsMaxWorkspaceGb, snapErr);
-        if (!snapshot::isAvailable(snapshotStore_) && !snapErr.empty())
-            debugLogWarnf("[Runtime] undo disabled: %s", snapErr.c_str());
+        if (resident_) {
+            // The daily pane writes reports, not code: nothing to undo, and a
+            // snapshot store per day would copy the workspace every midnight.
+            snapshotStore_ = snapshot::kNoStore;
+        } else {
+            snapshotStore_ = snapshot::open(ws, config_.snapshotsKeepDays,
+                                            config_.snapshotsMaxWorkspaceGb, snapErr);
+            if (!snapshot::isAvailable(snapshotStore_) && !snapErr.empty())
+                debugLogWarnf("[Runtime] undo disabled: %s", snapErr.c_str());
+        }
     }
 
     registerShellTool(tools_, paths_, procRunner_, &taskRegistry_);
@@ -92,6 +100,10 @@ void SessionRuntime::setupTools() {
     registerMdFileTool(tools_, paths_);
     registerEditFileTool(tools_, paths_);
     registerFileSearchTool(tools_, paths_);
+    // update_memory: the one cross-session memory file. Registered here (not in
+    // the TUI) so every front-end and every skill sub-agent that gets this
+    // registry sees the same tool table.
+    memory::registerMemoryTool(tools_, paths_);
     registerSearchTool(tools_, client_);
     registerFetchTool(tools_, client_);
 
@@ -268,6 +280,10 @@ bool SessionRuntime::initialize() {
     });
     skillsDir_ = getProjvDir() + "/skills";
     SkillRunner::ensureDefaultSkills(skillsDir_);
+    // projv_files/memory.md: seed the three headings on a fresh install, never
+    // overwrite. Every session does this, so the file exists before the first
+    // turn can read it; the content is empty until update_memory writes an item.
+    memory::ensureMemoryFile();
 
     agent_ = new Agent(client_, tools_);
     agent_->setSnapshotStore(snapshotStore_);
@@ -381,7 +397,7 @@ bool SessionRuntime::initialize() {
     // directory name is empty: the DB path collapses to "/session_<ts>.db" (the
     // root of the current drive on Windows) and listSessions() iterates "" -- so
     // F4/Open came up blank and a new conversation was never persisted.
-    sessionsDir_ = getSessionsDir();
+    sessionsDir_ = sessionsDirOverride_.empty() ? getSessionsDir() : sessionsDirOverride_;
     std::error_code ec;
     fs::create_directories(sessionsDir_, ec);
     if (ec) {
@@ -772,6 +788,13 @@ void SessionRuntime::runTurnLoop() {
         // P3 after the registry is settled: the capability map must name exactly
         // the tools the request will carry.
         refreshCapabilitiesBlock();
+        // [MEMORY] rides with it: both are per-turn dynamic blocks read from a file
+        // the model may have rewritten during the previous turn.
+        refreshMemoryBlock();
+        // The title is asked for only while this database has none, so a session
+        // reopened tomorrow never asks again. With no database open yet, allow it:
+        // submit() creates the database before this loop can run.
+        agent_->setTitleWanted(!storage_.isOpen() || storage_.title().empty());
 
         agent_->newTurn();
         {
@@ -782,6 +805,20 @@ void SessionRuntime::runTurnLoop() {
             emit(start);
         }
         agent_->run();
+        // The title arrives with the last chunk of the stream: persist it the moment
+        // the turn is back, on the thread that wrote every other row, while the
+        // database is still open.
+        if (std::string streamed = agent_->takeTitle();
+            !streamed.empty() && storage_.isOpen())
+            storage_.setTitle(streamed);
+        // Nothing came back (the first answer was a tool call, or the server
+        // refused to label it): the first user message is the honest fallback, and
+        // it also stops the next turn from asking again.
+        if (storage_.isOpen() && storage_.title().empty()) {
+            const std::string fallback =
+                view_model::sessionTitleFallback(agent_->getSession().getContextMessages());
+            if (!fallback.empty()) storage_.setTitle(fallback);
+        }
         {
             // A failed turn must be visible on the stream even when the agent
             // settled on Idle: the HTTP-retry path only leaves a persisted message.
@@ -1219,6 +1256,22 @@ void SessionRuntime::refreshCapabilitiesBlock() {
     agent_->setCapabilitiesBlock(std::move(block));
 }
 
+void SessionRuntime::refreshMemoryBlock() {
+    if (!agent_) return;
+    // Read once per turn, straight from projv_files/memory.md: the model may have
+    // rewritten it during the previous turn, and a cached copy would then describe
+    // a user that no longer exists. buildMemoryBlock() trims to the size caps and
+    // is byte-stable for an unchanged file, which is what keeps the prefix cache
+    // hitting on a turn that did not touch it.
+    std::string block = memory::buildMemoryBlock();
+    if (block.empty()) {
+        agent_->setMemoryBlock(std::string());
+        return;
+    }
+    debugLogf("[Runtime] memory block: %s", ctx::describe(block).c_str());
+    agent_->setMemoryBlock(std::move(block));
+}
+
 void SessionRuntime::applyConfigToAgent() {
     if (!agent_) return;
     // The toolchain paths are part of P1 now, so refresh that message: it is
@@ -1327,8 +1380,8 @@ void SessionRuntime::switchToDialog(const std::string& dbPath) {
     if (onSessionReset) onSessionReset();
 }
 
-std::vector<std::string> SessionRuntime::listSessions() const {
-    std::vector<std::string> out;
+std::vector<SessionInfo> SessionRuntime::listSessions() const {
+    std::vector<SessionInfo> out;
     std::error_code ec;
     for (const auto& entry : fs::directory_iterator(sessionsDir_, ec)) {
         if (ec) {
@@ -1337,10 +1390,28 @@ std::vector<std::string> SessionRuntime::listSessions() const {
         }
         if (!entry.is_regular_file(ec)) continue;
         if (entry.path().extension() != ".db") continue;
-        out.push_back(entry.path().string());
+        SessionInfo info;
+        info.path = entry.path().string();
+        // Read-only, one row: a picker must never create or migrate a database it
+        // is only listing. A file written before titles existed simply has none.
+        info.title = readSessionTitle(info.path);
+        std::error_code tec;
+        const auto written = fs::last_write_time(entry.path(), tec);
+        if (!tec) {
+            // file_clock -> system_clock without C++20's clock_cast, which older
+            // MSVC toolchains do not ship.
+            const auto asSystem = std::chrono::time_point_cast<std::chrono::seconds>(
+                written - decltype(written)::clock::now() + std::chrono::system_clock::now());
+            info.updatedAt = static_cast<long long>(asSystem.time_since_epoch().count());
+        }
+        out.push_back(std::move(info));
     }
-    // Timestamp-named files: newest first.
-    std::sort(out.begin(), out.end(), std::greater<std::string>());
+    // Most recently written first: a session continued today belongs at the top,
+    // not wherever its creation timestamp puts it.
+    std::sort(out.begin(), out.end(), [](const SessionInfo& a, const SessionInfo& b) {
+        if (a.updatedAt != b.updatedAt) return a.updatedAt > b.updatedAt;
+        return a.path > b.path;
+    });
     return out;
 }
 
