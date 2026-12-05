@@ -1,10 +1,9 @@
-chore(release): 0.8.6b
+chore(release): 0.8.7
 
-The notes file is renamed to RELEASE_NOTES_v0.8.6b.md, which is what the release
-workflow picks for tag v0.8.6b, and the note leads with what changed since 0.8.6a:
-the studio no longer draws or swaps a frame for a hidden or minimized window, and a
-watchdog now writes how long a stalled UI thread was stuck.
+The version is bumped in project() this time: 0.8.7 is a change, not a fix -- the
+daily pane's absorbed reports are deleted by the model through absorb_report now,
+and routine.json gained cleanup and covers. The notes file is renamed to
+RELEASE_NOTES_v0.8.7.md, which is what the release workflow picks for tag v0.8.7.
 
-The project version stays 0.8.6: CMake's VERSION field is numeric only, so 0.8.6b
-cannot be the version string. The tag, the release title and the notes carry the
-"b"; --version still prints 0.8.6.
+The packages and --version carry 0.8.7 because the number is numeric; unlike
+0.8.6a and 0.8.6b there is no letter that CMake's VERSION field cannot hold.

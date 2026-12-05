@@ -1,3 +1,72 @@
+# v0.8.7 - the daily assistant deletes what it absorbed, and only that
+
+**0.8.7 is 0.8.6b plus one change**: the scheduled assistant no longer has its
+reports deleted *for* it. It writes the parent report, then removes the children
+itself, through one tool whose whole boundary is that folder. Two `routine.json`
+fields come with it, and one of them (`covers`) is what makes a monthly or yearly
+report add up at all.
+
+## The driver stopped deleting
+
+Until 0.8.6 the driver removed the absorbed children by itself: the moment the
+parent report existed and was non-empty, every report whose name fell in the same
+period went. Three things were wrong with that, all for the same reason - it decided
+on the model's behalf:
+
+- The submission never listed the children, while the role text said "read the
+  reports named in the message". The model had to go looking; the driver deleted by
+  file-name window whether or not anything had been read.
+- The deletion ran on the next poll, up to a minute later, with no idea whether the
+  turn that wrote the report was still running.
+- "Written" meant "exists and is not empty" - which a two-line placeholder also is.
+
+Now the message carries the list (absolute paths, from the same function the driver
+used), and the model calls `absorb_report` once, after writing the parent. That tool
+refuses every path outside `daily/reports/`, refuses a parent that is missing or
+empty, and checks every child before removing the first one. It is registered only
+for the resident pane - the one session where nobody can answer an approval dialog -
+and the capability is the permission: it cannot reach `routine.json`, `prompt.md`,
+`db/` or the workspace at all. `"cleanup": "keep"` turns the call off and says so in
+the message.
+
+`prompt.md` is upgraded in place only while it is still the shipped text (anchored,
+idempotent, a `.bak` beside it - the rule every seeded prompt already follows). A
+role you rewrote is never touched, and the pane says in its transcript that it kept
+the children.
+
+## `covers`: which period the report is about
+
+A monthly task anchored at `day: 1`, `09:00` is about the month that just ended. The
+code used to think otherwise: the window **and** `{month}` / `{year}` pointed at the
+month that had started hours earlier, so last month's weeklies were never summarised
+and the report was named after the new month.
+
+`"covers": "previous"` moves the moment back one period, for both the window and the
+placeholders, with the day clamped to what that period has (31 March minus one month
+is 28 February). Omitted it stays `current`, which is exactly the old behaviour - no
+file name changes under an existing `routine.json`.
+
+## Tests worth naming
+
+- `tests/unit/test_absorb_tool.cpp` - the children go and the parent never does; a
+  missing or empty parent; one path outside the folder refusing the whole call
+  (proving the legal sibling was not removed first); a directory; the parent listed
+  as its own child; an already-gone child reported instead of thrown; no folder
+  configured; missing arguments.
+- `tests/unit/test_daily_driver.cpp` - the submission naming every child and no
+  older one, the empty window saying so and asking for nothing, `cleanup: keep`
+  never naming the tool, `covers: previous` for the monthly and yearly cases, the
+  month-end clamp, `current` unchanged, unknown values falling back, and
+  `ensureFiles` upgrading an untouched v1 role while leaving a rewritten one alone.
+- `tests/unit/test_prompt_upgrade.cpp` - the `daily.md` branch: once, idempotent,
+  and never for another role file.
+
+`proJV_tests`: 634 cases, all green. `ctest` runs it plus the studio copy probe.
+
+---
+
+The rest of this note is 0.8.6b and the 0.8.6 round, unchanged.
+
 # v0.8.6b - the window no longer goes deaf while it thinks
 
 **0.8.6b is 0.8.6a plus one fix**: the studio window could stop responding while a
