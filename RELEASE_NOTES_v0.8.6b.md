@@ -1,4 +1,55 @@
-# v0.8.6a - an assistant that is already there when you open the window
+# v0.8.6b - the window no longer goes deaf while it thinks
+
+**0.8.6b is 0.8.6a plus one fix**: the studio window could stop responding while a
+turn was in flight - the title bar read "(Not Responding)" and Windows ended the
+program - and it happened when you switched away from the window, dragged it, or
+brought it back from the notification area. Everything else is identical, so treat
+0.8.6a as superseded.
+
+## The window that kept drawing where nobody could see it
+
+The frame loop drew and presented a frame on every iteration, whether or not the
+window could be seen. The tray made that a real path (0.8.6a is where it arrived):
+closing the window hides it, the loop keeps running on purpose - the daily pane has
+to keep its schedule while hidden - and it kept calling `SwapBuffers` on a surface
+that would never be presented. That call can block inside the graphics driver. While
+it blocks, the thread pumps no messages, and a window that does not pump for five
+seconds is exactly what Windows calls "not responding". The source already knew: the
+screenshot path carries the comment "a hidden window has nothing to present and
+vsync could block". The tray path had no such guard.
+
+- A window that is hidden or minimized now gets no frame at all: no new frame, no
+  draw, no swap. It still **ticks** - fifty times a second, on a message wait rather
+  than a spin - so a hidden pane keeps its turn, the daily schedule keeps its slots,
+  and a tray click or a restore is handled on the next message.
+- `--screenshot` is exempt, because it renders a hidden window on purpose.
+- A finished turn is still announced while hidden: the beep and the taskbar flash
+  are the turn, which is the whole reason the tray exists.
+
+## What is left open, stated plainly
+
+The freeze was reported, not reproducible on demand: two OS records (`AppHangB1`,
+one for the previous binary and one for the current one) and a log that stopped at
+the minute of the hang. The blocked swap is the only place in that loop that can stop
+the message pump, so it is gone - but a fix without a reproduction is a hypothesis,
+and this note says so instead of claiming more.
+
+What turns the next occurrence into evidence rather than a guess: a watchdog thread
+now watches the UI thread's heartbeat, and a frame that has not advanced for more than
+two seconds writes one warning per second to `projv_files/logs/proJV-<date>.log`:
+
+```text
+[studio] the UI thread has not advanced a frame for N ms
+```
+
+There is no new unit test for this, and that is deliberate: the message loop is not
+reachable headlessly, and a test asserting "the loop has an `if`" would prove nothing.
+`proJV_tests` (616 cases), `ctest` and the studio copy probe are the same set as
+0.8.6a, and they stay green.
+
+---
+
+The rest of this note is the 0.8.6 round, unchanged.
 
 This is the personal-assistant round. The terminal agent stayed the agent it was;
 what is new is that proJV now remembers you across sessions, gives its

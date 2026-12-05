@@ -1,8 +1,10 @@
-chore(release): 0.8.6a
+chore(release): 0.8.6b
 
-The notes file is renamed to RELEASE_NOTES_v0.8.6a.md, which is what the release
-workflow picks for tag v0.8.6a, and the note says plainly what changed since 0.8.6.
+The notes file is renamed to RELEASE_NOTES_v0.8.6b.md, which is what the release
+workflow picks for tag v0.8.6b, and the note leads with what changed since 0.8.6a:
+the studio no longer draws or swaps a frame for a hidden or minimized window, and a
+watchdog now writes how long a stalled UI thread was stuck.
 
-The project version stays 0.8.6: CMake's VERSION field is numeric only, so 0.8.6a
+The project version stays 0.8.6: CMake's VERSION field is numeric only, so 0.8.6b
 cannot be the version string. The tag, the release title and the notes carry the
-"a"; --version still prints 0.8.6.
+"b"; --version still prints 0.8.6.
