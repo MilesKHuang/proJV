@@ -17,6 +17,7 @@
 #include "core/snapshot.h"
 #include "core/view_model.h"
 #include "core/terminal_status.h"
+#include "tools/absorb_tool.h"
 #include "tools/file_tool.h"
 #include "tools/format_tool.h"
 #include "tools/json_utils.h"
@@ -100,6 +101,13 @@ void SessionRuntime::setupTools() {
     registerMdFileTool(tools_, paths_);
     registerEditFileTool(tools_, paths_);
     registerFileSearchTool(tools_, paths_);
+    // absorb_report: the daily pane's one report-removing operation. Registered
+    // only for the resident pane -- that pane owns projv_files/daily and is the
+    // only session that writes reports, and it is the one place where nobody can
+    // answer an approval dialog. Every other session keeps its destructive work on
+    // exec_shell, where delete_guard asks first.
+    if (resident_)
+        registerAbsorbTool(tools_, (fs::path(getProjvDir()) / "daily" / "reports").string());
     // update_memory: the one cross-session memory file. Registered here (not in
     // the TUI) so every front-end and every skill sub-agent that gets this
     // registry sees the same tool table.

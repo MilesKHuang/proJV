@@ -190,12 +190,20 @@ projv_files/daily/
 | `instructions` | optional file, relative to `projv_files/daily/` |
 | `output` | report path, relative to `projv_files/daily/`; `{date}` `{week}` `{month}` `{year}` are expanded |
 | `format` | the structure the report must have |
-| `absorb` | `daily`/`weekly`/`monthly`: after THIS report is written, delete the child reports **of the period it covers** (a weekly brief eats its own week's dailies, not every daily ever written) |
+| `absorb` | `daily`/`weekly`/`monthly`: which child reports this report covers (a weekly brief reads its own week's dailies, not every daily ever written). The driver lists them in the message; it deletes nothing |
+| `cleanup` | `llm` (default) / `keep`: who removes the children once the parent is written. `llm` means the pane calls `absorb_report`; `keep` means they are read and left in place |
+| `covers` | `current` (default) / `previous`: which period the report is about. `previous` is what a monthly report at `day: 1` means - the month that just ended - for both its window and its `{month}` / `{year}` placeholders |
 
 - The slot is the current period's, and a missed slot is **not** caught up: a
   brief you slept through is history, not a backlog.
-- `absorb` deletes the child reports only after the parent report exists **and is
-  non-empty** -- a failed run keeps its sources.
+- The children are deleted by the model, in the same run that wrote the parent, and
+  only through `absorb_report`. That tool refuses every path outside
+  `daily/reports/`, refuses a parent that is missing or empty, and checks every
+  child before removing the first one - so a run that failed keeps its sources, and
+  nothing else in the folder can be touched. A `prompt.md` you wrote yourself may
+  not list the tool: the pane then keeps the children and says so in its transcript.
+- `covers: "previous"` is what makes a monthly or yearly report add up: without it,
+  a task anchored at `day: 1`, `09:00` reads the month that started hours ago.
 - The pane is never closed and never asks you a question. It has no shell for
   exactly that reason.
 - `projv_files/daily/` is invisible to your normal conversations: reading or

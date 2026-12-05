@@ -244,8 +244,40 @@ static std::string upgradeAssistantText(std::string content) {
     return upgradeStyleText(std::move(content));
 }
 
+// The daily pane's role (projv_files/daily/prompt.md, NOT prompts/ -- see
+// daily_routine.cpp for why). v2 hands the deletion to the model: the driver no
+// longer removes a single report, absorb_report does, after the parent is written.
+// Two line-level anchors, both from the v1 seed, so a role the user rewrote is left
+// exactly as it is: the old sentence, and the old tail of the tool list.
+static std::string upgradeDailyText(std::string content) {
+    static const std::string kOldBullet =
+        "- A weekly/monthly/yearly task absorbs its children: read the reports named in\n"
+        "  the message, then write the parent report. Deleting the children is the\n"
+        "  driver's job, never yours.";
+    static const std::string kNewBullet =
+        "- A weekly/monthly/yearly task absorbs its children: read every report the\n"
+        "  message lists under Absorb, then write the parent report. Once it is written\n"
+        "  and not empty, call absorb_report once with parent = your output path and\n"
+        "  children = that list; it removes files only under reports/, and only after\n"
+        "  checking the parent. cleanup: keep means leave the children alone.";
+    static const std::string kOldTools = "md_file, write_file, edit_file, update_todo";
+    static const std::string kNewTools =
+        "md_file, write_file, edit_file, absorb_report, update_todo";
+
+    if (const size_t pos = content.find(kOldBullet); pos != std::string::npos)
+        content.replace(pos, kOldBullet.size(), kNewBullet);
+    // A user who edited the tool list keeps their list: only the seed's own tail is
+    // extended, and the pane says so in the transcript when the tool is missing.
+    if (const size_t pos = content.find(kOldTools); pos != std::string::npos)
+        content.replace(pos, kOldTools.size(), kNewTools);
+    return content;
+}
+
 std::string upgradeSeededPrompt(const std::string& filename, std::string content) {
     if (filename == "assistant.md") return upgradeAssistantText(std::move(content));
+    // The daily pane's role file: not in prompts/, upgraded by ensureFiles() in
+    // daily_routine.cpp through upgradePromptFileInPlace().
+    if (filename == "daily.md") return upgradeDailyText(std::move(content));
     // Legacy role seeds. They are no longer written and no longer listed as
     // roles, but installs made before v0.6.6 still have the files on disk and a
     // user may copy one back, so the branches stay.
@@ -276,14 +308,16 @@ std::string defaultPromptSeedText() {
 }
 
 // Apply upgradeSeededPrompt() to a file on disk (no-op when unchanged).
-static void upgradePromptFile(const std::string& filename, const std::string& path) {
+// Public because the daily pane's role file lives outside prompts/ and is upgraded
+// on the same rule: anchored, idempotent, and a .bak before any overwrite.
+bool upgradePromptFileInPlace(const std::string& filename, const std::string& path) {
     std::ifstream ifs(path);
-    if (!ifs) return;
+    if (!ifs) return false;
     const std::string original((std::istreambuf_iterator<char>(ifs)), {});
     ifs.close();
 
     std::string upgraded = upgradeSeededPrompt(filename, original);
-    if (upgraded == original) return;
+    if (upgraded == original) return false;
 
     // Keep the previous text next to the file before overwriting it. These
     // transforms run unattended on startup; without a backup a wrong anchor would
@@ -298,9 +332,10 @@ static void upgradePromptFile(const std::string& filename, const std::string& pa
     }
 
     std::ofstream ofs(path, std::ios::trunc);
-    if (!ofs) return;
+    if (!ofs) return false;
     ofs << upgraded;
     debugLogf("[Prompts] Upgraded %s", filename.c_str());
+    return true;
 }
 
 // ============================================================================
@@ -333,8 +368,8 @@ std::vector<std::string> ensureDefaultPrompts() {
     }
 
     // Upgrade stale seeded prompts in place (see upgradeSeededPrompt above).
-    upgradePromptFile(defaultPromptFile(), dir + "/" + defaultPromptFile());
-    upgradePromptFile("compactor.md", dir + "/compactor.md");
+    upgradePromptFileInPlace(defaultPromptFile(), dir + "/" + defaultPromptFile());
+    upgradePromptFileInPlace("compactor.md", dir + "/compactor.md");
 
     // Scan all .md files in the directory
     std::vector<std::string> files;

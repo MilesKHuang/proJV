@@ -394,6 +394,15 @@ void App::ensureDaily() {
         return;
     }
     applyDailyPrompt();
+    // A prompt.md the user edited is never rewritten, so it may not list the tool
+    // the absorb step needs (ensureFiles only upgrades an untouched seed). Say it
+    // once in the transcript instead of letting every weekly run find out the hard
+    // way -- a missing tool means the children stay, which is the safe outcome.
+    if (readTextFile(dailyPromptPath()).find("absorb_report") == std::string::npos)
+        dailyNotices_.push_back(
+            "prompt.md has no absorb_report: child reports are kept after a weekly or "
+            "monthly run. Add it to the tool line of projv_files/daily/prompt.md to let "
+            "the pane clean up.");
     dailyDriver_ = std::make_unique<daily::Driver>(root.string());
     dailyReady_ = true;
     dailyStarting_ = false;

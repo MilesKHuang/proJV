@@ -16,6 +16,12 @@ std::string loadPromptFile(const std::string& filename);
 // Exposed for unit tests; ensureDefaultPrompts() applies it on startup.
 std::string upgradeSeededPrompt(const std::string& filename, std::string content);
 
+// Apply upgradeSeededPrompt() to one file on disk: no-op when nothing applies, and
+// the previous text is kept as <path>.bak before a rewrite. Returns true when the
+// file changed. The daily pane uses it for projv_files/daily/prompt.md, which lives
+// outside prompts/ but is seeded the same way.
+bool upgradePromptFileInPlace(const std::string& filename, const std::string& path);
+
 // The role prompt seeded on first launch and selected at startup. One place, so
 // a rename cannot leave a stale literal behind in the UI.
 const char* defaultPromptFile();

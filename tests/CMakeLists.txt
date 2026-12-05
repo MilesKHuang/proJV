@@ -24,6 +24,8 @@ set(TEST_SOURCES
     unit/test_session_meta.cpp
     # routine.json -> what runs now: slots, placeholders, absorb, retention.
     unit/test_daily_driver.cpp
+    # absorb_report: the daily pane's one report-removing operation, and its bounds.
+    unit/test_absorb_tool.cpp
     unit/test_config.cpp
     unit/test_approval_policy.cpp
     unit/test_log_files.cpp

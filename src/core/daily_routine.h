@@ -26,6 +26,16 @@ struct Task {
     std::string output;       // template, relative to projv_files/daily
     std::string format;
     std::string absorb; // daily | weekly | monthly, or empty
+    // Who removes the children once the parent report is written:
+    //   "llm"  (default) the model calls absorb_report, with this run's list
+    //   "keep" the children are read and kept -- an archive the user asked for
+    // The driver never deletes a report; that is the point of this field.
+    std::string cleanup = "llm";
+    // Which period the report covers:
+    //   "current"  (default) the period `now` falls in
+    //   "previous" the period that just ended -- what a report at "day 1, 09:00"
+    //              is actually about, for both its window and {month}/{year}
+    std::string covers = "current";
 };
 
 struct Routine {
@@ -105,10 +115,6 @@ class Driver {
     void reloadIfChanged(bool force);
     void rollDay(const Host& host, const Now& now);
     void runDue(const Host& host, const Now& now);
-    // A parent report is "written" only when its file exists and is non-empty; only
-    // then are the reports it absorbed deleted. Runs on every poll, so a failed run
-    // keeps its sources and the next successful one consumes them.
-    void finishAbsorb(const Host& host, const Now& now);
     void pruneDatabases(const Now& now);
     void saveState();
     std::string dbPathFor(const Now& now) const;

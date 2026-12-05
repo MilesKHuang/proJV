@@ -97,6 +97,9 @@ set(COMMON_SOURCES
     ${SRC_DIR}/tools/registry.cpp
     ${SRC_DIR}/tools/tool_paths.cpp
     ${SRC_DIR}/tools/file_tool.cpp
+    # The daily pane's one report-removing operation (absorb_report). Separate file
+    # because it is the only tool whose permission is its own path bound.
+    ${SRC_DIR}/tools/absorb_tool.cpp
     ${SRC_DIR}/tools/format_tool.cpp
     ${SRC_DIR}/tools/md_file_tool.cpp
     ${SRC_DIR}/tools/edit_file_tool.cpp
@@ -209,6 +212,7 @@ set(HEADERS
     ${SRC_DIR}/platform/log_files.h
     ${SRC_DIR}/client/curl_error.h
     ${SRC_DIR}/tools/file_tool.h
+    ${SRC_DIR}/tools/absorb_tool.h
     ${SRC_DIR}/tools/diff_capture.h
     ${SRC_DIR}/tools/python_tool_manager.h
     ${SRC_DIR}/tools/json_utils.h

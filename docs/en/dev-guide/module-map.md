@@ -302,11 +302,22 @@ the code disagree, the code wins.
   changed every turn would break the KV prefix cache. Tests: `test_memory.cpp`.
 - **The daily assistant.** `src/core/daily_routine.cpp` turns
   `projv_files/daily/routine.json` into "what should run now" (pure date logic:
-  slots, `{date}`/`{week}` placeholders, `absorb`, retention) plus the `Driver`
-  the studio ticks once a minute. The pane itself is an ordinary
+  slots, `{date}`/`{week}` placeholders, `absorb`, `cleanup`, `covers`, retention)
+  plus the `Driver` the studio ticks once a minute. The pane itself is an ordinary
   `SessionRuntime` with `setResident(true)` and its own database directory. The
   studio wires it in `App::ensureDaily()` / `tickDaily()`; the left column opens on its Daily card. Tests:
-  `test_daily_driver.cpp`.
+  `test_daily_driver.cpp`, `test_absorb_tool.cpp`.
+- **Who deletes a report.** The driver used to remove absorbed children itself;
+  it does not touch a report any more. The submission message lists the children
+  (absolute paths, from `reportsToAbsorb()`), and the model calls `absorb_report`
+  (`src/tools/absorb_tool.cpp`) once, after writing the parent. That tool is
+  registered only for the resident pane, only touches files under
+  `daily/reports/`, and refuses a parent that is missing or empty -- the capability
+  is the permission, which is why it needs no approval dialog nobody could answer.
+  `cleanup: "keep"` in `routine.json` turns the deletion off and says so in the
+  message. The seed `prompt.md` is upgraded in place when it is still the shipped
+  text (`upgradeSeededPrompt("daily.md", ...)`); a role you rewrote is left alone
+  and the pane reports the missing tool in its transcript.
 - **Hidden root.** `ToolPaths::forSession(..., resident)` gives every session a
   `projv_files/daily` root that is refused both ways and left out of `describe()`,
   so the path is never named to the model. The resident pane gets it writable.

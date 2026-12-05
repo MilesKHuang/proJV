@@ -1,6 +1,7 @@
 ﻿#include "core/daily_routine.h"
 
 #include "core/config.h"
+#include "core/prompts.h"
 #include "debug_log.h"
 #include "json.hpp"
 
@@ -102,6 +103,52 @@ std::string stampOf(const fs::path& p) {
            std::to_string(static_cast<long long>(fs::file_size(p, ec)));
 }
 
+// The moment a report with covers=previous is ABOUT: one period earlier, with the
+// day clamped to what that period has (31 January -> 28 February, 29 February ->
+// 28 February of the year before). A monthly task at "day 1, 09:00" means the month
+// that just ended; without this its window and its {month} both point at a month
+// that is hours old.
+Now shiftBack(const Now& now, const std::string& period) {
+    long long day = daysFromCivil(now.year, static_cast<unsigned>(now.month),
+                                  static_cast<unsigned>(now.day));
+    if (period == "daily") {
+        day -= 1;
+    } else if (period == "weekly") {
+        day -= 7;
+    } else if (period == "monthly") {
+        int y = now.year;
+        int m = now.month - 1;
+        if (m < 1) {
+            m = 12;
+            --y;
+        }
+        const int d = std::min(now.day, daysInMonth(y, m));
+        day = daysFromCivil(y, static_cast<unsigned>(m), static_cast<unsigned>(d));
+    } else if (period == "yearly") {
+        const int y = now.year - 1;
+        const int d = std::min(now.day, daysInMonth(y, now.month));
+        day = daysFromCivil(y, static_cast<unsigned>(now.month), static_cast<unsigned>(d));
+    } else {
+        return now; // no period to subtract: the moment stands
+    }
+    Now out = now;
+    int y = 0;
+    unsigned m = 1, d = 1;
+    civilFromDays(day, y, m, d);
+    out.year = y;
+    out.month = static_cast<int>(m);
+    out.day = static_cast<int>(d);
+    out.weekday = weekdayFromDays(day);
+    return out;
+}
+
+// The one place that answers "which period does this run report on". Both the
+// absorb window and the {date}/{week}/{month}/{year} expansion go through it, so
+// the list handed to the model and the file name it writes cannot disagree.
+Now coveredNow(const Task& task, const Now& now) {
+    return task.covers == "previous" ? shiftBack(now, task.period) : now;
+}
+
 } // namespace
 
 Now clockNow() {
@@ -175,6 +222,10 @@ bool parseRoutineJson(const std::string& json, Routine& out, std::string& error)
         t.output = str("output");
         t.format = str("format");
         t.absorb = str("absorb");
+        // Absent -> the new behaviour. An old routine.json therefore stops the
+        // driver from deleting anything and starts handing the list to the model.
+        t.cleanup = str("cleanup").empty() ? std::string("llm") : str("cleanup");
+        t.covers = str("covers").empty() ? std::string("current") : str("covers");
         t.weekday = num("weekday");
         t.day = num("day");
         t.month = num("month");
@@ -198,6 +249,16 @@ bool parseRoutineJson(const std::string& json, Routine& out, std::string& error)
         if (t.prompt.empty()) {
             debugLogWarnf("[daily] task '%s': no prompt, skipped", t.id.c_str());
             continue;
+        }
+        if (t.cleanup != "llm" && t.cleanup != "keep") {
+            debugLogWarnf("[daily] task '%s': unknown cleanup '%s', using 'llm'", t.id.c_str(),
+                          t.cleanup.c_str());
+            t.cleanup = "llm";
+        }
+        if (t.covers != "current" && t.covers != "previous") {
+            debugLogWarnf("[daily] task '%s': unknown covers '%s', using 'current'", t.id.c_str(),
+                          t.covers.c_str());
+            t.covers = "current";
         }
         out.tasks.push_back(std::move(t));
     }
@@ -316,18 +377,45 @@ std::string expandOutput(const std::string& pattern, const Now& now) {
 std::string buildSubmission(const Task& task, const std::string& instructionsText, const Now& now,
                             const std::string& dailyRoot) {
     std::ostringstream out;
+    // The children are listed HERE, by the same function that used to hand them to
+    // the driver's deletion. The model no longer has to go looking for them, and it
+    // cannot absorb a different set than the one this run covers.
+    const std::vector<std::string> children =
+        task.absorb.empty() ? std::vector<std::string>() : reportsToAbsorb(task, now, dailyRoot);
     out << "[" << task.id << " . " << task.period << "]\n";
     out << task.prompt << "\n";
     if (!instructionsText.empty()) {
         out << "\n" << instructionsText << "\n";
     }
+    if (!task.absorb.empty()) {
+        out << "\nAbsorb: this report covers the " << task.absorb << " reports below";
+        out << (task.cleanup == "keep" ? " (read them, keep them).\n" : ".\n");
+        if (children.empty())
+            out << "- none yet: no " << task.absorb
+                << " report for this period. Write the parent without them, and do not go "
+                   "looking for older ones.\n";
+        for (const auto& child : children) out << "- " << child << "\n";
+    }
     if (!task.output.empty()) {
-        const fs::path target = fs::path(dailyRoot) / expandOutput(task.output, now);
+        const fs::path target =
+            fs::path(dailyRoot) / expandOutput(task.output, coveredNow(task, now));
         out << "\nOutput: " << target.lexically_normal().string() << "\n";
     }
     if (!task.format.empty()) out << "Format: " << task.format << "\n";
     out << "\nWrite the report with md_file/write_file to the path above. Do not print the whole "
            "report in the chat: a short summary of what changed is enough.\n";
+    if (!task.absorb.empty()) {
+        if (task.cleanup == "keep")
+            out << "Leave those " << task.absorb
+                << " reports in place when you are done: this task keeps its children.\n";
+        else if (!children.empty())
+            out << "When the parent report is written and not empty, call absorb_report once "
+                   "with parent = the Output path and children = the list above. It deletes a "
+                   "child only after checking the parent exists, so call it AFTER the write. "
+                   "Never delete anything yourself, and never call it when you did not write the "
+                   "report. If absorb_report is not in your tool list, leave the files and say "
+                   "so in one line.\n";
+    }
     return out.str();
 }
 
@@ -384,9 +472,12 @@ std::vector<std::string> reportsToAbsorb(const Task& task, const Now& now,
                                          const std::string& dailyRoot) {
     std::vector<std::string> out;
     if (task.absorb.empty()) return out;
+    // covers=previous is applied HERE, once, for every caller: the list the model
+    // receives and the driver's own notion of "this period" are the same thing.
+    const Now at = coveredNow(task, now);
     const fs::path dir = fs::path(dailyRoot) / "reports" / task.absorb;
-    const long long today = daysFromCivil(now.year, static_cast<unsigned>(now.month),
-                                          static_cast<unsigned>(now.day));
+    const long long today = daysFromCivil(at.year, static_cast<unsigned>(at.month),
+                                          static_cast<unsigned>(at.day));
     const long long thisThursday = thursdayOf(today);
 
     std::error_code ec;
@@ -410,10 +501,10 @@ std::vector<std::string> reportsToAbsorb(const Task& task, const Now& now,
                 int y = 0;
                 unsigned m = 1, d = 1;
                 civilFromDays(day, y, m, d);
-                inWindow = (y == now.year && static_cast<int>(m) == now.month);
+                inWindow = (y == at.year && static_cast<int>(m) == at.month);
             }
         } else if (task.absorb == "monthly") {
-            const std::string prefix = std::to_string(now.year) + "-";
+            const std::string prefix = std::to_string(at.year) + "-";
             inWindow = stem.size() == 7 && stem.rfind(prefix, 0) == 0;
         }
         // A name this code does not understand is left alone: losing a report is
@@ -502,7 +593,8 @@ void Driver::poll(const Host& host, long long nowMs) {
     }
 
     runDue(host, now);
-    finishAbsorb(host, now);
+    // No absorb step: removing the children is the model's call, made in the same
+    // turn that wrote the parent (absorb_report). See routine.h for why.
     pruneDatabases(now);
 }
 
@@ -534,30 +626,6 @@ void Driver::runDue(const Host& host, const Now& now) {
                   started ? 1 : 0);
         if (host.notice)
             host.notice("[daily] " + task.id + " submitted (" + slot + (started ? ")" : ", queued)"));
-    }
-}
-
-void Driver::finishAbsorb(const Host& host, const Now& now) {
-    for (const auto& task : routine_.tasks) {
-        if (task.absorb.empty() || task.output.empty()) continue;
-        const fs::path output = fs::path(root_) / expandOutput(task.output, now);
-        std::error_code ec;
-        // "Written" means the file exists AND has something in it. An empty file is
-        // what a failed turn leaves behind, and deleting the sources on that would
-        // throw away the data the parent was supposed to summarise.
-        if (!fs::is_regular_file(output, ec) || fs::file_size(output, ec) == 0) continue;
-        size_t removed = 0;
-        for (const auto& path : reportsToAbsorb(task, now, root_)) {
-            std::error_code rec;
-            if (fs::remove(path, rec) && !rec) ++removed;
-        }
-        if (removed > 0) {
-            debugLogf("[daily] %s: absorbed %zu %s report(s)", task.id.c_str(), removed,
-                      task.absorb.c_str());
-            if (host.notice)
-                host.notice("[daily] " + task.id + " absorbed " + std::to_string(removed) + " " +
-                            task.absorb + " report(s)");
-        }
     }
 }
 
@@ -608,9 +676,11 @@ const char* const kPromptSeed =
     "  message. Create the folder if it is missing.\n"
     "- Keep the chat answer short: what you collected, what you skipped and why. The\n"
     "  report is the product, not the transcript.\n"
-    "- A weekly/monthly/yearly task absorbs its children: read the reports named in\n"
-    "  the message, then write the parent report. Deleting the children is the\n"
-    "  driver's job, never yours.\n"
+    "- A weekly/monthly/yearly task absorbs its children: read every report the\n"
+    "  message lists under Absorb, then write the parent report. Once it is written\n"
+    "  and not empty, call absorb_report once with parent = your output path and\n"
+    "  children = that list; it removes files only under reports/, and only after\n"
+    "  checking the parent. cleanup: keep means leave the children alone.\n"
     "\n"
     "## Memory\n"
     "- The memory file is the main agent's, not yours: a brief you wrote is a\n"
@@ -618,12 +688,12 @@ const char* const kPromptSeed =
     "  update_memory on purpose (see the tools line below).\n"
     "\n"
     "tools available: read_file, list_dir, grep_files, file_search, web_search, "
-    "fetch_url, md_file, write_file, edit_file, update_todo\n";
+    "fetch_url, md_file, write_file, edit_file, absorb_report, update_todo\n";
 
 // A working default: one morning brief and one weekly digest. It is written only
 // when routine.json is missing, so a user's own file is never touched.
 const char* const kRoutineSeed = R"JSON({
-  "version": 1,
+  "version": 2,
   "pane": { "title": "Daily" },
   "retention": { "dbDays": 7 },
   "tasks": [
@@ -646,7 +716,8 @@ const char* const kRoutineSeed = R"JSON({
       "instructions": "routine/weekly.md",
       "output": "reports/weekly/{week}.md",
       "format": "Markdown. Sections: main threads (3-5) / rising topics / to follow. Every item carries its source.",
-      "absorb": "daily"
+      "absorb": "daily",
+      "cleanup": "llm"
     }
   ]
 }
@@ -676,6 +747,12 @@ void ensureFiles(const std::string& root) {
     fs::create_directories(dir / "reports", ec);
     fs::create_directories(dir / "routine", ec);
     ensureFile(dir / "prompt.md", kPromptSeed);
+    // The v1 role told the model that deleting the children was the driver's job.
+    // That is no longer true, and an install that keeps the sentence would never use
+    // absorb_report. Anchored + idempotent + a .bak, the same rule every seeded
+    // prompt follows (prompts_loader.cpp); a rewritten role is left alone and the
+    // pane says so in its transcript.
+    upgradePromptFileInPlace("daily.md", (dir / "prompt.md").string());
     ensureFile(dir / "routine.json", kRoutineSeed);
     ensureFile(dir / "routine" / "daily.md", kDailyInstructions);
     ensureFile(dir / "routine" / "weekly.md", kWeeklyInstructions);

@@ -163,3 +163,51 @@ TEST_CASE("prompt upgrade: unknown filenames pass through untouched") {
     CHECK(upgradeSeededPrompt("designer.md", text) == text);
     CHECK(upgradeSeededPrompt("anything.md", text) == text);
 }
+
+// The daily pane's role (projv_files/daily/prompt.md) is not in prompts/, but it is
+// seeded and upgraded by the same rule: two anchors from the v1 text, nothing else.
+TEST_CASE("prompt upgrade: the daily role gains absorb_report once") {
+    const std::string v1 =
+        "# daily\n\n"
+        "- A weekly/monthly/yearly task absorbs its children: read the reports named in\n"
+        "  the message, then write the parent report. Deleting the children is the\n"
+        "  driver's job, never yours.\n"
+        "\n"
+        "tools available: read_file, list_dir, grep_files, file_search, web_search, "
+        "fetch_url, md_file, write_file, edit_file, update_todo\n";
+
+    const std::string once = upgradeSeededPrompt("daily.md", v1);
+    CHECK(once != v1);
+    CHECK(once.find("absorb_report") != std::string::npos);
+    CHECK(once.find("driver's job") == std::string::npos);
+    // The tool is added inside the list, not appended after the newline.
+    CHECK(once.find("update_todo\n") != std::string::npos);
+    CHECK(once.find(", update_todo, absorb_report") == std::string::npos);
+
+    // Idempotent: both anchors are gone from the upgraded text.
+    CHECK(upgradeSeededPrompt("daily.md", once) == once);
+    // The new name sits inside the list, after the tools it already named (the
+    // bullet above mentions the tool too, so the comparison starts at the line).
+    const size_t toolsLine = once.find("tools available:");
+    REQUIRE(toolsLine != std::string::npos);
+    CHECK(once.find("read_file", toolsLine) < once.find("absorb_report", toolsLine));
+}
+
+TEST_CASE("prompt upgrade: a rewritten daily role is left alone") {
+    const std::string custom = "# my daily\n\n- fetch the news\n- write brief.md\n";
+    CHECK(upgradeSeededPrompt("daily.md", custom) == custom);
+
+    // An edited tool list keeps the user's own tools and does not grow the new one.
+    const std::string editedTools =
+        "# my daily\n\ntools available: read_file, md_file, my_tool\n";
+    CHECK(upgradeSeededPrompt("daily.md", editedTools) == editedTools);
+}
+
+TEST_CASE("prompt upgrade: another role's file never gets the daily rewrite") {
+    const std::string body =
+        "- A weekly/monthly/yearly task absorbs its children: read the reports named in\n"
+        "  the message, then write the parent report. Deleting the children is the\n"
+        "  driver's job, never yours.\n";
+    // Same sentence, different file name: no branch claims it, so it stays.
+    CHECK(upgradeSeededPrompt("reviewer.md", body) == body);
+}

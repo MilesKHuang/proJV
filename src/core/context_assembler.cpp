@@ -41,6 +41,9 @@ const BuiltinInfo kBuiltins[] = {
     {"web_search", "Web", "count 1-50, default 10, billed"},
     {"fetch_url", "Web", "one page as Markdown, 100KB"},
     {"md_file", "Docs", ".md only, 8KB per call, append supported"},
+    {"absorb_report", "Docs",
+     "daily pane only: delete the child reports a written parent report absorbed, "
+     "reports/ only"},
     {"update_todo", "Plan", "init / update / done -- the panel the user watches"},
     {"update_memory", "Memory",
      "profile/doing/achievement; never architecture, file lists, code or logs"},
