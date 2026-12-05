@@ -1,3 +1,53 @@
+# v0.8.7a - the daily pane gets its own instructions back
+
+**0.8.7a is 0.8.7 plus one fix**: the scheduled assistant was running with no role
+prompt at all. Its session began at the user's task message, and the three system
+messages every other session starts with - the role, `[ENVIRONMENT]`, `[PROJECT]` -
+were simply not there. It still behaved: it had read its own `prompt.md` once with
+`read_file`, and the tool list and the capability map come from the runtime. That is
+why it survived a release without anybody noticing.
+
+## What was wrong
+
+The day is opened by `useSessionFile()`: create the day's database, or open the one
+already there. Both branches clear the session first - the previous conversation must
+not leak into the new file - and neither branch put the fixed prefix back. So the first
+turn of every day ran on a session whose first message was the task line.
+
+Nothing on the caller's side could paper over it, because the daily role is not in
+`prompts/`: it lives in `projv_files/daily/prompt.md`, reaches the agent through
+`replaceSystemPrompt()`, and that call rewrites memory only. Rebuilding the prefix from
+the prompt files would have quietly swapped in the main assistant's role instead.
+
+## The fix
+
+`useSessionFile()` takes the messages at the head of the session before it clears
+anything, and puts them back when the new session has none:
+
+- the bytes are the ones the session already had, so the caller's role survives and
+  nothing is rebuilt or re-decided;
+- the restore is written to the day's database too, so reopening that file later reads
+  the prefix back instead of depending on the process that created it;
+- the guard is a single `front().role == "system"` check, so a session that opened its
+  database with the prefix intact is untouched.
+
+Two private helpers on `SessionRuntime`. No public API change, no studio change, no
+change to `replaceSystemPrompt`.
+
+## Test worth naming
+
+`tests/unit/test_session_init.cpp` - the daily pane's own sequence in one case:
+`initialize()`, `replaceSystemPrompt()` with the daily text, `useSessionFile()` on a
+fresh path. The first three messages must be system/role, system/`[ENVIRONMENT]`,
+system/`[PROJECT]`, the role must be the caller's text, and a *second* runtime opening
+the same file must read them back.
+
+`proJV_tests`: 635 cases, all green.
+
+---
+
+The rest of this note is 0.8.7 and the 0.8.6 round, unchanged.
+
 # v0.8.7 - the daily assistant deletes what it absorbed, and only that
 
 **0.8.7 is 0.8.6b plus one change**: the scheduled assistant no longer has its

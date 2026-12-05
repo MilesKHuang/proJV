@@ -1,9 +1,10 @@
-chore(release): 0.8.7
+chore(release): 0.8.7a
 
-The version is bumped in project() this time: 0.8.7 is a change, not a fix -- the
-daily pane's absorbed reports are deleted by the model through absorb_report now,
-and routine.json gained cleanup and covers. The notes file is renamed to
-RELEASE_NOTES_v0.8.7.md, which is what the release workflow picks for tag v0.8.7.
+The notes file is renamed to RELEASE_NOTES_v0.8.7a.md, which is what the release
+workflow picks for tag v0.8.7a, and the note says plainly what changed since 0.8.7:
+the daily pane's session no longer loses its role prompt when the day's database is
+opened.
 
-The packages and --version carry 0.8.7 because the number is numeric; unlike
-0.8.6a and 0.8.6b there is no letter that CMake's VERSION field cannot hold.
+The project version stays 0.8.7: CMake's VERSION field is numeric only, so 0.8.7a
+cannot be the version string. The tag, the release title and the notes carry the
+"a"; --version still prints 0.8.7.
