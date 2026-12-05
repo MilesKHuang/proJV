@@ -191,6 +191,14 @@ class SessionRuntime {
     void setupTools();
     std::string activePromptContent() const;
     void injectFixedBlocks();
+    // The three messages at the head of a session (role, [ENVIRONMENT], [PROJECT])
+    // are configuration, not conversation history. Opening or creating a database
+    // file clears the session, so useSessionFile() takes them first and puts them
+    // back when the new session has none -- otherwise the turn runs with no role
+    // prompt at all, which is what happened to the daily pane (whose role no prompt
+    // file knows about, so it cannot be rebuilt from disk).
+    std::vector<Message> takeFixedPrefix() const;
+    void restoreFixedPrefix(const std::vector<Message>& prefix);
     void refreshCapabilitiesBlock();
     // [MEMORY]: read projv_files/memory.md, trim it, hand the block to the Agent.
     void refreshMemoryBlock();

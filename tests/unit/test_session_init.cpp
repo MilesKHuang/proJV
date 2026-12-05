@@ -153,3 +153,46 @@ TEST_CASE("runtime initialize: two sessions both get their own prompt list") {
     a.shutdown();
     b.shutdown();
 }
+
+// The daily pane's sequence, as the studio actually runs it: initialize(), then its
+// own role (which lives in projv_files/daily/prompt.md, not in prompts/), then the
+// day's database file. useSessionFile() clears the session on the way, and the three
+// fixed messages have to survive that -- the daily pane ran with no system prompt at
+// all because they did not.
+TEST_CASE("runtime: opening a database file keeps the fixed prefix") {
+    SnapshotGuard snap;
+    const fs::path ws = makeTempWorkspace("open_file");
+
+    SessionRuntime rt;
+    rt.setWorkspace(ws.string());
+    REQUIRE(rt.initialize());
+    rt.agent()->replaceSystemPrompt(
+        "You are proJV's daily assistant: a resident pane that runs on a schedule.\n\n"
+        "tools available: read_file, md_file\n");
+
+    const fs::path db = ws / "day.db";
+    REQUIRE(rt.useSessionFile(db.string()));
+
+    const std::vector<Message> msgs = rt.agent()->getSession().getContextMessages();
+    REQUIRE(msgs.size() >= 3);
+    CHECK(msgs[0].role == "system");
+    // The caller's role, taken from the session -- not the prompt file's default.
+    CHECK(contains(msgs[0].content, "daily assistant"));
+    CHECK(contains(msgs[1].content, "[ENVIRONMENT]"));
+    CHECK(contains(msgs[2].content, "[PROJECT"));
+
+    // And the database holds them: a second runtime that opens the same file reads
+    // the prefix back instead of depending on the first one's memory.
+    SessionRuntime again;
+    again.setWorkspace(ws.string());
+    REQUIRE(again.initialize());
+    REQUIRE(again.useSessionFile(db.string()));
+    const std::vector<Message> reopened = again.agent()->getSession().getContextMessages();
+    REQUIRE(reopened.size() >= 3);
+    CHECK(reopened[0].role == "system");
+    CHECK(contains(reopened[1].content, "[ENVIRONMENT]"));
+    CHECK(contains(reopened[2].content, "[PROJECT"));
+
+    rt.shutdown();
+    again.shutdown();
+}

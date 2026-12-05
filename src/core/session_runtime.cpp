@@ -1333,9 +1333,14 @@ void SessionRuntime::reinitConversation(bool keepStorage) {
 bool SessionRuntime::useSessionFile(const std::string& dbPath) {
     if (!agent_ || dbPath.empty()) return false;
 
+    // Taken before either branch touches the session: switching the database file
+    // must not cost the session its role prompt and its two fixed context blocks.
+    const std::vector<Message> prefix = takeFixedPrefix();
+
     std::error_code ec;
     if (fs::is_regular_file(dbPath, ec)) {
         switchToDialog(dbPath); // existing session: open it and load its history
+        restoreFixedPrefix(prefix);
         return true;
     }
     // A file that is only here because somebody typed the flag wrong would send
@@ -1355,8 +1360,27 @@ bool SessionRuntime::useSessionFile(const std::string& dbPath) {
     }
     agent_->setStorage(&storage_);
     debugLogInfof("[Runtime] session database: %s", dbPath.c_str());
+    restoreFixedPrefix(prefix);
     if (onSessionReset) onSessionReset();
     return true;
+}
+
+std::vector<Message> SessionRuntime::takeFixedPrefix() const {
+    std::vector<Message> prefix;
+    if (!agent_) return prefix;
+    for (const auto& msg : agent_->getSession().getContextMessages()) {
+        if (msg.role != "system") break; // a prefix, not every system message ever
+        prefix.push_back(msg);
+    }
+    return prefix;
+}
+
+void SessionRuntime::restoreFixedPrefix(const std::vector<Message>& prefix) {
+    if (!agent_ || prefix.empty()) return;
+    const std::vector<Message> now = agent_->getSession().getContextMessages();
+    if (!now.empty() && now.front().role == "system") return; // it survived the switch
+    for (const auto& msg : prefix) agent_->addPersistedMessage(msg);
+    debugLogf("[Runtime] fixed prefix restored (%zu message(s))", prefix.size());
 }
 
 void SessionRuntime::switchToDialog(const std::string& dbPath) {
