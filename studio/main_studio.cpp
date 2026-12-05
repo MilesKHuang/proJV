@@ -10,15 +10,13 @@
 // Viewports stay OFF (multi-viewport focus bugs come from moving windows to a
 // separate OS window). Docking is ON. The layout is the TUI's fixed one for now;
 // the dockspace host arrives with the blueprint editor (08.7).
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
-#include <vector>
-
-#include <atomic>
-#include <chrono>
 #include <thread>
+#include <vector>
 
 #include "imgui.h"
 
@@ -134,23 +132,6 @@ HDC g_hdc = nullptr;
 HWND g_hwnd = nullptr;
 int g_width = 1280;
 int g_height = 800;
-// The tray and the window procedure need to reach each other: WM_CLOSE asks the
-// tray whether hiding is allowed, and the tray's callbacks reach the App.
-ISystemTray* g_tray = nullptr;
-studio::App* g_app = nullptr;
-
-void trayShow(void*) {
-    if (!g_hwnd) return;
-    ShowWindow(g_hwnd, SW_SHOW);
-    ShowWindow(g_hwnd, SW_RESTORE);
-    SetForegroundWindow(g_hwnd);
-}
-
-void trayExit(void*) {
-    // The ONLY way out once the window is hidden: the same switch the in-app Quit
-    // pulls, so wantExit() keeps meaning "really leave".
-    if (g_app) g_app->requestExit();
-}
 
 // The IME composition and candidate windows follow the caret. imgui_impl_win32
 // 1.93 does NOT install a Platform_SetImeDataFn, so without this the candidate
@@ -202,14 +183,9 @@ LRESULT WINAPI wndProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
         if ((w & 0xfff0) == SC_KEYMENU) return 0; // no alt-menu
         break;
     case WM_CLOSE:
-        // With a tray icon, closing the window only hides it: the daily pane and
-        // its driver keep running, and the way out is the tray's Exit (or the
-        // in-app Quit). Without one, close really quits -- an invisible process
-        // nobody can reach is worse than losing the pane.
-        if (g_tray && g_tray->available()) {
-            ShowWindow(hwnd, SW_HIDE);
-            return 0;
-        }
+        // Closing the window quits, which is the rule 0.8.4 shipped: there is no
+        // tray to bring it back, and an invisible process nobody can reach (or
+        // stop) is worse than losing the panes.
         PostQuitMessage(0);
         return 0;
     case WM_DESTROY:
@@ -274,10 +250,13 @@ bool createWindow(const wchar_t* title) {
     if (!g_hglrc) return false;
     if (!wglMakeCurrent(g_hdc, g_hglrc)) return false;
 
-    // One vsync'd swap per frame: a steady 60 fps that does not spin the CPU.
+    // No vsync: the frame loop below paces itself to a fixed 30 fps. A throttled
+    // swap parks this thread until the next vblank, and on a surface the driver
+    // cannot present it can park it far longer -- with nothing pumping messages in
+    // the meantime, which is exactly what Windows calls "not responding".
     auto swapInterval =
         reinterpret_cast<PFN_wglSwapIntervalEXT>(wglGetProcAddress("wglSwapIntervalEXT"));
-    if (swapInterval) swapInterval(1);
+    if (swapInterval) swapInterval(0);
 
     ShowWindow(g_hwnd, SW_SHOWMAXIMIZED);
     UpdateWindow(g_hwnd);
@@ -471,39 +450,28 @@ int runStudio(int argc, char** argv) {
 
     bool done = false;
     int frames = 0; // --screenshot only
-    // The notification-area icon and the desktop notifier. Both are best effort: a
-    // tray that cannot be created leaves the close button doing what it always did.
-    g_app = &app;
-    g_tray = CreateSystemTray(g_hwnd);
+    // The desktop notifier, and nothing else: this build has no notification-area
+    // icon, so closing the window is the way out (see WM_CLOSE). Best effort -- a
+    // platform that cannot notify leaves the turn-end cue to the beep.
     std::unique_ptr<ISystemNotifier> notifier(CreateSystemNotifier(g_hwnd));
-    if (g_tray && g_tray->available()) {
-        g_tray->setHandlers(&trayShow, &trayExit, nullptr);
-        g_tray->show();
-    }
-    // A finished turn is announced the same way whether a frame was drawn or not:
-    // with the window in the tray, the beep and the taskbar flash ARE the turn.
+    // A finished turn is announced from inside the frame, after the text of the turn
+    // has been projected: the beep is the TUI's own cue, and the desktop
+    // notification covers the case where the window is not what the reader watches.
     auto announceTurnEnd = [&app, &notifier]() {
         if (app.takeBeep()) tui::beepIdle();
         if (app.takeNotify() && notifier && notifier->available() &&
             GetForegroundWindow() != g_hwnd)
             notifier->notify("proJV", "a turn finished");
     };
-    // The UI thread's heartbeat. A frame that never advances is invisible from the
-    // outside: Windows kills the window, the log stays empty, and the next report is
-    // a guess. One line per stalled second turns that into evidence on the next hang.
-    std::atomic<long long> lastBeatMs{static_cast<long long>(GetTickCount64())};
-    std::atomic<bool> watchdogStop{false};
-    std::thread watchdog([&lastBeatMs, &watchdogStop] {
-        while (!watchdogStop.load()) {
-            std::this_thread::sleep_for(std::chrono::seconds(1));
-            const long long gap = static_cast<long long>(GetTickCount64()) - lastBeatMs.load();
-            if (gap > 2000)
-                debugLogWarnf("[studio] the UI thread has not advanced a frame for %lld ms", gap);
-        }
-    });
 
+    // One fixed cadence for the window: 30 frames a second, scheduled against a
+    // deadline instead of "sleep a bit after whatever this frame cost". The deadline
+    // absorbs Windows' ~15.6 ms timer granularity (a late frame is followed by a
+    // shorter sleep, so the rate does not drift), and a frame that overruns resyncs
+    // instead of bursting to catch up.
+    constexpr long long kFrameBudgetMs = 1000 / 30;
+    auto nextFrame = std::chrono::steady_clock::now();
     while (!done && !app.wantExit()) {
-        lastBeatMs.store(static_cast<long long>(GetTickCount64()));
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             TranslateMessage(&msg);
@@ -511,25 +479,6 @@ int runStudio(int argc, char** argv) {
             if (msg.message == WM_QUIT) done = true;
         }
         if (done) break;
-        if (g_tray) g_tray->poll();
-
-        // A window nobody can see gets no frame. SwapBuffers on a surface with
-        // nothing to present can block inside the driver, and while it blocks this
-        // thread pumps no messages -- which is exactly what Windows reports as
-        // "not responding". The session keeps running either way: the turn and the
-        // daily schedule live in tick(), not in the drawing. The wait below returns
-        // on the next message (a tray click, a restore) or after 20 ms, so a hidden
-        // pane still ticks 50 times a second, and --screenshot is exempt because it
-        // renders a hidden window on purpose.
-        const bool drawable =
-            !shot.path.empty() || (IsWindowVisible(g_hwnd) != FALSE && !IsIconic(g_hwnd));
-        if (!drawable) {
-            lastBeatMs.store(static_cast<long long>(GetTickCount64()));
-            app.tick();
-            announceTurnEnd();
-            MsgWaitForMultipleObjects(0, nullptr, FALSE, 20, QS_ALLINPUT);
-            continue;
-        }
 
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplWin32_NewFrame();
@@ -593,22 +542,17 @@ int runStudio(int argc, char** argv) {
             SwapBuffers(g_hdc);
         }
 
-        // 60 fps ceiling: the turn thread posts nothing, so the loop redraws and
+        // The turn thread posts nothing, so the loop redraws on its own deadline and
         // picks up streamed text without an event to wait for.
-        Sleep(8);
+        nextFrame += std::chrono::milliseconds(kFrameBudgetMs);
+        const auto now = std::chrono::steady_clock::now();
+        if (nextFrame > now)
+            std::this_thread::sleep_for(nextFrame - now);
+        else
+            nextFrame = now; // behind: drop the missed slots, never draw a burst
     }
 
-    watchdogStop.store(true);
-    watchdog.join();
     app.shutdown();
-    // The tray goes before the window it points at: its icon callback carries the
-    // HWND, and a dead window would make every click a no-op with a stale icon.
-    if (g_tray) {
-        g_tray->hide();
-        delete g_tray;
-        g_tray = nullptr;
-    }
-    g_app = nullptr;
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplWin32_Shutdown();
     ImGui::DestroyContext();

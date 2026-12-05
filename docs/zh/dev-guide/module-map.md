@@ -235,7 +235,7 @@
 - **daily 助手。** `src/core/daily_routine.cpp` 把 `projv_files/daily/routine.json` 变成「现在该跑什么」（纯日期逻辑：班次、`{date}`/`{week}` 占位符、`absorb`、`cleanup`、`covers`、保留策略），外加 studio 每分钟 tick 一次的 `Driver`。面板本身就是一个普通的 `SessionRuntime`，只是 `setResident(true)` 且有自己的库目录。studio 在 `App::ensureDaily()` / `tickDaily()` 里接上它，左栏一打开就停在它的 Daily 卡片上。测试：`test_daily_driver.cpp`、`test_absorb_tool.cpp`。
 - **删除权归模型。** 驱动器以前自己删被吸收的子报告，现在一个都不碰：提交消息里列出这一轮的子报告（绝对路径，来自 `reportsToAbsorb()`），模型写完父报告后调一次 `absorb_report`（`src/tools/absorb_tool.cpp`）。这个工具只在常驻面板注册，只碰 `daily/reports/` 之下的文件，父报告不存在或为空就拒绝——能力本身就是权限，所以不需要一个没人能点的审批框。`routine.json` 里的 `cleanup: "keep"` 关掉删除，并在消息里说明。种子 `prompt.md` 仍是出厂原文时会就地升级（`upgradeSeededPrompt("daily.md", ...)`）；你自己改过的角色不动，面板会在对话里报告缺工具。
 - **隐根。** `ToolPaths::forSession(..., resident)` 给每个会话一个 `projv_files/daily` 根：读写都拒、且从 `describe()` 里剔除，路径永远不会被模型看到；只有常驻面板拿到可写的那一份。测试：`test_tool_paths.cpp`。
-- **桌面集成。** `src/platform/idesktop.h`（托盘、通知、自启）；`desktop_win.cpp` 三项全实现，`desktop_linux.cpp` 只实现自启并上报「没有托盘／没有通知器」——所以在 Linux 上关窗就是退出。studio 在 `main_studio*.cpp` 里创建它们，帧循环调 `poll()`，并把 `App::takeNotify()` 只在窗口不在前台时变成一条通知。
+- **桌面集成。** `src/platform/idesktop.h`（通知、自启）；`desktop_win.cpp` 与 `desktop_linux.cpp` 都实现这两项。这一版没有托盘图标：关窗在所有桌面上都退出（Win32 走 `WM_CLOSE` 投递 `WM_QUIT`，SDL 版收到 `SDL_WINDOWEVENT_CLOSE` 结束循环），所以窗口不会把自己藏成一个帧循环不再回答的状态。studio 在 `main_studio*.cpp` 里创建通知器，并把 `App::takeNotify()` 只在窗口不在前台时变成一条通知。
 
 ---
 

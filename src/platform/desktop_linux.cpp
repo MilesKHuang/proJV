@@ -31,16 +31,6 @@ namespace fs = std::filesystem;
 
 namespace {
 
-class NoTray final : public ISystemTray {
-  public:
-    explicit NoTray(void*) {}
-    bool available() const override { return false; }
-    void setHandlers(void (*)(void*), void (*)(void*), void*) override {}
-    void show() override {}
-    void hide() override {}
-    void poll() override {}
-};
-
 class NoNotifier final : public ISystemNotifier {
   public:
     explicit NoNotifier(void*) {}
@@ -67,7 +57,6 @@ std::string executablePath() {
 
 } // namespace
 
-ISystemTray* CreateSystemTray(void* nativeWindow) { return new NoTray(nativeWindow); }
 ISystemNotifier* CreateSystemNotifier(void* nativeWindow) { return new NoNotifier(nativeWindow); }
 
 bool setAutostart(bool enabled, std::string* error) {

@@ -344,25 +344,28 @@ beside a label. Both context menus push their own window padding before
 `BeginPopup`: a popup reads that value when its window starts, so a padding push
 inside the block does nothing and the labels run into the border.
 
-## A window that is not on screen is not drawn
+## Closing the window
 
 The loop in `studio/main_studio.cpp` does four things: pump messages, tick the app,
-draw, swap. The last two are only worth doing when somebody can see the result. A
-swap on a hidden or minimized window can block inside the graphics driver, and while
-it blocks the thread pumps nothing - which Windows reports as "not responding" and
-eventually ends the program. The tray made that path reachable: closing the window
-hides it on purpose, and the pane has to keep running while it is hidden.
+draw, swap. This build has no notification-area icon and no hidden state, so the
+loop never has to ask whether anybody can see the result: closing the window quits
+(`WM_CLOSE` posts `WM_QUIT`), which is the rule 0.8.4 shipped.
 
-So the loop asks first. Hidden or minimized means `app.tick()` only, then a message
-wait (`MsgWaitForMultipleObjects`, 20 ms) instead of a frame: the turn, the daily
-schedule and the turn-end beep all live in `tick()`, so nothing is lost, and the
-message wait is what makes a tray click or a restore answer immediately.
-`--screenshot` is exempt - it renders a hidden window on purpose.
+0.8.6 added a tray icon so the daily pane could keep running with the window hidden,
+and that made "the window exists but cannot be presented" a state a user reaches on
+purpose. A swap on such a surface can block inside the graphics driver, and while it
+blocks the thread pumps nothing -- Windows reports "not responding" and eventually
+ends the program. 0.8.6b then stopped drawing while hidden, which replaced a
+permanent hang with a freeze on the first frame after a restore. Both are gone with
+the tray: the surface is presented continuously and never goes stale, and
+`--screenshot`, which renders a hidden window on purpose, keeps its own guard.
 
-The screenshot path was already guarded this way; the tray path was not. The same
-file carries a watchdog: the UI thread stores a heartbeat once per iteration and a
-small thread logs `[studio] the UI thread has not advanced a frame for N ms` when it
-is late, so a future hang leaves evidence instead of an empty log.
+The loop runs at a fixed 30 fps: `swapInterval` is 0, and each frame is scheduled
+against a deadline (`nextFrame += 1000 / 30`) instead of "sleep 8 ms after whatever
+this frame cost". A present that is not throttled to a vblank cannot park the UI
+thread, the deadline absorbs Windows' ~15.6 ms timer granularity (a late frame is
+followed by a shorter sleep, so the rate does not drift), and a frame that overruns
+resyncs instead of bursting. The SDL half paces itself the same way.
 
 ## What is deliberately different
 

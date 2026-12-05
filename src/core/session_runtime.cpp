@@ -283,7 +283,7 @@ bool SessionRuntime::initialize() {
         // terminal that is sitting idle would never reach the per-frame housekeeping
         // that reports this id -- the wake would wait for the next keystroke. This
         // is the repaint callback streaming already uses; a windowed front-end runs
-        // its own 60 fps loop and leaves it unset.
+        // its own fixed-rate loop (30 fps in the studio) and leaves it unset.
         if (onStreamingTick) onStreamingTick();
     });
     skillsDir_ = getProjvDir() + "/skills";

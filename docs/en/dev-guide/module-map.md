@@ -322,12 +322,13 @@ the code disagree, the code wins.
   `projv_files/daily` root that is refused both ways and left out of `describe()`,
   so the path is never named to the model. The resident pane gets it writable.
   Test: `test_tool_paths.cpp`.
-- **Desktop surfaces.** `src/platform/idesktop.h` (tray, notifier, autostart);
-  `desktop_win.cpp` implements all three, `desktop_linux.cpp` implements
-  autostart and reports "no tray / no notifier", which is why closing the window
-  quits there. The studio creates them in `main_studio*.cpp`; the frame loop
-  calls `poll()` and turns `App::takeNotify()` into a notification only while the
-  window is unfocused.
+- **Desktop surfaces.** `src/platform/idesktop.h` (notifier, autostart); both
+  `desktop_win.cpp` and `desktop_linux.cpp` implement them. There is no tray icon:
+  closing the window quits on every desktop (`WM_CLOSE` posts `WM_QUIT`,
+  `SDL_WINDOWEVENT_CLOSE` ends the loop), so a window can never hide itself into a
+  state where the frame loop stops answering. The studio creates the notifier in
+  `main_studio*.cpp` and turns `App::takeNotify()` into a notification only while
+  the window is unfocused.
 
 ---
 

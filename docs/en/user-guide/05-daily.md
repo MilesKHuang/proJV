@@ -212,22 +212,18 @@ projv_files/daily/
 
 ## Closing the window
 
-- On Windows, closing the window hides it to the notification area: the daily
-  pane keeps running, and the tray icon brings the window back. `Exit` in the
-  tray menu (or Quit in the app) really quits.
-- A desktop without a tray icon keeps the old rule: closing the window quits.
+- Closing the window quits, on every desktop. There is no notification-area icon:
+  a process that is invisible and unreachable is worse than losing the panes, and a
+  window that hides itself is the one state in which the frame loop can stop
+  answering. 0.8.4 shipped this rule, 0.8.6 replaced it with hiding, and it is back.
+- The daily pane therefore runs while the window is open. A task that came due while
+  proJV was closed is picked up on the next launch: the driver notices that the day
+  (or the week) moved on and switches to the fresh database.
 - A turn that ends while the window is **not** focused sends a desktop
   notification (Windows: a flashing taskbar button and the system sound) instead
   of only beeping. In the foreground it just beeps.
 - `F2` has both switches: `desktop_notify` and `desktop_autostart` (start at
   login; turning it off removes the login entry rather than leaving a stale one).
-- A hidden or minimized window is not drawn at all, but it keeps working: the daily
-  schedule and a running turn do not depend on somebody looking at the screen. This
-  is also what stopped the window from going unresponsive when you switched away or
-  dragged it with a turn in flight.
-- If the window ever does freeze, the log says how long: `projv_files/logs/` gets
-  `[studio] the UI thread has not advanced a frame for N ms`, one line per stalled
-  second. That line is what a bug report needs.
 
 ---
 

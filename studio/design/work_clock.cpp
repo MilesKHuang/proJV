@@ -20,7 +20,7 @@ void pushSample(Clock& c, long long nowMs, int tokens) {
     }
     if (c.sampleCount >= Clock::kSamples) {
         // Drop the oldest half rather than one: a memmove per frame is cheap, one
-        // per sample at 60 fps is cheaper still.
+        // per sample at 30 fps is cheaper still.
         const int drop = c.sampleCount / 2;
         for (int i = drop; i < c.sampleCount; ++i) {
             c.sampleMs[i - drop] = c.sampleMs[i];

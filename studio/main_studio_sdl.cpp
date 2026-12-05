@@ -9,9 +9,11 @@
 // Everything below mirrors studio/main_studio.cpp; the only differences are the
 // window and event calls. Both call studio::App and studio::drawFrame, so the
 // platform halves cannot drift apart in behaviour.
+#include <chrono>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <thread>
 
 #include "imgui.h"
 
@@ -58,16 +60,6 @@ bool dumpWanted(int argc, char** argv, std::string* outPath) {
     }
     return false;
 }
-
-// Tray callbacks. Function pointers, not lambdas: ISystemTray::setHandlers takes a
-// plain void(*)(void*), and `&lambda` is a pointer to the closure object.
-void trayShowWindow(void* w) {
-    SDL_Window* win = static_cast<SDL_Window*>(w);
-    SDL_ShowWindow(win);
-    SDL_RaiseWindow(win);
-}
-
-void trayExitApp(void* a) { static_cast<studio::App*>(a)->requestExit(); }
 
 studio::GKey translateKey() {
     if (ImGui::IsKeyPressed(ImGuiKey_F1, false)) return studio::GKey::F1;
@@ -175,7 +167,10 @@ int main(int argc, char** argv) {
         return 1;
     }
     SDL_GL_MakeCurrent(window, gl);
-    SDL_GL_SetSwapInterval(1); // vsync
+    // No vsync: the loop below paces itself to a fixed 30 fps (same rule as the
+    // Win32 half). A throttled swap can park the thread on a surface the driver
+    // cannot present, and nothing pumps messages while it does.
+    SDL_GL_SetSwapInterval(0);
 
     // IME: SDL_TEXTEDITING carries the preedit and SDL_TEXTINPUT the committed
     // characters. Starting text input is what makes a Chinese input method work
@@ -214,33 +209,25 @@ int main(int argc, char** argv) {
         std::fprintf(stderr, "proJV studio: font: %s\n", fontErr.c_str());
 
     bool done = false;
-    // The tray and the notifier. On this platform CreateSystemTray() currently
-    // reports "no tray" (see platform/desktop_linux.cpp): closing the window then
-    // really quits, which is the documented rule for a desktop without an
-    // AppIndicator host. The wiring below is what a real backend plugs into.
-    ISystemTray* tray = CreateSystemTray(window);
+    // The desktop notifier only. This build has no notification-area icon on either
+    // platform, so closing the window quits (the rule 0.8.4 shipped); the toast still
+    // covers the case where the window is not what the reader watches.
     std::unique_ptr<ISystemNotifier> notifier(CreateSystemNotifier(window));
-    if (tray && tray->available()) {
-        // Free-function shapes, not lambdas: setHandlers takes function POINTERS,
-        // and `&lambda` is a pointer to the closure, not a function.
-        tray->setHandlers(&trayShowWindow, &trayExitApp, &app);
-        tray->show();
-    }
+    // One fixed cadence: 30 frames a second against a deadline, exactly as the Win32
+    // half does it (see main_studio.cpp for why a deadline rather than a fixed
+    // sleep). A frame that overruns resyncs instead of bursting.
+    constexpr long long kFrameBudgetMs = 1000 / 30;
+    auto nextFrame = std::chrono::steady_clock::now();
     while (!done && !app.wantExit()) {
         SDL_Event e;
         while (SDL_PollEvent(&e)) {
             ImGui_ImplSDL2_ProcessEvent(&e);
             if (e.type == SDL_QUIT) done = true;
             if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_CLOSE &&
-                e.window.windowID == SDL_GetWindowID(window)) {
-                if (tray && tray->available())
-                    SDL_HideWindow(window); // hide, keep the pane running
-                else
-                    done = true;
-            }
+                e.window.windowID == SDL_GetWindowID(window))
+                done = true;
         }
         if (done) break;
-        if (tray) tray->poll();
 
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplSDL2_NewFrame();
@@ -270,14 +257,16 @@ int main(int argc, char** argv) {
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
         SDL_GL_SwapWindow(window);
+
+        nextFrame += std::chrono::milliseconds(kFrameBudgetMs);
+        const auto now = std::chrono::steady_clock::now();
+        if (nextFrame > now)
+            std::this_thread::sleep_for(nextFrame - now);
+        else
+            nextFrame = now; // behind: drop the missed slots, never draw a burst
     }
 
     app.shutdown();
-    if (tray) {
-        tray->hide();
-        delete tray;
-        tray = nullptr;
-    }
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplSDL2_Shutdown();
     ImGui::DestroyContext();

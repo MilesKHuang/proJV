@@ -22,7 +22,7 @@ namespace work_clock {
 constexpr long long kWindowMs = 2000;
 
 struct Clock {
-    static constexpr int kSamples = 256; // ~4 s at 60 fps; the array is trimmed by time
+    static constexpr int kSamples = 256; // ~8 s at 30 fps; the array is trimmed by time
     bool running = false;
     long long startedMs = 0;      // monotonic ms when the turn started
     long long finalElapsedMs = 0; // duration frozen by end(), 0 until the first stop
