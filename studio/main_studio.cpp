@@ -16,6 +16,10 @@
 #include <string>
 #include <vector>
 
+#include <atomic>
+#include <chrono>
+#include <thread>
+
 #include "imgui.h"
 
 #include "png_writer.h"
@@ -476,7 +480,30 @@ int runStudio(int argc, char** argv) {
         g_tray->setHandlers(&trayShow, &trayExit, nullptr);
         g_tray->show();
     }
+    // A finished turn is announced the same way whether a frame was drawn or not:
+    // with the window in the tray, the beep and the taskbar flash ARE the turn.
+    auto announceTurnEnd = [&app, &notifier]() {
+        if (app.takeBeep()) tui::beepIdle();
+        if (app.takeNotify() && notifier && notifier->available() &&
+            GetForegroundWindow() != g_hwnd)
+            notifier->notify("proJV", "a turn finished");
+    };
+    // The UI thread's heartbeat. A frame that never advances is invisible from the
+    // outside: Windows kills the window, the log stays empty, and the next report is
+    // a guess. One line per stalled second turns that into evidence on the next hang.
+    std::atomic<long long> lastBeatMs{static_cast<long long>(GetTickCount64())};
+    std::atomic<bool> watchdogStop{false};
+    std::thread watchdog([&lastBeatMs, &watchdogStop] {
+        while (!watchdogStop.load()) {
+            std::this_thread::sleep_for(std::chrono::seconds(1));
+            const long long gap = static_cast<long long>(GetTickCount64()) - lastBeatMs.load();
+            if (gap > 2000)
+                debugLogWarnf("[studio] the UI thread has not advanced a frame for %lld ms", gap);
+        }
+    });
+
     while (!done && !app.wantExit()) {
+        lastBeatMs.store(static_cast<long long>(GetTickCount64()));
         MSG msg;
         while (PeekMessageW(&msg, nullptr, 0, 0, PM_REMOVE)) {
             TranslateMessage(&msg);
@@ -485,6 +512,24 @@ int runStudio(int argc, char** argv) {
         }
         if (done) break;
         if (g_tray) g_tray->poll();
+
+        // A window nobody can see gets no frame. SwapBuffers on a surface with
+        // nothing to present can block inside the driver, and while it blocks this
+        // thread pumps no messages -- which is exactly what Windows reports as
+        // "not responding". The session keeps running either way: the turn and the
+        // daily schedule live in tick(), not in the drawing. The wait below returns
+        // on the next message (a tray click, a restore) or after 20 ms, so a hidden
+        // pane still ticks 50 times a second, and --screenshot is exempt because it
+        // renders a hidden window on purpose.
+        const bool drawable =
+            !shot.path.empty() || (IsWindowVisible(g_hwnd) != FALSE && !IsIconic(g_hwnd));
+        if (!drawable) {
+            lastBeatMs.store(static_cast<long long>(GetTickCount64()));
+            app.tick();
+            announceTurnEnd();
+            MsgWaitForMultipleObjects(0, nullptr, FALSE, 20, QS_ALLINPUT);
+            continue;
+        }
 
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplWin32_NewFrame();
@@ -498,15 +543,10 @@ int runStudio(int argc, char** argv) {
 
         app.tick();
         if (shot.streamEvery > 0 && (frames % shot.streamEvery) == 0) app.demoAppendOne();
-        // The TUI's own cue, on the same edge it uses (a turn ending): a window with
-        // no sound left the user watching for a change instead of being told.
-        if (app.takeBeep()) tui::beepIdle();
-        // A finished turn tells the desktop only when the window is not the place
-        // the reader is looking: focused means the beep (and the transcript) already
-        // said it.
-        if (app.takeNotify() && notifier && notifier->available() &&
-            GetForegroundWindow() != g_hwnd)
-            notifier->notify("proJV", "a turn finished");
+        // The TUI's own cue, on the same edge it uses (a turn ending), and the
+        // desktop notification when the window is not the place the reader is
+        // looking: focused means the beep (and the transcript) already said it.
+        announceTurnEnd();
         // One scroll request, once the layout has settled: an acceptance image of
         // an opened row has to show the row's own header, not the bottom of it.
         if (!shot.path.empty() && shot.scrollUp > 0 && frames == 3) app.scrollChat(shot.scrollUp);
@@ -558,6 +598,8 @@ int runStudio(int argc, char** argv) {
         Sleep(8);
     }
 
+    watchdogStop.store(true);
+    watchdog.join();
     app.shutdown();
     // The tray goes before the window it points at: its icon callback carries the
     // HWND, and a dead window would make every click a no-op with a stale icon.

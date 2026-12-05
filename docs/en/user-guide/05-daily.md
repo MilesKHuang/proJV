@@ -213,6 +213,13 @@ projv_files/daily/
   of only beeping. In the foreground it just beeps.
 - `F2` has both switches: `desktop_notify` and `desktop_autostart` (start at
   login; turning it off removes the login entry rather than leaving a stale one).
+- A hidden or minimized window is not drawn at all, but it keeps working: the daily
+  schedule and a running turn do not depend on somebody looking at the screen. This
+  is also what stopped the window from going unresponsive when you switched away or
+  dragged it with a turn in flight.
+- If the window ever does freeze, the log says how long: `projv_files/logs/` gets
+  `[studio] the UI thread has not advanced a frame for N ms`, one line per stalled
+  second. That line is what a bug report needs.
 
 ---
 

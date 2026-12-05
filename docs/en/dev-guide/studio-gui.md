@@ -344,6 +344,26 @@ beside a label. Both context menus push their own window padding before
 `BeginPopup`: a popup reads that value when its window starts, so a padding push
 inside the block does nothing and the labels run into the border.
 
+## A window that is not on screen is not drawn
+
+The loop in `studio/main_studio.cpp` does four things: pump messages, tick the app,
+draw, swap. The last two are only worth doing when somebody can see the result. A
+swap on a hidden or minimized window can block inside the graphics driver, and while
+it blocks the thread pumps nothing - which Windows reports as "not responding" and
+eventually ends the program. The tray made that path reachable: closing the window
+hides it on purpose, and the pane has to keep running while it is hidden.
+
+So the loop asks first. Hidden or minimized means `app.tick()` only, then a message
+wait (`MsgWaitForMultipleObjects`, 20 ms) instead of a frame: the turn, the daily
+schedule and the turn-end beep all live in `tick()`, so nothing is lost, and the
+message wait is what makes a tray click or a restore answer immediately.
+`--screenshot` is exempt - it renders a hidden window on purpose.
+
+The screenshot path was already guarded this way; the tray path was not. The same
+file carries a watchdog: the UI thread stores a heartbeat once per iteration and a
+small thread logs `[studio] the UI thread has not advanced a frame for N ms` when it
+is late, so a future hang leaves evidence instead of an empty log.
+
 ## What is deliberately different
 
 - **A window owns several sessions.** The TUI is one session per process; the studio

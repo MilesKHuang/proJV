@@ -177,6 +177,11 @@ projv_files/daily/
   而不是只响一声；在前台就只响那一声。
 - `F2` 里有两个开关：`desktop_notify` 和 `desktop_autostart`（开机自启；关掉会**移除**
   自启项，不留脏项）。
+- 窗口被收进托盘或最小化时**不再绘制**，但活照干：daily 的班次和正在跑的回合不依赖
+  有没有人看着屏幕。这同时也是"切走窗口、或者在回合进行中拖动窗口就无响应"的修法。
+- 万一还是卡住了，日志会说卡了多久：`projv_files/logs/` 里出现
+  `[studio] the UI thread has not advanced a frame for N ms`，每秒一条。报问题时把这一行
+  贴出来就够定位了。
 
 ---
 
