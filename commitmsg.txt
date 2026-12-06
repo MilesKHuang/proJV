@@ -1,11 +1,10 @@
-chore(release): 0.8.7b
+chore(release): 0.8.8
 
-The notes file is RELEASE_NOTES_v0.8.7b.md, which is what the release workflow picks
-for tag v0.8.7b. It says what went back to 0.8.4 - the notification-area icon and the
-per-session resource reader - and what came with it: closing the window quits again,
-the frame loop runs at a fixed 30 fps with vsync off, and the GPU figures are the
-machine-wide ones read every three seconds.
+The notes file is RELEASE_NOTES_v0.8.8.md, and it is the only one: v0.8.7a and
+v0.8.7b are superseded, so their note files are removed rather than kept as history
+the release workflow would have to skip past. The tag picks the file by name.
 
-The project version stays 0.8.7: CMake's VERSION field is numeric only, so 0.8.7b
-cannot be the version string. The tag, the release title and the notes carry the
-"b"; --version still prints 0.8.7.
+0.8.8 is 0.8.7b plus the colour pass: eight theme files rebuilt on one model, the two
+compiled-in palettes (Obsidian, Light) rewritten in theme_colors.cpp, and two new
+themes (Matisse, Morandi). The project version moves to 0.8.8, so --version and the
+package names finally carry a number with no letter in it.
