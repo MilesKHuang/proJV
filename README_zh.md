@@ -23,10 +23,9 @@
 </p>
 
 <p align="center">
-  <a href="assets/demo.gif"><img src="assets/demo.gif" width="480" alt="proJV studio：一个问题、一段流式回答，右侧是 dock"/></a>
-  <a href="assets/demo-tui.gif"><img src="assets/demo-tui.gif" width="480" alt="proJV TUI：同一个会话的终端形态"/></a>
+  <a href="assets/demo.gif"><img src="assets/demo.gif" width="820" alt="proJV studio：一个问题、一段流式回答，右侧是 dock"/></a>
   <br/>
-  <sub>窗口前端 &nbsp;·&nbsp; 终端前端，同一个核心 &nbsp;·&nbsp; 点开看原尺寸</sub>
+  <sub>窗口前端 &nbsp;·&nbsp; 一个核心，两个前端 &nbsp;·&nbsp; 点开看原尺寸</sub>
 </p>
 
 <p align="center">

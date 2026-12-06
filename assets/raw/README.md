@@ -8,7 +8,7 @@ referenced from a page** - the GIFs in `assets/` are the deliverables.
 | GIF | Source recording here | What it shows |
 |-----|----------------------|---------------|
 | `assets/demo.gif` | `mattise.mp4` | the window front-end on the Matisse theme: tool calls, thinking, the streamed answer (cut from 20 s, where the session stops being typing and starts being work) |
-| `assets/demo-tui.gif` | `tui-session.mp4` (not kept) | the terminal front-end: the same exchange |
+| `assets/demo-tui.gif` | `tui-session.mp4` (not kept) | the terminal front-end: the same exchange (still cut, no longer on the README - the studio clip carries the page on its own) |
 
 Only `mattise.mp4` is still in this folder. The two earlier sources were deleted
 after their GIFs were cut; if one has to be re-cut, record it again.

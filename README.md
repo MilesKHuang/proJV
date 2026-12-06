@@ -23,10 +23,9 @@
 </p>
 
 <p align="center">
-  <a href="assets/demo.gif"><img src="assets/demo.gif" width="480" alt="proJV studio: a question, a streamed answer, the dock on the right"/></a>
-  <a href="assets/demo-tui.gif"><img src="assets/demo-tui.gif" width="480" alt="proJV TUI: the same session in the terminal"/></a>
+  <a href="assets/demo.gif"><img src="assets/demo.gif" width="820" alt="proJV studio: a question, a streamed answer, the dock on the right"/></a>
   <br/>
-  <sub>the window front-end &nbsp;·&nbsp; the terminal front-end, same core &nbsp;·&nbsp; click either for full size</sub>
+  <sub>the window front-end &nbsp;·&nbsp; one core, two front-ends &nbsp;·&nbsp; click for full size</sub>
 </p>
 
 <p align="center">
