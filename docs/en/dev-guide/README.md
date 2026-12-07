@@ -116,6 +116,10 @@ Why the code is the way it is -> [decisions](decisions.md): the twelve rules tha
 something when you break them, plus the two recorded exceptions from the structure
 refactor.
 
+One class left to delete -> [agent unification](agent-unification.md): the measured plan
+for folding `SubAgent` into `Agent`, including the part of it that turns out not to be
+needed.
+
 The window -> [studio](studio-gui.md): the same engine behind Dear ImGui, and the view model that keeps it identical to the TUI.
 
 Security boundary -> [security model](security-model.md): what is checked, what is not, and why there is no sandbox.
