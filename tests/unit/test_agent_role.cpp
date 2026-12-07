@@ -92,3 +92,46 @@ TEST_CASE("role turn: running out of iterations says so, it does not stay silent
     CHECK(r.end == TurnEnd::IterationsExhausted);
     CHECK(r.text.find("[no report]") == 0);
 }
+
+TEST_CASE("role turn: the fan-out cap refuses the extra targets and says so") {
+    // Design 12, section 4.4: a reply may dispatch to at most maxChildren agents
+    // (4 by default, never more than 8). Cost grows linearly with fan-out, so the
+    // cap is enforced by the mechanism, not by asking the prompt nicely.
+    DeepSeekClient client;
+    ToolRegistry tools;
+    Agent agent(client, tools);
+    agent.setRoleName("lead");
+    agent.setRoleTools({}, {}, 2);
+    agent.setToolInterceptor([](const std::string&, const std::string& args) -> std::string {
+        return std::string("[error] undicipered: ") + args;
+    });
+    // One reply that names six different workers: the multi-call seam.
+    agent.setRoleResponderMulti([](const std::string&, const std::vector<Message>&) {
+        std::vector<ToolCall> calls;
+        for (const char* id : {"w1", "w2", "w3", "w4", "w5", "w6"}) {
+            ToolCall c;
+            c.id = std::string("c_") + id;
+            c.name = "request_agent";
+            c.arguments = std::string("{\"agent_id\":\"") + id + "\",\"message\":\"go\"}";
+            c.valid = true;
+            calls.push_back(c);
+        }
+        return calls;
+    });
+
+    TurnParams params;
+    params.submitTool = "emit";
+    params.maxToolIters = 1;
+    params.maxChildren = 4;
+
+    const TurnResult r = agent.runRoleTurn("fan out", params);
+    // The turn runs out of iterations (no submit call), and the transcript holds the
+    // refusals: four dispatched, two refused with the cap in the sentence.
+    CHECK(r.end == TurnEnd::IterationsExhausted);
+    const std::vector<Message> msgs = agent.getSession().getContextMessages();
+    int refused = 0;
+    for (const auto& m : msgs)
+        if (m.role == "tool" && m.content.find("fan-out limit reached") != std::string::npos)
+            ++refused;
+    CHECK(refused == 2);
+}

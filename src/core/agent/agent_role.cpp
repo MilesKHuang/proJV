@@ -274,9 +274,28 @@ TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& para
                 sideResults[i] = "[error] unknown exception in tool '" + calls[i].name + "'";
             }
         }
+        // Fan-out cap (design 12, section 4.4): one reply may ask at most this many
+        // distinct targets; the rest are refused with a sentence naming the cap.
+        // 4 by default and never more than 8 -- cost grows linearly with fan-out.
+        const int fanout = params.maxChildren > 0 ? std::min(params.maxChildren, 8) : 4;
+        if (static_cast<int>(groups.size()) > fanout) {
+            int kept = 0;
+            const int asked = static_cast<int>(groups.size());
+            for (auto it = groups.begin(); it != groups.end();) {
+                if (kept++ >= fanout) {
+                    for (int i : it->second)
+                        sideResults[i] =
+                            "[error] fan-out limit reached: this reply may dispatch to " +
+                            std::to_string(fanout) + " agents, not " + std::to_string(asked) +
+                            ". Split the work over several rounds.";
+                    it = groups.erase(it);
+                } else {
+                    ++it;
+                }
+            }
+        }
         if (!groups.empty()) {
-            Slots slots(params.maxChildren > 0 ? params.maxChildren : roleMaxParallel_);
-            std::vector<std::thread> workers;
+            Slots slots(params.maxChildren > 0 ? params.maxChildren : roleMaxParallel_);            std::vector<std::thread> workers;
             std::mutex writeMutex;
             for (const auto& kv : groups) {
                 slots.take();
