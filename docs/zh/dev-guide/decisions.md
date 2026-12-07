@@ -79,6 +79,12 @@ assistant 消息里含 tool call 时，推理文本要在下一次请求里带�
 
 ## 14. 例外：还剩一条 `core -> view` 的 include
 
+树的规则是可执行的：`python scripts/dev/check_deps.py` 读 `src/` 下每一个 include，
+把树不允许的边逐条打出来。今天它报 **26** 条，全部集中在 `session_runtime` 那四个
+翻译单元里：拆分（11 号文档 P4）给每个新文件复制了单文件那份完整 include 块，而
+`core/runtime/session_runtime.h` 还为一个成员 include 了 tools 的头。这 26 条是一份
+工作清单，不是设计：每一条都是"一行 include + 它背后那一个真问题"。
+
 `src/core/runtime/session_runtime.cpp` 为了一个调用 include 了
 `view/view_model.h`：`view_model::sessionTitleFallback(messages)`，一个把首条用户
 消息压成选择器标签的纯字符串函数。修法是把该函数搬进 `core/context/session.h`

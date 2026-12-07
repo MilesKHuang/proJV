@@ -89,6 +89,14 @@ which is the one place the build enforces "no FTXUI, no ImGui".
 
 ## 14. Deliberate: one `core -> view` include remains
 
+The tree rule is executable: `python scripts/dev/check_deps.py` reads every include
+under `src/` and prints each edge the tree does not allow. It reports **26** today,
+and every one of them is in the four `session_runtime` translation units: the split
+(design 11, P4) gave each new file the single file's whole include block, and
+`core/runtime/session_runtime.h` still includes a tools header for one member. Those
+26 are a work list, not a design: each is a `#include` line plus the one real
+question behind it.
+
 `src/core/runtime/session_runtime.cpp` includes `view/view_model.h` for exactly one
 call, `view_model::sessionTitleFallback(messages)` -- a pure string helper that
 builds a picker label from the first user message. Moving that function into
