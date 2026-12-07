@@ -11,7 +11,7 @@
 | 1 — `Agent` 上的工具拦截钩子 | 已完成（`Agent::setToolInterceptor`，在 `executeToolInner` 里白名单检查之后被调用） |
 | 2a — `resident` 的三处影响有名字 | 已完成（`SessionRuntime::Capabilities`：`dailyRoot`、`snapshots`、`absorbReport`） |
 | 1 — 回合参数/结果、用空对象取代布尔开关、角色状态由 `Agent` 自持 | 未开始 |
-| 2b — `SubAgent` 并入 `Agent` | 未开始；计划见下 |
+| 2b — `SubAgent` 并入 `Agent` | **完成**：`Agent::runRoleTurn` 承载循环，`SquadRunner` 持有 `Agent`，`sub_agent.cpp` 已删除 |
 | 3a/3b/3c — 派发注入、写作用域、只读子 Agent | 未开始 |
 
 ## 2b：实测结果

@@ -13,7 +13,7 @@ after reading the design.
 | 1 — tool interceptor on `Agent` | done (`Agent::setToolInterceptor`, consulted in `executeToolInner` after the allowlist check) |
 | 2a — `resident`'s three effects get names | done (`SessionRuntime::Capabilities`: `dailyRoot`, `snapshots`, `absorbReport`) |
 | 1 — turn parameters / turn result, capability objects instead of booleans, role status held by `Agent` | not started |
-| 2b — `SubAgent` merged into `Agent` | not started; plan below |
+| 2b — `SubAgent` merged into `Agent` | **done**: `Agent::runRoleTurn` carries the loop, `SquadRunner` holds `Agent`, `sub_agent.cpp` is deleted |
 | 3a/3b/3c — dispatch injection, write scope, read-only sub-agents | not started |
 
 ## 2b: the measurement
