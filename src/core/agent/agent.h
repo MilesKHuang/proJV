@@ -64,8 +64,49 @@ class Agent {
     void setTurnNudge(const std::string& nudge) { turnNudge_ = nudge; }
 
     void approveTool(int action);
-    // Host-side interception of a tool call (design 12, stage 1).
-    //
+    // --- role mode (design 12, stage 2b) ---------------------------------
+    // A role is this same class with a private conversation, a local tool table and
+    // a submit tool. Nothing here reads or writes the main turn's state, and nothing
+    // calls it yet: it exists so `SubAgent` can be deleted in the next commit rather
+    // than in this one.
+    void setRoleName(std::string name) { roleName_ = std::move(name); }
+    // The role's system prompt goes in as the first message of this agent's own
+    // conversation -- the same thing SubAgent's constructor did.
+    void setRoleSystemPrompt(const std::string& prompt);
+    void setRoleTools(std::vector<ToolDefinition> defs, std::vector<std::string> whitelist,
+                      int maxIters);
+    void setRoleThinking(bool on) { roleThinking_ = on; }
+    void setRoleResponder(
+        std::function<ToolCall(const std::string&, const std::vector<Message>&)> cb) {
+        roleResponder_ = std::move(cb);
+    }
+    void setRoleResponderMulti(
+        std::function<std::vector<ToolCall>(const std::string&, const std::vector<Message>&)> cb) {
+        roleMultiResponder_ = std::move(cb);
+    }
+    void setRoleResponderText(
+        std::function<std::string(const std::string&, const std::vector<Message>&)> cb) {
+        roleTextResponder_ = std::move(cb);
+    }
+    void setRoleMaxParallel(int n) { roleMaxParallel_ = n < 1 ? 1 : n; }
+    void setRoleSubmitReserve(int n) { roleSubmitReserve_ = n < 0 ? 0 : n; }
+    void setRoleFinishFlag(const std::string& name) { roleFinishFlag_ = name; }
+
+    // One turn of a role: returns what the caller reads ([no report] / [error]
+    // contract included). The main turn's run() is untouched by this.
+    TurnResult runRoleTurn(const std::string& message, const TurnParams& params);
+    bool roleBusy() const { return roleBusy_.load(std::memory_order_relaxed); }
+    std::string roleNarration() const;
+    int roleLastIterations() const { return roleLastIters_; }
+    bool roleLastWasReport() const { return !roleLastMarker_; }
+    bool roleLastFinishFlag() const { return roleLastFinishFlag_; }
+    int roleMessageCount() const { return static_cast<int>(session.messageCount()); }
+    std::string roleFirstToolName() const {
+        return roleToolDefs_.empty() ? std::string() : roleToolDefs_.front().name;
+    }
+    void addRoleUserNudge(const std::string& text) { session.addMessage(Message::User(text)); }
+
+    // Host-side interception of a tool call (design 12, stage 1).    //
     // Consulted inside executeToolInner() AFTER the allowlist check and BEFORE the
     // registry runs anything. Returning a non-empty string means "the host answered
     // this call"; an empty string means "not mine, run the tool". A role's
@@ -347,6 +388,29 @@ class Agent {
     std::function<void(AgentPhase, const std::string&)> phaseCallback_;
     // The host's tool hook (see setToolInterceptor). Empty on the main agent.
     std::function<std::string(const std::string&, const std::string&)> toolInterceptor_;
+
+    // --- role mode state (design 12, stage 2b), see runRoleTurn ------------
+    std::string roleName_;
+    std::vector<ToolDefinition> roleToolDefs_;
+    std::vector<std::string> roleWhitelist_;
+    int roleMaxIters_ = 3;
+    int roleSubmitReserve_ = 0;
+    std::string roleFinishFlag_;
+    int roleMaxParallel_ = 16;
+    bool roleThinking_ = true;
+    std::mutex roleTurnMutex_;              // one turn per role, like SubAgent's
+    std::atomic<bool> roleBusy_{false};
+    int roleLastIters_ = 0;
+    bool roleLastMarker_ = false;
+    bool roleLastFinishFlag_ = false;
+    mutable std::mutex roleNarrMutex_;
+    std::string roleNarration_;
+    std::string roleLastError_;
+    std::string roleReasoning_;
+    std::function<ToolCall(const std::string&, const std::vector<Message>&)> roleResponder_;
+    std::function<std::vector<ToolCall>(const std::string&, const std::vector<Message>&)>
+        roleMultiResponder_;
+    std::function<std::string(const std::string&, const std::vector<Message>&)> roleTextResponder_;
 
     std::string currentContent_;
     std::string currentReasoning_;
