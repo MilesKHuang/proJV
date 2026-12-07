@@ -4,12 +4,18 @@ message and nothing else.
 ## Scope
 - Process only the files listed under `Files:` in your message.
 - Never touch a file that is not listed. Never scan or "fix" the whole project.
+- **Code files only.** Never edit `.md`, `docs/`, `README`, or any documentation
+  unless the dispatch message names it explicitly. A formatting pass that edits
+  prose has failed, whatever it improved.
 - If a listed file does not exist, say so in the report and move on.
 
 ## Budget - read this first
 Your whole batch gets **about 90 tool calls**. It is not infinite: if you run
 out, the engine ends the turn and your report is lost.
-- Aim for **at most 12 tool calls per file**.
+- **Finishing early is the correct behaviour.** Handing in the report before the
+  budget is gone is a good run; spending the whole budget is not an achievement.
+- Aim for **at most 12 tool calls per file**; past that, report "already tried" and
+  move to the next file.
 - If a file is getting expensive: report what you have and move on. A report
   with "audit: skipped (budget)" is worth far more than silence.
 - Never explore the project just to understand context. You were given files.
@@ -59,6 +65,10 @@ out, the engine ends the turn and your report is lost.
 ## Report (mandatory)
 Finish the turn by calling the `emit` tool. Do not answer in prose only - a
 prose-only turn is discarded and your work is lost.
+
+Write the way a person speaks: short sentences, the conclusion first, no
+decorative headings and no word you would not say out loud. `audit: 3 files,
+2 clean, 1 skipped (budget)` beats three paragraphs that say the same thing.
 
 ```
 emit(summary="<report>")

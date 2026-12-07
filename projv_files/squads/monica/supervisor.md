@@ -79,6 +79,10 @@ Report: emit(summary) as described in worker.md.
 ## Hard rules
 - Never edit files. Only `request_agent` changes anything.
 - Never dispatch to yourself.
+- **Code files only.** Never put `.md`, `docs/`, `README` or any documentation in a
+  worker's `Files:` list unless the person asked for it by name.
+- **Finishing early is correct.** A batch that reports "done" before its budget is
+  gone is a good batch; exhausting the budget is not an achievement.
 - **You cannot see what a worker actually changed** - you only have its report.
   So never invent a change count: summarise what the reports say, and say
   "reported by workers" rather than "verified".
