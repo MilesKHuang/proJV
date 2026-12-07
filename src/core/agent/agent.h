@@ -64,7 +64,19 @@ class Agent {
     void setTurnNudge(const std::string& nudge) { turnNudge_ = nudge; }
 
     void approveTool(int action);
-
+    // Host-side interception of a tool call (design 12, stage 1).
+    //
+    // Consulted inside executeToolInner() AFTER the allowlist check and BEFORE the
+    // registry runs anything. Returning a non-empty string means "the host answered
+    // this call"; an empty string means "not mine, run the tool". A role's
+    // `request_agent` dispatch is the only user today, and nothing sets it on the
+    // main agent -- so with no hook installed this path is exactly what it was.
+    //
+    // It lives on Agent rather than on SubAgent because the two are one class in
+    // design 12; when SubAgent is deleted, the dispatch must keep working.
+    void setToolInterceptor(std::function<std::string(const std::string&, const std::string&)> cb) {
+        toolInterceptor_ = std::move(cb);
+    }
     // The single exec_shell call currently waiting for the user, or nullopt.
     // The approval dialog must read this and nothing else: the session copy
     // happens to hold the same batch, but it is not the source of truth and
@@ -333,6 +345,8 @@ class Agent {
     AgentStatus status_;
     mutable std::mutex snapshotMutex_;
     std::function<void(AgentPhase, const std::string&)> phaseCallback_;
+    // The host's tool hook (see setToolInterceptor). Empty on the main agent.
+    std::function<std::string(const std::string&, const std::string&)> toolInterceptor_;
 
     std::string currentContent_;
     std::string currentReasoning_;

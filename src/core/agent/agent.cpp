@@ -350,6 +350,15 @@ ToolResult Agent::executeToolInner(const ToolCall& call) {
         r.isError = true;
         return r;
     }
+    // Host-side interception (design 12, stage 1). Empty means "not mine".
+    if (toolInterceptor_) {
+        const std::string handled = toolInterceptor_(call.name, call.arguments);
+        if (!handled.empty()) {
+            r.content = handled;
+            r.isError = (handled.compare(0, 6, "Error:") == 0);
+            return r;
+        }
+    }
     // Wall time of the call itself: the chat puts "12.4s" on the tool row, and the
     // model never sees it (to_json writes its keys explicitly).
     const auto startedAt = std::chrono::steady_clock::now();
