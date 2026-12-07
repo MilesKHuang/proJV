@@ -102,6 +102,28 @@ Two things the swap must add, not substitute:
 test call sites must compile without a single edit. If they do not, the forwarding is
 wrong, not the tests.
 
+### The twelve touch points of the runner swap
+
+Measured, so the next pass does not have to search again:
+
+| File | Site | Change |
+|---|---|---|
+| `squad_runner.h` | `class SubAgent;` | `class Agent;` |
+| `squad_runner.h` | `std::map<std::string, std::unique_ptr<SubAgent>> agents_` | `Agent`; plus a parallel `map<string, unique_ptr<DeepSeekClient>> clients_` (the host owns them; `Agent` takes a reference) |
+| `squad_runner.h` | `SubAgent* agentById(...)` | `Agent*` |
+| `squad_runner.cpp` | `make_unique<SubAgent>(displayName, prompt)` | make the client, then `make_unique<Agent>(*client, tools)` + `setRoleSystemPrompt` + `setModel` / `setRequestParams` + `setRoleThinking` |
+| `squad_runner.cpp` | `sa->configure(cfg, tools, whitelist, iters, thinking)` | `setRoleTools(defs, whitelist, iters)`; the config fields go through `setModel` / `setRequestParams` |
+| `squad_runner.cpp` | `->setResponder*`, `->setMaxParallel`, `->setSubmitReserve`, `->setFinishFlagName`, `->registerToolDef`, `->seedSharedContext` | the `role*` names from the substitution table |
+| `squad_runner.cpp` | `for (auto& kv : agents_) kv.second->cancel();` | unchanged once the map holds `Agent` |
+| `squad_runner_run.cpp:119` | `if (SubAgent* ag = agentById(act.agent))` | `Agent*` |
+| `squad_runner_run.cpp:180`, `:199` | same pattern | `Agent*` |
+| `squad_runner_run.cpp:431` | `SubAgent* SquadRunner::agentById(...)` | `Agent*` |
+| `squad_runner_run.cpp:437` | `agentStatuses()` builds `AgentSnapshot` from `->busy()` / `->lastNarration()` / `->messageCount()` / `->lastIters()` | `roleBusy()` / `roleNarration()` / `roleMessageCount()` / `roleLastIterations()` |
+| `squad_runner_run.cpp:465` | `SubAgent* ag = agentById(id); ... ag->turn(msg, verb, force)` | `ag->runRoleTurn(msg, params).text` |
+
+`Agent::runRoleTurn` already has three unit tests (`tests/unit/test_agent_role.cpp`),
+so if this swap goes red the port is not the suspect -- only the wiring is.
+
 ## What must not be lost
 
 Three behaviours are why a squad can run ten roles for ninety rounds; they are the
