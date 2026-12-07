@@ -484,4 +484,4 @@ resyncs instead of bursting. The SDL half paces itself the same way.
 | `studio/design/fit.{h,cpp}` | measuring, ellipsis, tier fitting, row counting, measurer injected |
 | `studio/ui/ui.{h,cpp}` | the palette and the widget kit (button/check/radio/segmented/field/row/scroll) |
 | `src/core/view_model.{h,cpp}` | the contract above |
-| `src/core/speaker_slots.{h,cpp}` | the role palette both front-ends use |
+| `src/view/speaker_slots.{h,cpp}` | the role palette both front-ends use |

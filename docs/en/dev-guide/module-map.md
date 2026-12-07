@@ -10,8 +10,9 @@ the code disagree, the code wins.
 
 - **Responsibility.** Own the terminal, the app state machine and the event loop.
 - **Entry.** `src/tui/main_tui.cpp` -> `TuiApp::setup()` and `run()` in
-  `src/tui/app_tui.cpp`. `setupTools()` is where every tool gets registered
-  (`src/core/runtime/session_runtime.cpp`, moved out of the TUI in design 08).
+  `src/tui/app_tui.cpp`. `setupTools()` is where every tool gets registered; it lives
+  in `src/core/runtime/session_runtime_tools.cpp`, the one file in `core` that is
+  allowed to include `tools/` (design 11, P4).
 - **Data flow.** key event -> `TuiApp` -> agent or skill; agent callbacks ->
   `ChatView` bubbles + status bar.
 - **Fixed context injection.** The directory tree and `AGENTS.md` both come from
@@ -19,8 +20,9 @@ the code disagree, the code wins.
   goes through `reinitConversation(true)` and keeps the session file). The dynamic
   todo/overview messages are inserted by `Agent::buildChatRequest()` right after
   the fixed system block, so the prefix cache stays stable.
-- **Read together with.** `chat_view.*`, `status_bar.*`, `status_line.*`,
-  `approval_logic.*`, `config_view.*`, `skill_trigger.*`, `core/turn_requests.h`.
+- **Read together with.** `chat_view.*`, `view/status.*` (status line and status
+  bar, one file since design 11), `approval_logic.*`, `config_view.*`,
+  `skill_trigger.*`, `core/agent/turn_requests.h`.
 - **Slash menu.** `src/tui/slash_menu.{h,cpp}` is the `/` completion list: a pure
   table (builtins + installed skills, description read from `config.json`) plus a
   prefix-then-substring filter. `main_tui.cpp` drives it from `InputOption::on_change`

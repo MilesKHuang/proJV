@@ -11,13 +11,15 @@
 
 - **职责。** 独占终端，管应用状态机和事件循环。
 - **入口。** `src/tui/main_tui.cpp` -> `src/tui/app_tui.cpp` 的 `setup()` 与
-  `run()`。工具注册集中在 `setupTools()`。
+  `run()`。工具注册集中在 `setupTools()`，它在
+  `src/core/runtime/session_runtime_tools.cpp`——`core` 里唯一允许 include `tools/`
+  的文件（11 号文档 P4）。
 - **数据流。** 按键 -> `TuiApp` -> agent 或技能；回调 -> 气泡 + 状态栏。
 - **固定上下文注入点。** 目录树与 `AGENTS.md` 都由
   `TuiApp::injectWorkspaceContext()` 注入；启动、`F3`、`/clear` 三条路径共用它
   （`/clear` 走 `reinitConversation(true)`，保留会话库）。动态的 todo/overview
   消息由 `Agent::buildChatRequest()` 插在固定 system 块之后，前缀缓存才稳定。
-- **一起看。** `chat_view.*`、`status_bar.*`、`status_line.*`、`approval_logic.*`、
+- **一起看。** `chat_view.*`、`view/status.*`（状态行与状态栏，11 号文档起合成一个文件）、`approval_logic.*`、
   `config_view.*`、`skill_trigger.*`、`core/turn_requests.h`。
 - **斜杠补全。** `src/tui/slash_menu.{h,cpp}` 是 `/` 命令清单：一张纯表（内置命令 + 已装技能，描述读 `config.json`）加一个「前缀优先、子串其次」的过滤函数。`main_tui.cpp` 用 `InputOption::on_change` 驱动，并在现有 `CatchEvent` 里劫持 Up/Down/Enter/Escape。它只往输入框填字符串，执行路径一行不动。
 - **后台任务 dock。** 右侧 dock 同时显示技能 agent 和正在跑的 `bg#N` 任务（`TaskRegistry::snapshots()`），每行是**最后**一条非空输出，不是第一条：narration 是一整段，第一行是最旧的那句话。

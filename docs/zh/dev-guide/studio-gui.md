@@ -340,4 +340,4 @@ Windows 约 15.6 ms 的定时器粒度（晚一帧后面就跟一个更短的睡
 | `studio/design/fit.{h,cpp}` | 量宽、省略号、按档位自适应、折行行数，量测函数外部注入 |
 | `studio/ui/ui.{h,cpp}` | 调色板 + 控件工具箱（按钮/勾选/单选/分段/输入/列表行/滚动区） |
 | `src/core/view_model.{h,cpp}` | 上面的契约 |
-| `src/core/speaker_slots.{h,cpp}` | 两端共用的角色配色槽 |
+| `src/view/speaker_slots.{h,cpp}` | 两端共用的角色配色槽 |
