@@ -26,8 +26,30 @@ ctest --test-dir build -C Release --output-on-failure
 Windows: run it from an x64 Native Tools prompt (Visual Studio 2019+).
 Linux: `sudo apt-get install -y libcurl4-openssl-dev libsdl2-dev` first.
 
-A PR is only mergeable when the full `proJV_tests` suite passes. New behaviour
-needs a new test; a bug fix needs a test that fails before it.
+A PR is only mergeable when the whole suite passes. The tests are five executables
+by module, each with a ctest label:
+
+```bash
+ctest --test-dir build -C Release                 # everything
+ctest --test-dir build -C Release -L engine       # one module (engine|tools|client|view|studio)
+```
+
+New behaviour needs a new test, filed in the matching list in
+`tests/CMakeLists.txt` (`ENGINE_TESTS`, `TOOLS_TESTS`, `CLIENT_TESTS`, `VIEW_TESTS`,
+`STUDIO_TESTS`) -- they are not globs. A bug fix needs a test that fails before it.
+`docs/en/dev-guide/test-map.md` says which target covers what.
+
+Three checks a compiler cannot do, also part of a mergeable PR:
+
+```bash
+python scripts/dev/check_deps.py       # which module may include which
+python scripts/dev/check_tests.py      # a new header must be included by a test
+python scripts/dev/check_includes.py   # every quoted include resolves
+```
+
+CI runs all three after `ctest`, and `scripts/dev/baselines.ps1 -Check` compares the
+event stream, the view model and the test counts when a change claims to be
+behaviour-neutral.
 
 ## Branches and commits
 

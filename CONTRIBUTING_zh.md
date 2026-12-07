@@ -22,7 +22,27 @@ ctest --test-dir build -C Release --output-on-failure
 Windows：在 x64 Native Tools 命令行里跑（VS 2019+）。
 Linux：先 `sudo apt-get install -y libcurl4-openssl-dev libsdl2-dev`。
 
-只有 `proJV_tests` 全绿才可合并。新行为要配新测试；修 bug 要先有能复现的测试。
+只有全部测试通过才可合并。测试按模块分成五个可执行，各带 ctest 标签：
+
+```bash
+ctest --test-dir build -C Release                 # 全部
+ctest --test-dir build -C Release -L engine       # 单个模块（engine|tools|client|view|studio）
+```
+
+新行为要配新测试，放进 `tests/CMakeLists.txt` 里对应的那份清单（`ENGINE_TESTS`、
+`TOOLS_TESTS`、`CLIENT_TESTS`、`VIEW_TESTS`、`STUDIO_TESTS`）——它们不是通配。修 bug
+要先有能复现的测试。哪个目标覆盖哪一块看 `docs/zh/dev-guide/test-map.md`。
+
+编译器查不了的三件事，同样属于"可合并"的一部分：
+
+```bash
+python scripts/dev/check_deps.py       # 哪个模块可以 include 哪个
+python scripts/dev/check_tests.py      # 新头文件必须被某个测试包含
+python scripts/dev/check_includes.py   # 每个引号 include 都能解析
+```
+
+CI 在 `ctest` 之后跑这三条；当一次改动声称"行为不变"时，用
+`scripts/dev/baselines.ps1 -Check` 比对事件流、视图模型和用例数。
 
 ## 分支与提交
 
