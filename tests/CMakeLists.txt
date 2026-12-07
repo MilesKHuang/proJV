@@ -9,6 +9,7 @@
 
 set(ENGINE_TESTS
     unit/test_agent_request.cpp
+    unit/test_agent_role.cpp
     unit/test_agents_md.cpp
     unit/test_approval_policy.cpp
     unit/test_absorb_tool.cpp
