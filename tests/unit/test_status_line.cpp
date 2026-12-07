@@ -1,8 +1,8 @@
 // Status line / status bar text tests.
 #include "doctest.h"
 
-#include "view/status_line.h"
-#include "view/status_bar.h"
+#include "view/status.h"
+#include "view/status.h"
 
 #include <string>
 

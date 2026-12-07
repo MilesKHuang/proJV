@@ -14,7 +14,7 @@
 #include "core/store/config.h"
 #include "core/runtime/session_runtime.h"
 #include "view/bubble_model.h"
-#include "view/status_bar.h"
+#include "view/status.h"
 
 #include <atomic>
 #include <functional>

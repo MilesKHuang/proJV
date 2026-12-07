@@ -1,4 +1,9 @@
-// proJV TUI -- status bar text (1:1 with the legacy status bar).
+// proJV -- the two status readouts, one file (design 11, P4).
+//
+// They were two files because they were written for two rows of the old TUI. They
+// describe the same screen, read the same AgentStatus and pick colours from the
+// same ThemeColors fields, so they are one concept with two shapes: a single line
+// under the prompt, and a segment list along the bottom.
 #pragma once
 
 #include "client/models.h"
@@ -7,6 +12,20 @@
 
 #include <string>
 #include <vector>
+
+namespace status_line {
+
+// One colored line: `color` points at the ThemeColors field that should tint
+// the text, so it follows the active theme (same pattern as status_bar).
+struct Line {
+    std::string text;
+    std::string ThemeColors::*color;
+};
+
+// Render the one-line agent status text + theme color for the given snapshot.
+Line render(const AgentStatus& status);
+
+} // namespace status_line
 
 namespace status_bar {
 

@@ -9,7 +9,7 @@
 #include "core/tool/registry.h"
 #include "core/context/todo.h"
 #include "core/agent/wish.h"
-#include "core/context/tool_list_parser.h"
+#include "core/context/prompts.h"
 #include <functional>
 #include <thread>
 #include <atomic>

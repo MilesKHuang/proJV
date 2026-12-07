@@ -7,5 +7,4 @@ set(PROJV_CORE_CONTEXT_SOURCES
     ${SRC_DIR}/core/context/session.cpp
     ${SRC_DIR}/core/context/session.h
     ${SRC_DIR}/core/context/todo.cpp
-    ${SRC_DIR}/core/context/tool_list_parser.cpp
 )

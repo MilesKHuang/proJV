@@ -8,7 +8,7 @@
 #include "doctest.h"
 
 #include "core/context/prompts.h"
-#include "core/context/tool_list_parser.h"
+#include "core/context/prompts.h"
 
 #include <string>
 #include <vector>

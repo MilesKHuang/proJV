@@ -8,8 +8,7 @@ set(PROJV_VIEW_SOURCES
     ${SRC_DIR}/view/slash_menu.cpp
     ${SRC_DIR}/view/speaker_slots.cpp
     ${SRC_DIR}/view/speaker_slots.h
-    ${SRC_DIR}/view/status_bar.cpp
-    ${SRC_DIR}/view/status_line.cpp
+    ${SRC_DIR}/view/status.cpp
     ${SRC_DIR}/view/theme_colors.cpp
     ${SRC_DIR}/view/theme_manager.cpp
     ${SRC_DIR}/view/view_model.cpp

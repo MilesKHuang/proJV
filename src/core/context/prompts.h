@@ -32,3 +32,9 @@ int defaultPromptIndex(const std::vector<std::string>& list);
 
 // Seed text of defaultPromptFile(), exposed for unit tests.
 std::string defaultPromptSeedText();
+
+// Parse the "tools available:" line out of a system prompt text. This is the only
+// reader of that line, and it is what the tool allowlist is built from -- it lives
+// next to the prompts it parses rather than in a file of its own (design 11, P4).
+// Returns the allowed tool names, or an empty vector when the line is absent.
+std::vector<std::string> parseAvailableTools(const std::string& promptText);
