@@ -219,7 +219,7 @@ for round = 1 .. max_rounds:
 3. `read_file` 读回文件尾部，证明没被截断；
 4. 这时才调用向聊天区发文档的那个 verb。
 
-同时定好落盘位置（本仓库的惯例是 `docs/sop/<name>-<slug>.md`），并要求**开头先写一页摘要**——不翻附录的读者也能拿到答案。
+同时定好落盘位置（本仓库的惯例是 `docs/reports/<name>-<slug>.md`），并要求**开头先写一页摘要**——不翻附录的读者也能拿到答案。
 
 ---
 
@@ -267,7 +267,7 @@ for round = 1 .. max_rounds:
     {"progress": "Writing the plan",
      "actions": [
        {"agent": "lead", "tool": "write_plan", "capture": "doc_markdown", "emit": "document",
-        "message": "FIRST persist the document: md_file action=write path=docs/sop/debate-<slug>.md, append chunks under 8KB, read the tail back. THEN call write_plan with the same Markdown.\n\nAgreed plan:\n{{plan.current}}\n\nResidual concerns:\n{{residual_concerns}}"}
+        "message": "FIRST persist the document: md_file action=write path=docs/reports/debate-<slug>.md, append chunks under 8KB, read the tail back. THEN call write_plan with the same Markdown.\n\nAgreed plan:\n{{plan.current}}\n\nResidual concerns:\n{{residual_concerns}}"}
      ]}
   ]
 }

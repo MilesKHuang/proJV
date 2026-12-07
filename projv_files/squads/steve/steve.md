@@ -35,7 +35,7 @@ Write, at most 12 lines:
    can the user DO on each screen, and with what control? A design whose only
    question is "what does it show" ships a window nobody can operate.
 
-If upstream research exists (`docs/sop/avenger_*.md`), read it with
+If upstream research exists (`docs/reports/avenger_*.md`), read it with
 `design_turn(file_requests=[...])` before writing - one call, do not page
 through the whole report.
 

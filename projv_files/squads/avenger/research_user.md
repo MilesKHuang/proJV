@@ -24,7 +24,7 @@ market. Quote contradictions instead of smoothing them.
 
 ## Output: write the report to disk first
 Use `md_file` to write the file the lead told you to use
-(`docs/sop/avenger_<slug>_user.md`), exactly this structure:
+(`docs/reports/avenger_<slug>_user.md`), exactly this structure:
 
     ## Plain summary
     - 3-5 lines a new graduate can follow: what this means, and who it hits first

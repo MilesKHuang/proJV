@@ -46,7 +46,7 @@ produce the first-hand number first. A plan built on borrowed coefficients
 cannot be checked, and it will be argued with forever.
 
 **Earlier reports.** Unless the topic names a specific file, do not open reports
-left in docs/sop/ by earlier runs. This debate must produce its own answer;
+left in the workspace by earlier runs. This debate must produce its own answer;
 inheriting somebody else's conclusion is the one failure that leaves no trace in
 the output.
 

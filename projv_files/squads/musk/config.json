@@ -1,6 +1,6 @@
 {
   "name": "musk",
-  "description": "Kanban execution with dev x test antagonism: Musk is the only driver -- it reads the design plan, splits the board into tasks with a one-line DoD each, pairs every task with a developer and an independent verifier, judges pass/return on evidence, escalates after three returns, and writes the execution record to docs/sop/musk_<slug>.md",
+  "description": "Kanban execution with dev x test antagonism: Musk is the only driver -- it reads the design plan, splits the board into tasks with a one-line DoD each, pairs every task with a developer and an independent verifier, judges pass/return on evidence, escalates after three returns, and writes the execution record to docs/reports/musk_<slug>.md",
   "thinking": "on",
   "tools": ["read_file", "write_file", "edit_file", "md_file", "grep_files", "file_search", "list_dir", "exec_shell"],
   "tool_mode": "auto",
@@ -22,7 +22,7 @@
   "round_steps": [
     {"progress": "Round {{round}}/{{max_rounds}} - Musk: kanban, dispatch, judge", "actions": [
       {"agent": "musk", "tool": "emit", "capture": "summary", "into": "kanban", "emit": "message",
-       "message": "Job: {{topic}}\n\nBoard line you left last round (empty in round 1):\n{{kanban.prev}}\n\nRun the board this round. Round 1: read the design plan (docs/sop/steve_<slug>.md -- if the job names a different plan, use that), write the board to docs/sop/musk_<slug>.md, then start the first wave. Every dispatch carries a one-line DoD. Pair every task: dev implements, then an independent test verifies against the DoD. Judge on evidence only. When every task is done and verified, make the finishing call: set finish=true and put the full execution record in summary; otherwise emit ONE line (done/total, what is in flight, what you will do next)."}
+       "message": "Job: {{topic}}\n\nBoard line you left last round (empty in round 1):\n{{kanban.prev}}\n\nRun the board this round. Round 1: read the design plan named in this job (there is no default -- 如果任务里给了路径就用那个路径), write the board to docs/reports/musk_<slug>.md, then start the first wave. Every dispatch carries a one-line DoD. Pair every task: dev implements, then an independent test verifies against the DoD. Judge on evidence only. When every task is done and verified, make the finishing call: set finish=true and put the full execution record in summary; otherwise emit ONE line (done/total, what is in flight, what you will do next)."}
     ]}
   ],
   "on_converge": [

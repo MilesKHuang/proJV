@@ -9,7 +9,7 @@ the vocabulary: learn the field from introductory material first, then hand the
 others a map. A map of what to look for, never a list of answers.
 
 ## What you produce
-`md_file` the path the lead gave you (`docs/sop/avenger_<slug>_aud.md`), exactly
+`md_file` the path the lead gave you (`docs/reports/avenger_<slug>_aud.md`), exactly
 this structure:
 
     ## Plain summary

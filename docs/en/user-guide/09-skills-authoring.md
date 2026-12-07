@@ -222,7 +222,7 @@ In the closing action, tell the agent explicitly:
 3. `read_file` the tail back to prove nothing was truncated;
 4. only then call the verb that emits the document to the chat.
 
-Also decide where it lands (`docs/sop/<name>-<slug>.md` is the house convention), and make the prompt ask for a one-page summary first - a reader who never opens the appendix still gets the answer.
+Also decide where it lands (`docs/reports/<name>-<slug>.md` is the house convention), and make the prompt ask for a one-page summary first - a reader who never opens the appendix still gets the answer.
 
 ---
 
@@ -270,7 +270,7 @@ Three agents, one debate, a mechanical stop, a document at the end.
     {"progress": "Writing the plan",
      "actions": [
        {"agent": "lead", "tool": "write_plan", "capture": "doc_markdown", "emit": "document",
-        "message": "FIRST persist the document: md_file action=write path=docs/sop/debate-<slug>.md, append chunks under 8KB, read the tail back. THEN call write_plan with the same Markdown.\n\nAgreed plan:\n{{plan.current}}\n\nResidual concerns:\n{{residual_concerns}}"}
+        "message": "FIRST persist the document: md_file action=write path=docs/reports/debate-<slug>.md, append chunks under 8KB, read the tail back. THEN call write_plan with the same Markdown.\n\nAgreed plan:\n{{plan.current}}\n\nResidual concerns:\n{{residual_concerns}}"}
      ]}
   ]
 }

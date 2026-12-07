@@ -24,7 +24,7 @@ stale, a source type is a method.
 Round 2 - dispatch. Stark reads the map and sends the core three lines in
 parallel (market, users, open source), waking the optional four (tech trends,
 compliance, money, ecosystem) only when the map justifies them. Every line
-writes its own file `docs/sop/avenger_<slug>_<line>.md`, so parallel lines never
+writes its own file `docs/reports/avenger_<slug>_<line>.md`, so parallel lines never
 overwrite each other.
 
 Round 3+ - adversarial review. Stark asks of every report: does it answer the
@@ -34,11 +34,11 @@ sharper question. Every round Stark emits one line opening with the coverage
 count, `COVER 5/8 OPEN: q3,q7` - answered questions out of the key questions in
 the reconnaissance map. When every question is answered or marked
 `unanswerable online`, Stark makes the finishing call (`finish=true`) and the final step merges
-everything into `docs/sop/avenger-<slug>.md`.
+everything into `docs/reports/avenger-<slug>.md`.
 
 ## What lands on disk
 
-`docs/sop/avenger-<slug>.md`, opening with a one-page summary of at most 60 lines:
+`docs/reports/avenger-<slug>.md`, opening with a one-page summary of at most 60 lines:
 
 1. three to five plain lines: what this field is and how money moves in it;
 2. the foothold: which payers, what they buy today instead, why the incumbents
@@ -82,7 +82,7 @@ request per URL with OK / BLOCKED / DEAD classes.
 | `stop_when` | `{"flag":"finish"}` -- Stark's finishing `emit` call ends the run and carries the document |
 | leaf `thinking` | off | many parallel reasoners is expensive for little gain |
 
-Output goes to the workspace (`docs/sop/`), not to the proJV repo.
+Output goes to the workspace (`docs/reports/`), not to the proJV repo.
 
 ## Cost note
 

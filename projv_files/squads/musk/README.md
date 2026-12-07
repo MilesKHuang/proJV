@@ -1,8 +1,8 @@
 # musk -- kanban execution with dev x test antagonism
 
-Stage 3 of the commercialisation SOP: build it, and prove it.
+Build it, and prove it: a kanban of dev-and-verifier pairs.
 
-    /musk build the plan in docs\sop\steve_e-invoice-archive.md inside D:\ws\sop-test
+    /musk build the plan in docs\reports\steve_e-invoice-archive.md inside D:\ws\sop-test
 
 ## Shape
 
@@ -39,4 +39,4 @@ deletes, no installs. `musk.md`, `dev.md` and `test.md` all repeat that rule on
 purpose - it is the only gate there is. If a hard guarantee is ever needed, it
 belongs in the engine as a command whitelist, not here.
 
-Output goes to the workspace (`docs/sop/`), not to the proJV repo.
+Output goes to the workspace (`docs/reports/`), not to the proJV repo.

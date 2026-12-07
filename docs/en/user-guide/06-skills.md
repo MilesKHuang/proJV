@@ -37,7 +37,7 @@ The topic does not have to be software: the rules read "file path / class /
 interface" as "part / step / material / person", so a shop-opening plan or a
 course outline gets the same three reviewers. The skill can search the web, and
 the document opens with five lines a new graduate can follow before any detail.
-Writes `docs/sop/bigbang-<slug>.md`.
+Writes `docs/reports/bigbang-<slug>.md`.
 
 ### monica
 
@@ -66,21 +66,21 @@ two ways a skill can be orchestrated:
    open-source lines plus any optional line (tech / compliance / money /
    ecosystem) the map justifies, then audits every report and sets `finish` on the call
    that carries the final document.
-   Writes `docs/sop/avenger-<slug>.md`, opening with 3-5 plain lines. Every line
+   Writes `docs/reports/avenger-<slug>.md`, opening with 3-5 plain lines. Every line
    report numbers its facts (`[MKT-01]`, `[USR-01]`, ...) and closes with a
    `## Sources` section; the merged map keeps those ids and ends with one
    reference list, so every number traces back to a URL and an access date.
 2. **steve** - product design. No driver at all: seven roles sit in the script
    (four designers -> PM -> QA -> everyone votes) and the **engine** runs it.
    `converge=all_agree` means unanimity is counted, not claimed; one dissent
-   sends the plan back to PM. Writes `docs/sop/steve_<slug>.md`.
+   sends the plan back to PM. Writes `docs/reports/steve_<slug>.md`.
 3. **musk** - execution. Musk drives dev x test pairs against a one-line DoD
    each, judges on quoted evidence, escalates after three returns. Writes
-   `docs/sop/musk_<slug>.md`.
+   `docs/reports/musk_<slug>.md`.
 
     /avenger e-invoice archiving for small shops
     /steve   e-invoice archiving for small shops
-    /musk    build docs\sop\steve_e-invoice-archiving.md in D:\ws\sop-test
+    /musk    build docs\reports\steve_e-invoice-archiving.md in D:\ws\sop-test
 
 Rule of thumb: a fixed cast that must vote unanimously -> let the engine
 orchestrate (steve, bigbang); a cast that must be picked at runtime -> one

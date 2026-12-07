@@ -46,7 +46,7 @@ produce the first-hand number first. A plan built on borrowed coefficients
 cannot be checked, and it will be argued with forever.
 
 **Earlier reports.** Unless the topic names a specific file, do not open reports
-left in docs/sop/ by earlier runs. This debate must produce its own answer;
+left in the workspace by earlier runs. This debate must produce its own answer;
 inheriting somebody else's conclusion is the one failure that leaves no trace in
 the output.
 
@@ -161,7 +161,7 @@ Two things the document may never contain:
 
 The document exists on disk too, not only in the chat: derive an ASCII slug from
 the topic (lowercase, hyphens, 30 chars max), then md_file action=write
-path=docs/sop/bigbang-<slug>.md. Over 8KB: continue with action=append chunks,
+path=docs/reports/bigbang-<slug>.md. Over 8KB: continue with action=append chunks,
 then read the tail back with read_file to prove it survived. Only then call
 write_bigbang_doc with the same Markdown.
 

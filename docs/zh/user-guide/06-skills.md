@@ -35,7 +35,7 @@ projv_files/squads/monica/
 
 题材不必是软件：规则里的「文件路径 / 类 / 接口」按「部件 / 步骤 / 材料 / 人」来读，
 所以开店方案、课程大纲也能吃到同样的三个审阅者。技能自带联网，文档开头先给五行
-白话，再进细节。产出 `docs/sop/bigbang-<slug>.md`。
+白话，再进细节。产出 `docs/reports/bigbang-<slug>.md`。
 
 ### monica
 
@@ -58,18 +58,18 @@ clang-format 就用真格式化，没装就退化成空白清理）。
    做摸底：把领域本身学一遍，产出一张知识地图（术语表、关键问题、每条线该找的**信源
    类型**、以及 web 搜不到的本地未知项）。第 2 轮再派 市场 / 用户 / 开源生态 三条线，
    加上地图论证过的可选线（技术 / 合规 / 商业模式 / 生态），之后对抗性审阅每份报告，
-   最后在携带最终文档的那次调用上设 `finish` 收口。产出 `docs/sop/avenger-<slug>.md`，开头 3-5 行白话。每条线报告给
+   最后在携带最终文档的那次调用上设 `finish` 收口。产出 `docs/reports/avenger-<slug>.md`，开头 3-5 行白话。每条线报告给
    每个事实挂编号（`[MKT-01]`、`[USR-01]`……）并在末尾附 `## Sources` 段；合并后的地图
    保留这些编号，末尾给出 `## 参考文献`，每个数字都能追到一个 URL 和取用日期。
 2. **steve** —— 产品设计。**没有 driver**：七个角色全写进剧本（4 设计师 -> PM ->
    QA -> 全体投票），由**引擎**编排。`converge=all_agree` 让"全员同意"由引擎数票
-   决定而不是嘴上说；一条异议就把方案退回 PM 修订。产出 `docs/sop/steve_<slug>.md`。
+   决定而不是嘴上说；一条异议就把方案退回 PM 修订。产出 `docs/reports/steve_<slug>.md`。
 3. **musk** —— 执行。Musk 带着每任务一句 DoD 驱动 dev x test 结对，凭引用出的证据
-   裁决，同一任务退回超过三次就升级。产出 `docs/sop/musk_<slug>.md`。
+   裁决，同一任务退回超过三次就升级。产出 `docs/reports/musk_<slug>.md`。
 
     /avenger 小商家电子发票归档工具
     /steve   小商家电子发票归档工具
-    /musk    按 docs\sop\steve_e-invoice-archiving.md 在 D:\ws\sop-test 里做
+    /musk    按 docs\reports\steve_e-invoice-archiving.md 在 D:\ws\sop-test 里做
 
 选型口诀：阵容固定、要机械全票 -> 引擎编排（steve、bigbang）；阵容要临场定 ->
 一个 driver（monica、avenger、musk）。

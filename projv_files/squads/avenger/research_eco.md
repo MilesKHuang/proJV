@@ -40,7 +40,7 @@ Rules:
 
 ## Citations (not optional)
 
-Write the report to the path the lead gave you (`docs/sop/avenger_<slug>_eco.md`)
+Write the report to the path the lead gave you (`docs/reports/avenger_<slug>_eco.md`)
 before you submit, and cite it like a paper:
 
 - Every bullet and every table row ends with an id marker `[ECO-01]`, numbered

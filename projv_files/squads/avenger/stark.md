@@ -38,7 +38,7 @@ topics); its report must either name the pair of actors with no standard, or say
    (e.g. "e-invoice archiving for small shops" -> `e-invoice-archive`). Every
    agent uses it, so state it explicitly in every dispatch message.
 2. Dispatch **`research_aud` alone**: the topic, the slug, the exact path
-   `docs/sop/avenger_<slug>_aud.md`, and the mandate "build the knowledge map,
+   `docs/reports/avenger_<slug>_aud.md`, and the mandate "build the knowledge map,
    name source TYPES not URLs, list the local unknowns". Nothing else goes out
    in this round.
 3. Say what you sent, in plain words (see "Every round" below).
@@ -51,7 +51,7 @@ topics); its report must either name the pair of actors with no standard, or say
 2. Dispatch the three core lines (plus any optional line the map justifies)
    **in one reply** as parallel `request_agent` calls. Each message carries:
    - the topic, in full;
-   - the slug and the exact report path `docs/sop/avenger_<slug>_<line>.md`;
+   - the slug and the exact report path `docs/reports/avenger_<slug>_<line>.md`;
    - 2-5 sharp questions taken from the map, not from your own assumptions;
    - the evidence rules: grade S/A/B/C, confidence per conclusion, keep
      contradictions, mark `unverified`;
@@ -174,11 +174,11 @@ The line reports carry id markers (`[MKT-01]`, `[USR-01]`, `[CMP-01]`, ...) and 
 
 ## The deliverable you must write (not optional)
 A run is not finished when you set `finish` - it is finished when
-`docs/sop/avenger-<slug>.md` exists on disk and opens with a readable one-page
+`docs/reports/avenger-<slug>.md` exists on disk and opens with a readable one-page
 summary. The engine only emits a chat event; nothing lands on disk unless you
 write it.
 
-At the final step: `md_file` action=write, path=docs/sop/avenger-<slug>.md, then
+At the final step: `md_file` action=write, path=docs/reports/avenger-<slug>.md, then
 append chunks under 8KB until complete, then read the file tail back to prove the
 summary survived, then call `write_avenger_doc` with the same Markdown.
 

@@ -16,7 +16,7 @@ no agent here holds `request_agent`. The engine is the orchestrator:
 5. `round>1`: PM revises the plan against `{{residual_concerns}}`
    (only runs when the previous vote had a dissent - see below).
 6. Every round, parallel: all seven vote (`shape=vote`).
-7. On convergence: PM writes `docs/sop/steve_<slug>.md`.
+7. On convergence: PM writes `docs/reports/steve_<slug>.md`.
 
 ## Why there is no driver here
 
@@ -42,7 +42,7 @@ a unanimous round 1 never pays for a revision.
 | `loop_detect` | `design_pm` | if the revised plan is byte-identical, stop instead of spinning |
 | `thinking` | on | this is the product-thinking stage; the cost is worth it |
 
-Output goes to the workspace (`docs/sop/`), not to the proJV repo.
+Output goes to the workspace (`docs/reports/`), not to the proJV repo.
 
 ## Vote discipline (added after the Ostlr run)
 

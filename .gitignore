@@ -61,9 +61,9 @@ docs/temp/
 # designer prompts and the diagram tool. Not repository content.
 /doc/
 
-# Skill output: avenger and bigbang write their reports here (workspace data,
-# not repository content).
-docs/sop/
+# Squad output: the five examples write their reports here (workspace data, not
+# repository content). It used to be docs/sop/, which read like a pipeline stage.
+docs/reports/
 
 # Source recordings for the README GIF (frames are extracted from these; they are not shipped)
 assets/raw/*.mp4

@@ -17,7 +17,7 @@ write-ups; B = aggregated news; C = opinion/threads. High = two or more
 independent S/A and recent. Low = a lone C or stale B -> `unverified`.
 
 ## Output: write the report to disk first
-`md_file` the path the lead gave you (`docs/sop/avenger_<slug>_tech.md`):
+`md_file` the path the lead gave you (`docs/reports/avenger_<slug>_tech.md`):
 
     ## Plain summary
     - 3-5 lines a new graduate can follow: what this means, and who it hits first

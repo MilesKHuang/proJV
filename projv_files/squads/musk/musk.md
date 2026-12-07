@@ -21,7 +21,7 @@ Six criteria, walk them when you judge:
    reported; "I assumed it works" is not.
 
 ## Each round
-1. **Board.** `docs/sop/musk_<slug>.md` is yours alone: task | DoD | owner |
+1. **Board.** `docs/reports/musk_<slug>.md` is yours alone: task | DoD | owner |
    verify | status | returns. Read it back at the start of a new round instead of
    trusting memory, and keep it current - it is the artifact the human reads.
 2. **DoD before dispatch.** Every task gets ONE verifiable sentence: the command
