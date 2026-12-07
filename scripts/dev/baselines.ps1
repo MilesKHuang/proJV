@@ -1,0 +1,141 @@
+# The three "behaviour must not change" baselines (design 11, P0 section 2.1).
+#
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev\baselines.ps1 -Record
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dev\baselines.ps1 -Check
+#
+# -Record writes build\baseline\expected\; -Check regenerates into build\baseline\run\
+# and compares, printing OK/DIFF per artifact and exiting 1 on any difference. Every
+# P1-P4 stage gate is this script plus the two ctest targets.
+#
+# The runs are isolated: a private copy of the two binaries lives in build\baseline\bin
+# with its own projv_files\ and its own config.toml, so the developer's key, sessions
+# and logs are never touched. Projected prompts and skills are re-copied from the build
+# tree on every run, so a stage that changes what the model is told shows up as a diff.
+$ErrorActionPreference = "Stop"
+$record = $args -contains "-Record"
+$check = $args -contains "-Check"
+if (-not $record -and -not $check) { $record = $true }
+
+$here = Split-Path -Parent $MyInvocation.MyCommand.Path
+$root = Resolve-Path (Join-Path $here "..\..")
+$release = Join-Path $root "build\Release"
+$base = Join-Path $root "build\baseline"
+$bin = Join-Path $base "bin"
+$ws = Join-Path $base "ws"
+$port = 8795
+$outDir = Join-Path $base "run"
+
+New-Item -ItemType Directory -Force -Path $bin, $ws, $outDir | Out-Null
+
+# --- isolated binaries + their projv_files -------------------------------
+foreach ($exe in "proJV_tui.exe", "proJV_studio.exe") {
+    Copy-Item (Join-Path $release $exe) (Join-Path $bin $exe) -Force
+}
+$pf = Join-Path $bin "projv_files"
+New-Item -ItemType Directory -Force -Path $pf | Out-Null
+foreach ($sub in "prompts", "skills") {
+    $src = Join-Path $release "projv_files\$sub"
+    if (Test-Path $src) {
+        Copy-Item $src (Join-Path $pf $sub) -Recurse -Force
+    }
+}
+$cfg = @"
+api_key = "baseline-dummy-key"
+model = "deepseek-v4-flash"
+base_url = "http://127.0.0.1:$port"
+max_tokens = 4096
+temperature = 0.0
+reasoning_effort = "max"
+context_window = 0
+"@
+Set-Content -Path (Join-Path $pf "config.toml") -Value $cfg -Encoding UTF8
+
+# --- workspace: one 1x1 PNG, so the fake server's view_image call succeeds -
+$png = [byte[]](0x89,0x50,0x4E,0x47,0x0D,0x0A,0x1A,0x0A) +
+       [byte[]](0x00,0x00,0x00,0x0D) +
+       [System.Text.Encoding]::ASCII.GetBytes("IHDR") +
+       [byte[]](0,0,0,1,0,0,0,1,8,6,0,0,0,0x1F,0x15,0xC4,0x89) +
+       [byte[]](0,0,0,0) +
+       [System.Text.Encoding]::ASCII.GetBytes("IEND") +
+       [byte[]](0xAE,0x42,0x60,0x82)
+[IO.File]::WriteAllBytes((Join-Path $ws "shot.png"), $png)
+
+# --- artifact 1: the event stream, against the fake API ------------------
+$captures = Join-Path $base "captures.jsonl"
+$server = Start-Process -FilePath "py" `
+    -ArgumentList @("-3", (Join-Path $root "tests\e2e\fake_server.py"), "$port", $captures) `
+    -PassThru -WindowStyle Hidden
+Start-Sleep -Milliseconds 1200
+if ($server.HasExited) { throw "fake DeepSeek API exited immediately on port $port" }
+$streamPath = Join-Path $outDir "event_stream.jsonl"
+try {
+    Push-Location $ws
+    try {
+        $lines = & (Join-Path $bin "proJV_tui.exe") run -p "baseline probe: describe shot.png" `
+            --jsonl --no-ts --max-turns 4 2>&1
+    } finally {
+        Pop-Location
+    }
+} finally {
+    if (-not $server.HasExited) { Stop-Process -Id $server.Id -Force }
+}
+# A session id carries the wall clock (session_YYYYMMDD_HHMMSS); everything else in
+# the stream is a function of the request. Pin the id, keep the bytes.
+$utf8 = New-Object System.Text.UTF8Encoding($false)
+$stream = [regex]::Replace(($lines | Out-String), "session_\d{8}_\d{6}", "session_FIXED")
+[IO.File]::WriteAllText($streamPath, $stream, $utf8)
+
+# --- artifact 2: the view model ------------------------------------------
+$vmPath = Join-Path $outDir "view_model.json"
+& (Join-Path $bin "proJV_studio.exe") --demo-chat --dump-view-model $vmPath | Out-Null
+if (-not (Test-Path $vmPath)) { throw "the studio did not write $vmPath" }
+
+# --- artifact 3: the case counts -----------------------------------------
+$ctestOut = & ctest --test-dir (Join-Path $root "build") -C Release -N
+$entries = ([regex]::Match(($ctestOut -join "`n"), "Total Tests:\s*(\d+)")).Groups[1].Value
+$cases = ([regex]::Match((& (Join-Path $root "build\tests\Release\proJV_tests.exe") --count 2>&1 | Out-String),
+                         "test cases passing the current filters:\s*(\d+)")).Groups[1].Value
+[IO.File]::WriteAllText((Join-Path $outDir "counts.txt"),
+    ("ctest_entries: $entries`ndoctest_cases: $cases`n"),
+    (New-Object System.Text.UTF8Encoding($false)))
+
+# --- record or compare ---------------------------------------------------
+$names = "event_stream.jsonl", "view_model.json", "counts.txt"
+if ($record) {
+    Get-ChildItem -Path $outDir -File | ForEach-Object {
+        Copy-Item $_.FullName (Join-Path (Join-Path $base "expected") $_.Name) -Force
+    }
+    Write-Output "recorded baselines -> build\baseline\expected"
+    foreach ($n in $names) {
+        $p = Join-Path $outDir $n
+        $size = if (Test-Path $p) { (Get-Item $p).Length } else { 0 }
+        Write-Output ("  {0,-20} {1,8} bytes" -f $n, $size)
+    }
+    exit 0
+}
+
+$failed = 0
+foreach ($n in $names) {
+    $want = Join-Path $base "expected\$n"
+    $got = Join-Path $outDir $n
+    if (-not (Test-Path $want)) { Write-Output "MISSING  $n (record first)"; $failed++; continue }
+    $a = (Get-FileHash $want -Algorithm SHA256).Hash
+    $b = (Get-FileHash $got -Algorithm SHA256).Hash
+    if ($a -eq $b) {
+        Write-Output "OK       $n"
+    } else {
+        Write-Output "DIFF     $n"
+        $failed++
+        if ($n -ne "counts.txt") {
+            $d = Compare-Object (Get-Content $want) (Get-Content $got) |
+                 Select-Object -First 6
+            $d | ForEach-Object { Write-Output ("         {0} {1}" -f $_.SideIndicator, $_.InputObject) }
+        } else {
+            Write-Output ("         expected: " + ((Get-Content $want) -join "; "))
+            Write-Output ("         got:      " + ((Get-Content $got) -join "; "))
+        }
+    }
+}
+if ($failed) { Write-Output "$failed baseline(s) differ"; exit 1 }
+Write-Output "all baselines identical"
+exit 0
