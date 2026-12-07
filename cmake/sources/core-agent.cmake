@@ -5,6 +5,8 @@ set(PROJV_CORE_AGENT_SOURCES
     ${SRC_DIR}/core/agent/agent.cpp
     ${SRC_DIR}/core/agent/agent_role.cpp
     ${SRC_DIR}/core/agent/readonly_tools.cpp
+    ${SRC_DIR}/core/agent/readonly_agent.cpp
+    ${SRC_DIR}/core/agent/readonly_agent.h
     ${SRC_DIR}/core/agent/readonly_tools.h
     ${SRC_DIR}/core/agent/agent.h
     ${SRC_DIR}/core/agent/delete_guard.cpp
