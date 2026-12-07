@@ -139,6 +139,30 @@ Neither is a design problem; both are wiring. That is the whole point of porting
 `runRoleTurn` first and testing it separately: when the swap goes red, the port is not
 the suspect.
 
+## 3b: write scope -- where it goes
+
+Design 12 section 4.3. A role may only write the files its batch was given, enforced by
+the mechanism rather than by the prompt.
+
+The decision point already exists: `ToolPaths::resolve(path, wantWrite, out)` in
+`src/core/tool/tool_paths.cpp` is what produces the `__WORKSPACE_VIOLATION__:` prefix
+(`kWorkspaceViolationPrefix`, line 8). So the scope is one more check **after** the
+may-write decision and **before** returning success:
+
+- a `thread_local` scope, the same shape as `diff_capture`'s slot (decisions.md 9): one
+  slot per working thread, set when a batch starts and cleared when it ends;
+- `setWriteScope(paths)` / `clearWriteScope()`, with a scope guard so an early return
+  cannot leak it;
+- inside the scope, a write outside the list returns the existing
+  `__WORKSPACE_VIOLATION__:` prefix plus the allowed paths -- the model reads it the
+  same way it reads every other refusal;
+- reads are never restricted (a role has to read to change anything), and with no
+  scope set the behaviour is exactly today's, which is what the four baselines prove.
+
+Four tests, straight from the section: write inside the scope passes, write outside is
+refused with the marker and names the scope, reads are unaffected, and two threads do
+not see each other's scope.
+
 ## What must not be lost
 
 Three behaviours are why a squad can run ten roles for ninety rounds; they are the
