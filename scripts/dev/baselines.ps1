@@ -93,8 +93,15 @@ if (-not (Test-Path $vmPath)) { throw "the studio did not write $vmPath" }
 # --- artifact 3: the case counts -----------------------------------------
 $ctestOut = & ctest --test-dir (Join-Path $root "build") -C Release -N
 $entries = ([regex]::Match(($ctestOut -join "`n"), "Total Tests:\s*(\d+)")).Groups[1].Value
-$cases = ([regex]::Match((& (Join-Path $root "build\tests\Release\proJV_tests.exe") --count 2>&1 | Out-String),
-                         "test cases passing the current filters:\s*(\d+)")).Groups[1].Value
+# Five test executables since design 11 P5: the case count is their sum, so a test
+# that moves between modules cannot look like a test that disappeared.
+$cases = 0
+foreach ($t in "engine", "tools", "client", "view", "studio") {
+    $exe = Join-Path $root "build\tests\Release\proJV_tests_$t.exe"
+    $out = & $exe --count 2>&1 | Out-String
+    $m = [regex]::Match($out, "test cases passing the current filters:\s*(\d+)")
+    if ($m.Success) { $cases += [int]$m.Groups[1].Value }
+}
 [IO.File]::WriteAllText((Join-Path $outDir "counts.txt"),
     ("ctest_entries: $entries`ndoctest_cases: $cases`n"),
     (New-Object System.Text.UTF8Encoding($false)))

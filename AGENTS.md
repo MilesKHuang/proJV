@@ -21,8 +21,18 @@ Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
 
 - Changing code means building AND running the whole suite: CI runs the same `ctest` on
   every push and tag, so a red build is a broken release.
-- New behaviour needs a test in `tests/unit/`, and the file must be added to the explicit
-  `TEST_SOURCES` list in `tests/CMakeLists.txt` (it is not a glob).
+- New behaviour needs a test in `tests/unit/`, and the file must be added to one of the
+  five explicit lists in `tests/CMakeLists.txt` (they are not globs): `ENGINE_TESTS`,
+  `TOOLS_TESTS`, `CLIENT_TESTS`, `VIEW_TESTS`, `STUDIO_TESTS`. Each becomes its own
+  executable with a ctest label, so `ctest -L engine` runs one module. A header with
+  no test at all is grandfathered in `tests/unit/NO_TEST.md`; a *new* one fails
+  `python scripts/dev/check_tests.py`.
+- Two more gates, both cheap and both about the tree rather than the code:
+  `python scripts/dev/check_deps.py` (which module may include which; the rule is in
+  `docs/en/dev-guide/decisions.md` 14) and `python scripts/dev/check_includes.py`
+  (a quoted include that resolves to nothing). `scripts/dev/baselines.ps1 -Check`
+  compares the event stream, the view model and the test counts against the recorded
+  baselines -- the gate for a change that claims to be behaviour-neutral.
 - First Windows build compiles libcurl and FTXUI from source: expect 15-25 minutes.
 - Paths that need a live model (the `view_image` round, `/clear`, `F3` context injection) have
   a headless harness: build with `-DPROJV_BUILD_E2E=ON`, then run
