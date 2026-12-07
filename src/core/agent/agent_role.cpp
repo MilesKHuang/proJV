@@ -9,6 +9,7 @@
 // role's tools run straight through the registry against a local whitelist, exactly
 // as they did in SubAgent: no approval dialog, no diff capture on a role's call.
 #include "core/agent/agent.h"
+#include "core/tool/tool_paths.h"
 
 #include "client/request.h"
 #include "common/debug_log.h"
@@ -94,6 +95,16 @@ TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& para
         std::atomic<bool>* f;
         ~BusyGuard() { f->store(false, std::memory_order_relaxed); }
     } guard{&roleBusy_};
+
+    // The batch write scope (design 12, 4.3): the dispatcher declares the files,
+    // ToolPaths enforces them for the whole turn, and every exit path clears it.
+    struct ScopeGuard {
+        bool active;
+        ~ScopeGuard() {
+            if (active) clearWriteScope();
+        }
+    } scopeGuard{!params.writeFiles.empty()};
+    if (!params.writeFiles.empty()) setWriteScope(params.writeFiles);
 
     const std::string verb = params.submitTool;
     const int maxIters = params.maxToolIters > 0 ? params.maxToolIters : roleMaxIters_;

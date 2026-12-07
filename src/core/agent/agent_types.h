@@ -1,6 +1,7 @@
 #pragma once
 
 #include <string>
+#include <vector>
 
 // What the agent loop is doing right now -- and nothing else.
 //
@@ -38,6 +39,10 @@ struct TurnParams {
     int maxChildren = 0;
     // False == the write tools are refused for this turn (design 12, section 4.3).
     bool mayWrite = true;
+    // The files this turn may write (design 12, 4.3/4.4). The dispatcher declares
+    // them and ToolPaths enforces them; empty means "no extra scope", which is
+    // every session but a role in a batch.
+    std::vector<std::string> writeFiles;
 };
 
 // Why a turn ended. The main agent ignores this; a role and the dispatcher read it.

@@ -3,6 +3,7 @@
 #include "client/deepseek.h"
 #include "core/agent/agent.h"
 #include "core/tool/registry.h"
+#include "core/tool/tool_paths.h"
 #include "json.hpp"
 
 // runRoleTurn is the port of SubAgent::turn() onto Agent (design 12, stage 2b). It
@@ -134,4 +135,34 @@ TEST_CASE("role turn: the fan-out cap refuses the extra targets and says so") {
         if (m.role == "tool" && m.content.find("fan-out limit reached") != std::string::npos)
             ++refused;
     CHECK(refused == 2);
+}
+
+TEST_CASE("role turn: the batch write scope is installed for the turn and cleared after") {
+    // Design 12, 4.3: the dispatcher declares the files, the mechanism enforces
+    // them. Both halves are pinned here -- during the turn the scope is the declared
+    // list, and after it no scope is left behind on this thread.
+    DeepSeekClient client;
+    ToolRegistry tools;
+    Agent agent(client, tools);
+    agent.setRoleName("worker");
+    agent.setRoleTools({}, {}, 2);
+
+    bool sawAllowed = false;
+    bool sawOther = false;
+    agent.setRoleResponder([&](const std::string&, const std::vector<Message>&) {
+        sawAllowed = writeScopeAllows("/tmp/batch/a.cpp");
+        sawOther = writeScopeAllows("/tmp/batch/other.cpp");
+        return makeCall("emit", {{"summary", "done"}});
+    });
+
+    TurnParams params;
+    params.submitTool = "emit";
+    params.maxToolIters = 2;
+    params.writeFiles = {"/tmp/batch/a.cpp"};
+
+    const TurnResult r = agent.runRoleTurn("do it", params);
+    CHECK(r.end == TurnEnd::Stopped);
+    CHECK(sawAllowed); // the declared file is writable during the turn
+    CHECK_FALSE(sawOther);
+    CHECK_FALSE(writeScopeActive()); // and nothing leaks to the next turn
 }
