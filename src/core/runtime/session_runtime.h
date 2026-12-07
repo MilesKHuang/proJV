@@ -280,7 +280,8 @@ class SessionRuntime {
         std::string squadsDir_;
     // Market-style skills: projv_files/skills/*/SKILL.md, scanned once at startup.
     // Empty on a fresh install, and then every turn costs exactly what it did before.
-    std::vector<skill_index::Doc> skillDocs_;    std::string sessionsDir_;         // where the DBs go (override, else sessions/)
+    std::vector<skill_index::Doc> skillDocs_;
+    std::string sessionsDir_;    // where the DBs go (override, else sessions/)
     std::string sessionsDirOverride_; // setSessionsDir(); "" = projv_files/sessions
     Capabilities capabilities_;      // setResident() sets all three at once
     std::vector<std::string> promptFiles_;
