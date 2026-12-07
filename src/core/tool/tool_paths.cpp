@@ -54,7 +54,7 @@ ToolPaths::ToolPaths(const std::string& workspace) {
 }
 
 ToolPaths ToolPaths::forSession(const std::string& workspace, const std::string& projvFilesDir,
-                               bool resident) {
+                                bool resident) {
     ToolPaths p;
     if (!workspace.empty()) p.addRoot(workspace, true);
     if (!projvFilesDir.empty()) {

@@ -19,7 +19,7 @@
 写成了编号列表，模型于是每个回答都把表填一遍，不管有没有那么多话。老安装里的那份编号
 文本会在下次启动时被整份替换，旧内容留在旁边叫 `assistant.md.bak`。别的东西不会动：
 你自己写的提示词永远不会被整份替换（精确的锚点写在 `upgradeAssistantText`，
-`src/core/prompts_loader.cpp`）。
+`src/core/context/prompts_loader.cpp`）。
 
 早期版本会生成三个角色：`coder`、`designer`、`analyzer`。现在合并成一个
 `assistant`：计划放在 TODO 列表里，"先计划后执行"不再需要换一个提示词文件——

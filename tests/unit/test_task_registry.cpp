@@ -34,7 +34,8 @@ struct HookSink {
     std::vector<int> ids;
 
     bool waitFor(int id, int timeoutMs) {
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+        const auto deadline =
+            std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
         while (std::chrono::steady_clock::now() < deadline) {
             {
                 std::lock_guard<std::mutex> lk(mutex);

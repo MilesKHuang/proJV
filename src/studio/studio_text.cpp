@@ -66,7 +66,7 @@ std::vector<float> measureCharX(const std::string& plain) {
         if (len == 1 && c0 < 0x80) {
             cp = c0;
         } else if (len >= 2 && i + len <= plain.size()) {
-            cp = (len == 2) ? static_cast<unsigned int>(c0 & 0x1F)
+            cp = (len == 2)   ? static_cast<unsigned int>(c0 & 0x1F)
                  : (len == 3) ? static_cast<unsigned int>(c0 & 0x0F)
                               : static_cast<unsigned int>(c0 & 0x07);
             for (size_t k = 1; k < len; ++k)
@@ -255,8 +255,8 @@ std::vector<TextSurface::VisualLine> TextSurface::buildLines(const std::string& 
                         for (const auto& seg : r->cells[c])
                             text += seg.text;
                     cells[c] = text;
-                    td.weights[c] = std::max(td.weights[c], static_cast<float>(
-                                                               text_runs::charCount(text)));
+                    td.weights[c] =
+                        std::max(td.weights[c], static_cast<float>(text_runs::charCount(text)));
                 }
                 td.rows.push_back(std::move(cells));
             }
@@ -640,9 +640,11 @@ void TextSurface::handleInput(bool interactive, bool acceptClick) {
                     int b = col;
                     if (b > n) b = n;
                     int s = b;
-                    while (s > 0 && text_runs::sliceChars(vl.plain, s - 1, s) != " ") --s;
+                    while (s > 0 && text_runs::sliceChars(vl.plain, s - 1, s) != " ")
+                        --s;
                     int e = b;
-                    while (e < n && text_runs::sliceChars(vl.plain, e, e + 1) != " ") ++e;
+                    while (e < n && text_runs::sliceChars(vl.plain, e, e + 1) != " ")
+                        ++e;
                     sel_.colA = s;
                     sel_.colB = e;
                     break;

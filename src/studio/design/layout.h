@@ -46,7 +46,6 @@ struct Rect {
     // Same box with a new height, keeping the top edge (bands stacked downwards).
 
     // The bottom `amount` pixels of this box.
-
 };
 
 struct Edges {

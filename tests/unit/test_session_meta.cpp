@@ -130,14 +130,15 @@ TEST_CASE("session title fallback: first user line, 24 code points, whitespace f
     // A Chinese message is 3 bytes per character; the cut must land between
     // characters, never inside one.
     std::string wide;
-    for (int i = 0; i < 30; ++i) wide += std::string("\xE4\xB8\xAD");
+    for (int i = 0; i < 30; ++i)
+        wide += std::string("\xE4\xB8\xAD");
     std::vector<Message> wideMsg;
     wideMsg.push_back(Message::User(wide));
     const std::string wideCut = view_model::sessionTitleFallback(wideMsg);
     REQUIRE(wideCut.size() > 3);
     CHECK(wideCut.substr(wideCut.size() - 3) == "...");
-    CHECK((wideCut.size() - 3) % 3 == 0);       // whole characters only
-    CHECK((wideCut.size() - 3) / 3 == 24);      // exactly the cap
+    CHECK((wideCut.size() - 3) % 3 == 0);  // whole characters only
+    CHECK((wideCut.size() - 3) / 3 == 24); // exactly the cap
 
     std::vector<Message> empty;
     empty.push_back(Message::System("only a system prompt"));

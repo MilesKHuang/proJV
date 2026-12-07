@@ -31,8 +31,8 @@
 
 // One session's processes.
 struct TrackedGroup {
-    int key = 0;                 // the caller's id: the pane index in the studio
-    std::vector<int> pids;       // that session's children (tasks, MCP servers, tool)
+    int key = 0;           // the caller's id: the pane index in the studio
+    std::vector<int> pids; // that session's children (tasks, MCP servers, tool)
 };
 
 struct GpuSample {
@@ -51,7 +51,7 @@ struct GroupSample {
 };
 
 struct StatsSnapshot {
-    std::vector<int> keys;               // same order as groups
+    std::vector<int> keys; // same order as groups
     std::vector<GroupSample> groups;
     long long atMonotonicMs = 0;
 };

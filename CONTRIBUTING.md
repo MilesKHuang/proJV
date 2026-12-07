@@ -52,12 +52,12 @@ Checklist in [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md
 ## Things that will be declined
 
 - Turning the single process runner into a pool, or dropping its lock. It is
-  serial on purpose (see `src/platform/iprocess_runner.h`).
+  serial on purpose (see `src/platform/process/iprocess_runner.h`).
 - A plugin registry, a package manager, or anything the binary loads as code. MCP
   servers are none of those: they are external processes declared in
   `projv_files/mcp.json` and spoken to over stdio.
 - Hardcoding colours outside the theme system. A front-end reads `ThemeColors`
-  (`src/tui/theme_colors.h`) or the theme JSON in `projv_files/theme/`, and owns its
+  (`src/view/theme_colors.h`) or the theme JSON in `projv_files/theme/`, and owns its
   own conversion; a new visual element needs a theme field, never a literal RGB.
 - Adding or editing a directory in `external/` without a row in AGENTS.md's
   "Vendored dependencies" table. Vendored code is read-only: fixes go upstream.
@@ -67,7 +67,7 @@ Checklist in [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md
   `projv_files/logs` stay read-only for everyone.)
 - Re-adding a tool inventory to `prompts/*.md`, or any prompt text that spells the
   allowlist trigger literally. The per-turn capability map is the only list of
-  tools the model reads (`src/core/context_assembler.cpp`).
+  tools the model reads (`src/core/context/context_assembler.cpp`).
 - `docs/archive/` is gitignored design notes: never commit it (no `git add -f`,
   no `!` exception) and never link it from a committed file (`README*`, code
   comments, release notes, CMake comments). Rationale that must be public goes

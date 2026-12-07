@@ -78,7 +78,9 @@ bool parseAt(const std::string& at, int& hour, int& minute) {
     return hour >= 0 && hour < 24 && minute >= 0 && minute < 60;
 }
 
-int minutesOf(const Now& now) { return now.hour * 60 + now.minute; }
+int minutesOf(const Now& now) {
+    return now.hour * 60 + now.minute;
+}
 
 std::string readAll(const fs::path& p) {
     std::ifstream in(p, std::ios::binary);
@@ -109,8 +111,8 @@ std::string stampOf(const fs::path& p) {
 // that just ended; without this its window and its {month} both point at a month
 // that is hours old.
 Now shiftBack(const Now& now, const std::string& period) {
-    long long day = daysFromCivil(now.year, static_cast<unsigned>(now.month),
-                                  static_cast<unsigned>(now.day));
+    long long day =
+        daysFromCivil(now.year, static_cast<unsigned>(now.month), static_cast<unsigned>(now.day));
     if (period == "daily") {
         day -= 1;
     } else if (period == "weekly") {
@@ -209,7 +211,7 @@ bool parseRoutineJson(const std::string& json, Routine& out, std::string& error)
         Task t;
         const auto str = [&item](const char* key) {
             return item.contains(key) && item[key].is_string() ? item[key].get<std::string>()
-                                                              : std::string();
+                                                               : std::string();
         };
         const auto num = [&item](const char* key) {
             return item.contains(key) && item[key].is_number_integer() ? item[key].get<int>() : -1;
@@ -270,7 +272,8 @@ std::string stateJson(const std::map<std::string, std::string>& lastRun) {
     nlohmann::json j;
     j["version"] = 1;
     nlohmann::json tasks = nlohmann::json::object();
-    for (const auto& kv : lastRun) tasks[kv.first] = kv.second;
+    for (const auto& kv : lastRun)
+        tasks[kv.first] = kv.second;
     j["last_run"] = tasks;
     return j.dump(2) + "\n";
 }
@@ -299,8 +302,8 @@ bool isDue(const Task& task, const Now& now, const std::string& lastStamp, std::
         error = "bad \"at\" value '" + task.at + "'";
         return false;
     }
-    const long long today = daysFromCivil(now.year, static_cast<unsigned>(now.month),
-                                          static_cast<unsigned>(now.day));
+    const long long today =
+        daysFromCivil(now.year, static_cast<unsigned>(now.month), static_cast<unsigned>(now.day));
 
     long long day = today;
     if (task.period == "weekly") {
@@ -322,8 +325,8 @@ bool isDue(const Task& task, const Now& now, const std::string& lastStamp, std::
             return false;
         }
         const int dom = std::min(task.day, daysInMonth(now.year, task.month));
-        day = daysFromCivil(now.year, static_cast<unsigned>(task.month),
-                            static_cast<unsigned>(dom));
+        day =
+            daysFromCivil(now.year, static_cast<unsigned>(task.month), static_cast<unsigned>(dom));
     }
 
     int y = 0;
@@ -339,8 +342,7 @@ bool isDue(const Task& task, const Now& now, const std::string& lastStamp, std::
     // moment has already arrived and the stored stamp is not it. No catch-up from
     // the previous period -- a brief missed while the machine was off is history,
     // and running yesterday's list today is noise.
-    const bool arrived =
-        (day < today) || (day == today && minutesOf(now) >= hour * 60 + minute);
+    const bool arrived = (day < today) || (day == today && minutesOf(now) >= hour * 60 + minute);
     return arrived && slot != lastStamp;
 }
 
@@ -360,11 +362,11 @@ std::string expandOutput(const std::string& pattern, const Now& now) {
     // from that Thursday's own 1 January. Anchoring on the Thursday is what makes
     // the first and last days of a year land in the right week (ISO-8601), and the
     // weekly report's file name has to match what next week's run would call it.
-    const long long today = daysFromCivil(now.year, static_cast<unsigned>(now.month),
-                                          static_cast<unsigned>(now.day));
-    const long long dow = weekdayFromDays(today);      // 0 = Sunday
-    const long long isoDow = dow == 0 ? 7 : dow;       // 1 = Monday .. 7 = Sunday
-    const long long thursday = today + (4 - isoDow);   // the Thursday of this week
+    const long long today =
+        daysFromCivil(now.year, static_cast<unsigned>(now.month), static_cast<unsigned>(now.day));
+    const long long dow = weekdayFromDays(today);    // 0 = Sunday
+    const long long isoDow = dow == 0 ? 7 : dow;     // 1 = Monday .. 7 = Sunday
+    const long long thursday = today + (4 - isoDow); // the Thursday of this week
     int thursdayYear = now.year;
     unsigned tmpMonth = 1, tmpDay = 1;
     civilFromDays(thursday, thursdayYear, tmpMonth, tmpDay);
@@ -394,7 +396,8 @@ std::string buildSubmission(const Task& task, const std::string& instructionsTex
             out << "- none yet: no " << task.absorb
                 << " report for this period. Write the parent without them, and do not go "
                    "looking for older ones.\n";
-        for (const auto& child : children) out << "- " << child << "\n";
+        for (const auto& child : children)
+            out << "- " << child << "\n";
     }
     if (!task.output.empty()) {
         const fs::path target =
@@ -425,8 +428,8 @@ namespace {
 // the week in ISO-8601). Two days are in the same week exactly when these match,
 // including across a year boundary -- comparing week NUMBERS would not.
 long long thursdayOf(long long day) {
-    const long long dow = weekdayFromDays(day);          // 0 = Sunday
-    const long long isoDow = dow == 0 ? 7 : dow;         // 1 = Monday .. 7 = Sunday
+    const long long dow = weekdayFromDays(day);  // 0 = Sunday
+    const long long isoDow = dow == 0 ? 7 : dow; // 1 = Monday .. 7 = Sunday
     return day + (4 - isoDow);
 }
 
@@ -476,8 +479,8 @@ std::vector<std::string> reportsToAbsorb(const Task& task, const Now& now,
     // receives and the driver's own notion of "this period" are the same thing.
     const Now at = coveredNow(task, now);
     const fs::path dir = fs::path(dailyRoot) / "reports" / task.absorb;
-    const long long today = daysFromCivil(at.year, static_cast<unsigned>(at.month),
-                                          static_cast<unsigned>(at.day));
+    const long long today =
+        daysFromCivil(at.year, static_cast<unsigned>(at.month), static_cast<unsigned>(at.day));
     const long long thisThursday = thursdayOf(today);
 
     std::error_code ec;
@@ -625,14 +628,15 @@ void Driver::runDue(const Host& host, const Now& now) {
         debugLogf("[daily] %s: submitted for %s (started=%d)", task.id.c_str(), slot.c_str(),
                   started ? 1 : 0);
         if (host.notice)
-            host.notice("[daily] " + task.id + " submitted (" + slot + (started ? ")" : ", queued)"));
+            host.notice("[daily] " + task.id + " submitted (" + slot +
+                        (started ? ")" : ", queued)"));
     }
 }
 
 void Driver::pruneDatabases(const Now& now) {
     const int keep = routine_.dbDays > 0 ? routine_.dbDays : 7;
-    const long long today = daysFromCivil(now.year, static_cast<unsigned>(now.month),
-                                          static_cast<unsigned>(now.day));
+    const long long today =
+        daysFromCivil(now.year, static_cast<unsigned>(now.month), static_cast<unsigned>(now.day));
     const fs::path dir = fs::path(root_) / "db";
     std::error_code ec;
     for (const auto& e : fs::directory_iterator(dir, ec)) {
@@ -645,7 +649,8 @@ void Driver::pruneDatabases(const Now& now) {
             const int y = std::stoi(stem.substr(0, 4));
             const int m = std::stoi(stem.substr(5, 2));
             const int d = std::stoi(stem.substr(8, 2));
-            const long long day = daysFromCivil(y, static_cast<unsigned>(m), static_cast<unsigned>(d));
+            const long long day =
+                daysFromCivil(y, static_cast<unsigned>(m), static_cast<unsigned>(d));
             if (today - day <= keep) continue;
         } catch (...) {
             continue; // not one of ours: leave it alone

@@ -274,6 +274,5 @@ void solve(Node& root, Rect area) {
     place(root, area);
 }
 
-
 } // namespace layout
 } // namespace studio

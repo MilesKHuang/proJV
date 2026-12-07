@@ -332,9 +332,8 @@ std::string SubAgent::turn(const std::string& message, const std::string& verb, 
                 // Waiting for a slot is cancellable: if the user asked to stop while
                 // this loop was parked here, stop spawning instead of waiting for a
                 // slot that may only free up after the rest of the round finishes.
-                const bool gotSlot = slots.acquire([this] {
-                    return tools_ != nullptr && tools_->isCancelled();
-                });
+                const bool gotSlot =
+                    slots.acquire([this] { return tools_ != nullptr && tools_->isCancelled(); });
                 if (!gotSlot) break;
                 const std::vector<int> idxs = kv.second;
                 workers.emplace_back([this, &calls, &sideResults, idxs, &slots]() {

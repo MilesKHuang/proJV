@@ -68,8 +68,8 @@ const BuiltinInfo* findBuiltin(const std::string& name) {
 // this array and nothing else, so a missing group is a tool that is registered,
 // callable, and invisible to the model. test_capabilities asserts the rendering,
 // not just groupOf(), because that is the failure mode.
-const char* const kGroupOrder[] = {"File",  "Run",   "Web",   "Docs", "Plan", "Memory",
-                                   "Image", "Skill", "Tool",  "Other"};
+const char* const kGroupOrder[] = {"File",   "Run",   "Web",   "Docs", "Plan",
+                                   "Memory", "Image", "Skill", "Tool", "Other"};
 
 std::string firstSentence(const std::string& s, size_t maxLen) {
     std::string out;

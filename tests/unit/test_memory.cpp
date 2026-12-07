@@ -13,7 +13,9 @@
 namespace {
 
 // One 3-byte UTF-8 code point, built from bytes so this file stays ASCII.
-std::string wideChar() { return std::string("\xE4\xB8\xAD"); }
+std::string wideChar() {
+    return std::string("\xE4\xB8\xAD");
+}
 
 size_t codePoints(const std::string& s) {
     size_t n = 0;
@@ -43,8 +45,8 @@ TEST_CASE("memory: an empty file produces no block at all") {
 TEST_CASE("memory: append lands in its own section and nowhere else") {
     int pruned = 0;
     std::string err;
-    const std::string text = memory::applyUpdate(seeded(), "profile", "append",
-                                                 "prefers C++ and a terminal workflow", pruned, err);
+    const std::string text = memory::applyUpdate(
+        seeded(), "profile", "append", "prefers C++ and a terminal workflow", pruned, err);
     REQUIRE(err.empty());
     CHECK(pruned == 0);
     CHECK(has(text, "## Profile\n- prefers C++ and a terminal workflow\n"));
@@ -64,8 +66,8 @@ TEST_CASE("memory: append lands in its own section and nowhere else") {
 TEST_CASE("memory: replace rewrites one section, keeps the others") {
     int pruned = 0;
     std::string err;
-    std::string text = memory::applyUpdate(seeded(), "doing", "append", "2026-12-04 projA: auth done",
-                                           pruned, err);
+    std::string text = memory::applyUpdate(seeded(), "doing", "append",
+                                           "2026-12-04 projA: auth done", pruned, err);
     text = memory::applyUpdate(text, "profile", "append", "Chinese; UTC+8", pruned, err);
     REQUIRE(err.empty());
     // A "- " prefix in the argument is not duplicated into the file.
@@ -82,7 +84,8 @@ TEST_CASE("memory: the oldest item is dropped when a section is full") {
     std::string err;
     std::string text = seeded();
     for (int i = 0; i <= static_cast<int>(memory::kMaxDoing); ++i) { // one too many
-        text = memory::applyUpdate(text, "doing", "append", "item " + std::to_string(i), pruned, err);
+        text =
+            memory::applyUpdate(text, "doing", "append", "item " + std::to_string(i), pruned, err);
         REQUIRE(err.empty());
     }
     CHECK(pruned == 1);
@@ -95,7 +98,8 @@ TEST_CASE("memory: the oldest item is dropped when a section is full") {
 
 TEST_CASE("memory: one item is capped at 120 code points, never split mid-character") {
     std::string long_item;
-    for (int i = 0; i < 200; ++i) long_item += wideChar();
+    for (int i = 0; i < 200; ++i)
+        long_item += wideChar();
     CHECK(codePoints(long_item) == 200);
 
     int pruned = 0;
@@ -120,9 +124,8 @@ TEST_CASE("memory: one item is capped at 120 code points, never split mid-charac
 TEST_CASE("memory: a newline in one item is flattened, so the file stays one line per item") {
     int pruned = 0;
     std::string err;
-    const std::string text = memory::applyUpdate(seeded(), "doing", "append",
-                                                 "2026-12-04 projA:\ndid the thing\tnow", pruned,
-                                                 err);
+    const std::string text = memory::applyUpdate(
+        seeded(), "doing", "append", "2026-12-04 projA:\ndid the thing\tnow", pruned, err);
     REQUIRE(err.empty());
     CHECK(has(text, "- 2026-12-04 projA: did the thing now"));
     CHECK_FALSE(has(text, "- 2026-12-04 projA: did the thing\n"));
@@ -145,8 +148,8 @@ TEST_CASE("memory: a bad section or action changes nothing and says why") {
 TEST_CASE("memory: the block is byte-identical for the same file") {
     int pruned = 0;
     std::string err;
-    std::string text = memory::applyUpdate(seeded(), "profile", "append", "Chinese; UTC+8", pruned,
-                                           err);
+    std::string text =
+        memory::applyUpdate(seeded(), "profile", "append", "Chinese; UTC+8", pruned, err);
     text = memory::applyUpdate(text, "doing", "append", "2026-12-04 projA: auth done", pruned, err);
     const std::string a = memory::buildBlockFromText(text);
     const std::string b = memory::buildBlockFromText(text);

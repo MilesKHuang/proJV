@@ -75,7 +75,8 @@ TEST_CASE("runtime initialize: role prompt list is populated") {
     // (1) A fresh install has at least the seeded role, and compactor.md is not a
     // role: it is the /compress prompt and is filtered out of the picker.
     CHECK_FALSE(rt.promptFiles().empty());
-    for (const std::string& f : rt.promptFiles()) CHECK(f != "compactor.md");
+    for (const std::string& f : rt.promptFiles())
+        CHECK(f != "compactor.md");
     CHECK(rt.activePromptIndex() >= 0);
     CHECK(rt.activePromptIndex() < static_cast<int>(rt.promptFiles().size()));
 

@@ -27,7 +27,7 @@
 ## 2. Markdown 渲染
 
 - **职责。** 把流式文本变成带颜色、会折行的行。
-- **入口。** `src/tui/markdown_text.cpp`（分词/折行）、`markdown_view.cpp`
+- **入口。** `src/view/markdown_text.cpp`（分词/折行）、`markdown_view.cpp`
   （FTXUI 元素）、`bubble_model.cpp`（气泡）。
 - **diff 气泡。** `src/tui/diff_view.cpp` 把存下来的 unified diff 重新投影成两栏
   （左旧行号 | 右新行号，改动行左右同排）；聊天栏宽度不够 `kSplitMinWidth` 时退回
@@ -48,7 +48,7 @@
 ## 4. Agent 核心
 
 - **职责。** 回合循环：构造请求、流式接收、审批并执行工具、持久化、上下文紧张时压缩。
-- **入口。** `src/core/agent.cpp`（`submitUserMessage`、工具阶段、回合结束）、
+- **入口。** `src/core/agent/agent.cpp`（`submitUserMessage`、工具阶段、回合结束）、
   `session.cpp`（上下文窗口 + 数据库）、`prompts_loader.cpp`（角色）、
   `context_assembler.{h,cpp}`（P1 环境块、P3 能力地图）、
   `project_context.cpp`（P2：目录树 + AGENTS.md 合成一条消息）。
@@ -66,7 +66,7 @@
 - **测试。** `test_agent_request.cpp`、`test_turn_end.cpp`、
   `test_reasoning_content.cpp`、`test_prompt_*`。
 
-- **许愿模式。** `src/core/wish.h` 就是全部状态（目标、pass 数、空转轮数、已记录决定、是否被 block）。`wish_decide` / `wish_block`（`src/tools/wish_tool.cpp`）始终注册，由 `Agent::getFilteredToolDefinitions()` 在没开 wish 时从请求里过滤掉——运行时注册/注销会在第二个线程写 `ToolRegistry` 的裸 map。`TuiApp::runAgentTurnLoop` 在 wish 激活且 TODO 未清空时继续循环，停止条件：TODO 清空（前提是曾经见过清单）、连续两轮空转、模型调 `wish_block`、50 个 pass、或 `/wish cancel`。
+- **许愿模式。** `src/core/agent/wish.h` 就是全部状态（目标、pass 数、空转轮数、已记录决定、是否被 block）。`wish_decide` / `wish_block`（`src/core/agent/wish_tool.cpp`）始终注册，由 `Agent::getFilteredToolDefinitions()` 在没开 wish 时从请求里过滤掉——运行时注册/注销会在第二个线程写 `ToolRegistry` 的裸 map。`TuiApp::runAgentTurnLoop` 在 wish 激活且 TODO 未清空时继续循环，停止条件：TODO 清空（前提是曾经见过清单）、连续两轮空转、模型调 `wish_block`、50 个 pass、或 `/wish cancel`。
 
 ## 5. API 客户端
 
@@ -80,7 +80,7 @@
 ## 6. 工具
 
 - **职责。** 一个能力一个函数，通过注册表以 JSON schema 暴露。
-- **入口。** `src/tools/registry.cpp`；`file_tool.cpp`（读/写/列目录/grep）、
+- **入口。** `src/core/tool/registry.cpp`；`file_tool.cpp`（读/写/列目录/grep）、
   `edit_file_tool.cpp`、`md_file_tool.cpp`、`file_search_tool.cpp`、
   `format_tool.cpp`、`shell_tool.cpp`、`web_tools.cpp`、`todo_tool.cpp`、
   `python_tool_manager.cpp`。
@@ -108,7 +108,7 @@
 
 - **职责。** 按 JSON 描述跑一个多 Agent 程序：固定角色、轮次、并行动作、槽位/投票、
   收敛、事件输出。
-- **入口。** `src/core/skill_runner.cpp`（`run`、`executeSteps`、`mergeAction`、
+- **入口。** `src/core/agent/skill_runner.cpp`（`run`、`executeSteps`、`mergeAction`、
   `handleRequestAgent`）、`sub_agent.cpp`（每个角色一个 LLM 循环 + 工具分发）、
   `skill_config.h`（DSL 与校验）。没有任何技能编在二进制里：技能就是用户（或 agent）
   写出来的一组文件。
@@ -116,7 +116,7 @@
   （受 `max_parallel` 限制），同一目标串行，结果按调用顺序回填。派活只有一层：
   只有 `round_steps` / `on_converge` 里的角色能拿到这个工具。
 - **一起看。** `tools/registry.h`、`client/deepseek.h`、`skills/*/config.json`、
-  `skills/_authoring/skill-authoring.md`（随包写作指南；没有 `config.json`，所以
+  `projv_files/skills/_authoring/skill-authoring.md`（随包写作指南；没有 `config.json`，所以
   `listSkills()` 永远不会把它当成可运行技能）。
 - **测试。** `test_skill_runner.cpp`、`test_skill_engine.cpp`、
   `test_skill_swarm.cpp`、`test_skill_parallel.cpp`、`test_skill_thinking.cpp`、
@@ -125,7 +125,7 @@
 ## 8. 存储与配置
 
 - **职责。** `config.toml` 往返读写、SQLite 会话持久化。
-- **入口。** `src/core/config.cpp`（TOML 读写与默认值）、`src/core/storage.cpp`
+- **入口。** `src/core/store/config.cpp`（TOML 读写与默认值）、`src/core/store/storage.cpp`
   （建库/开库、追加消息、checkpoint）。
 - **表结构。** `messages` 有三列只用于显示：`diff TEXT`（写文件的工具产出的
   unified diff）、`duration_ms`（这次调用花了多久）、`skill_run_id`（这条角色消息
@@ -138,7 +138,7 @@
 ## 9. 平台抽象
 
 - **职责。** 屏蔽 Windows 与 POSIX 的差异。
-- **入口。** `src/platform/iprocess_runner.h` + `process_runner_win.cpp` /
+- **入口。** `src/platform/process/iprocess_runner.h` + `process_runner_win.cpp` /
   `process_runner_linux.cpp`、`system_util_*`、`isystem_util.h`。
 - **规矩。** runner 串行是刻意的（见头文件注释）。TUI 和 headless 各持一个；studio
   每个 pane 各持一个（`Pane::runner`），所以一个 pane 的 ESC 只停自己的子进程。
@@ -146,10 +146,10 @@
 ## 10. MCP 客户端
 
 - **职责。** 用 stdio JSON-RPC 与外部 MCP server 对话，把它的工具交给模型。
-- **入口。** `src/core/mcp_manager.cpp`（`start` / `stop` / `syncTools` /
-  `callTool`）、`src/core/mcp_protocol.cpp`（换行分帧、`_meta`、`resultType`）、
-  `src/core/mcp_process.cpp`（三根管道、Job Object / `killpg`）、
-  `src/core/mcp_config.cpp`（`projv_files/mcp.json`）、`src/tui/mcp_view.cpp`（F5）。
+- **入口。** `src/core/mcp/mcp_manager.cpp`（`start` / `stop` / `syncTools` /
+  `callTool`）、`src/core/mcp/mcp_protocol.cpp`（换行分帧、`_meta`、`resultType`）、
+  `src/core/mcp/mcp_process.cpp`（三根管道、Job Object / `killpg`）、
+  `src/core/mcp/mcp_config.cpp`（`projv_files/mcp.json`）、`src/tui/mcp_view.cpp`（F5）。
 - **规矩。** 每个 server 一个 `worker_` 线程，由 `start` / `stop` / `shutdownAll`
   负责 join，**永不 detach**。`syncTools()` 是 `ToolRegistry` 与
   `Agent::autoToolNames_` 的唯一写入方，只在回合边界的 agent 线程上跑。
@@ -169,7 +169,7 @@
   （所有斜杠命令、`@图片` 标记、技能触发的解析都在这里；返回"有回合待跑"）、
   `run()`（阻塞）或 `startAsync()`、`cancel()`。一个出口 ——
   `std::function<void(const events::Event&)> onEvent`。
-- **事件契约。** `src/core/events.h` 是 header-only 且逐字节确定的：一行一个 JSON
+- **事件契约。** `src/core/runtime/events.h` 是 header-only 且逐字节确定的：一行一个 JSON
   对象，`t` 是事件名，空字段不写，`toLine(e, withTimestamp=false)` 去掉时间戳，
   所以两次运行可以直接比对。schema 版本只写在 `turn_start` 里，`run --schema`
   打印整张表。
@@ -196,10 +196,10 @@
 
 - **职责。** 把同一个会话画进窗口。它拥有布局、输入，以及窗口有而终端没有的两份
   视图状态：哪些行是展开的，以及对话是否跟随末尾。
-- **入口。** `studio/main_studio.cpp`（Win32 + WGL，IME 完整的那一半）与
-  `studio/main_studio_sdl.cpp`（Linux，SDL2）。两者都构造 `studio::App`
+- **入口。** `src/studio/main_studio.cpp`（Win32 + WGL，IME 完整的那一半）与
+  `src/studio/main_studio_sdl.cpp`（Linux，SDL2）。两者都构造 `studio::App`
   （`studio/studio_app.{h,cpp}`）并调用 `studio::drawFrame`。
-- **屏幕上的东西来自 `src/core/view_model.h`。** `App::fillSource()` 用活动 pane
+- **屏幕上的东西来自 `src/view/view_model.h`。** `App::fillSource()` 用活动 pane
   填一份 `view_model::Source`，`build()` 推导出 `Screen`，`studio_ui.cpp` 只负责摆放。
   在 `studio_ui.cpp` 里新增一个标签、一个颜色引用、一个顺序或一句派生文案，正是
   `view_model` 存在的意义所要阻止的分叉：写进推导，让 TUI 选择忽略。
@@ -209,7 +209,7 @@
   （`deriveChat`），状态是**输入**（`Source::toolsCollapsed` / `skillsCollapsed` /
   `expandedKeys`），行身份来自 `Source::bubbleKeys`——在 `studio_app.cpp` 追加气泡
   处生成，永远不是行号。新增一种可折叠的行：在 `deriveChat` 填这些字段，再在
-  `drawFoldedTool`（`studio/studio_ui.cpp`）里画。
+  `drawFoldedTool`（`src/studio/studio_ui.cpp`）里画。
 - **跟随末尾。** `App::followEnabled()` 是读者自己的闩锁：滚轮或拖动滚动条改它，
   开着的时候每帧调用 `ui::scrollToBottom()`。内容到达永远不碰它——那三次失败的
   设计见 studio 指南里的逐帧追踪。
@@ -231,11 +231,11 @@
 
 ## 13. 记忆、daily 助手与桌面集成
 
-- **`update_memory` / `[MEMORY]`。** `src/tools/memory_tool.cpp` 管文件格式、上限和工具本身；`SessionRuntime::refreshMemoryBlock()` 每轮读一次，`Agent::buildChatRequest()` 把它插在能力清单之后。文件没变时这个块字节稳定——每轮都变的块会打破 KV 前缀缓存。测试：`test_memory.cpp`。
-- **daily 助手。** `src/core/daily_routine.cpp` 把 `projv_files/daily/routine.json` 变成「现在该跑什么」（纯日期逻辑：班次、`{date}`/`{week}` 占位符、`absorb`、`cleanup`、`covers`、保留策略），外加 studio 每分钟 tick 一次的 `Driver`。面板本身就是一个普通的 `SessionRuntime`，只是 `setResident(true)` 且有自己的库目录。studio 在 `App::ensureDaily()` / `tickDaily()` 里接上它，左栏一打开就停在它的 Daily 卡片上。测试：`test_daily_driver.cpp`、`test_absorb_tool.cpp`。
-- **删除权归模型。** 驱动器以前自己删被吸收的子报告，现在一个都不碰：提交消息里列出这一轮的子报告（绝对路径，来自 `reportsToAbsorb()`），模型写完父报告后调一次 `absorb_report`（`src/tools/absorb_tool.cpp`）。这个工具只在常驻面板注册，只碰 `daily/reports/` 之下的文件，父报告不存在或为空就拒绝——能力本身就是权限，所以不需要一个没人能点的审批框。`routine.json` 里的 `cleanup: "keep"` 关掉删除，并在消息里说明。种子 `prompt.md` 仍是出厂原文时会就地升级（`upgradeSeededPrompt("daily.md", ...)`）；你自己改过的角色不动，面板会在对话里报告缺工具。
+- **`update_memory` / `[MEMORY]`。** `src/tools/agent/memory_tool.cpp` 管文件格式、上限和工具本身；`SessionRuntime::refreshMemoryBlock()` 每轮读一次，`Agent::buildChatRequest()` 把它插在能力清单之后。文件没变时这个块字节稳定——每轮都变的块会打破 KV 前缀缓存。测试：`test_memory.cpp`。
+- **daily 助手。** `src/core/runtime/daily_routine.cpp` 把 `projv_files/daily/routine.json` 变成「现在该跑什么」（纯日期逻辑：班次、`{date}`/`{week}` 占位符、`absorb`、`cleanup`、`covers`、保留策略），外加 studio 每分钟 tick 一次的 `Driver`。面板本身就是一个普通的 `SessionRuntime`，只是 `setResident(true)` 且有自己的库目录。studio 在 `App::ensureDaily()` / `tickDaily()` 里接上它，左栏一打开就停在它的 Daily 卡片上。测试：`test_daily_driver.cpp`、`test_absorb_tool.cpp`。
+- **删除权归模型。** 驱动器以前自己删被吸收的子报告，现在一个都不碰：提交消息里列出这一轮的子报告（绝对路径，来自 `reportsToAbsorb()`），模型写完父报告后调一次 `absorb_report`（`src/tools/agent/absorb_tool.cpp`）。这个工具只在常驻面板注册，只碰 `daily/reports/` 之下的文件，父报告不存在或为空就拒绝——能力本身就是权限，所以不需要一个没人能点的审批框。`routine.json` 里的 `cleanup: "keep"` 关掉删除，并在消息里说明。种子 `prompt.md` 仍是出厂原文时会就地升级（`upgradeSeededPrompt("daily.md", ...)`）；你自己改过的角色不动，面板会在对话里报告缺工具。
 - **隐根。** `ToolPaths::forSession(..., resident)` 给每个会话一个 `projv_files/daily` 根：读写都拒、且从 `describe()` 里剔除，路径永远不会被模型看到；只有常驻面板拿到可写的那一份。测试：`test_tool_paths.cpp`。
-- **桌面集成。** `src/platform/idesktop.h`（通知、自启）；`desktop_win.cpp` 与 `desktop_linux.cpp` 都实现这两项。这一版没有托盘图标：关窗在所有桌面上都退出（Win32 走 `WM_CLOSE` 投递 `WM_QUIT`，SDL 版收到 `SDL_WINDOWEVENT_CLOSE` 结束循环），所以窗口不会把自己藏成一个帧循环不再回答的状态。studio 在 `main_studio*.cpp` 里创建通知器，并把 `App::takeNotify()` 只在窗口不在前台时变成一条通知。
+- **桌面集成。** `src/platform/desktop/idesktop.h`（通知、自启）；`desktop_win.cpp` 与 `desktop_linux.cpp` 都实现这两项。这一版没有托盘图标：关窗在所有桌面上都退出（Win32 走 `WM_CLOSE` 投递 `WM_QUIT`，SDL 版收到 `SDL_WINDOWEVENT_CLOSE` 结束循环），所以窗口不会把自己藏成一个帧循环不再回答的状态。studio 在 `main_studio*.cpp` 里创建通知器，并把 `App::takeNotify()` 只在窗口不在前台时变成一条通知。
 
 ---
 

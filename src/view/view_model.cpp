@@ -104,8 +104,7 @@ void addThinking(ChatRow& row, const std::string& reasoningText, bool expanded) 
     row.reasoningExpanded = expanded;
     if (expanded) {
         row.earlierOmitted = countLines(reasoningText) > kReasoningTailLines;
-        row.reasoningBody =
-            collapseBlankLines(tailLines(reasoningText, kReasoningTailLines));
+        row.reasoningBody = collapseBlankLines(tailLines(reasoningText, kReasoningTailLines));
     } else {
         row.reasoningSummary = reasoningSummary(reasoningText);
     }
@@ -190,12 +189,14 @@ std::string sessionTitleFallback(const std::vector<Message>& messages) {
             out.push_back(ch);
             space = false;
         }
-        while (!out.empty() && out.back() == ' ') out.pop_back();
+        while (!out.empty() && out.back() == ' ')
+            out.pop_back();
         constexpr size_t kMaxTitleCp = 24;
         size_t n = 0, i = 0;
         while (i < out.size() && n < kMaxTitleCp) {
             ++i;
-            while (i < out.size() && (static_cast<unsigned char>(out[i]) & 0xC0) == 0x80) ++i;
+            while (i < out.size() && (static_cast<unsigned char>(out[i]) & 0xC0) == 0x80)
+                ++i;
             ++n;
         }
         if (i < out.size()) out = out.substr(0, i) + "...";
@@ -233,13 +234,15 @@ std::vector<Segment> keycapHints() {
     // The TUI's bottom bar, in its order. Two segments per entry (the keycap and
     // its label) so a front-end can draw the cap with its own background.
     return {
-        {"F1", "key"},    {"help", "label"},   {"F2", "key"},    {"cfg", "label"},
-        {"F3", "key"},    {"new", "label"},    {"F4", "key"},    {"open", "label"},
-        {"F5", "key"},    {"mcp", "label"},    {"F6", "key"},    {"theme", "label"},
-        {"F7", "key"},    {"edit", "label"},   {"F8", "key"},    {"reveal", "label"},
-        {"F9", "key"},    {"dock", "label"},   {"F10", "key"},   {"model", "label"},
-        {"\xe2\x86\x91\xe2\x86\x93", "key"},   {"scroll", "label"},
-        {"Enter", "key"}, {"send", "label"},   {"Esc", "key"},   {"quit?", "label"},
+        {"F1", "key"},       {"help", "label"},  {"F2", "key"},
+        {"cfg", "label"},    {"F3", "key"},      {"new", "label"},
+        {"F4", "key"},       {"open", "label"},  {"F5", "key"},
+        {"mcp", "label"},    {"F6", "key"},      {"theme", "label"},
+        {"F7", "key"},       {"edit", "label"},  {"F8", "key"},
+        {"reveal", "label"}, {"F9", "key"},      {"dock", "label"},
+        {"F10", "key"},      {"model", "label"}, {"\xe2\x86\x91\xe2\x86\x93", "key"},
+        {"scroll", "label"}, {"Enter", "key"},   {"send", "label"},
+        {"Esc", "key"},      {"quit?", "label"},
     };
 }
 
@@ -432,10 +435,10 @@ std::vector<ChatRow> deriveChat(const Source& src) {
             // "run #2" is counted in transcript order: nothing extra to persist.
             if (std::find(runOrder.begin(), runOrder.end(), b.skillRunId) == runOrder.end())
                 runOrder.push_back(b.skillRunId);
-            const int ordinal = static_cast<int>(std::find(runOrder.begin(), runOrder.end(),
-                                                           b.skillRunId) -
-                                                 runOrder.begin()) +
-                                1;
+            const int ordinal =
+                static_cast<int>(std::find(runOrder.begin(), runOrder.end(), b.skillRunId) -
+                                 runOrder.begin()) +
+                1;
             box.label = label(b.speaker);
             box.summary = b.speaker + std::string(" ") + kMidDot + " run #" +
                           std::to_string(ordinal) + std::string(" ") + kMidDot + " " +
@@ -547,8 +550,7 @@ std::vector<ChatRow> deriveChat(const Source& src) {
     // A run that is still writing messages is the last block on screen and the
     // agent is busy: that is the only "in progress" the view model can state
     // without reading a clock.
-    if (src.busy && !rows.empty() && rows.back().kind == "skillrun")
-        rows.back().status = "running";
+    if (src.busy && !rows.empty() && rows.back().kind == "skillrun") rows.back().status = "running";
     return rows;
 }
 
@@ -706,7 +708,8 @@ nlohmann::json chatRowJson(const ChatRow& r) {
     j["duration_text"] = r.durationText;
     if (!r.children.empty()) {
         nlohmann::json kids = nlohmann::json::array();
-        for (const auto& c : r.children) kids.push_back(chatRowJson(c));
+        for (const auto& c : r.children)
+            kids.push_back(chatRowJson(c));
         j["children"] = kids;
     }
     return j;
@@ -714,13 +717,15 @@ nlohmann::json chatRowJson(const ChatRow& r) {
 
 nlohmann::json segmentsJson(const std::vector<Segment>& segs) {
     nlohmann::json out = nlohmann::json::array();
-    for (const auto& s : segs) out.push_back({{"text", s.text}, {"color", s.color}});
+    for (const auto& s : segs)
+        out.push_back({{"text", s.text}, {"color", s.color}});
     return out;
 }
 
 nlohmann::json rowsJson(const std::vector<std::string>& rows) {
     nlohmann::json out = nlohmann::json::array();
-    for (const auto& r : rows) out.push_back(r);
+    for (const auto& r : rows)
+        out.push_back(r);
     return out;
 }
 
@@ -764,12 +769,8 @@ nlohmann::json mcpJson(const McpPanel& p) {
                         {"state", r.state},
                         {"tools", r.tools}});
     }
-    return {{"visible", p.visible},
-            {"rows", rows},
-            {"selected", p.selected},
-            {"purpose", p.purpose},
-            {"error", p.error},
-            {"hint", p.hint},
+    return {{"visible", p.visible},          {"rows", rows},     {"selected", p.selected},
+            {"purpose", p.purpose},          {"error", p.error}, {"hint", p.hint},
             {"buttons", rowsJson(p.buttons)}};
 }
 
@@ -785,7 +786,8 @@ nlohmann::json listJson(const ListPanel& p) {
 
 std::string toJson(const Screen& s) {
     nlohmann::json chat = nlohmann::json::array();
-    for (const auto& r : s.chat) chat.push_back(chatRowJson(r));
+    for (const auto& r : s.chat)
+        chat.push_back(chatRowJson(r));
 
     nlohmann::json agents = nlohmann::json::array();
     for (const auto& a : s.agents) {
@@ -805,7 +807,8 @@ std::string toJson(const Screen& s) {
                          {"unit_cols", t.unitCols}});
     }
     nlohmann::json todo = nlohmann::json::array();
-    for (const auto& r : s.todo) todo.push_back({{"text", r.text}, {"kind", r.kind}});
+    for (const auto& r : s.todo)
+        todo.push_back({{"text", r.text}, {"kind", r.kind}});
 
     nlohmann::json slash = nlohmann::json::array();
     for (const auto& r : s.slashRows) {
@@ -813,10 +816,12 @@ std::string toJson(const Screen& s) {
     }
 
     nlohmann::json themeFields = nlohmann::json::array();
-    for (const auto& f : s.themeEditor.fields) themeFields.push_back(f);
+    for (const auto& f : s.themeEditor.fields)
+        themeFields.push_back(f);
 
     nlohmann::json helpRows = nlohmann::json::array();
-    for (const auto& h : s.help.rows) helpRows.push_back({{"key", h.key}, {"desc", h.desc}});
+    for (const auto& h : s.help.rows)
+        helpRows.push_back({{"key", h.key}, {"desc", h.desc}});
 
     nlohmann::json j;
     j["version"] = s.version;
@@ -845,16 +850,11 @@ std::string toJson(const Screen& s) {
                    {"content_head", s.streaming.contentHead},
                    {"content", s.streaming.content}}}};
 
-    j["input"] = {{"text", s.input.text},
-                  {"cursor", s.input.cursor},
-                  {"placeholder", s.input.placeholder}};
+    j["input"] = {
+        {"text", s.input.text}, {"cursor", s.input.cursor}, {"placeholder", s.input.placeholder}};
 
-    j["slash"] = {{"open", s.slashOpen},
-                  {"selected", s.slashSelected},
-                  {"first", s.slashFirst},
-                  {"above", s.slashAbove},
-                  {"below", s.slashBelow},
-                  {"rows", slash}};
+    j["slash"] = {{"open", s.slashOpen},   {"selected", s.slashSelected}, {"first", s.slashFirst},
+                  {"above", s.slashAbove}, {"below", s.slashBelow},       {"rows", slash}};
 
     j["agents"] = {{"empty", s.agentsEmpty}, {"rows", agents}};
     j["tasks"] = {{"empty", s.tasksEmpty}, {"rows", tasks}};
@@ -890,12 +890,9 @@ std::string toJson(const Screen& s) {
                  {"title", s.quit.title},
                  {"body", s.quit.body},
                  {"buttons", rowsJson(s.quit.buttons)}};
-    j["welcome"] = {{"visible", s.welcome.visible},
-                    {"title", s.welcome.title},
-                    {"body", s.welcome.body},
-                    {"key_label", s.welcome.keyLabel},
-                    {"button", s.welcome.button},
-                    {"hint", s.welcome.hint}};
+    j["welcome"] = {{"visible", s.welcome.visible}, {"title", s.welcome.title},
+                    {"body", s.welcome.body},       {"key_label", s.welcome.keyLabel},
+                    {"button", s.welcome.button},   {"hint", s.welcome.hint}};
 
     // 2-space indent, keys sorted, UTF-8 not escaped: a human reads a diff of
     // two snapshots and sees Chinese text as Chinese text.

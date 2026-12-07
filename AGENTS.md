@@ -36,18 +36,18 @@ Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
   and `Cancel()` only ever targets its own child. The TUI and the headless paths own
   one runner for the process; the studio owns one **per pane** (`Pane::runner`), so one
   pane's ESC cannot cancel another pane's shell. Adding a runner means adding an owner,
-  never a pool. The reasoning is written out in `src/platform/iprocess_runner.h`.
+  never a pool. The reasoning is written out in `src/platform/process/iprocess_runner.h`.
 - Every extension is a file: skills, roles, themes, pytool folders, prompt files, and MCP
   servers declared in `projv_files/mcp.json`. MCP servers are external processes spoken to over
   stdio JSON-RPC -- never loaded as code, never registered through a plugin registry, never
   installed through a package manager. Do not add a plugin registry, a package manager, or
   anything the binary loads as code.
 - Do not introduce colors outside the theme system. A front-end may only read
-  `ThemeColors` (`src/tui/theme_colors.h`) or the theme JSON in `projv_files/theme/`;
+  `ThemeColors` (`src/view/theme_colors.h`) or the theme JSON in `projv_files/theme/`;
   each front-end owns its own conversion (`theme_map.cpp` for FTXUI, the studio's own
   for ImGuiCol). A new visual element needs a theme field, never a hardcoded RGB.
 - The two front-ends must not diverge. Anything the user reads -- a label, a colour
-  reference, a derived summary, a row order -- comes from `src/core/view_model.h`,
+  reference, a derived summary, a row order -- comes from `src/view/view_model.h`,
   not from the front-end's own copy. `proJV_lib` stays front-end neutral: no FTXUI
   and no ImGui type in it, and imgui/SDL2 only appear in `studio/`. A change that
   alters what is on screen needs `tests/unit/test_view_model.cpp` to agree.
@@ -57,7 +57,7 @@ Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
   `projv_files/sessions/` or `projv_files/logs/` (read-only). A skill's own `config.json`
   decides which tools it gets; a skill with `exec_shell` has the full power of the shell.
 - Prompt text is not a documentation site. The per-turn capability map
-  (`src/core/context_assembler.cpp`) is the only list of tools the model reads: do not
+  (`src/core/context/context_assembler.cpp`) is the only list of tools the model reads: do not
   re-add a tool inventory to `prompts/*.md`, and never let the seed contain the allowlist
   trigger literally (`parseAvailableTools` would read the prose as a tool list).
 - Do not change the version anywhere except `project(proJV VERSION ...)` in `CMakeLists.txt`.

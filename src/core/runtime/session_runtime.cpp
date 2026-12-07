@@ -339,7 +339,7 @@ bool SessionRuntime::initialize() {
             if (plus != std::string::npos) {
                 const size_t end = r.diff.find('\n', plus);
                 d.path = r.diff.substr(plus + 6, end == std::string::npos ? std::string::npos
-                                                                         : end - plus - 6);
+                                                                          : end - plus - 6);
             }
             d.text = r.diff;
             emit(d);
@@ -763,7 +763,8 @@ void SessionRuntime::doWork() {
                 agent_->setTurnNudge(
                     "[background report] A background task you started finished while nothing else "
                     "was running. Read what it printed with task_output, then carry the work on: "
-                    "what changed, what it means for the user, the next step. Do not start the same "
+                    "what changed, what it means for the user, the next step. Do not start the "
+                    "same "
                     "work again.");
         }
     }
@@ -817,8 +818,7 @@ void SessionRuntime::runTurnLoop() {
         // The title arrives with the last chunk of the stream: persist it the moment
         // the turn is back, on the thread that wrote every other row, while the
         // database is still open.
-        if (std::string streamed = agent_->takeTitle();
-            !streamed.empty() && storage_.isOpen())
+        if (std::string streamed = agent_->takeTitle(); !streamed.empty() && storage_.isOpen())
             storage_.setTitle(streamed);
         // Nothing came back (the first answer was a tool call, or the server
         // refused to label it): the first user message is the honest fallback, and
@@ -939,8 +939,7 @@ void SessionRuntime::runTurnLoop() {
                     // Say it out loud once, with the open checklist; the second one
                     // still ends the wish (wish_mode::kMaxIdleRounds).
                     if (w.idleRounds == 1) {
-                        std::string nudge =
-                            "[wish] That pass called no tool, so nothing advanced.";
+                        std::string nudge = "[wish] That pass called no tool, so nothing advanced.";
                         const std::string todo = agent_->unfinishedTodoText();
                         if (!todo.empty()) nudge += " Still open:\n" + todo;
                         nudge +=
@@ -1380,7 +1379,8 @@ void SessionRuntime::restoreFixedPrefix(const std::vector<Message>& prefix) {
     if (!agent_ || prefix.empty()) return;
     const std::vector<Message> now = agent_->getSession().getContextMessages();
     if (!now.empty() && now.front().role == "system") return; // it survived the switch
-    for (const auto& msg : prefix) agent_->addPersistedMessage(msg);
+    for (const auto& msg : prefix)
+        agent_->addPersistedMessage(msg);
     debugLogf("[Runtime] fixed prefix restored (%zu message(s))", prefix.size());
 }
 
@@ -1611,7 +1611,8 @@ void SessionRuntime::shutdown() {
     // use-after-free. So: leave the process to the OS, which reclaims the address
     // space atomically, and let SQLite replay its write-ahead log next start.
     if (!stopAgentThread()) return;
-    joinModelsThread();    // Detached children: kill them and join their monitor thread. A background build
+    joinModelsThread(); // Detached children: kill them and join their monitor thread. A background
+                        // build
     // that outlives the process would keep writing to a file nobody reads. The Job
     // Object (KILL_ON_JOB_CLOSE) is the second line of defence for a hard crash.
     taskRegistry_.shutdown();

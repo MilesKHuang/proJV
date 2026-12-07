@@ -494,8 +494,8 @@ void drawLeftBar(App& app, const Frame& f) {
             const float base = app.sessionsShareFrac() > 0.0f
                                    ? app.sessionsShareFrac()
                                    : (f.left.h > 0.0f ? f.leftSessions.h / f.left.h : 0.0f);
-            app.setSessionsShareFrac(chrome::dragSessionsShare(
-                base, ImGui::GetIO().MouseDelta.y, f.left.h, m.rowH, m.factor));
+            app.setSessionsShareFrac(chrome::dragSessionsShare(base, ImGui::GetIO().MouseDelta.y,
+                                                               f.left.h, m.rowH, m.factor));
         } else if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
             app.setSessionsShareFrac(chrome::kSessionsDefaultFrac);
         }

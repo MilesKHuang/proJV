@@ -15,12 +15,11 @@ using namespace std::chrono_literals;
 
 TEST_CASE("worker_wait: a finished thread is joined, so cleanup is safe") {
     worker_wait::Latch latch;
-    std::thread t([&latch] {
-        latch.signal();
-    });
+    std::thread t([&latch] { latch.signal(); });
     // Wait for the worker to reach its last statement without a deadline loop: the
     // latch is what the caller polls, and it is set by the worker itself.
-    while (!latch.finished()) std::this_thread::sleep_for(1ms);
+    while (!latch.finished())
+        std::this_thread::sleep_for(1ms);
     CHECK(worker_wait::tryJoin(t, latch));
     CHECK_FALSE(t.joinable());
 }
@@ -29,7 +28,8 @@ TEST_CASE("worker_wait: an unfinished thread is detached, and the call returns a
     worker_wait::Latch latch;
     std::atomic<bool> release{false};
     std::thread t([&latch, &release] {
-        while (!release.load()) std::this_thread::sleep_for(2ms);
+        while (!release.load())
+            std::this_thread::sleep_for(2ms);
         latch.signal();
     });
     const auto start = std::chrono::steady_clock::now();

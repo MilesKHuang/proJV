@@ -31,9 +31,9 @@ namespace text_runs {
 struct Line {
     int block = 0;
     int line = 0;
-    std::string text;          // the line's plain text, exactly as drawn
-    std::vector<float> charX;  // size == charCount(text) + 1
-    bool soft = false;         // continues the previous visual line (a wrap, no newline)
+    std::string text;         // the line's plain text, exactly as drawn
+    std::vector<float> charX; // size == charCount(text) + 1
+    bool soft = false;        // continues the previous visual line (a wrap, no newline)
 };
 
 int charCount(const std::string& utf8);

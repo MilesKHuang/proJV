@@ -103,8 +103,7 @@ TEST_CASE("tokens: a nonsense scale is clamped instead of producing a zero-size 
     const Metrics zoomed = studio::tokens::build(1.0f, 1.5f);
     CHECK(near(zoomed.factor, 1.5f));
     CHECK(zoomed.type[static_cast<int>(studio::tokens::Type::Body)] >
-          studio::tokens::typePx(studio::tokens::build(1.0f),
-                                 studio::tokens::Type::Body));
+          studio::tokens::typePx(studio::tokens::build(1.0f), studio::tokens::Type::Body));
 }
 
 // ---- layout --------------------------------------------------------------
@@ -254,8 +253,8 @@ TEST_CASE("fit: ellipsize cuts on a code point boundary and keeps the marker") {
     CHECK(out == "a...");
     CHECK(out.substr(out.size() - 3) == "...");
     // A CJK string must not be cut in the middle of a 3-byte sequence.
-    const std::string cjk = studio::fit::ellipsize("\xe4\xbd\xa0\xe5\xa5\xbd\xe4\xb8\x96\xe7\x95\x8c",
-                                                  40.0f, measurer());
+    const std::string cjk = studio::fit::ellipsize(
+        "\xe4\xbd\xa0\xe5\xa5\xbd\xe4\xb8\x96\xe7\x95\x8c", 40.0f, measurer());
     CHECK(studio::fit::displayColumns(cjk) <= 5);
     CHECK(cjk.size() >= 3);
 }
@@ -308,8 +307,8 @@ TEST_CASE("actions: every documented key has exactly one header button") {
     // The reference manual's key table (docs/*/user-guide/08-reference.md) and the
     // buttons must be the same set: a key the product answers to but the header
     // cannot show is the report this table was written for.
-    std::set<std::string> documented = {"F1", "F2", "F3", "F4", "F5",
-                                       "F6", "F7", "F8", "F9", "F10", "Tab"};
+    std::set<std::string> documented = {"F1", "F2", "F3", "F4",  "F5", "F6",
+                                        "F7", "F8", "F9", "F10", "Tab"};
     std::set<std::string> shown;
     for (const auto& item : studio::actions::header()) {
         shown.insert(item.shortcut);
@@ -357,7 +356,8 @@ TEST_CASE("actions: pack wraps instead of dropping a button") {
     // Every control is used exactly once, in order: nothing lost, nothing moved.
     size_t seen = 0;
     for (const auto& row : rows) {
-        for (int idx : row) CHECK(idx == static_cast<int>(seen++));
+        for (int idx : row)
+            CHECK(idx == static_cast<int>(seen++));
     }
     CHECK(seen == widths.size());
 }
@@ -399,7 +399,8 @@ studio::ftree::Entry ent(const std::string& name, bool isDir) {
 std::vector<std::string> namesOf(std::vector<studio::ftree::Entry> entries) {
     studio::ftree::sortEntries(entries);
     std::vector<std::string> out;
-    for (const auto& e : entries) out.push_back(e.name);
+    for (const auto& e : entries)
+        out.push_back(e.name);
     return out;
 }
 

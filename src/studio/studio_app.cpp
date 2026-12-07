@@ -482,9 +482,8 @@ void App::refreshDailyChat() {
         const long drop = static_cast<long>(dailyView_.chat.size() - kMaxBubbles);
         dailyView_.chat.erase(dailyView_.chat.begin(), dailyView_.chat.begin() + drop);
         const size_t n = std::min<size_t>(static_cast<size_t>(drop), dailyView_.chatKeys.size());
-        dailyView_
-            .chatKeys.erase(dailyView_.chatKeys.begin(),
-                            dailyView_.chatKeys.begin() + static_cast<long>(n));
+        dailyView_.chatKeys.erase(dailyView_.chatKeys.begin(),
+                                  dailyView_.chatKeys.begin() + static_cast<long>(n));
     }
 }
 
@@ -2049,10 +2048,9 @@ std::string App::workSummary() const {
     // and the rate from the last figure the window measured, both replaced only when
     // the next turn begins (see the busy edge in tick()).
     if (pane.clock.startedMs == 0) return std::string();
-    const double seconds =
-        pane.clock.running
-            ? work_clock::elapsedSeconds(pane.clock, monotonicMs())
-            : static_cast<double>(pane.clock.finalElapsedMs) / 1000.0;
+    const double seconds = pane.clock.running
+                               ? work_clock::elapsedSeconds(pane.clock, monotonicMs())
+                               : static_cast<double>(pane.clock.finalElapsedMs) / 1000.0;
     const double rate = pane.heldRate;
     char buf[96];
     const AgentStatus status = runtime_->status();

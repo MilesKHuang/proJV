@@ -7,12 +7,12 @@
 
 - **File tools** (`read_file`, `write_file`, `edit_file`, `md_file`,
   `format_file`, `file_search`, `grep_files`) go through `ToolPaths`
-  (`src/tools/tool_paths.cpp`): two writable roots (the workspace and
+  (`src/core/tool/tool_paths.cpp`): two writable roots (the workspace and
   `projv_files/`), plus `projv_files/sessions/` and `projv_files/logs/` as
   read-only children. A path outside those roots is refused with
   `__WORKSPACE_VIOLATION__` and never reaches the filesystem.
 - **Shell commands that delete or overwrite.** `exec_shell` is classified
-  before it runs (`src/core/delete_guard.cpp`), and the verdict is filtered through
+  before it runs (`src/core/agent/delete_guard.cpp`), and the verdict is filtered through
   `approval_mode` (`config.toml`, F2):
   - `Ask` + destructive -- deletes (`rm`, `del`, `rmdir`, `Remove-Item`),
     overwrites of existing files (`mv`, `cp`), git history (`git clean`,

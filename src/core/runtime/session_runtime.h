@@ -245,7 +245,7 @@ class SessionRuntime {
     DeepSeekClient client_;
     ToolRegistry tools_;
     ToolPaths paths_;
-    std::string workspace_; // setWorkspace() or the launch directory
+    std::string workspace_;                              // setWorkspace() or the launch directory
     snapshot::Store snapshotStore_ = snapshot::kNoStore; // this workspace's /undo store
     std::optional<PythonToolManager> pytoolMgr_;
     std::unique_ptr<mcp::Manager> mcpManager_;
@@ -260,9 +260,9 @@ class SessionRuntime {
     TaskRegistry taskRegistry_;
 
     std::string skillsDir_;
-    std::string sessionsDir_;      // where the DBs go (override, else sessions/)
+    std::string sessionsDir_;         // where the DBs go (override, else sessions/)
     std::string sessionsDirOverride_; // setSessionsDir(); "" = projv_files/sessions
-    bool resident_ = false;        // the studio's daily pane (see setResident)
+    bool resident_ = false;           // the studio's daily pane (see setResident)
     std::vector<std::string> promptFiles_;
     int activePromptIndex_ = 0;
 

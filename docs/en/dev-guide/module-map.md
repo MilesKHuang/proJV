@@ -11,7 +11,7 @@ the code disagree, the code wins.
 - **Responsibility.** Own the terminal, the app state machine and the event loop.
 - **Entry.** `src/tui/main_tui.cpp` -> `TuiApp::setup()` and `run()` in
   `src/tui/app_tui.cpp`. `setupTools()` is where every tool gets registered
-  (`src/core/session_runtime.cpp`, moved out of the TUI in design 08).
+  (`src/core/runtime/session_runtime.cpp`, moved out of the TUI in design 08).
 - **Data flow.** key event -> `TuiApp` -> agent or skill; agent callbacks ->
   `ChatView` bubbles + status bar.
 - **Fixed context injection.** The directory tree and `AGENTS.md` both come from
@@ -36,7 +36,7 @@ the code disagree, the code wins.
 ## 2. Markdown rendering
 
 - **Responsibility.** Turn streamed text into coloured, wrapped lines.
-- **Entry.** `src/tui/markdown_text.cpp` (tokenise/wrap) and
+- **Entry.** `src/view/markdown_text.cpp` (tokenise/wrap) and
   `src/tui/markdown_view.cpp` (FTXUI elements), `bubble_model.cpp` for bubbles.
 - **Diff bubble.** `src/tui/diff_view.cpp` re-projects the stored unified diff
   into two panes (old line numbers | new line numbers, changes paired on one
@@ -53,7 +53,7 @@ the code disagree, the code wins.
 
 - **Responsibility.** Load/save theme JSON, map semantic roles to colours,
   drive per-speaker colours.
-- **Entry.** `src/tui/theme_manager.cpp`, `theme_map.cpp`, `theme_colors.cpp`,
+- **Entry.** `src/view/theme_manager.cpp`, `theme_map.cpp`, `theme_colors.cpp`,
   `speaker_colors.cpp`, editor in `theme_editor_view.cpp`.
 - **Tests.** `test_theme_*`, `test_speaker_colors.cpp`, `golden/test_theme_editor.cpp`.
 
@@ -61,7 +61,7 @@ the code disagree, the code wins.
 
 - **Responsibility.** The turn loop: build the request, stream, approve and run
   tools, persist everything, compact when context is tight.
-- **Entry.** `src/core/agent.cpp` (`submitUserMessage`, tool phase, turn end),
+- **Entry.** `src/core/agent/agent.cpp` (`submitUserMessage`, tool phase, turn end),
   `session.cpp` (context window + DB), `prompts_loader.cpp` (roles),
   `context_assembler.{h,cpp}` (P1 environment, P3 capability map),
   `project_context.cpp` (P2: directory tree + AGENTS.md in one message).
@@ -82,9 +82,9 @@ the code disagree, the code wins.
   `tools/registry.h`, `config.*`.
 - **Tests.** `test_agent_request.cpp`, `test_turn_end.cpp`,
   `test_reasoning_content.cpp`, `test_prompt_*`.
-- **Wish mode.** `src/core/wish.h` is the whole state (objective, passes, idle
+- **Wish mode.** `src/core/agent/wish.h` is the whole state (objective, passes, idle
   rounds, decisions taken, blocked). `wish_decide` / `wish_block`
-  (`src/tools/wish_tool.cpp`) are always registered and filtered out of the request
+  (`src/core/agent/wish_tool.cpp`) are always registered and filtered out of the request
   by `Agent::getFilteredToolDefinitions()` whenever no wish is active -- registering
   and unregistering at runtime would write `ToolRegistry`'s bare maps from a second
   thread. `TuiApp::runAgentTurnLoop` keeps looping while the wish is active and the
@@ -109,7 +109,7 @@ the code disagree, the code wins.
 
 - **Responsibility.** One function per capability, exposed through a registry
   with JSON schemas.
-- **Entry.** `src/tools/registry.cpp`; `file_tool.cpp` (read/write/list/grep),
+- **Entry.** `src/core/tool/registry.cpp`; `file_tool.cpp` (read/write/list/grep),
   `edit_file_tool.cpp`, `md_file_tool.cpp`, `file_search_tool.cpp`,
   `format_tool.cpp`, `shell_tool.cpp`, `web_tools.cpp`, `todo_tool.cpp`,
   `python_tool_manager.cpp`, `tool_paths.{h,cpp}` (the permission matrix).
@@ -154,7 +154,7 @@ the code disagree, the code wins.
 
 - **Responsibility.** Run a JSON-described multi-agent program: fixed agents,
   rounds, parallel actions, slots/votes, convergence, event emission.
-- **Entry.** `src/core/skill_runner.cpp` (`run`, `executeSteps`, `mergeAction`,
+- **Entry.** `src/core/agent/skill_runner.cpp` (`run`, `executeSteps`, `mergeAction`,
   `handleRequestAgent`), `sub_agent.cpp` (one LLM loop per role, tool
   dispatch), `skill_config.h` (DSL + validation). Nothing is compiled in and
   seeded: a skill is a folder the user (or the agent) writes.
@@ -163,7 +163,7 @@ the code disagree, the code wins.
   target stays serial, results are written back in call order. Dispatch is one
   layer deep: only agents in `round_steps` / `on_converge` get the tool.
 - **Read together with.** `tools/registry.h`, `client/deepseek.h`,
-  `skills/*/config.json`, `skills/_authoring/skill-authoring.md` (the shipped
+  `skills/*/config.json`, `projv_files/skills/_authoring/skill-authoring.md` (the shipped
   authoring guide; no `config.json`, so `listSkills()` never lists it).
 - **Tests.** `test_skill_runner.cpp`, `test_skill_engine.cpp`,
   `test_skill_swarm.cpp`, `test_skill_parallel.cpp`, `test_skill_thinking.cpp`,
@@ -172,8 +172,8 @@ the code disagree, the code wins.
 ## 8. Storage and config
 
 - **Responsibility.** `config.toml` round-trip and SQLite session persistence.
-- **Entry.** `src/core/config.cpp` (TOML load/save, defaults),
-  `src/core/storage.cpp` (DB create/open, message append, checkpoint).
+- **Entry.** `src/core/store/config.cpp` (TOML load/save, defaults),
+  `src/core/store/storage.cpp` (DB create/open, message append, checkpoint).
 - **Schema.** `messages` carries three display-only columns: `diff TEXT` (the
   unified diff a file-writing tool produced), `duration_ms` (how long the call
   took) and `skill_run_id` (which skill run wrote that role message, so a replay
@@ -188,7 +188,7 @@ the code disagree, the code wins.
 ## 9. Platform
 
 - **Responsibility.** Hide Windows vs POSIX differences.
-- **Entry.** `src/platform/iprocess_runner.h` + `process_runner_win.cpp` /
+- **Entry.** `src/platform/process/iprocess_runner.h` + `process_runner_win.cpp` /
   `process_runner_linux.cpp`, `system_util_*`, `isystem_util.h`.
 - **Rule.** A runner is serialized on purpose (see the comment in the header). The TUI
   and the headless paths own one; the studio owns one per pane (`Pane::runner`), so a
@@ -198,10 +198,10 @@ the code disagree, the code wins.
 
 - **Responsibility.** Talk to external MCP servers over stdio JSON-RPC and put
   their tools in front of the model.
-- **Entry.** `src/core/mcp_manager.cpp` (`start` / `stop` / `syncTools` /
-  `callTool`), `src/core/mcp_protocol.cpp` (newline framing, `_meta`,
-  `resultType`), `src/core/mcp_process.cpp` (three pipes, Job Object / `killpg`),
-  `src/core/mcp_config.cpp` (`projv_files/mcp.json`), `src/tui/mcp_view.cpp` (F5).
+- **Entry.** `src/core/mcp/mcp_manager.cpp` (`start` / `stop` / `syncTools` /
+  `callTool`), `src/core/mcp/mcp_protocol.cpp` (newline framing, `_meta`,
+  `resultType`), `src/core/mcp/mcp_process.cpp` (three pipes, Job Object / `killpg`),
+  `src/core/mcp/mcp_config.cpp` (`projv_files/mcp.json`), `src/tui/mcp_view.cpp` (F5).
 - **Rule.** One `worker_` thread per server, joined by `start` / `stop` /
   `shutdownAll`, never detached. `syncTools()` is the only writer of
   `ToolRegistry` and `Agent::autoToolNames_`, and it runs on the agent thread at a
@@ -222,7 +222,7 @@ the code disagree, the code wins.
   (dispatch every slash command, the `@image` markers and the skill trigger;
   returns "a turn is pending"), `run()` (blocking) or `startAsync()`, `cancel()`.
   One way out -- `std::function<void(const events::Event&)> onEvent`.
-- **Event contract.** `src/core/events.h` is header-only and byte-deterministic:
+- **Event contract.** `src/core/runtime/events.h` is header-only and byte-deterministic:
   one JSON object per line, `t` is the event name, empty fields are omitted, and
   `toLine(e, withTimestamp=false)` drops timestamps so two runs compare equal.
   The schema version lives in `turn_start` only. `run --schema` prints the table.
@@ -254,10 +254,10 @@ the code disagree, the code wins.
 - **Responsibility.** Draw the same session in a window. It owns layout, input and
   the two pieces of view state a window has and a terminal does not: what is
   folded open, and whether the transcript follows its end.
-- **Entry.** `studio/main_studio.cpp` (Win32 + WGL, the IME-complete half) and
-  `studio/main_studio_sdl.cpp` (Linux, SDL2). Both build `studio::App`
+- **Entry.** `src/studio/main_studio.cpp` (Win32 + WGL, the IME-complete half) and
+  `src/studio/main_studio_sdl.cpp` (Linux, SDL2). Both build `studio::App`
   (`studio/studio_app.{h,cpp}`) and call `studio::drawFrame`.
-- **What is on screen comes from `src/core/view_model.h`.** `App::fillSource()`
+- **What is on screen comes from `src/view/view_model.h`.** `App::fillSource()`
   fills a `view_model::Source` from the active pane, `build()` derives a `Screen`,
   `studio_ui.cpp` only places it. A label, a colour reference, a row order or a
   derived summary added in `studio_ui.cpp` is the divergence `view_model` exists to
@@ -269,7 +269,7 @@ the code disagree, the code wins.
   / `skillsCollapsed` / `expandedKeys`), and the row identity is `Source::bubbleKeys`
   -- built in `studio_app.cpp` where bubbles are appended, never a row index.
   Adding a foldable kind: fill those fields in `deriveChat`, then draw it in
-  `drawFoldedTool` (`studio/studio_ui.cpp`).
+  `drawFoldedTool` (`src/studio/studio_ui.cpp`).
 - **Following the end.** `App::followEnabled()` is a latch the reader owns; a wheel
   turn or a scrollbar drag sets it, `ui::scrollToBottom()` runs every frame while
   it is on. Content arriving never touches it -- see the studio guide for the frame
@@ -295,12 +295,12 @@ the code disagree, the code wins.
 
 ## 13. Memory, the daily assistant and the desktop
 
-- **`update_memory` / `[MEMORY]`.** `src/tools/memory_tool.cpp` owns the file
+- **`update_memory` / `[MEMORY]`.** `src/tools/agent/memory_tool.cpp` owns the file
   format, the caps and the tool; `SessionRuntime::refreshMemoryBlock()` reads it
   once per turn and `Agent::buildChatRequest()` inserts it right after the
   capability map. The block is byte-stable for an unchanged file -- a block that
   changed every turn would break the KV prefix cache. Tests: `test_memory.cpp`.
-- **The daily assistant.** `src/core/daily_routine.cpp` turns
+- **The daily assistant.** `src/core/runtime/daily_routine.cpp` turns
   `projv_files/daily/routine.json` into "what should run now" (pure date logic:
   slots, `{date}`/`{week}` placeholders, `absorb`, `cleanup`, `covers`, retention)
   plus the `Driver` the studio ticks once a minute. The pane itself is an ordinary
@@ -310,7 +310,7 @@ the code disagree, the code wins.
 - **Who deletes a report.** The driver used to remove absorbed children itself;
   it does not touch a report any more. The submission message lists the children
   (absolute paths, from `reportsToAbsorb()`), and the model calls `absorb_report`
-  (`src/tools/absorb_tool.cpp`) once, after writing the parent. That tool is
+  (`src/tools/agent/absorb_tool.cpp`) once, after writing the parent. That tool is
   registered only for the resident pane, only touches files under
   `daily/reports/`, and refuses a parent that is missing or empty -- the capability
   is the permission, which is why it needs no approval dialog nobody could answer.
@@ -322,7 +322,7 @@ the code disagree, the code wins.
   `projv_files/daily` root that is refused both ways and left out of `describe()`,
   so the path is never named to the model. The resident pane gets it writable.
   Test: `test_tool_paths.cpp`.
-- **Desktop surfaces.** `src/platform/idesktop.h` (notifier, autostart); both
+- **Desktop surfaces.** `src/platform/desktop/idesktop.h` (notifier, autostart); both
   `desktop_win.cpp` and `desktop_linux.cpp` implement them. There is no tray icon:
   closing the window quits on every desktop (`WM_CLOSE` posts `WM_QUIT`,
   `SDL_WINDOWEVENT_CLOSE` ends the loop), so a window can never hide itself into a

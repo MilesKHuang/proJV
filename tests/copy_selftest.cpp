@@ -29,7 +29,9 @@
 namespace {
 
 std::string g_copied;
-void setClipboard(ImGuiContext*, const char* text) { g_copied = text ? text : ""; }
+void setClipboard(ImGuiContext*, const char* text) {
+    g_copied = text ? text : "";
+}
 
 int g_failures = 0;
 int g_cjkGlyphReady = 0; // 1 when a real CJK face was merged (glyph advances are real)
@@ -101,7 +103,9 @@ Lines frame(ImGuiIO& io, studio::TextSurface& surface, const std::string& body,
     return surface.laidOutLines();
 }
 
-float midY(const studio::TextSurface::LineInfo& ln) { return (ln.y0 + ln.y1) * 0.5f; }
+float midY(const studio::TextSurface::LineInfo& ln) {
+    return (ln.y0 + ln.y1) * 0.5f;
+}
 
 // Screen x for character `col` on a line, from the offsets the layout measured.
 float charX(const studio::TextSurface::LineInfo& ln, size_t col) {
@@ -186,14 +190,14 @@ int main() {
             // they happened to be exactly 2:1 the old model would not have drifted,
             // and it always does.
             if (g_cjkGlyphReady && ln.charX.size() >= 5) {
-                const float latin = ln.charX[1] - ln.charX[0];       // H -> i
-                const float cjkAdv = ln.charX[4] - ln.charX[3];      // 中 -> 文
+                const float latin = ln.charX[1] - ln.charX[0];  // H -> i
+                const float cjkAdv = ln.charX[4] - ln.charX[3]; // 中 -> 文
                 check(cjkAdv > latin * 2.05f || cjkAdv < latin * 1.95f,
                       "a CJK advance is not exactly 2 Latin cells (the old model's premise fails)",
                       "latin=" + std::to_string(latin) + " cjk=" + std::to_string(cjkAdv));
             }
-            const float x0 = pxOnCol(ln, 3);    // inside 中
-            const float x1 = pxOnCol(ln, 5);    // end of 文
+            const float x0 = pxOnCol(ln, 3); // inside 中
+            const float x1 = pxOnCol(ln, 5); // end of 文
             const float y = midY(ln);
             dragAndCopy(io, surface, body, x0, y, x1, y);
 
@@ -230,8 +234,8 @@ int main() {
         const Lines lines = frame(io, surface, body, nullptr);
         if (!lines.empty()) {
             const auto& ln = lines[0];
-            const float x0 = pxOnCol(ln, 3);    // inside 中
-            const float x1 = pxOnCol(ln, 5);    // end of 文
+            const float x0 = pxOnCol(ln, 3); // inside 中
+            const float x1 = pxOnCol(ln, 5); // end of 文
             const float y = midY(ln);
             // Start on the RIGHT and drag LEFT.
             dragAndCopy(io, surface, body, x1, y, x0, y);
@@ -273,8 +277,8 @@ int main() {
             dragAndCopy(io, surface, body, pxOnCol(lines.front(), 0), midY(lines.front()),
                         lines.back().x1, midY(lines.back()));
             const std::string got = surface.selectedText();
-            check(got.find('\n') == std::string::npos,
-                  "a soft wrap is copied without a newline", "got [" + got + "]");
+            check(got.find('\n') == std::string::npos, "a soft wrap is copied without a newline",
+                  "got [" + got + "]");
             check(got == body, "a soft-wrapped paragraph comes back exactly, spaces intact",
                   "got [" + got + "]");
         } else {

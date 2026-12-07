@@ -117,7 +117,8 @@ TEST_CASE("text_runs: extract copies a single line span") {
 
 TEST_CASE("text_runs: extract keeps real newlines but joins soft wraps") {
     // Two visual lines, both a soft wrap of one paragraph.
-    const std::vector<Line> soft = {makeLine(0, 0, "one two ", true), makeLine(0, 1, "three", true)};
+    const std::vector<Line> soft = {makeLine(0, 0, "one two ", true),
+                                    makeLine(0, 1, "three", true)};
     CHECK(extract(soft, sel(0, 0, 0, 0, 1, 5)) == "one two three");
 
     // Two real lines (soft == false on the second): a newline is kept.

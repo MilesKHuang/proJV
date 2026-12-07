@@ -7,7 +7,8 @@
 
 #include <algorithm>
 
-double cpuPercentBetween(double beforeSeconds, double nowSeconds, double elapsedSeconds, int cores) {
+double cpuPercentBetween(double beforeSeconds, double nowSeconds, double elapsedSeconds,
+                         int cores) {
     if (!(elapsedSeconds > 0.0)) return 0.0;
     const double used = std::max(0.0, nowSeconds - beforeSeconds);
     const int count = cores > 0 ? cores : 1;

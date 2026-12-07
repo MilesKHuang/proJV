@@ -57,7 +57,9 @@ std::string executablePath() {
 
 } // namespace
 
-ISystemNotifier* CreateSystemNotifier(void* nativeWindow) { return new NoNotifier(nativeWindow); }
+ISystemNotifier* CreateSystemNotifier(void* nativeWindow) {
+    return new NoNotifier(nativeWindow);
+}
 
 bool setAutostart(bool enabled, std::string* error) {
     const fs::path file = autostartFile();

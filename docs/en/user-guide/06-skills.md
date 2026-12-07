@@ -107,7 +107,7 @@ Ask the agent in plain language, or read the guide yourself:
 The authoring guide ships with the binary at
 `projv_files/skills/_authoring/skill-authoring.md` -- a folder without
 `config.json`, so it is documentation the agent can read, not a runnable skill.
-You can also copy `skills/monica/` and edit it.
+You can also copy `projv_files/skills/monica/` and edit it.
 
 Skills are ordinary files, and `projv_files/skills/` is **writable** for the agent
 (the same permission as the workspace). Two consequences worth knowing:

@@ -45,18 +45,29 @@ ctest --test-dir build -C Release --output-on-failure
 
 ```
 src/
-├── tui/        entry point, app state, chat view, markdown, theme, status, todo
-├── studio/     the GUI front-end (Dear ImGui): window, main screen, modals
-├── core/       agent, session, config, storage, prompts, project context,
-│               skill engine (skill_runner / sub_agent / skill_config),
-│               SessionRuntime + the whole-screen view model
-├── client/     DeepSeek API client, request/response models
-├── tools/      registry + one file per built-in tool, web tools, pytool manager
-└── platform/   process runner and system utilities (Windows / Linux)
+├── common/     debug log, base64, sha256, JSON helpers, shell output shaping
+├── client/     DeepSeek API client, request/response models, error text
+├── core/
+│   ├── tool/      tool registry, path matrix (ToolPaths), diff capture slot
+│   ├── context/   session, context assembler, project context, prompts, images,
+│   │              token estimate, todo state
+│   ├── agent/     Agent, SubAgent, the skill engine, wish, delete guard
+│   ├── store/     config.toml, SQLite storage, snapshots
+│   ├── runtime/   SessionRuntime, background tasks, daily routine, events
+│   └── mcp/       MCP client (stdio JSON-RPC): framing, child control, config
+├── view/       front-end-neutral derivation: view model, bubbles, markdown text,
+│               diff rows, status readouts, approval logic, slash menu, themes
+├── tools/      one directory per kind of tool: file/, shell/, web/, agent/
+├── platform/
+│   ├── process/   process runner + system utilities (Windows / Linux)
+│   ├── system/    machine sampling (CPU, memory, load)
+│   ├── desktop/   notifications and autostart
+│   └── app/       CLI arguments, install shim, log files, every path helper
+├── tui/        the terminal front-end (FTXUI only)
+└── studio/     the GUI front-end (Dear ImGui): window, screens, design system
 tests/          doctest unit tests + golden render tests
-skills/         example skills (avenger, bigbang, monica, musk, steve) deployed next to the binary
-projv_files/    runtime data: theme, pytool, skills (config/prompts/
-                sessions are created at first launch and never packaged)
+projv_files/    runtime data: theme/, pytool/, skills/ (+ config/prompts/sessions,
+                which are created at first launch and never packaged)
 external/       vendored deps: FTXUI, imgui (docking), SQLiteCpp, curl,
                 json, toml++, loguru, doctest
 ```
@@ -88,7 +99,7 @@ No vcpkg / conan / npm / pip.
   TUI directly.
 - **One process runner.** `Run()` serializes the whole child-process lifetime on
   purpose. Do not turn it into a pool; concurrent workers must use in-process
-  tools. See the note in `src/platform/iprocess_runner.h`.
+  tools. See the note in `src/platform/process/iprocess_runner.h`.
 - **Error format.** Tools return strings; errors start with `Error:` (or
   `[error]` inside skills) and are meant to be read by the model.
 - **Test seam.** `SubAgent` accepts scripted responders
@@ -100,6 +111,10 @@ No vcpkg / conan / npm / pip.
 ---
 
 Read next -> [module map](module-map.md) | Recipes -> [recipes](recipes.md) | Authoring a skill -> [skills authoring](../user-guide/09-skills-authoring.md)
+
+Why the code is the way it is -> [decisions](decisions.md): the twelve rules that break
+something when you break them, plus the two recorded exceptions from the structure
+refactor.
 
 The window -> [studio](studio-gui.md): the same engine behind Dear ImGui, and the view model that keeps it identical to the TUI.
 

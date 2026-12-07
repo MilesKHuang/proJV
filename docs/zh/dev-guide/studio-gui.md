@@ -35,7 +35,7 @@ build/proJV_studio
 
 ## 视图模型（设计 08.5 D4）
 
-`src/core/view_model.h` 就是契约：
+`src/view/view_model.h` 就是契约：
 
 | 组成 | 含义 |
 |---|---|
@@ -59,7 +59,7 @@ build/proJV_studio
 | TUI | studio |
 |---|---|
 | 标题 `proJV (TUI)` + `[Agent: phase]` | `proJV (studio)` + 同一行 phase，同一主题字段 |
-| ——（没有左栏） | 左栏：Sessions（每个 pane 一张卡片，卡内自带 CPU/MEM/GPU 三条细进度条）与 Files，一列堆叠（`studio/studio_leftbar.cpp`） |
+| ——（没有左栏） | 左栏：Sessions（每个 pane 一张卡片，卡内自带 CPU/MEM/GPU 三条细进度条）与 Files，一列堆叠（`src/studio/studio_leftbar.cpp`） |
 | 活动条：39 列单元、自动换行 | 同一单元、同一宽度，按窗口宽度换行 |
 | 聊天：带框块、markdown、思考卡、diff 块 | 同一批行，用 ImGui 画；markdown 用同一个 `markdown_text` 解析器 |
 | 右 dock 36 列：TODO + 后台任务 | 同样的切分与宽度 |
@@ -68,7 +68,7 @@ build/proJV_studio
 | 输入行 | **可换行的多行输入框**：Enter 发送，Shift+Enter（或 Ctrl+Enter）换行，框随文字一行行长高，最多七行 |
 | `Queued: N message(s)` | 同一行、同一颜色 |
 | 状态栏分段 + 角色胶囊 | 同样的分段与颜色，且都在 Body 档 |
-| 键帽提示 F1..Esc | **不再有键帽条**：每个键都是右上角的一个按钮（悬停显示快捷键），两边不可能再各说各话（`studio/design/actions.h`）。同一张键位表写两遍，只会像没做完 |
+| 键帽提示 F1..Esc | **不再有键帽条**：每个键都是右上角的一个按钮（悬停显示快捷键），两边不可能再各说各话（`src/studio/design/actions.h`）。同一张键位表写两遍，只会像没做完 |
 
 ## 按键
 
@@ -81,7 +81,7 @@ Ctrl+C 永不退出。
 输入框吞不掉 Tab 与 F 键。十一个键在右上角各有一个按钮，顺序按"用得多"排而不是
 按键号：角色（Tab）、新建（F3）、会话（F4）、模型（F10）、思考（F8）、dock（F9）、
 主题（F6）、配色（F7）、MCP（F5）、配置（F2）、帮助（F1）。这张表就是
-`studio/design/actions.h`：窗口变窄时它换到第二行，绝不丢按钮。
+`src/studio/design/actions.h`：窗口变窄时它换到第二行，绝不丢按钮。
 Enter/Shift+Enter 是 studio 唯一多出来的键——终端里输入行只有一行，窗口里的输入框
 会折行；Shift+Enter 与 Ctrl+Enter 换行，Enter 校验发送
 （`ImGuiInputTextFlags_CtrlEnterForNewLine`）。输入行只有一行时方向键滚动聊天；
@@ -110,7 +110,7 @@ Esc 关闭除审批以外的全部——破坏性命令要一个明确答复。�
 - `io.ConfigDpiScaleFonts` 加 `style.FontScaleMain` 跟随显示器 DPI；ImGui 1.92+
   按实际字号重新栅格化，125% / 150% 依然清晰。
 - 输入法候选窗通过 `ImGui::GetPlatformIO().Platform_SetImeDataFn` 跟随光标
-  （见 `studio/main_studio.cpp` 的 `setImeData`）。imgui_impl_win32 1.93 不带
+  （见 `src/studio/main_studio.cpp` 的 `setImeData`）。imgui_impl_win32 1.93 不带
   这个回调，缺了它候选窗会停在屏幕角落。
 - 粘贴与 TUI 同样处理：制表符变成空格、超长截断；但换行符在多行框里保留下来——
   Enter 是发送键而不是粘贴里的一个字符，粘进来的块不会自己发出去。
@@ -128,7 +128,7 @@ Esc 关闭除审批以外的全部——破坏性命令要一个明确答复。�
 规矩只有三条：
 
 1. `studio/` 里没有第二个人写 `12.0f * dpi`——要间距就写 `tokens::spacePx(m, Space::Md)`。
-2. 界面上的颜色只能来自 `ui::palette()`（它从 `ThemeColors` 推导），`studio/ui/` 之外不出现 RGB。
+2. 界面上的颜色只能来自 `ui::palette()`（它从 `ThemeColors` 推导），`src/studio/ui/` 之外不出现 RGB。
 3. 字要放得进去：单行文字一律先量再画（`fit::ellipsize` / `fit::bestTier`），标题在空间不够时自动降一档。
 
 ### 帧几何
@@ -153,7 +153,7 @@ bottomHeight` 的原因——那类上一帧残留状态在这个文件里已经
 
 按钮曾经是绘制点上写死的六个字面量，而"响应式"那一段会把放不下的直接**丢掉**：
 "按钮和 TUI 能做的事对不上"是字面意义上的事实，窗口越窄越对不上。现在
-`studio/design/actions.h` 里是"每个文档化的键一行"，`actions::pack` 放不下就换行
+`src/studio/design/actions.h` 里是"每个文档化的键一行"，`actions::pack` 放不下就换行
 而不是隐藏，区块高度随行数长。`tests/unit/test_studio_design.cpp` 断言表里的快捷键
 集合等于参考手册的键位表：给产品加了键却忘了按钮，失败的是测试，而不是用户的期待。
 
@@ -169,12 +169,12 @@ bottomHeight` 的原因——那类上一帧残留状态在这个文件里已经
 三条规矩：
 
 1. **agent 碰不到的行要标出来。** 树去问 `ToolPaths::resolve`，允许根之外的行画淡、tooltip 写原因——被拒绝在点之前就能看见，而不是等工具回一句 `__WORKSPACE_VIOLATION__`。
-2. **测不到就是 `-`，不是 `0`。** GPU 0% 和 GPU 未知 是两句不同的话（见 `src/platform/isystem_stats.h`）。
+2. **测不到就是 `-`，不是 `0`。** GPU 0% 和 GPU 未知 是两句不同的话（见 `src/platform/system/isystem_stats.h`）。
 3. **每个点击都有回执。** 最近一次动作的一行结果在服务栏右端停六秒，没有任何操作会静默结束。
 
 ### 一个窗口，多个 pane
 
-一个 pane = 一个 `SessionRuntime` 加它自己的聊天、输入行与推导出来的 Screen（`studio/studio_app.h` 的 `struct Pane`）。界面外壳是共享的，读的是当前 pane。两条要点：
+一个 pane = 一个 `SessionRuntime` 加它自己的聊天、输入行与推导出来的 Screen（`src/studio/studio_app.h` 的 `struct Pane`）。界面外壳是共享的，读的是当前 pane。两条要点：
 
 - **工作目录按 pane，不按进程。** `SessionRuntime::setWorkspace` 在 `initialize()` 之前存下它，`session_runtime.cpp` 里 7 处 `getWorkspaceDir()` 改读这个成员；默认值仍是启动目录，所以 TUI 与 `projv run` 行为不变。任何地方都不调 `chdir`：一个 pane 改进程目录，会把别的 pane 的工具和它的快照库一起挪走。`/undo` 守同一条规则：快照库按工作目录取，同一个目录上的两个 pane 共享一份基线、一个 blob 目录和一个索引，另一个目录上的 pane 看不到、也还原不到那个目录的文件。turn 仍然按会话算：每一轮都带着会话数据库名，别人的 turn 留下的内容不会被这一轮记成自己的改动。
 - **忙着的 pane 拒绝关闭。** `closePane` 回一句先按 Esc 停，而不是销毁一个工作线程还在写库的 `SessionRuntime`。
@@ -197,7 +197,7 @@ bottomHeight` 的原因——那类上一帧残留状态在这个文件里已经
   `actions::pack` 只换行不丢按钮。这些模块都不含 ImGui，所以不需要 GPU 也能测。
 - `cpuPercentBetween` 同样钉住：四核上一秒 CPU / 一秒墙上时间 = 25%，进程树变小会夹到 0，零长度窗口没有速率。
 - `tests/unit/test_worker_wait.cpp` 钉住退出语义：干完的线程会被 join（可以安全清理），
-  没干完的线程被 detach 且调用立刻返回（`src/core/worker_wait.h`）。没有"等 N 秒"这种判据。
+  没干完的线程被 detach 且调用立刻返回（`src/core/runtime/worker_wait.h`）。没有"等 N 秒"这种判据。
 - `tests/unit/test_status_line.cpp` 钉住 `Stopping...`：取消请求压过所有运行中的状态，
   但空闲时不会显示（两端共用这一条推导）。
 - `proJV_studio --dump-view-model screen.json` 写窗口快照；
@@ -208,7 +208,7 @@ bottomHeight` 的原因——那类上一帧残留状态在这个文件里已经
 
 `ISystemStats` 每个会话喂一组 pid，所以卡片上的 CPU/MEM/GPU 属于这个会话自己的子进程：它的后台任务（`bg_task::Snapshot::pid`）、它的 MCP 服务（`mcp::Manager::serverPids`），以及它自己的 runner 当前持有的那个子进程（`IProcessRunner::CurrentPid`——每个 pane 各持一个，`Pane::runner`）。两条限制写明：
 
-- **runner 是串行的，但 owner 不共享。** `IProcessRunner` 一次只跑一个子进程、且全程持锁（`src/platform/iprocess_runner.h`）。studio 给每个 pane 一个自己的 runner，所以两个 pane 的 shell 可以并行，一个 pane 的 ESC 只打到自己那个子进程。
+- **runner 是串行的，但 owner 不共享。** `IProcessRunner` 一次只跑一个子进程、且全程持锁（`src/platform/process/iprocess_runner.h`）。studio 给每个 pane 一个自己的 runner，所以两个 pane 的 shell 可以并行，一个 pane 的 ESC 只打到自己那个子进程。
 - **Linux 上 GPU 是 `-`。** 内核只暴露整卡占用（amdgpu 的 `gpu_busy_percent`），没有按进程的；从整卡数字里分一份给会话，是把猜测包装成测量。Windows 的 PDH 实例名带 `pid_<n>`，那里的数字是真的。
 
 ### 工具块折叠成一行
@@ -221,7 +221,7 @@ bottomHeight` 的原因——那类上一帧残留状态在这个文件里已经
 - `extraFull` 存结果正文（`Bubble::body`）；`extra` 保留 TUI 的五条上限（截的是压缩后的展示串）。
 - 点击命中在 `EndChild` 之后判定（那里才拿得到该子窗口的矩形），并且消费点击的那一帧不再进 `TextSurface::handleInput`，否则一次按下既折叠行又开始选字。
 
-`proJV_studio --screenshot out.png [--frames N] [--demo-chat] [--expand KEY] [--scroll-up N]` 走真实绘制路径渲染，再读回帧缓冲写成 PNG。不引入图像库：`studio/png_writer.cpp` 直接写 stored deflate 块（见 `tests/unit/test_png_writer.cpp`）。`--demo-chat` 灌一份固定对话，验收图因此不依赖在线模型。
+`proJV_studio --screenshot out.png [--frames N] [--demo-chat] [--expand KEY] [--scroll-up N]` 走真实绘制路径渲染，再读回帧缓冲写成 PNG。不引入图像库：`src/studio/png_writer.cpp` 直接写 stored deflate 块（见 `tests/unit/test_png_writer.cpp`）。`--demo-chat` 灌一份固定对话，验收图因此不依赖在线模型。
 
 ### 页脚属于对话列
 
@@ -235,7 +235,7 @@ spinner 是画出来的圆弧，相位取自帧号（所以截图可复现），
 
 ## 关窗就是退出
 
-`studio/main_studio.cpp` 的主循环四件事：泵消息、tick、绘制、交换缓冲。这一版没有托盘图标、
+`src/studio/main_studio.cpp` 的主循环四件事：泵消息、tick、绘制、交换缓冲。这一版没有托盘图标、
 也没有隐藏状态，所以循环不必先问"有人看得见吗"：关窗直接退出（`WM_CLOSE` 投递 `WM_QUIT`），
 这就是 0.8.4 的规矩。
 
@@ -252,7 +252,7 @@ Windows 约 15.6 ms 的定时器粒度（晚一帧后面就跟一个更短的睡
 
 ## 有意保留的差异
 
-- **一个窗口拥有多个会话。** TUI 是一进程一会话；studio 能并排多个 pane，各带自己的工作目录。这是 studio 的特性而不是共享推导：pane 状态住在 `studio/studio_app.h`，`view_model` 一个字段都没加。
+- **一个窗口拥有多个会话。** TUI 是一进程一会话；studio 能并排多个 pane，各带自己的工作目录。这是 studio 的特性而不是共享推导：pane 状态住在 `src/studio/studio_app.h`，`view_model` 一个字段都没加。
 - **资源采样有自己的线程，且不拉子进程。** `ISystemStats` 只读计数器（Windows 用 Toolhelp32 + `GetProcessTimes` + PDH，Linux 用 `/proc` + sysfs）。它从不经过 `IProcessRunner`——那个 runner 按设计一次一个子进程，采样排在一条 30 分钟的命令后面毫无意义。没有的 GPU 计数器报未知并给原因，绝不编一个 0%。
 - **多 pane 共享一个进程时，不做 per-pane 的 CPU/MEM 归属。** 它们的 shell 子进程同父，System 面板报整棵树；给出 per-pane 数字等于把猜测包装成测量。
 - **暂不做版面持久化。** 左栏宽度、分割比例、树根只在内存里，跟没有 `imgui.ini`一致。
@@ -260,14 +260,14 @@ Windows 约 15.6 ms 的定时器粒度（晚一帧后面就跟一个更短的睡
   关掉了多视口（D1）；版面仍是 TUI 的固定版式，浮动面板等 08.7 蓝图编辑器要用
   时再接。
 - **窗口有鼠标，也有选区模型。** 聊天区文字可拖选并 Ctrl+C 复制
-  （`studio/studio_text.cpp`）；`/` 列表是锚在输入行上方的浮层窗口，永远不会把
+  （`src/studio/studio_text.cpp`）；`/` 列表是锚在输入行上方的浮层窗口，永远不会把
   输入框挤出窗口；模态对话框带 Close/OK 按钮。这些都是键位表之上的补充，从不替代它。
   拖选像文本框，靠四条规则：高亮画在**前景** draw list 上并按聊天区矩形裁剪（子窗口的
   文字在父窗口之后渲染，画在父窗口列表上的高亮会被它标记的那些字盖住）；拖到空白处
   没命中任何字形时吸附到最近一行的首列或末列，所以滑过两个气泡之间的缝隙不会"卡住"；
   每行都带着它换行时用的字符宽度；流式块与已完成行用同一个 `blockSeq` 编号，跨两者拖选
   按视觉顺序复制（老的固定 `-11/-12` 让正在输出的块排在整个对话之前）。排序规则自身
-  在 `studio/design/text_select.h`，不 include ImGui，由
+  在 `src/studio/design/text_select.h`，不 include ImGui，由
   `tests/unit/test_studio_select.cpp` 钉住。
 - **十个模态共用一个外壳。** 标题栏（含关闭按钮）、可滚动正文、右对齐动作页脚，
   尺寸随内容长；按钮里主操作用强调色。以前十种对话框十种尺寸，在 150% 下会裁字。
@@ -282,13 +282,13 @@ Windows 约 15.6 ms 的定时器粒度（晚一帧后面就跟一个更短的睡
 - **退出不定死时间，清理不了就不清理。** `SessionRuntime::shutdown()` 只问一句：
   工作线程结束了没有？结束了就 join，然后关库、收子进程、关 MCP；没结束就 detach，
   **什么都不清理**——因为线程可能还在写会话库，在线程还活着时关库就是 use-after-free
-  （`src/core/worker_wait.h`）。剩下的交给操作系统回收，SQLite 下次启动重放 WAL。
+  （`src/core/runtime/worker_wait.h`）。剩下的交给操作系统回收，SQLite 下次启动重放 WAL。
   上一版是“等 5 秒再照常清理”，两头不讨好：既像随机卡顿，又踩了那个竞态。
 - **ESC 立刻可见。** `Agent::cancel()` 置 `AgentStatus::cancelling`，
   `status_line::render` 把它渲染成 `Stopping...`，两端在下一帧就能看到“请求已收到”。
 - **回合路径里的每个阻塞等待都可取消。** 并行工具抢槽原来是 `cv_.wait`，从不看取消位，
   停在那里的线程叫不醒；现在等的是“有槽位 **或** 已取消”
-  （`src/core/sub_agent.cpp`），与审批等待同一个范式。
+  （`src/core/agent/sub_agent.cpp`），与审批等待同一个范式。
 - **输入框是一个控件，不是“卡片套输入框”。** 输入框自己的框就是那个框：主题底色、
   一条 hairline 边框、token 圆角与内边距，并把 `ImGuiCol_NavCursor` 推成透明；
   键盘焦点只取一次（每帧抢焦点会让窗口里其他控件都按不下去）。
@@ -318,22 +318,22 @@ Windows 约 15.6 ms 的定时器粒度（晚一帧后面就跟一个更短的睡
 
 | 文件 | 负责 |
 |---|---|
-| `studio/main_studio.cpp` | Windows：WGL 上下文、输入法钩子、主循环 |
-| `studio/main_studio_sdl.cpp` | Linux：同一套循环，走 SDL2 |
+| `src/studio/main_studio.cpp` | Windows：WGL 上下文、输入法钩子、主循环 |
+| `src/studio/main_studio_sdl.cpp` | Linux：同一套循环，走 SDL2 |
 | `studio/studio_app.{h,cpp}` | 状态、动作、按键表、填充 `Source` |
-| `studio/studio_ui.cpp` | 主界面：聊天、dock、状态、会换行的头部、输入 |
-| `studio/studio_leftbar.cpp` | 左栏：Sessions、Files、System 与两条拖拽手柄 |
-| `studio/studio_modals.cpp` | 十个模态（没有启动器：会话从文件树开） |
+| `src/studio/studio_ui.cpp` | 主界面：聊天、dock、状态、会换行的头部、输入 |
+| `src/studio/studio_leftbar.cpp` | 左栏：Sessions、Files、System 与两条拖拽手柄 |
+| `src/studio/studio_modals.cpp` | 十个模态（没有启动器：会话从文件树开） |
 | `studio/design/file_tree.{h,cpp}` | 树模型：Explorer 顺序、惰性层级、可见行 |
 | `studio/design/path_text.{h,cpp}` | 路径 -> 提示文本的规则（`>`、`@`、加引号） |
 | `studio/design/gauges.{h,cpp}` | System 面板的字节/百分比/占比/上限算术 |
 | `studio/design/work_clock.{h,cpp}` | 回合耗时与吞吐，时间戳外部注入；结束的一轮把时长冻结在 `finalElapsedMs` |
 | `studio/design/text_select.{h,cpp}` | 一次拖选覆盖了什么：归一化顺序、行区间、列区间（不碰 ImGui，所以可单测） |
-| `src/platform/isystem_stats.h` | 采样接口（不拉子进程，未知不等于 0） |
+| `src/platform/system/isystem_stats.h` | 采样接口（不拉子进程，未知不等于 0） |
 | `src/platform/system_stats_{win,linux}.cpp` | 两份实现（Toolhelp32 + PDH / `/proc` + sysfs） |
-| `studio/studio_modals.cpp` | 十个模态 |
-| `studio/studio_markdown.cpp` | `markdown_text` 行 -> ImGui 绘制 |
-| `studio/studio_theme.cpp` | `ThemeColors` -> ImU32（studio 唯一的颜色转换）、字体 |
+| `src/studio/studio_modals.cpp` | 十个模态 |
+| `src/studio/studio_markdown.cpp` | `markdown_text` 行 -> ImGui 绘制 |
+| `src/studio/studio_theme.cpp` | `ThemeColors` -> ImU32（studio 唯一的颜色转换）、字体 |
 | `studio/design/actions.{h,cpp}` | 头部按钮表：每个文档化的键一行，外加换行打包 |
 | `studio/design/tokens.{h,cpp}` | 尺寸阶梯（字号/间距/圆角）与 `Metrics` |
 | `studio/design/layout.{h,cpp}` | Flexbox 子集求解器，纯算术 |

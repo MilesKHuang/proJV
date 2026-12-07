@@ -44,18 +44,29 @@ ctest --test-dir build -C Release --output-on-failure
 
 ```
 src/
-├── tui/        入口、应用状态、聊天视图、Markdown、主题、状态栏、TODO
-├── studio/     GUI 前端（Dear ImGui）：窗口、主界面、模态
-├── core/       agent、session、config、storage、prompts、项目上下文、
-│               技能引擎（skill_runner / sub_agent / skill_config）、
-│               SessionRuntime 与整屏视图模型
-├── client/     DeepSeek 客户端、请求/响应模型
-├── tools/      注册表 + 每个内置工具一个文件、web 工具、pytool 管理
-└── platform/   进程 runner 与系统工具（Windows / Linux）
+├── common/     debug 日志、base64、sha256、JSON 取值、shell 输出整形
+├── client/     DeepSeek 客户端、请求/响应模型、错误文案
+├── core/
+│   ├── tool/      工具注册表、路径矩阵（ToolPaths）、diff 捕获槽
+│   ├── context/   session、上下文装配、项目上下文、prompts、图片、
+│   │              token 估算、todo 状态
+│   ├── agent/     Agent、SubAgent、技能引擎、wish、删除守卫
+│   ├── store/     config.toml、SQLite 存储、快照
+│   ├── runtime/   SessionRuntime、后台任务、daily 例程、事件流
+│   └── mcp/       MCP 客户端（stdio JSON-RPC）：分帧、子进程控制、配置
+├── view/      前端中立的派生层：视图模型、气泡、Markdown 文本、diff 行、
+│              状态行/状态栏、审批逻辑、斜杠菜单、主题
+├── tools/     按工具种类分目录：file/、shell/、web/、agent/
+├── platform/
+│   ├── process/   进程 runner 与系统工具（Windows / Linux）
+│   ├── system/    整机采样（CPU、内存、负载）
+│   ├── desktop/   通知与开机自启
+│   └── app/       CLI 参数、安装 shim、日志文件、全部路径函数
+├── tui/        终端前端（只含 FTXUI）
+└── studio/     GUI 前端（Dear ImGui）：窗口、界面、设计系统
 tests/          doctest 单测 + golden 渲染测试
-skills/         示例技能（avenger、bigbang、monica、musk、steve），构建时部署到可执行文件旁
-projv_files/    运行时数据：theme、pytool、skills（config/prompts/
-                sessions 首次启动时生成，永不打包）
+projv_files/    运行时数据：theme/、pytool/、skills/（config/prompts/sessions
+                首次启动时生成，永不打包）
 external/       内置依赖：FTXUI、imgui（docking）、SQLiteCpp、curl、
                 json、toml++、loguru、doctest
 ```
@@ -85,7 +96,7 @@ external/       内置依赖：FTXUI、imgui（docking）、SQLiteCpp、curl、
   `IProcessRunner::Cancel()`；技能另有一条 cancel probe
   （`SkillRunner::setCancelProbe`），因为 TUI 摸不到 runner 对象。
 - **只有一个进程 runner。** `Run()` 全程持锁是刻意的，不要改成进程池；需要并发的
-  场景用内部工具。见 `src/platform/iprocess_runner.h` 的注释。
+  场景用内部工具。见 `src/platform/process/iprocess_runner.h` 的注释。
 - **错误格式。** 工具返回字符串；错误以 `Error:` 开头（技能内部是 `[error]`），
   这些文本是给模型读的。
 - **测试缝。** `SubAgent` 支持脚本化 responder（`setResponder` /
@@ -95,6 +106,9 @@ external/       内置依赖：FTXUI、imgui（docking）、SQLiteCpp、curl、
 ---
 
 接着读 -> [模块地图](module-map.md) | 改动配方 -> [recipes](recipes.md)
+
+代码为什么长这样 -> [设计决策](decisions.md)：十二条踩了就会出问题的规则，以及本次
+结构重构留下的两条例外。
 
 那个窗口 -> [studio](studio-gui.md)：同一引擎的 Dear ImGui 前端，以及让它与 TUI 保持一致的那份视图模型。编写 skill -> [skill 编写指南](../user-guide/09-skills-authoring.md)：不看源码也能搭出 sub-agent 编排（配置全表、模板陷阱、两种模式、两个可复制例子、起飞前清单）
 

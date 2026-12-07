@@ -32,9 +32,8 @@ const char* kInvalidToken =
     "HTTP 401: {\"error\":{\"message\":\"Authentication Fails: invalid access token\"}}";
 const char* kBalance = "HTTP 402: {\"error\":{\"message\":\"Insufficient Balance\"}}";
 const char* kRateLimit = "HTTP 429: {\"error\":{\"message\":\"Rate Limit Reached\"}}";
-const char* kBadBody =
-    "HTTP 400: {\"error\":{\"message\":\"Messages must not be empty\",\"code\":"
-    "\"invalid_request_error\"}}";
+const char* kBadBody = "HTTP 400: {\"error\":{\"message\":\"Messages must not be empty\",\"code\":"
+                       "\"invalid_request_error\"}}";
 const char* kTooLarge = "HTTP 413: request body too large";
 
 } // namespace

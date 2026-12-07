@@ -62,11 +62,11 @@ TEST_CASE("absorb_report: the children go, the parent and everything else stay")
     ToolRegistry reg;
     registerAbsorbTool(reg, reports.string());
 
-    const std::string out =
-        run(reg, {{"parent", (reports / "weekly" / "2026-W49.md").string()},
-                  {"children",
-                   nlohmann::json::array({(reports / "daily" / "2026-12-01.md").string(),
-                                          (reports / "daily" / "2026-12-04.md").string()})}});
+    const std::string out = run(
+        reg,
+        {{"parent", (reports / "weekly" / "2026-W49.md").string()},
+         {"children", nlohmann::json::array({(reports / "daily" / "2026-12-01.md").string(),
+                                             (reports / "daily" / "2026-12-04.md").string()})}});
 
     CHECK(has(out, "deleted 2 of 2 child report(s)"));
     CHECK_FALSE(isFile(reports / "daily" / "2026-12-01.md"));
@@ -122,11 +122,10 @@ TEST_CASE("absorb_report: one path outside the reports folder refuses the whole 
 
     ToolRegistry reg;
     registerAbsorbTool(reg, reports.string());
-    const std::string out =
-        run(reg, {{"parent", (reports / "weekly" / "2026-W49.md").string()},
-                  {"children",
-                   nlohmann::json::array({(reports / "daily" / "2026-12-01.md").string(),
-                                          (root / "routine.json").string()})}});
+    const std::string out = run(
+        reg, {{"parent", (reports / "weekly" / "2026-W49.md").string()},
+              {"children", nlohmann::json::array({(reports / "daily" / "2026-12-01.md").string(),
+                                                  (root / "routine.json").string()})}});
 
     CHECK(has(out, kWorkspaceViolationPrefix));
     CHECK(has(out, "deleted nothing"));
@@ -135,10 +134,10 @@ TEST_CASE("absorb_report: one path outside the reports folder refuses the whole 
     CHECK(isFile(root / "routine.json"));
 
     // The parent is held to the same rule.
-    const std::string badParent =
-        run(reg, {{"parent", (root / "routine.json").string()},
-                  {"children",
-                   nlohmann::json::array({(reports / "daily" / "2026-12-01.md").string()})}});
+    const std::string badParent = run(
+        reg,
+        {{"parent", (root / "routine.json").string()},
+         {"children", nlohmann::json::array({(reports / "daily" / "2026-12-01.md").string()})}});
     CHECK(has(badParent, kWorkspaceViolationPrefix));
     CHECK(isFile(reports / "daily" / "2026-12-01.md"));
 
@@ -157,15 +156,17 @@ TEST_CASE("absorb_report: a directory, and the parent listed as its own child, a
     registerAbsorbTool(reg, reports.string());
 
     const std::string asChild = run(
-        reg, {{"parent", (reports / "weekly" / "2026-W49.md").string()},
-              {"children", nlohmann::json::array({(reports / "daily" / "2026-12-01.md").string()})}});
+        reg,
+        {{"parent", (reports / "weekly" / "2026-W49.md").string()},
+         {"children", nlohmann::json::array({(reports / "daily" / "2026-12-01.md").string()})}});
     CHECK(has(asChild, "is a directory"));
     CHECK(has(asChild, "Nothing was deleted"));
     CHECK(fs::is_directory(reports / "daily" / "2026-12-01.md", ec));
 
     const std::string self =
-        run(reg, {{"parent", (reports / "weekly" / "2026-W49.md").string()},
-                  {"children", nlohmann::json::array({(reports / "weekly" / "2026-W49.md").string()})}});
+        run(reg,
+            {{"parent", (reports / "weekly" / "2026-W49.md").string()},
+             {"children", nlohmann::json::array({(reports / "weekly" / "2026-W49.md").string()})}});
     CHECK(has(self, "one of its own children"));
     CHECK(isFile(reports / "weekly" / "2026-W49.md"));
 
@@ -181,11 +182,11 @@ TEST_CASE("absorb_report: a child that is already gone is not a failure") {
     registerAbsorbTool(reg, reports.string());
 
     // A second call after a partial first one: the gone file is reported, not thrown.
-    const std::string out =
-        run(reg, {{"parent", (reports / "weekly" / "2026-W49.md").string()},
-                  {"children",
-                   nlohmann::json::array({(reports / "daily" / "2026-12-03.md").string(),
-                                          (reports / "daily" / "2026-12-04.md").string()})}});
+    const std::string out = run(
+        reg,
+        {{"parent", (reports / "weekly" / "2026-W49.md").string()},
+         {"children", nlohmann::json::array({(reports / "daily" / "2026-12-03.md").string(),
+                                             (reports / "daily" / "2026-12-04.md").string()})}});
     CHECK(has(out, "1 already gone"));
     CHECK(has(out, "deleted 1 of 2"));
     CHECK_FALSE(isFile(reports / "daily" / "2026-12-04.md"));
@@ -202,10 +203,10 @@ TEST_CASE("absorb_report: no reports folder configured means no deletion") {
 
     ToolRegistry reg;
     registerAbsorbTool(reg, std::string()); // never configured
-    const std::string out =
-        run(reg, {{"parent", (reports / "weekly" / "2026-W49.md").string()},
-                  {"children",
-                   nlohmann::json::array({(reports / "daily" / "2026-12-01.md").string()})}});
+    const std::string out = run(
+        reg,
+        {{"parent", (reports / "weekly" / "2026-W49.md").string()},
+         {"children", nlohmann::json::array({(reports / "daily" / "2026-12-01.md").string()})}});
     CHECK(has(out, "no reports folder configured"));
     CHECK(isFile(reports / "daily" / "2026-12-01.md"));
 
@@ -221,8 +222,8 @@ TEST_CASE("absorb_report: missing arguments say what is missing, and delete noth
     registerAbsorbTool(reg, reports.string());
 
     CHECK(has(run(reg, nlohmann::json::object()), "missing 'parent'"));
-    CHECK(
-        has(run(reg, {{"parent", (reports / "weekly" / "2026-W49.md").string()}}), "missing 'children'"));
+    CHECK(has(run(reg, {{"parent", (reports / "weekly" / "2026-W49.md").string()}}),
+              "missing 'children'"));
     CHECK(isFile(reports / "daily" / "2026-12-01.md"));
 
     std::error_code ec;

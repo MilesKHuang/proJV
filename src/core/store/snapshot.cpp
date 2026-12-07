@@ -40,12 +40,12 @@ constexpr size_t kMaxOpenTurns = 8;
 // file_tool.cpp / project_context.cpp; the snapshot copy additionally excludes
 // the store itself and the whole projv_files tree (see scan()).
 bool isSkippedDir(const std::string& name) {
-    static const char* k[] = {".git",     ".svn",        ".hg",           ".vs",         ".vscode",
-                              ".idea",    "Debug",       "Release",       "x64",
-                              "x86",      "bin",         "bin64",         "obj",         "out",
-                              "target",   "dist",        "node_modules",  "packages",    "vendor",
-                              "external", "__pycache__", ".pytest_cache", ".mypy_cache", ".cache",
-                              "coverage", "venv",        ".venv"};
+    static const char* k[] = {".git",        ".svn",          ".hg",         ".vs",    ".vscode",
+                              ".idea",       "Debug",         "Release",     "x64",    "x86",
+                              "bin",         "bin64",         "obj",         "out",    "target",
+                              "dist",        "node_modules",  "packages",    "vendor", "external",
+                              "__pycache__", ".pytest_cache", ".mypy_cache", ".cache", "coverage",
+                              "venv",        ".venv"};
     for (const char* s : k)
         if (name == s) return true;
     // Build trees are named `build`, `build_debug`, `build-e2e`, `build_linux`,
@@ -90,7 +90,7 @@ struct WorkspaceStore {
 
 std::mutex g_registryMutex;
 std::vector<std::shared_ptr<WorkspaceStore>> g_stores; // handle == index
-std::map<std::string, Store> g_handles;       // canonical workspace -> handle
+std::map<std::string, Store> g_handles;                // canonical workspace -> handle
 
 // A handle outlives the call: close() is a test seam, and tests are single
 // threaded. Returning the shared_ptr keeps the store alive while a call is in
@@ -275,8 +275,7 @@ unsigned long long workspaceBytes(WorkspaceStore& st) {
 // index.db are considered ours: anything else in snapshots/ is left alone. A root
 // that belongs to a store open right now is never removed -- another pane is
 // using it.
-void pruneStale(int keepDays, const fs::path& snapshotsRoot,
-                const std::vector<fs::path>& inUse) {
+void pruneStale(int keepDays, const fs::path& snapshotsRoot, const std::vector<fs::path>& inUse) {
     if (keepDays <= 0) return;
     std::error_code ec;
     const auto cutoff = fs::file_time_type::clock::now() - std::chrono::hours(24 * keepDays);
@@ -316,8 +315,8 @@ bool takeBaseline(WorkspaceStore& st, std::string& err) {
     size_t stored = 0;
     try {
         SQLite::Transaction tr(*st.db);
-        SQLite::Statement ins(
-            *st.db, "INSERT OR REPLACE INTO files(path,mtime,size,hash) VALUES(?,?,?,?)");
+        SQLite::Statement ins(*st.db,
+                              "INSERT OR REPLACE INTO files(path,mtime,size,hash) VALUES(?,?,?,?)");
         for (const auto& [rel, m] : snap) {
             if (m.size < 0 || m.size > kMaxFileBytes) continue;
             std::string content;
@@ -398,10 +397,11 @@ std::string storedHash(WorkspaceStore& st, const std::string& rel) {
     return std::string();
 }
 
-void upsertFile(WorkspaceStore& st, const std::string& rel, const Meta& m, const std::string& hash) {
+void upsertFile(WorkspaceStore& st, const std::string& rel, const Meta& m,
+                const std::string& hash) {
     try {
-        SQLite::Statement up(
-            *st.db, "INSERT OR REPLACE INTO files(path,mtime,size,hash) VALUES(?,?,?,?)");
+        SQLite::Statement up(*st.db,
+                             "INSERT OR REPLACE INTO files(path,mtime,size,hash) VALUES(?,?,?,?)");
         up.bind(1, rel);
         up.bind(2, m.mtime);
         up.bind(3, m.size);
@@ -501,8 +501,8 @@ std::vector<Change> changesOf(WorkspaceStore& st, int seq) {
 // Is the state (mtime, size) on this path somebody else's work? -1/-1 is a
 // deletion. Without this, a turn that runs while another pane edits would claim
 // that pane's files, and /undo would offer to revert work this session never did.
-bool claimedByOther(WorkspaceStore& st, const std::string& rel, std::int64_t mtime, std::int64_t size,
-                    const std::string& sessionId) {
+bool claimedByOther(WorkspaceStore& st, const std::string& rel, std::int64_t mtime,
+                    std::int64_t size, const std::string& sessionId) {
     try {
         SQLite::Statement q(*st.db, "SELECT session_id,mtime,size FROM claims WHERE path=?");
         q.bind(1, rel);
@@ -678,7 +678,8 @@ Store open(const std::string& workspace, int keepDays, int maxWorkspaceGb, std::
 
     std::vector<fs::path> inUse;
     inUse.reserve(g_stores.size());
-    for (const auto& other : g_stores) inUse.push_back(other->root);
+    for (const auto& other : g_stores)
+        inUse.push_back(other->root);
     pruneStale(keepDays, fs::path(st->projvDir) / "snapshots", inUse);
 
     st->dbPath = (st->root / "index.db").string();

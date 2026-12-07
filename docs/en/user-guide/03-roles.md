@@ -19,7 +19,7 @@ numbered list, and the model filled the form in on every answer, long or short. 
 install that still has the numbered seed is rewritten on the next launch; the old
 text is kept next to it as `assistant.md.bak`. Nothing else is touched: a prompt you
 wrote yourself is never replaced (the exact anchors are in `upgradeAssistantText`,
-`src/core/prompts_loader.cpp`).
+`src/core/context/prompts_loader.cpp`).
 
 Earlier releases seeded three roles - `coder`, `designer`, `analyzer`. They were
 merged into `assistant`: the plan lives in the TODO list, so a second prompt file

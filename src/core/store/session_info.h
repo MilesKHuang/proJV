@@ -12,7 +12,7 @@
 // SessionRuntime (which produces the list) can both use it without either
 // depending on the other.
 struct SessionInfo {
-    std::string path;      // absolute .db path -- what switchToDialog() takes
-    std::string title;     // session_meta.title, may be empty
+    std::string path;        // absolute .db path -- what switchToDialog() takes
+    std::string title;       // session_meta.title, may be empty
     long long updatedAt = 0; // file mtime, seconds since the epoch (0 = unknown)
 };

@@ -310,7 +310,8 @@ TEST_CASE("daily: the submission names every child and asks for absorb_report") 
     t.weekday = 5;
     t.absorb = "daily";
     t.output = "reports/weekly/{week}.md";
-    const std::string text = daily::buildSubmission(t, "", at(2026, 12, 4, 5, 18, 30), root.string());
+    const std::string text =
+        daily::buildSubmission(t, "", at(2026, 12, 4, 5, 18, 30), root.string());
 
     // This week's dailies, by absolute path; last week's is none of its business.
     const fs::path first = root / "reports" / "daily" / "2026-12-01.md";
@@ -332,7 +333,8 @@ TEST_CASE("daily: an empty window is said out loud and asks for nothing") {
     t.weekday = 5;
     t.absorb = "daily";
     t.output = "reports/weekly/{week}.md";
-    const std::string text = daily::buildSubmission(t, "", at(2026, 12, 4, 5, 18, 30), root.string());
+    const std::string text =
+        daily::buildSubmission(t, "", at(2026, 12, 4, 5, 18, 30), root.string());
 
     CHECK(has(text, "none yet"));
     CHECK(has(text, "do not go looking for older ones"));
@@ -353,7 +355,8 @@ TEST_CASE("daily: cleanup=keep reads the children and never names the tool") {
     t.absorb = "daily";
     t.cleanup = "keep";
     t.output = "reports/weekly/{week}.md";
-    const std::string text = daily::buildSubmission(t, "", at(2026, 12, 4, 5, 18, 30), root.string());
+    const std::string text =
+        daily::buildSubmission(t, "", at(2026, 12, 4, 5, 18, 30), root.string());
 
     CHECK(has(text, "2026-12-04.md")); // still listed: it has to be read
     CHECK_FALSE(has(text, "absorb_report"));
@@ -375,7 +378,8 @@ TEST_CASE("daily: covers=previous reports on the period that just ended") {
     monthly.absorb = "weekly";
     monthly.covers = "previous";
     monthly.output = "reports/monthly/{month}.md";
-    const std::string text = daily::buildSubmission(monthly, "", at(2026, 3, 1, 0, 9, 0), root.string());
+    const std::string text =
+        daily::buildSubmission(monthly, "", at(2026, 3, 1, 0, 9, 0), root.string());
 
     // The report is about February, and it says so in its own file name.
     CHECK(has(text, (root / "reports" / "monthly" / "2026-02.md").lexically_normal().string()));

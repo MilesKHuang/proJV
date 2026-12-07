@@ -36,7 +36,7 @@ the debugging handle for "the window shows something the terminal does not".
 
 ## The view model (design 08.5, D4)
 
-`src/core/view_model.h` is the contract:
+`src/view/view_model.h` is the contract:
 
 | Piece | Meaning |
 |---|---|
@@ -62,7 +62,7 @@ it is wrong in both windows, which is the point.
 | TUI | studio |
 |---|---|
 | title `proJV (TUI)` + `[Agent: phase]` | `proJV (studio)` + the same phase line, same theme field |
-| -- (no left column) | left column: Sessions (one CARD per pane, with its own CPU/MEM/GPU bars) and Files, in one stack (`studio/studio_leftbar.cpp`) |
+| -- (no left column) | left column: Sessions (one CARD per pane, with its own CPU/MEM/GPU bars) and Files, in one stack (`src/studio/studio_leftbar.cpp`) |
 | activity strip, 39-cell units, wrapping | same units and width; wraps at the window width |
 | chat: bordered blocks, markdown, reasoning card, diff block | same rows, drawn with ImGui; markdown via the same `markdown_text` parser |
 | right dock 36 cells: TODO + background tasks | same split, same width |
@@ -71,7 +71,7 @@ it is wrong in both windows, which is the point.
 | input line | one WRAPPING multi-line field: Enter sends, Shift+Enter (or Ctrl+Enter) starts a new line, and the box grows one row at a time up to seven |
 | `Queued: N message(s)` | same line, same colour |
 | status bar segments + role pill | same segments, same colours, on the Body tier |
-| keycap hints F1..Esc | NO keycap bar: EVERY key is a button in the top-right corner (hover shows its shortcut), so the two can never disagree (`studio/design/actions.h`). Two places listing the same keys read as one unfinished feature |
+| keycap hints F1..Esc | NO keycap bar: EVERY key is a button in the top-right corner (hover shows its shortcut), so the two can never disagree (`src/studio/design/actions.h`). Two places listing the same keys read as one unfinished feature |
 
 ## Keys
 
@@ -83,7 +83,7 @@ clear / ask to quit, Ctrl+C never quits.
 Every one of those eleven keys is also a button in the header, in the order the
 actions are reached for rather than the order of the key numbers: Role (Tab), New
 (F3), Sessions (F4), Model (F10), Reasoning (F8), Dock (F9), Theme (F6), Colors
-(F7), MCP (F5), Config (F2), Help (F1). The table is `studio/design/actions.h`;
+(F7), MCP (F5), Config (F2), Help (F1). The table is `src/studio/design/actions.h`;
 the header wraps it into extra rows when the window is narrow and never drops an
 entry.
 
@@ -125,7 +125,7 @@ page exits (there is nothing to type into yet).
   ImGui 1.92+ the atlas re-rasterizes per size, so 125 % / 150 % stay sharp.
 - The IME candidate window follows the caret through
   `ImGui::GetPlatformIO().Platform_SetImeDataFn` (see `setImeData` in
-  `studio/main_studio.cpp`). imgui_impl_win32 1.93 does not install one, and
+  `src/studio/main_studio.cpp`). imgui_impl_win32 1.93 does not install one, and
   without it the candidate window sits in a corner.
 - A paste is flattened the way the TUI flattens it -- tabs become spaces and the
   buffer is capped -- except for the line breaks, which a multi-line field keeps: a
@@ -148,7 +148,7 @@ Three rules follow from that:
 1. Nothing else in `studio/` multiplies a size by a scale factor. A caller asks
    `tokens::spacePx(m, Space::Md)`, never `12.0f * dpi`.
 2. A GUI colour is resolved only by `ui::palette()`, which derives it from
-   `ThemeColors`. No RGB outside `studio/ui/`.
+   `ThemeColors`. No RGB outside `src/studio/ui/`.
 3. Text has to fit: a single-line string is measured before it is drawn
    (`fit::ellipsize`, `fit::bestTier`), and a title drops a tier when space runs out.
 
@@ -191,7 +191,7 @@ Four rules the panels keep:
    reason in its tooltip, so a refusal is visible before the click instead of after
    the tool said `__WORKSPACE_VIOLATION__`.
 2. **A number that cannot be measured is `-`, never `0`.** "GPU 0%" and "GPU
-   unknown" are different claims (see `src/platform/isystem_stats.h`), and a card
+   unknown" are different claims (see `src/platform/system/isystem_stats.h`), and a card
    that is still starting shows `-` on all three bars instead of a measured-looking
    zero.
 3. **A click has a receipt.** The last action's one-line result sits at the right end
@@ -206,7 +206,7 @@ Four rules the panels keep:
 ### One window, several panes
 
 A pane is one `SessionRuntime` plus its own chat, prompt line and derived Screen
-(`struct Pane` in `studio/studio_app.h`). The chrome is shared and reads the active
+(`struct Pane` in `src/studio/studio_app.h`). The chrome is shared and reads the active
 pane. Five panes, the reference window's own limit. Consequences worth stating:
 
 - **The workspace is per pane, not per process.** `SessionRuntime::setWorkspace`
@@ -240,7 +240,7 @@ pane. Five panes, the reference window's own limit. Consequences worth stating:
 The buttons used to be six literals at the draw call, and the responsive pass
 DROPPED the ones that did not fit: "the buttons do not correspond to what the TUI
 can do" was literally true, and it got worse the narrower the window was. Now
-`studio/design/actions.h` holds one row per documented key, `actions::pack` wraps
+`src/studio/design/actions.h` holds one row per documented key, `actions::pack` wraps
 them into rows instead of hiding them, and the frame grows by exactly the rows it
 needs. `tests/unit/test_studio_design.cpp` asserts that the set of shortcuts in
 that table equals the reference manual's key map, so a key added to the product
@@ -265,7 +265,7 @@ without a button fails the test run instead of the user's expectation.
   window has no rate.
 - `tests/unit/test_worker_wait.cpp` pins the exit rule: a finished worker is joined
   (cleanup is then safe), an unfinished one is detached and the call returns at once
-  (`src/core/worker_wait.h`). There is no "wait N seconds" judgement anywhere.
+  (`src/core/runtime/worker_wait.h`). There is no "wait N seconds" judgement anywhere.
 - `tests/unit/test_status_line.cpp` pins `Stopping...`: a cancel request outranks
   every running state, but an idle agent never shows it (one derivation, both
   front-ends).
@@ -306,7 +306,7 @@ derived there too (`view_model::ChatRow`: `key`, `collapsible`, `collapsed`,
 
 `proJV_studio --screenshot out.png [--frames N] [--demo-chat] [--expand KEY]
 [--scroll-up N]` renders through the real draw path, reads the back buffer and
-writes a PNG. No image library is involved: `studio/png_writer.cpp` writes stored
+writes a PNG. No image library is involved: `src/studio/png_writer.cpp` writes stored
 deflate blocks (see `tests/unit/test_png_writer.cpp`). `--demo-chat` fills a fixed
 transcript, so an acceptance image never depends on a live model.
 
@@ -346,7 +346,7 @@ inside the block does nothing and the labels run into the border.
 
 ## Closing the window
 
-The loop in `studio/main_studio.cpp` does four things: pump messages, tick the app,
+The loop in `src/studio/main_studio.cpp` does four things: pump messages, tick the app,
 draw, swap. This build has no notification-area icon and no hidden state, so the
 loop never has to ask whether anybody can see the result: closing the window quits
 (`WM_CLOSE` posts `WM_QUIT`), which is the rule 0.8.4 shipped.
@@ -371,7 +371,7 @@ resyncs instead of bursting. The SDL half paces itself the same way.
 
 - **A window owns several sessions.** The TUI is one session per process; the studio
   can hold panes side by side, each with its own workspace. That is a studio feature,
-  not a shared derivation: the panes' state lives in `studio/studio_app.h`, and the
+  not a shared derivation: the panes' state lives in `src/studio/studio_app.h`, and the
   `view_model` contract gained no field for it.
 - **Resource sampling has its own thread and no child process.** `ISystemStats`
   reads counters (Toolhelp32 + `GetProcessTimes` + PDH on Windows, `/proc` + sysfs on
@@ -388,7 +388,7 @@ resyncs instead of bursting. The SDL half paces itself the same way.
   is set and viewports are off (D1); the layout is the TUI's fixed one until the
   blueprint editor (08.7) needs floating panels.
 - **The window has a mouse and a selection model.** Text in the chat can be dragged
-  over and copied with Ctrl+C (`studio/studio_text.cpp`); the "/" list is a floating
+  over and copied with Ctrl+C (`src/studio/studio_text.cpp`); the "/" list is a floating
   window anchored above the prompt, so it never pushes the prompt off the screen; modal
   dialogs carry Close/OK buttons. These are additions on top of the key map, never
   replacements for it. Four rules make the selection behave like a text field:
@@ -400,7 +400,7 @@ resyncs instead of bursting. The SDL half paces itself the same way.
   with; and a streaming block takes its id from the same `blockSeq` as the settled
   rows, so a drag across both copies them in visual order (the old fixed `-11/-12`
   numbered the live block before the whole transcript). The ordering itself lives in
-  `studio/design/text_select.h`, which has no ImGui include and is pinned by
+  `src/studio/design/text_select.h`, which has no ImGui include and is pinned by
   `tests/unit/test_studio_select.cpp`.
 - **Eleven dialogs, one shell.** Title bar with a close affordance, a scrolling body and
   a right-aligned action footer, sized from its content; the primary action carries
@@ -416,7 +416,7 @@ resyncs instead of bursting. The SDL half paces itself the same way.
   join it, then close the database, reap subprocesses, shut MCP down. Not finished:
   detach it and clean up **nothing**, because the worker may still be writing the
   session database and closing it under a live writer is a use-after-free
-  (`src/core/worker_wait.h`). The OS reclaims the address space; SQLite replays its
+  (`src/core/runtime/worker_wait.h`). The OS reclaims the address space; SQLite replays its
   write-ahead log next start. An earlier version waited 5 s and then cleaned up
   anyway, which was the worst of both shapes: a random-feeling pause and a race.
 - **Esc is visible immediately.** `AgentStatus::cancelling` is set by
@@ -426,7 +426,7 @@ resyncs instead of bursting. The SDL half paces itself the same way.
 - **Every blocking wait in the turn path is cancellable.** Waiting for a parallel
   tool slot used to be a `cv_.wait` that never looked at the cancel flag, so a worker
   parked there could not be woken; it now waits on "a slot is free **or** cancelled"
-  (`src/core/sub_agent.cpp`). Same shape as the approval wait, which already did this.
+  (`src/core/agent/sub_agent.cpp`). Same shape as the approval wait, which already did this.
 - **The prompt is one control, not a card with a field inside, and it is multi-line.**
   The input frame is the box: theme surface fill, one hairline border, token rounding
   and padding, and `ImGuiCol_NavCursor` pushed transparent. A card behind it plus
@@ -463,21 +463,21 @@ resyncs instead of bursting. The SDL half paces itself the same way.
 
 | File | What |
 |---|---|
-| `studio/main_studio.cpp` | Windows: WGL context, IME hook, main loop |
-| `studio/main_studio_sdl.cpp` | Linux: the same loop over SDL2 |
+| `src/studio/main_studio.cpp` | Windows: WGL context, IME hook, main loop |
+| `src/studio/main_studio_sdl.cpp` | Linux: the same loop over SDL2 |
 | `studio/studio_app.{h,cpp}` | state, actions, key map, `Source` filling |
-| `studio/studio_ui.cpp` | the main screen: chat, dock, status, the wrapping header, input |
-| `studio/studio_leftbar.cpp` | the left column: Sessions, Files, System, the drag handles |
-| `studio/studio_modals.cpp` | the ten modals (no launcher: a pane starts from the tree) |
-| `studio/studio_markdown.cpp` | `markdown_text` lines -> ImGui draw calls |
-| `studio/studio_theme.cpp` | `ThemeColors` -> ImU32 (the studio's only colour conversion), fonts |
+| `src/studio/studio_ui.cpp` | the main screen: chat, dock, status, the wrapping header, input |
+| `src/studio/studio_leftbar.cpp` | the left column: Sessions, Files, System, the drag handles |
+| `src/studio/studio_modals.cpp` | the ten modals (no launcher: a pane starts from the tree) |
+| `src/studio/studio_markdown.cpp` | `markdown_text` lines -> ImGui draw calls |
+| `src/studio/studio_theme.cpp` | `ThemeColors` -> ImU32 (the studio's only colour conversion), fonts |
 | `studio/design/actions.{h,cpp}` | the header's button table: one row per documented key, plus the wrap packing |
 | `studio/design/file_tree.{h,cpp}` | the tree model: Explorer order, lazy levels, visible rows |
 | `studio/design/path_text.{h,cpp}` | the path -> prompt text rule (`>`, `@`, quoting) |
 | `studio/design/gauges.{h,cpp}` | bytes / percent / fraction / ceiling arithmetic for the System panel |
 | `studio/design/work_clock.{h,cpp}` | turn elapsed time and throughput, timestamps injected; a finished turn keeps its length in `finalElapsedMs` |
 | `studio/design/text_select.{h,cpp}` | what a selection covers: normalised order, line range, column span (no ImGui, so it is tested) |
-| `src/platform/isystem_stats.h` | the sampling interface (no child processes, unknown is not zero) |
+| `src/platform/system/isystem_stats.h` | the sampling interface (no child processes, unknown is not zero) |
 | `src/platform/system_stats_{win,linux}.cpp` | the two implementations (Toolhelp32 + PDH / `/proc` + sysfs) |
 | `studio/design/tokens.{h,cpp}` | the size ladder (type / space / radius) and `Metrics` |
 | `studio/design/layout.{h,cpp}` | the flexbox-subset solver, pure arithmetic |

@@ -15,8 +15,8 @@ TEST_CASE("status_line: a cancel request wins over every running state") {
     // Esc must be visible on the next frame, whatever the turn was doing: this is
     // the line the user reads to know the request landed. Both front-ends render it
     // through this function, so one case covers the TUI and the window.
-    for (AgentState state : {AgentState::Thinking, AgentState::ExecutingTool,
-                             AgentState::AwaitingApproval}) {
+    for (AgentState state :
+         {AgentState::Thinking, AgentState::ExecutingTool, AgentState::AwaitingApproval}) {
         AgentStatus st;
         st.state = state;
         st.streamingText = "some text";

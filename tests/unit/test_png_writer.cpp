@@ -21,7 +21,8 @@ std::vector<unsigned char> readFile(const std::string& path) {
     if (!f) return out;
     unsigned char buf[4096];
     size_t n = 0;
-    while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0) out.insert(out.end(), buf, buf + n);
+    while ((n = std::fread(buf, 1, sizeof(buf), f)) > 0)
+        out.insert(out.end(), buf, buf + n);
     std::fclose(f);
     return out;
 }
@@ -47,13 +48,16 @@ std::vector<unsigned char> chunkData(const std::vector<unsigned char>& png, cons
     while (at + 8 <= png.size()) {
         const unsigned len = be32(png, at);
         const std::string name(reinterpret_cast<const char*>(png.data() + at + 4), 4);
-        if (name == type) return std::vector<unsigned char>(png.begin() + at + 8, png.begin() + at + 8 + len);
+        if (name == type)
+            return std::vector<unsigned char>(png.begin() + at + 8, png.begin() + at + 8 + len);
         at += 12u + len;
     }
     return {};
 }
 
-std::string tempPng() { return "test_png_writer_tmp.png"; }
+std::string tempPng() {
+    return "test_png_writer_tmp.png";
+}
 
 } // namespace
 
@@ -76,10 +80,10 @@ TEST_CASE("png_writer: the file is framed the way a decoder reads it") {
 
     const auto ihdr = chunkData(png, "IHDR");
     REQUIRE(ihdr.size() == 13);
-    CHECK(be32(ihdr, 0) == 3);  // width
-    CHECK(be32(ihdr, 4) == 2);  // height
-    CHECK(ihdr[8] == 8);        // 8 bits per channel
-    CHECK(ihdr[9] == 2);        // truecolour
+    CHECK(be32(ihdr, 0) == 3); // width
+    CHECK(be32(ihdr, 4) == 2); // height
+    CHECK(ihdr[8] == 8);       // 8 bits per channel
+    CHECK(ihdr[9] == 2);       // truecolour
     CHECK(hasChunk(png, "IDAT"));
     CHECK(hasChunk(png, "IEND"));
 }
@@ -103,7 +107,8 @@ TEST_CASE("png_writer: the pixel stream is stored deflate, one filter byte per r
 
 TEST_CASE("png_writer: the same pixels always produce the same bytes") {
     std::vector<unsigned char> rgb(4 * 4 * 3);
-    for (size_t i = 0; i < rgb.size(); ++i) rgb[i] = static_cast<unsigned char>(i * 7);
+    for (size_t i = 0; i < rgb.size(); ++i)
+        rgb[i] = static_cast<unsigned char>(i * 7);
     REQUIRE(studio::writePng(tempPng(), 4, 4, rgb.data()));
     const auto a = readFile(tempPng());
     REQUIRE(studio::writePng(tempPng(), 4, 4, rgb.data()));

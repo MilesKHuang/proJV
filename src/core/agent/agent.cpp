@@ -280,16 +280,16 @@ void Agent::run() {
         // whenever the summariser call failed, which reads like a successful no-op
         // and hides the network error that caused it.
         if (cr == CompactionResult::Done) {
-            addPersistedMessage(Message::Assistant("### Compressed\n\n"
-                                                   "**Before:** ~" +
-                                                   std::to_string(before) +
-                                                   " tok\n"
-                                                   "**After:** ~" +
-                                                   std::to_string(after) +
-                                                   " tok\n"
-                                                   "**Saved:** ~" +
-                                                   std::to_string(before > after ? before - after : 0) +
-                                                   " tok\n"));
+            addPersistedMessage(
+                Message::Assistant("### Compressed\n\n"
+                                   "**Before:** ~" +
+                                   std::to_string(before) +
+                                   " tok\n"
+                                   "**After:** ~" +
+                                   std::to_string(after) +
+                                   " tok\n"
+                                   "**Saved:** ~" +
+                                   std::to_string(before > after ? before - after : 0) + " tok\n"));
         } else if (cr == CompactionResult::Skipped) {
             addPersistedMessage(Message::Assistant(
                 "### Compression skipped\n\nThere was nothing to compress: the session is too "
@@ -412,11 +412,10 @@ void Agent::run() {
                         session.popLastAssistant();
                         std::string failMsg;
                         if (refusedToSend) {
-                            failMsg =
-                                "Error: the context is still over the send limit after "
-                                "compression, so this turn was not sent. Nothing was lost -- "
-                                "the history is intact. Retry with /compress, or start a new "
-                                "session (/clear).";
+                            failMsg = "Error: the context is still over the send limit after "
+                                      "compression, so this turn was not sent. Nothing was lost -- "
+                                      "the history is intact. Retry with /compress, or start a new "
+                                      "session (/clear).";
                         } else {
                             failMsg = std::string(HTTP_RETRY_FAILED) + err;
                             // Vision: a 400 is the usual symptom of sending images to
@@ -742,7 +741,8 @@ void Agent::cancel() {
 }
 
 void Agent::newTurn() {
-    cancelRequested_.store(false, std::memory_order_release);    toolRegistry.resetCancel();
+    cancelRequested_.store(false, std::memory_order_release);
+    toolRegistry.resetCancel();
     turnFailed_ = false;
     turnError_.clear();
     // Defensive: a turn-end request raised by a tool must never leak into the
@@ -764,7 +764,8 @@ bool Agent::isCancelling() const {
     return cancelRequested_.load(std::memory_order_acquire);
 }
 
-AgentStatus Agent::getStatus() const {    std::lock_guard<std::mutex> lk(snapshotMutex_);
+AgentStatus Agent::getStatus() const {
+    std::lock_guard<std::mutex> lk(snapshotMutex_);
     AgentStatus out = status_;
     // Read outside the snapshot lock's scope in spirit: the flag is atomic and the
     // status line wants the freshest value, not the one from the last update.
@@ -1364,8 +1365,7 @@ ChatRequest Agent::buildChatRequest() const {
     {
         const size_t dropped = Session::stripOldImages(req.messages);
         if (dropped > 0)
-            debugLogf("[Image] request: dropped %zu older attachment(s), newest kept",
-                      dropped);
+            debugLogf("[Image] request: dropped %zu older attachment(s), newest kept", dropped);
     }
     req.stream = true;
     req.model = model_;

@@ -144,7 +144,8 @@ TEST_SUITE("events") {
     }
 
     TEST_CASE("false, zero and empty fields are omitted") {
-        events::Event e(events::Kind::ApprovalResult, 9);        e.id = "a1";
+        events::Event e(events::Kind::ApprovalResult, 9);
+        e.id = "a1";
         e.ok = false; // a refusal: no "ok" key, but the id must be there
         const auto j = json::parse(events::toLine(e, false));
         CHECK(j.contains("id"));

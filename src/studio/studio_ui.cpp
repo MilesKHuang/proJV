@@ -1194,9 +1194,8 @@ Frame computeFrame(App& app, const Metrics& m) {
     // multi-line: its height is the number of rows the text needs (wrap plus the
     // newlines typed with Shift+Enter), measured before anything is drawn so the
     // chat column gives up exactly that height on this frame.
-    const float dockActual =
-        chrome::dockWidth(f.dockOpen, app.dockWidthPx() > 0.0f ? app.dockWidthPx() : m.dockW,
-                          contentW, m.factor);
+    const float dockActual = chrome::dockWidth(
+        f.dockOpen, app.dockWidthPx() > 0.0f ? app.dockWidthPx() : m.dockW, contentW, m.factor);
     // The transcript column's width has to be known BEFORE the footer is measured,
     // because the prompt and the status line share that width. The left column used
     // to be subtracted later by the row solver, so this number was the whole
@@ -1376,9 +1375,9 @@ void drawChromeHandles(App& app, const Frame& f) {
         if (ImGui::IsItemHovered() || ImGui::IsItemActive())
             ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeEW);
         if (ImGui::IsItemActive())
-            app.setDockWidthPx(chrome::dragDockWidth(
-                app.dockWidthPx() > 0.0f ? app.dockWidthPx() : f.dock.w, io.MouseDelta.x,
-                f.contentWidth, m.factor));
+            app.setDockWidthPx(
+                chrome::dragDockWidth(app.dockWidthPx() > 0.0f ? app.dockWidthPx() : f.dock.w,
+                                      io.MouseDelta.x, f.contentWidth, m.factor));
         else if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left))
             app.setDockWidthPx(chrome::kDockDefaultPx);
     }

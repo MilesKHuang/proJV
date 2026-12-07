@@ -47,7 +47,7 @@
 
 ## 4. 新增 `/` 命令
 
-1. `src/core/agent.cpp` 的 `handleCommand()`（纯界面的命令放
+1. `src/core/agent/agent.cpp` 的 `handleCommand()`（纯界面的命令放
    `src/tui/app_tui.cpp`）—— 分支要加在技能触发之前。
 2. 同步更新 `agent.cpp` 里的 `QUICK_HELP`，否则 `/help` 里看不到。
 3. 测试：断言返回值以及写入会话的消息。
@@ -58,7 +58,7 @@
 ## 5. 新增配置项
 
 1. `src/client/models.h` 的 `AppConfig`：加字段。
-2. `src/core/config.cpp`：`load()` 里读、补默认值的分支里补、`save()` 里写。
+2. `src/core/store/config.cpp`：`load()` 里读、补默认值的分支里补、`save()` 里写。
 3. 需要界面可改就动 `src/tui/config_view.cpp`。
 4. 文档：`docs/*/user-guide/08-reference.md`。
 5. 测试：写一份带该键的配置，重新加载并比对。
@@ -87,7 +87,7 @@
 
 ## 8. 修改技能引擎
 
-1. DSL 类型：`src/core/skill_config.h`；解析与校验：
+1. DSL 类型：`src/core/agent/skill_config.h`；解析与校验：
    `SkillRunner::loadFromJson`（`skill_runner.cpp`）。
 2. 执行：`SkillRunner::executeSteps`（动作、并行、取消）、`mergeAction`（槽位/投票）。
 3. 单个角色的循环：`SubAgent::turn`（`sub_agent.cpp`）—— 工具分发、漏调补救、

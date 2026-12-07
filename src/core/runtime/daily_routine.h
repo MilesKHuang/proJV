@@ -73,8 +73,8 @@ bool isDue(const Task& task, const Now& now, const std::string& lastStamp, std::
 std::string expandOutput(const std::string& pattern, const Now& now);
 // The line handed to SessionRuntime::submit(): task header, prompt, the optional
 // instruction file, the absolute output path and the format requirement.
-std::string buildSubmission(const Task& task, const std::string& instructionsText,
-                            const Now& now, const std::string& dailyRoot);
+std::string buildSubmission(const Task& task, const std::string& instructionsText, const Now& now,
+                            const std::string& dailyRoot);
 
 // Files a parent report absorbs (absolute paths), newest-first order irrelevant.
 std::vector<std::string> reportsToAbsorb(const Task& task, const Now& now,

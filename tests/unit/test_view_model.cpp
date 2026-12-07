@@ -67,12 +67,8 @@ std::string renderTui(const std::vector<Bubble>& bubbles, bool expanded) {
 
 TEST_CASE("view_model: chat labels match the TUI's own render") {
     std::vector<Bubble> bubbles = {
-        mk("user", "hello world"),
-        mk("assistant", "hi there"),
-        mk("tool_call", "exec_shell: ls"),
-        mk("tool_result", "file1"),
-        mk("tool_result", "file2"),
-        mk("system", "note"),
+        mk("user", "hello world"),  mk("assistant", "hi there"), mk("tool_call", "exec_shell: ls"),
+        mk("tool_result", "file1"), mk("tool_result", "file2"),  mk("system", "note"),
     };
     const std::string tui = renderTui(bubbles, false);
     const auto chat = rows(bubbles);
@@ -100,7 +96,8 @@ TEST_CASE("view_model: a synthetic user round is labelled (auto)") {
 
 TEST_CASE("view_model: thinking is a summary when collapsed and a tail when expanded") {
     std::string longReasoning;
-    for (int i = 0; i < 40; ++i) longReasoning += "line " + std::to_string(i) + "\n";
+    for (int i = 0; i < 40; ++i)
+        longReasoning += "line " + std::to_string(i) + "\n";
 
     const auto collapsed = rows({mkThinking(longReasoning, false)}, false);
     REQUIRE(collapsed.size() == 1);
@@ -127,7 +124,8 @@ TEST_CASE("view_model: an assistant answer with reasoning keeps both parts") {
 
 TEST_CASE("view_model: a tool result is capped at five lines") {
     std::string many;
-    for (int i = 0; i < 12; ++i) many += "row" + std::to_string(i) + "\n";
+    for (int i = 0; i < 12; ++i)
+        many += "row" + std::to_string(i) + "\n";
     const auto chat = rows({mk("tool_call", "exec_shell: dump"), mk("tool_result", many)});
     REQUIRE(chat.size() == 1);
     CHECK(chat[0].extra.find("row4") != std::string::npos);
@@ -197,7 +195,8 @@ TEST_CASE("view_model: the status bar segments are status_bar's own output") {
 
 TEST_CASE("view_model: the slash window follows the selection") {
     Source src;
-    for (int i = 0; i < 16; ++i) src.slashRows.push_back({"/cmd" + std::to_string(i), "", "desc"});
+    for (int i = 0; i < 16; ++i)
+        src.slashRows.push_back({"/cmd" + std::to_string(i), "", "desc"});
     src.slashOpen = true;
     src.slashSelected = 0;
     Screen s = build(src);
@@ -360,7 +359,8 @@ TEST_CASE("view_model: the open body is uncapped while `extra` keeps the TUI's c
     // lines); `body` is the result itself, which only an opened row shows.
     Bubble res = mk("tool_result", "exec_shell (400 bytes)  -> row0\nrow1\nrow2\nrow3\nrow4\n"
                                    "row5\nrow6");
-    for (int i = 0; i < 40; ++i) res.body += "row" + std::to_string(i) + "\n";
+    for (int i = 0; i < 40; ++i)
+        res.body += "row" + std::to_string(i) + "\n";
     const auto chat = rows({call, res});
     REQUIRE(chat.size() == 1);
     CHECK(chat[0].extra.find("row4") != std::string::npos);
@@ -395,9 +395,9 @@ TEST_CASE("view_model: a skill run folds into one block per role") {
     };
     Source src;
     src.bubbles = {
-        ran("Analyst", "first", "run-a"),      ran("Analyst", "second", "run-a"),
-        ran("Critic", "objection", "run-a"),   ran("Critic", "DISSENT: no", "run-a", true),
-        ran("Writer", "plan", "run-a"),        ran("Analyst", "next run", "run-b"),
+        ran("Analyst", "first", "run-a"),    ran("Analyst", "second", "run-a"),
+        ran("Critic", "objection", "run-a"), ran("Critic", "DISSENT: no", "run-a", true),
+        ran("Writer", "plan", "run-a"),      ran("Analyst", "next run", "run-b"),
     };
     Screen s = build(src);
     REQUIRE(s.chat.size() == 4); // three role blocks for run-a, one for run-b

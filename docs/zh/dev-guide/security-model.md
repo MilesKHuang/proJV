@@ -7,11 +7,11 @@
 
 - **文件工具**（`read_file`、`write_file`、`edit_file`、`md_file`、
   `format_file`、`file_search`、`grep_files`）都走 `ToolPaths`
-  （`src/tools/tool_paths.cpp`）：两个可写根（工作区与 `projv_files/`），
+  （`src/core/tool/tool_paths.cpp`）：两个可写根（工作区与 `projv_files/`），
   外加 `projv_files/sessions/`、`projv_files/logs/` 两个只读子根。
   根外路径直接以 `__WORKSPACE_VIOLATION__` 拒绝，不会落到文件系统。
 - **会删除或覆盖的 shell 命令。** `exec_shell` 执行前先分类
-  （`src/core/delete_guard.cpp`），结论再按 `approval_mode`（`config.toml`，F2）过滤：
+  （`src/core/agent/delete_guard.cpp`），结论再按 `approval_mode`（`config.toml`，F2）过滤：
   - `Ask` + 破坏性：删除类（`rm`、`del`、`rmdir`、`Remove-Item`）、覆盖已存在文件
     （`mv`、`cp`）、git 历史类（`git clean`、`reset --hard`、`checkout --`、
     `stash drop`、`commit`、`push`）、会删/写文件的内联解释器代码

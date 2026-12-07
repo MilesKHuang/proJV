@@ -32,7 +32,8 @@ const char* const kBlockHeader =
 
 std::string trim(const std::string& s) {
     size_t a = 0, b = s.size();
-    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r' || s[a] == '\n')) ++a;
+    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r' || s[a] == '\n'))
+        ++a;
     while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r' || s[b - 1] == '\n'))
         --b;
     return s.substr(a, b - a);
@@ -54,7 +55,8 @@ std::string utf8Head(const std::string& s, size_t maxCp) {
     size_t n = 0, i = 0;
     while (i < s.size() && n < maxCp) {
         ++i;
-        while (i < s.size() && (static_cast<unsigned char>(s[i]) & 0xC0) == 0x80) ++i;
+        while (i < s.size() && (static_cast<unsigned char>(s[i]) & 0xC0) == 0x80)
+            ++i;
         ++n;
     }
     return s.substr(0, i);
@@ -132,11 +134,13 @@ std::string render(const Doc& d) {
     out << "# Memory\n\n";
     for (int i = 0; i < 3; ++i) {
         out << "## " << kNames[i] << "\n";
-        for (const auto& it : d.items[i]) out << "- " << it << "\n";
+        for (const auto& it : d.items[i])
+            out << "- " << it << "\n";
         if (!d.items[i].empty() || i + 1 < 3) out << "\n";
     }
     std::string s = out.str();
-    while (!s.empty() && s.back() == '\n') s.pop_back();
+    while (!s.empty() && s.back() == '\n')
+        s.pop_back();
     s += "\n";
     return s;
 }
@@ -188,7 +192,9 @@ std::string memoryPath() {
     return (fs::path(dir) / "memory.md").string();
 }
 
-std::string readMemoryFile() { return readFile(memoryPath()); }
+std::string readMemoryFile() {
+    return readFile(memoryPath());
+}
 
 bool ensureMemoryFile() {
     const std::string path = memoryPath();
@@ -210,7 +216,8 @@ std::string buildBlockFromText(const std::string& text) {
     int pruned = 0;
     trimToLimits(d, pruned);
     bool any = false;
-    for (int i = 0; i < 3 && !any; ++i) any = !d.items[i].empty();
+    for (int i = 0; i < 3 && !any; ++i)
+        any = !d.items[i].empty();
     if (!any) return std::string();
 
     std::string out = kBlockHeader;
@@ -239,9 +246,12 @@ std::string applyUpdate(const std::string& text, const std::string& section,
     pruned = 0;
     error.clear();
     int idx = -1;
-    if (section == "profile") idx = 0;
-    else if (section == "doing") idx = 1;
-    else if (section == "achievement") idx = 2;
+    if (section == "profile")
+        idx = 0;
+    else if (section == "doing")
+        idx = 1;
+    else if (section == "achievement")
+        idx = 2;
     if (idx < 0) {
         error = "Error: section must be profile, doing or achievement";
         return text;
@@ -324,7 +334,8 @@ void registerMemoryTool(ToolRegistry& registry, const ToolPaths& paths) {
 
         Doc d = parse(body);
         size_t total = 0;
-        for (int i = 0; i < 3; ++i) total += d.items[i].size();
+        for (int i = 0; i < 3; ++i)
+            total += d.items[i].size();
         debugLogf("[Memory] %s/%s -> %zu item(s), pruned %d, %zu bytes", section.c_str(),
                   action.c_str(), total, pruned, body.size());
         return "ok section=" + section + " action=" + action + " items=" + std::to_string(total) +

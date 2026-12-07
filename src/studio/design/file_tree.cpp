@@ -12,7 +12,6 @@ namespace {
 
 namespace fs = std::filesystem;
 
-
 std::string folded(const std::string& s) {
     if (!kCaseInsensitiveOrder) return s;
     std::string out = s;

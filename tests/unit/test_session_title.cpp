@@ -97,9 +97,8 @@ TEST_CASE("title: read from the last chunk's delta, before the finish_reason ret
     auto cb = sink.callbacks();
 
     // The documented shape: the title rides with finish_reason and no content.
-    std::string last =
-        "data: {\"choices\":[{\"delta\":{\"title\":\"Beijing weather\"},"
-        "\"finish_reason\":\"stop\"}]}\n\n";
+    std::string last = "data: {\"choices\":[{\"delta\":{\"title\":\"Beijing weather\"},"
+                       "\"finish_reason\":\"stop\"}]}\n\n";
     client.parseSSEChunk(last, 0, cb);
 
     CHECK(sink.title == "Beijing weather");

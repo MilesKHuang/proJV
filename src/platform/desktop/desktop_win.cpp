@@ -43,7 +43,9 @@ class NotifierWin final : public ISystemNotifier {
 
 } // namespace
 
-ISystemNotifier* CreateSystemNotifier(void* nativeWindow) { return new NotifierWin(nativeWindow); }
+ISystemNotifier* CreateSystemNotifier(void* nativeWindow) {
+    return new NotifierWin(nativeWindow);
+}
 
 bool setAutostart(bool enabled, std::string* error) {
     HKEY key = nullptr;
@@ -63,10 +65,9 @@ bool setAutostart(bool enabled, std::string* error) {
             const std::wstring value = L"\"" + std::wstring(exe) + L"\"";
             // REG_SZ, quoted: an unquoted path with a space is a hijack vector and
             // Explorer will not start it.
-            ok = RegSetValueExW(key, L"proJV studio", 0, REG_SZ,
-                                reinterpret_cast<const BYTE*>(value.c_str()),
-                                static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t))) ==
-                 ERROR_SUCCESS;
+            ok = RegSetValueExW(
+                     key, L"proJV studio", 0, REG_SZ, reinterpret_cast<const BYTE*>(value.c_str()),
+                     static_cast<DWORD>((value.size() + 1) * sizeof(wchar_t))) == ERROR_SUCCESS;
             if (!ok && error) *error = "RegSetValueEx failed";
         }
     } else {

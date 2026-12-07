@@ -253,7 +253,8 @@ void Session::pruneForContext(size_t maxTokens) {
                            " message(s) omitted and " + std::to_string(truncatedUserTextCount) +
                            " shortened to fit the context window]";
         size_t sysCount = 0;
-        while (sysCount < messages.size() && messages[sysCount].role == "system") ++sysCount;
+        while (sysCount < messages.size() && messages[sysCount].role == "system")
+            ++sysCount;
         messages.insert(messages.begin() + static_cast<long>(sysCount), Message::System(note));
     }
 

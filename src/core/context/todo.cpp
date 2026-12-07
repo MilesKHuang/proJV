@@ -130,8 +130,7 @@ size_t countOpenTodoItems(const std::string& todo) {
     std::istringstream stream(todo);
     std::string line;
     while (std::getline(stream, line)) {
-        if (line.find("[*]") != std::string::npos || line.find("[ ]") != std::string::npos)
-            ++open;
+        if (line.find("[*]") != std::string::npos || line.find("[ ]") != std::string::npos) ++open;
     }
     return open;
 }

@@ -123,7 +123,7 @@ TEST_CASE("storage: a database without the timing columns is migrated on open") 
 
     const std::vector<Message> rows = s.queryMessages(0);
     REQUIRE(rows.size() == 1);
-    CHECK(rows[0].durationMs == 0);   // an older row says "unknown", not "instant"
+    CHECK(rows[0].durationMs == 0); // an older row says "unknown", not "instant"
     CHECK(rows[0].skillRunId.empty());
 
     Message t = Message::Assistant("**[Analyst]** hello");

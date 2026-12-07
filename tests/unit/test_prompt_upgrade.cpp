@@ -198,8 +198,7 @@ TEST_CASE("prompt upgrade: a rewritten daily role is left alone") {
     CHECK(upgradeSeededPrompt("daily.md", custom) == custom);
 
     // An edited tool list keeps the user's own tools and does not grow the new one.
-    const std::string editedTools =
-        "# my daily\n\ntools available: read_file, md_file, my_tool\n";
+    const std::string editedTools = "# my daily\n\ntools available: read_file, md_file, my_tool\n";
     CHECK(upgradeSeededPrompt("daily.md", editedTools) == editedTools);
 }
 

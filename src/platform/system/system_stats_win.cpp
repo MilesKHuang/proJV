@@ -276,8 +276,9 @@ class SystemStatsWin final : public ISystemStats {
         // A pane that closed keeps no baseline: dropping the entry is what stops a
         // reused key from inheriting another session's CPU history.
         for (auto it = prev_.begin(); it != prev_.end();) {
-            const bool alive = std::any_of(tracked_.begin(), tracked_.end(),
-                                           [&](const TrackedGroup& g) { return g.key == it->first; });
+            const bool alive =
+                std::any_of(tracked_.begin(), tracked_.end(),
+                            [&](const TrackedGroup& g) { return g.key == it->first; });
             it = alive ? std::next(it) : prev_.erase(it);
         }
     }
@@ -354,7 +355,8 @@ class SystemStatsWin final : public ISystemStats {
                 const auto it = prev_.find(group.key);
                 if (it != prev_.end() && now > it->second.second) {
                     const double elapsed = static_cast<double>(now - it->second.second) / 1000.0;
-                    sample.cpuPercent = cpuPercentBetween(it->second.first, seconds, elapsed, cores);
+                    sample.cpuPercent =
+                        cpuPercentBetween(it->second.first, seconds, elapsed, cores);
                 }
                 prev_[group.key] = {seconds, now};
             } else {
@@ -371,7 +373,8 @@ class SystemStatsWin final : public ISystemStats {
         // while running, and stop() joins before closing the query.
         std::map<int, GpuSample> gpu = sampleGpuFor(groups, gpu_);
         std::lock_guard<std::mutex> lk(mutex_);
-        for (const auto& entry : gpu) samples_[entry.first].gpu = entry.second;
+        for (const auto& entry : gpu)
+            samples_[entry.first].gpu = entry.second;
     }
 
     mutable std::mutex mutex_;
@@ -389,4 +392,6 @@ class SystemStatsWin final : public ISystemStats {
 
 } // namespace
 
-ISystemStats* CreateSystemStats() { return new SystemStatsWin(); }
+ISystemStats* CreateSystemStats() {
+    return new SystemStatsWin();
+}

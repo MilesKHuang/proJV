@@ -65,14 +65,17 @@ ProcInfo readProc(int pid) {
     const size_t close = stat.rfind(')');
     if (close == std::string::npos) return info;
     const char* p = stat.c_str() + close + 1;
-    while (*p == ' ') ++p;
+    while (*p == ' ')
+        ++p;
     if (*p && (*p < '0' || *p > '9')) { // the state letter
-        while (*p && *p != ' ') ++p;
+        while (*p && *p != ' ')
+            ++p;
     }
     long long fields[12] = {0};
     int count = 0;
     while (*p && count < 12) {
-        while (*p == ' ') ++p;
+        while (*p == ' ')
+            ++p;
         if (!*p) break;
         char* end = nullptr;
         fields[count] = std::strtoll(p, &end, 10);
@@ -161,8 +164,9 @@ class SystemStatsLinux final : public ISystemStats {
         std::lock_guard<std::mutex> lk(mutex_);
         tracked_ = groups;
         for (auto it = prev_.begin(); it != prev_.end();) {
-            const bool alive = std::any_of(tracked_.begin(), tracked_.end(),
-                                           [&](const TrackedGroup& g) { return g.key == it->first; });
+            const bool alive =
+                std::any_of(tracked_.begin(), tracked_.end(),
+                            [&](const TrackedGroup& g) { return g.key == it->first; });
             it = alive ? std::next(it) : prev_.erase(it);
         }
     }
@@ -271,4 +275,6 @@ class SystemStatsLinux final : public ISystemStats {
     long long atMs_ = 0;
 };
 
-ISystemStats* CreateSystemStats() { return new SystemStatsLinux(); }
+ISystemStats* CreateSystemStats() {
+    return new SystemStatsLinux();
+}

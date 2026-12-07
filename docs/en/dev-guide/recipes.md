@@ -47,7 +47,7 @@ Remember: only agents listed in `round_steps` / `on_converge` may dispatch;
 
 ## 4. Add a `/` command
 
-1. `src/core/agent.cpp` `handleCommand()` (or `src/tui/app_tui.cpp` for
+1. `src/core/agent/agent.cpp` `handleCommand()` (or `src/tui/app_tui.cpp` for
    UI-only commands) - add the branch before the skill trigger.
 2. Update `QUICK_HELP` in `agent.cpp` so `/help` lists it.
 3. Test: assert the return value and the message appended to the session.
@@ -58,7 +58,7 @@ Remember: only agents listed in `round_steps` / `on_converge` may dispatch;
 ## 5. Add a config key
 
 1. `src/client/models.h` `AppConfig`: add the field.
-2. `src/core/config.cpp`: read it in `load()`, default it in the "insert missing
+2. `src/core/store/config.cpp`: read it in `load()`, default it in the "insert missing
    keys" block, write it in `save()`.
 3. If the TUI edits it, `src/tui/config_view.cpp`.
 4. Document it in `docs/*/user-guide/08-reference.md`.
@@ -90,7 +90,7 @@ Remember: only agents listed in `round_steps` / `on_converge` may dispatch;
 
 ## 8. Change the skill engine
 
-1. DSL types: `src/core/skill_config.h`; parsing and validation:
+1. DSL types: `src/core/agent/skill_config.h`; parsing and validation:
    `SkillRunner::loadFromJson` (`skill_runner.cpp`).
 2. Execution: `SkillRunner::executeSteps` (actions, parallel, cancel),
    `mergeAction` (slots/votes).

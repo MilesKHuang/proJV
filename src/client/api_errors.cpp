@@ -44,11 +44,11 @@ int statusOf(const std::string& err) {
 
 bool isContextOverflow(const std::string& err) {
     static const char* const kMarkers[] = {
-        "maximum context length",     // DeepSeek / legacy OpenAI wording
+        "maximum context length",       // DeepSeek / legacy OpenAI wording
         "input token exceed the limit", // DeepSeek production variant
-        "context_length_exceeded",    // current OpenAI code
-        "exceeds the context window", // current OpenAI message
-        "range of input length",      // DashScope-compatible gateways
+        "context_length_exceeded",      // current OpenAI code
+        "exceeds the context window",   // current OpenAI message
+        "range of input length",        // DashScope-compatible gateways
         // What an over-long prompt is called when it comes back as a size error
         // instead of a context error: DeepSeek answers with 413 and the bytes for
         // "request body too large". The repair is the same (drop attachments,

@@ -475,11 +475,11 @@ class App {
     bool leftOpen_ = true;
     // Draggable chrome sizes. Not persisted on purpose: a restart is how the
     // defaults come back, and a saved pixel width is wrong on the next monitor.
-    float leftWidthFrac_ = 0.26f;   // left column as a share of the content width
-    float dockWidthPx_ = 0.0f;      // 0 = the design token's dock width
+    float leftWidthFrac_ = 0.26f;     // left column as a share of the content width
+    float dockWidthPx_ = 0.0f;        // 0 = the design token's dock width
     float sessionsShareFrac_ = 0.55f; // sessions panel as a share of the left column
-    bool beepPending_ = false; // a pane's turn just ended; the platform layer beeps
-    bool notifyPending_ = false; // ... and may also want to tell the desktop
+    bool beepPending_ = false;        // a pane's turn just ended; the platform layer beeps
+    bool notifyPending_ = false;      // ... and may also want to tell the desktop
     int contextPane_ = -1;
     std::string contextPath_;
     bool contextIsDir_ = false;
@@ -489,8 +489,8 @@ class App {
     int themeField_ = 0;
     std::string themeStatus_;
     int listSelected_ = 0;
-    std::vector<std::string> listPaths_;   // paths, parallel to listRows_
-    std::vector<std::string> listRows_;    // what the open dialog draws
+    std::vector<std::string> listPaths_; // paths, parallel to listRows_
+    std::vector<std::string> listRows_;  // what the open dialog draws
     std::vector<std::string> modelRows_;
     std::vector<std::string> themeRows_;
 

@@ -76,8 +76,9 @@ std::string sessionTitleFallback(const std::vector<Message>& messages);
 // the already-derived strings the layout draws. Field names say what is drawn,
 // and toJson writes all of them, so a missing field shows up as a diff.
 struct ChatRow {
-    std::string kind;   // user | thinking | speaker | assistant | diff | tool | result | system | text
-    std::string label;  // "-- You --", "-- proJV --", ... ("" = no label)
+    std::string
+        kind; // user | thinking | speaker | assistant | diff | tool | result | system | text
+    std::string label;       // "-- You --", "-- proJV --", ... ("" = no label)
     std::string labelColor;  // ThemeColors field
     std::string borderColor; // ThemeColors field
     std::string speaker;     // skill role name, "" when not a role
@@ -136,11 +137,11 @@ struct StreamingView {
 // ---- strips and docks ----------------------------------------------------
 
 struct AgentRow {
-    std::string tag;        // "[Penny]"
-    std::string name;       // "Penny"
-    std::string activity;   // idle | working | error
-    std::string detail;     // narration tail, or "working..." when silent
-    int slot = 0;           // theme palette slot for the glyph
+    std::string tag;      // "[Penny]"
+    std::string name;     // "Penny"
+    std::string activity; // idle | working | error
+    std::string detail;   // narration tail, or "working..." when silent
+    int slot = 0;         // theme palette slot for the glyph
     bool idle = true;
     int unitCols = 39;
 };
@@ -186,7 +187,7 @@ struct ApprovalPanel {
 struct ConfigField {
     std::string label;
     std::string value;
-    std::string kind; // text | password | number | radio | check | button | note
+    std::string kind;                 // text | password | number | radio | check | button | note
     std::vector<std::string> options; // radio only
     int index = 0;                    // radio only
     bool checked = false;             // check only
@@ -280,7 +281,8 @@ struct InputView {
 struct Source {
     // identity / chrome
     std::string version;
-    std::string modal = "none"; // none | config | approval | mcp | open | theme | theme_editor | model | help | quit | welcome
+    std::string modal = "none"; // none | config | approval | mcp | open | theme | theme_editor |
+                                // model | help | quit | welcome
     bool dock = true;
 
     // engine state
