@@ -34,6 +34,7 @@ set(ENGINE_TESTS
     unit/test_session_runtime.cpp
     unit/test_session_title.cpp
     unit/test_shared_context.cpp
+    unit/test_skill_index.cpp
     unit/test_skill_budget.cpp
     unit/test_skill_deliverable.cpp
     unit/test_skill_engine.cpp

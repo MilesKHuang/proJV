@@ -6,6 +6,8 @@ set(PROJV_CORE_CONTEXT_SOURCES
     ${SRC_DIR}/core/context/memory.h
     ${SRC_DIR}/core/context/project_context.cpp
     ${SRC_DIR}/core/context/prompts_loader.cpp
+    ${SRC_DIR}/core/context/skill_index.cpp
+    ${SRC_DIR}/core/context/skill_index.h
     ${SRC_DIR}/core/context/session.cpp
     ${SRC_DIR}/core/context/session.h
     ${SRC_DIR}/core/context/todo.cpp
