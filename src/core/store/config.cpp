@@ -58,6 +58,7 @@ bool loadTomlConfig(AppConfig& cfg, const std::string& path) {
         // OSC 7501 status reporting: on by default, off via osc_status = false
         // or the PROJV_NO_OSC=1 environment variable (checked in terminal_status).
         cfg.oscStatus = tbl["osc_status"].value_or<bool>(true);
+        cfg.readonlyDispatch = tbl["readonly_dispatch"].value_or<bool>(false);
         // Desktop switches (studio only; the terminal front-end ignores them).
         cfg.desktopNotify = tbl["desktop_notify"].value_or<bool>(true);
         cfg.desktopAutostart = tbl["desktop_autostart"].value_or<bool>(true);
@@ -188,6 +189,8 @@ bool saveApiKey(const std::string& key) {
         if (!tbl.contains("reasoning_effort"))
             tbl.insert_or_assign("reasoning_effort", kReasoningEffortDefault());
         if (!tbl.contains("osc_status")) tbl.insert_or_assign("osc_status", true);
+        if (!tbl.contains("readonly_dispatch"))
+            tbl.insert_or_assign("readonly_dispatch", false);
         if (!tbl.contains("desktop_notify")) tbl.insert_or_assign("desktop_notify", true);
         if (!tbl.contains("desktop_autostart")) tbl.insert_or_assign("desktop_autostart", true);
         if (!tbl.contains("snapshots_max_workspace_gb"))
@@ -244,6 +247,7 @@ bool saveConfig(const AppConfig& cfg) {
     tbl.insert_or_assign("context_window", static_cast<int64_t>(cfg.contextWindow));
     tbl.insert_or_assign("reasoning_effort", cfg.reasoningEffort);
     tbl.insert_or_assign("osc_status", cfg.oscStatus);
+    tbl.insert_or_assign("readonly_dispatch", cfg.readonlyDispatch);
     tbl.insert_or_assign("desktop_notify", cfg.desktopNotify);
     tbl.insert_or_assign("desktop_autostart", cfg.desktopAutostart);
     tbl.insert_or_assign("snapshots_max_workspace_gb", cfg.snapshotsMaxWorkspaceGb);

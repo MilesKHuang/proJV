@@ -294,6 +294,10 @@ struct AppConfig {
     // Report working/blocked/done state to the hosting terminal over OSC 7501
     // ("Program Status Protocol"). Hosts that do not know the sequence drop it
     // silently, so this can be on by default; PROJV_NO_OSC=1 forces it off.
+    // Design 12, 3c: let the main agent hand a question to a read-only helper.
+    // Off by default -- when it is off the tool is not registered at all, so the
+    // capability map (and the cache prefix) is exactly what it was.
+    bool readonlyDispatch = false;
     bool oscStatus = true;
 
     // Desktop (studio only). Both default to "on", because the point of the

@@ -1,6 +1,7 @@
 // session_runtime_tools.cpp -- split out of session_runtime (design 11, P4).
 // Moved verbatim; the include block is repeated.
 #include "core/runtime/session_runtime.h"
+#include "core/agent/readonly_agent.h"
 #include "core/store/config.h"
 #include "core/context/context_assembler.h"
 #include "core/context/image_input.h"
@@ -76,6 +77,27 @@ void SessionRuntime::setupTools() {
     // the TUI) so every front-end and every skill sub-agent that gets this
     // registry sees the same tool table.
     memory::registerMemoryTool(tools_, paths_);
+
+    // dispatch_readonly (design 12, 3c): the main agent hands a question to a helper
+    // that can read and search but never write. Registered only when the config says
+    // so, so the tool list is unchanged for every session that does not.
+    if (config_.readonlyDispatch) {
+        ToolDefinition d;
+        d.name = "dispatch_readonly";
+        d.description =
+            "Hand a self-contained question to a read-only helper that can read files, "
+            "list directories, search files and content, and search or fetch the web. "
+            "It cannot write, edit or run anything. Use it to look something up without "
+            "filling this conversation with what it read.";
+        d.parameters = {{"question", "string", "what to find out", true}};
+        tools_.registerTool(d, [this](const std::string& args) -> std::string {
+            const std::string question = extractStringArg(args, "question");
+            if (question.empty()) return "Error: dispatch_readonly needs a 'question'";
+            DeepSeekClient helperClient;
+            helperClient.setConfig(config_);
+            return readonly_agent::ask(helperClient, tools_, question);
+        });
+    }
     registerSearchTool(tools_, client_);
     registerFetchTool(tools_, client_);
 
