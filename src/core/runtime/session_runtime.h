@@ -20,6 +20,7 @@
 
 #include "client/models.h"
 #include "core/store/config.h"
+#include "core/context/skill_index.h"
 #include "core/store/storage.h"
 #include "core/agent/agent.h"
 #include "core/runtime/events.h"
@@ -263,8 +264,10 @@ class SessionRuntime {
     std::vector<int> taskReport_;
     TaskRegistry taskRegistry_;
 
-    std::string squadsDir_;
-    std::string sessionsDir_;         // where the DBs go (override, else sessions/)
+        std::string squadsDir_;
+    // Market-style skills: projv_files/skills/*/SKILL.md, scanned once at startup.
+    // Empty on a fresh install, and then every turn costs exactly what it did before.
+    std::vector<skill_index::Doc> skillDocs_;    std::string sessionsDir_;         // where the DBs go (override, else sessions/)
     std::string sessionsDirOverride_; // setSessionsDir(); "" = projv_files/sessions
     bool resident_ = false;           // the studio's daily pane (see setResident)
     std::vector<std::string> promptFiles_;

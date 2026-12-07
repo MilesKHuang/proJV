@@ -24,6 +24,18 @@ namespace fs = std::filesystem;
 bool SessionRuntime::submit(const std::string& text) {
     if (!agent_ || text.empty()) return false;
 
+    // Market-style skills (design 13, stage D): a SKILL.md whose description shares a
+    // significant word with the request is injected as one system message for this
+    // turn. On a miss nothing is added at all -- proven by the request-shape baseline,
+    // which compares the tools and the message roles of every request.
+    {
+        const std::string block = skill_index::blockFor(skillDocs_, text);
+        if (!block.empty()) {
+            debugLogf("[Skill] injecting %zu byte(s) for this turn", block.size());
+            agent_->setTurnNudge(block);
+        }
+    }
+
     // Busy: queue the message instead of dropping it (drained when the turn ends).
     if (busy_.load()) {
         pendingQueue_.push_back(text);

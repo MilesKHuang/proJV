@@ -37,4 +37,10 @@ std::vector<Doc> scan(const std::string& dir);
 // visible in the fixtures instead of being hidden inside a model call.
 std::vector<Doc> match(const std::vector<Doc>& docs, const std::string& request);
 
+// The system message to inject for this request, or an empty string when nothing
+// matches. Empty is the whole point: a miss must leave the request exactly as it
+// was, or every turn pays for skills nobody asked for. The header line names each
+// file so a reader of the transcript knows where the text came from.
+std::string blockFor(const std::vector<Doc>& docs, const std::string& request);
+
 } // namespace skill_index

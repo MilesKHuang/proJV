@@ -81,3 +81,21 @@ TEST_CASE("skill index: a missing directory is not an error") {
     CHECK(skill_index::scan("/definitely/not/here").empty());
     CHECK(skill_index::scan("").empty());
 }
+
+TEST_CASE("skill index: blockFor injects on a hit and stays empty on a miss") {
+    bool ok = false;
+    const std::vector<skill_index::Doc> docs = {
+        skill_index::parse(kPdf, "pdf", "/a", &ok),
+        skill_index::parse(kRelease, "rel", "/b", &ok)};
+
+    // A miss must be an empty string, not a header with nothing under it: the caller
+    // uses empty as "add nothing to the request".
+    CHECK(skill_index::blockFor(docs, "fix the build").empty());
+
+    const std::string hit = skill_index::blockFor(docs, "convert this PDF please");
+    CHECK(!hit.empty());
+    CHECK(hit.find("skill: pdf-extract") != std::string::npos);
+    CHECK(hit.find("Use scripts/extract.py") != std::string::npos);
+    // Only the matched skill is injected.
+    CHECK(hit.find("release-notes") == std::string::npos);
+}
