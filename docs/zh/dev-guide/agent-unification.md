@@ -115,6 +115,23 @@
 `Agent::runRoleTurn` 已经有三个单测（`tests/unit/test_agent_role.cpp`），所以这次换类型如果
 变红，嫌疑不在移植，只在接线。
 
+## 3b：写作用域落在哪
+
+12 号文档 4.3 节：一个角色只能写它这一批分到的文件，而且由**机制**强制，不靠 prompt。
+
+判定点已经存在：`src/core/tool/tool_paths.cpp` 里的 `ToolPaths::resolve(path, wantWrite, out)`
+就是产出 `__WORKSPACE_VIOLATION__:` 前缀的地方（`kWorkspaceViolationPrefix`，第 8 行）。所以
+作用域只是**在"允许写"之后、返回成功之前**多加一道检查：
+
+- 一个 `thread_local` 槽，形状与 `diff_capture` 的槽完全相同（`decisions.md` 第 9 条）：
+  每个工作线程一份，批次开始设置、结束清除；
+- `setWriteScope(paths)` / `clearWriteScope()`，配作用域守卫，避免提前 return 把它漏掉；
+- 作用域生效时，写范围外的路径返回既有的 `__WORKSPACE_VIOLATION__:` 前缀并列出允许范围
+  ——模型读它，与读其他拒绝的方式一致；
+- 读永不限制（角色必须先能读才能改）；没有设作用域时行为与今天完全相同，四个基准就是证据。
+
+四条测试直接来自文档：范围内通过、范围外被拒且带标记与范围、读不受影响、两个线程互不可见。
+
 ## 不能丢的三条语义
 
 一个 squad 能跑十个角色九十轮，靠的就是这三条，它们也是"这不是一次机械换类型"的原因：
