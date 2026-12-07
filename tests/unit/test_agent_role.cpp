@@ -166,3 +166,39 @@ TEST_CASE("role turn: the batch write scope is installed for the turn and cleare
     CHECK_FALSE(sawOther);
     CHECK_FALSE(writeScopeActive()); // and nothing leaks to the next turn
 }
+
+TEST_CASE("role turn: a dispatched turn may not dispatch again (depth 1)") {
+    // Design 12, 4.4: dispatch is one level deep. Before this it was enforced by
+    // construction -- a worker simply never got the tool -- which the next person to
+    // hand a worker `request_agent` would have broken silently.
+    DeepSeekClient client;
+    ToolRegistry tools;
+    Agent agent(client, tools);
+    agent.setRoleName("worker");
+    agent.setRoleTools({}, {}, 2);
+    agent.setToolInterceptor([](const std::string&, const std::string&) -> std::string {
+        return "dispatched";  // would be reached only at depth 0
+    });
+    agent.setRoleResponder([](const std::string&, const std::vector<Message>&) {
+        ToolCall c;
+        c.id = "c1";
+        c.name = "request_agent";
+        c.arguments = "{\"agent_id\":\"w2\",\"message\":\"go\"}";
+        c.valid = true;
+        return c;
+    });
+
+    TurnParams params;
+    params.submitTool = "emit";
+    params.maxToolIters = 1;
+    params.maxChildren = 4;
+    params.depth = 1;  // this turn was itself dispatched
+
+    agent.runRoleTurn("dispatch again", params);
+    const std::vector<Message> msgs = agent.getSession().getContextMessages();
+    bool refused = false;
+    for (const auto& m : msgs)
+        if (m.role == "tool" && m.content.find("may not dispatch further") != std::string::npos)
+            refused = true;
+    CHECK(refused);
+}

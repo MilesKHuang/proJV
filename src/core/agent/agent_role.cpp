@@ -232,8 +232,15 @@ TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& para
             }
 
         auto executeOne = [&](const ToolCall& tc) -> std::string {
-            if (tc.name == "request_agent" && toolInterceptor_)
-                return toolInterceptor_(tc.name, tc.arguments);
+            if (tc.name == "request_agent") {
+                // Depth is a rule, not an accident of which tools the caller
+                // happened to hand out (design 12, 4.4).
+                if (params.depth >= 1)
+                    return std::string("[error] this turn is already a dispatch (depth ") +
+                           std::to_string(params.depth) +
+                           "); a dispatched agent may not dispatch further.";
+                if (toolInterceptor_) return toolInterceptor_(tc.name, tc.arguments);
+            }
             for (const auto& w : roleWhitelist_)
                 if (w == tc.name) return toolRegistry.execute(tc.name, tc.arguments);
             return "Error: tool '" + tc.name + "' not allowed";

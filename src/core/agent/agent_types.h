@@ -34,7 +34,9 @@ struct TurnParams {
     // Iterations kept free for the submit tool, so a role cannot spend the whole
     // budget and then fail to report. 0 == off.
     int submitReserve = 0;
-    // Dispatch: 0 == this turn may not dispatch at all (the tool does not exist).
+    // Dispatch depth (design 12, 4.4): 0 == this turn may dispatch at all; 1 == this
+    // turn was itself dispatched and may not dispatch further. A rule, not an
+    // accident of which tools the caller happened to hand out.
     int depth = 0;
     int maxChildren = 0;
     // False == the write tools are refused for this turn (design 12, section 4.3).
