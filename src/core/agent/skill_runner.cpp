@@ -42,7 +42,6 @@ void appendSkillMetric(const std::string& agent, const std::string& verb, int it
       << (wasReport ? "report" : "NO_REPORT") << '\n';
 }
 
-// ---- SkillConfig::loadFromJson -------------------------------------------
 bool SkillConfig::loadFromJson(const std::string& path, SkillConfig& out, std::string& err) {
     std::ifstream ifs(path);
     if (!ifs) {

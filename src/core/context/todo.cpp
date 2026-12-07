@@ -149,7 +149,6 @@ void registerTodoTool(ToolRegistry& registry, TodoData* data, std::mutex* mtx) {
     registry.registerTool(def, [data, mtx](const std::string& args) -> std::string {
         std::string action = extractStringArg(args, "action");
 
-        // --- action: init -------------------------------------------
         if (action == "init") {
             std::lock_guard<std::mutex> lock(*mtx);
             std::string tasks = extractStringArg(args, "tasks");
@@ -175,7 +174,6 @@ void registerTodoTool(ToolRegistry& registry, TodoData* data, std::mutex* mtx) {
                    " briefs in memory.";
         }
 
-        // --- action: update -----------------------------------------
         if (action == "update") {
             std::lock_guard<std::mutex> lock(*mtx);
             std::string brief = extractStringArg(args, "brief");
@@ -229,7 +227,6 @@ void registerTodoTool(ToolRegistry& registry, TodoData* data, std::mutex* mtx) {
                    " brief(s) accumulated.";
         }
 
-        // --- action: done -------------------------------------------
         if (action == "done") {
             std::lock_guard<std::mutex> lock(*mtx);
             // Soft validation (design 08.7 §5): the checklist IS the definition of

@@ -19,7 +19,6 @@ static constexpr const char* TOOL_MD_FILE_DESC =
 
 static constexpr size_t MAX_MD_CONTENT_SIZE = 8 * 1024;
 
-// -- Validate .md suffix --------------------------------------------------
 static std::string validateMdSuffix(const std::string& path) {
     if (path.size() < 3) return "Error: Path too short, must end with .md";
     std::string lower = path;
@@ -52,7 +51,6 @@ void registerMdFileTool(ToolRegistry& registry, const ToolPaths& paths) {
             return "Error: Missing required 'action' argument. Must be 'write' or 'edit'.";
         if (path.empty()) return "Error: Missing required 'path' argument.";
 
-        // Validate .md suffix
         std::string suffixErr = validateMdSuffix(path);
         if (!suffixErr.empty()) return suffixErr;
 

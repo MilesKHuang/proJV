@@ -379,7 +379,6 @@ bool DeepSeekClient::streamBlocking(const ChatRequest& request, StreamCallbacks 
     return success;
 }
 
-// -- isRetryableHttpStatus ----------------------------------------------------
 bool DeepSeekClient::isRetryableHttpStatus(unsigned long statusCode) {
     // DeepSeek docs: retry 408 / 429 / 5xx. 408 = "reading the request body
     // timed out" -- safe to retry for chat and for Search/Fetch alike.
@@ -462,7 +461,6 @@ ChatResponse DeepSeekClient::sendMessage(const ChatRequest& request, std::string
     return resp;
 }
 
-// -- fetchModels --------------------------------------------------------------
 std::vector<ModelInfo> DeepSeekClient::fetchModels(std::string* errorOut) {
     std::vector<ModelInfo> models;
     debugLog("[DeepSeek] fetchModels called");
@@ -857,7 +855,6 @@ static std::string filterToolCallDelta(const std::string& delta, bool& inToolCal
     return output;
 }
 
-// -- setConfig --------------------------------------------------------------
 void DeepSeekClient::setConfig(const AppConfig& cfg) {
     std::lock_guard<std::mutex> lock(mutex);
     config = cfg;

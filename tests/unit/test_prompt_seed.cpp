@@ -91,7 +91,6 @@ TEST_CASE("role seed: the hard rules that must survive any rewrite") {
         "Pure Markdown only",
         "NO HTML, NO Emoji",
         "NEVER put blank lines inside tables",
-        // language
         "Match the language of the session and the project",
         "mirror the user's most recent message",
         "ONLY English and ASCII",

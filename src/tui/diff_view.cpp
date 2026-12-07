@@ -63,7 +63,6 @@ ftxui::Element renderSplit(const std::string& unified, const Colors& colors, int
         maxNumber = std::max(maxNumber, std::max(r.oldNo, r.newNo));
     }
     const int gutterWidth = std::max(3, diff_rows::digitCount(maxNumber));
-    // gutter + " " + pane + " | " + gutter + " " + pane == width
     const int paneWidth = (width - 2 * gutterWidth - 5) / 2;
     if (paneWidth < 12) return renderUnified(unified, colors, maxRows);
 

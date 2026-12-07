@@ -8,7 +8,6 @@
 
 namespace markdown_view {
 
-// Render markdown text into an FTXUI element.
 ftxui::Element renderMarkdown(const std::string& text);
 
 // Render plain text with CJK-aware soft-wrap (no markdown parsing). Splits on

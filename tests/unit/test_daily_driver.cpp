@@ -71,7 +71,6 @@ TEST_CASE("daily: a weekly task waits for its weekday") {
     // arrived, and last Friday's is not caught up.
     CHECK_FALSE(daily::isDue(t, at(2026, 12, 4, 5, 18, 0), "2026-11-27 18:30", slot, err));
     CHECK(slot == "2026-12-04 18:30");
-    // At 18:30: due.
     CHECK(daily::isDue(t, at(2026, 12, 4, 5, 18, 30), "2026-11-27 18:30", slot, err));
     CHECK(slot == "2026-12-04 18:30");
     // Saturday and Sunday belong to the same (already-run) slot: not due.

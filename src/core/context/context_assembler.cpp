@@ -284,7 +284,6 @@ std::string buildCapabilities(const CapabilityInputs& in) {
             << " tools registered from outside the binary. Their schemas are in the tool "
                "definitions of this request.)\n";
 
-    // -- 3. Skills ----------------------------------------------------------
     std::vector<std::string> skills = in.skills;
     std::sort(skills.begin(), skills.end());
     if (skills.empty()) {
@@ -318,7 +317,6 @@ std::string buildCapabilities(const CapabilityInputs& in) {
     if (!in.skillsDir.empty())
         out << "        Authoring: " << in.skillsDir << "/_authoring/skill-authoring.md\n";
 
-    // -- 4. MCP -------------------------------------------------------------
     if (in.mcp.empty()) {
         // One line, not a section: no server is harmless, but "how do I add one"
         // must be answerable from here.

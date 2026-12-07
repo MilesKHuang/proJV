@@ -3,7 +3,6 @@
 #include "common/debug_log.h"
 #include "common/base64.h"
 
-// --- ToolDefinition ------------------------------------------------
 std::string ToolDefinition::toJsonSchema() const {
     // MCP pass-through: the server gave us a schema the 4-type ToolParameter
     // model cannot express. Forward it byte for byte instead of degrading it.

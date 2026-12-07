@@ -31,7 +31,6 @@ constexpr size_t kTruncationReserve = 110;
 constexpr size_t kMaxSubDirs = 6;
 constexpr size_t kMaxFiles = 8;
 
-// -- AGENTS.md ---------------------------------------------------------------
 constexpr const char* AGENTS_MD_PREFIX =
     "[AGENTS.MD] Project instructions from the repository owner. Follow them unless the user "
     "says otherwise.\n";

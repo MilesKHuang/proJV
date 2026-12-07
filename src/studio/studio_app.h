@@ -187,7 +187,6 @@ class App {
     const view_model::Screen& screen() const { return active().screen; }
     std::string dumpJson() const { return view_model::toJson(active().screen); }
 
-    // --- panes ------------------------------------------------------------
     int paneCount() const { return static_cast<int>(panes_.size()); }
     int activePane() const { return active_; }
     bool paneBusy(int index) const;
