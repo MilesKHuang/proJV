@@ -107,7 +107,7 @@ TEST_CASE("skill: round-1 unanimous matches golden bytes + events") {
                        "concerns:\n(none)\n\n\n"
                        "FIRST write the deliverable to disk: derive an ASCII slug from the "
                        "topic (lowercase, hyphens, 30 chars max), then md_file action=write "
-                       "path=docs/sop/bigbang-<slug>.md; if the file exceeds 8KB, continue "
+                       "path=docs/reports/bigbang-<slug>.md; if the file exceeds 8KB, continue "
                        "with action=append chunks, then read the tail back with read_file to "
                        "prove it survived. Only then call write_bigbang_doc with the same "
                        "Markdown.");
@@ -164,7 +164,7 @@ TEST_CASE("skill: round-2 repeat matches golden bytes") {
                        "concerns:\n(none)\n\n\n"
                        "FIRST write the deliverable to disk: derive an ASCII slug from the "
                        "topic (lowercase, hyphens, 30 chars max), then md_file action=write "
-                       "path=docs/sop/bigbang-<slug>.md; if the file exceeds 8KB, continue "
+                       "path=docs/reports/bigbang-<slug>.md; if the file exceeds 8KB, continue "
                        "with action=append chunks, then read the tail back with read_file to "
                        "prove it survived. Only then call write_bigbang_doc with the same "
                        "Markdown.");
