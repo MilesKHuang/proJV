@@ -41,7 +41,9 @@ const std::vector<CmdHint>& commands() {
         {"/approval", "", "Show the approval mode and the remembered commands"},
         {"/approval clear", "", "Forget every remembered command"},
         {"/workspace", "", "Print the current workspace path"},
-        {"/skill", "list", "List installed skills"},
+        {"/squad", "", "List the installed squads (multi-agent orchestrations)"},
+        {"/skill", "", "List the installed skills (a SKILL.md folder)"},
+        {"/skill <name>", "[text]", "Inject that skill into this turn, bypassing the match"},
     };
     return table;
 }
