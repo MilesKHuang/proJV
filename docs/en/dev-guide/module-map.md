@@ -333,3 +333,24 @@ the code disagree, the code wins.
 ---
 
 Back -> [dev guide](README.md) | Recipes -> [recipes](recipes.md)
+
+## Files that are still more than one thing
+
+Design 11 split `agent.cpp` into four translation units, `session_runtime.cpp` into
+four (including the `session_runtime_tools.cpp` assembly point) and `view_model.cpp`
+into two (derivation and serialization). Three files were left whole on purpose,
+because a mechanical split needs a first step that has not been done:
+
+- `src/client/deepseek.cpp` — the SSE half shares a `ctx` struct and three marker
+  tables with the request half. Those four declarations have to move into a
+  `deepseek_internal.h` before the split holds.
+- `src/core/agent/skill_runner.cpp` — eight file-local helpers (`strArr`, `toLower`,
+  `checkEnum`, `editDistance`, `warnUnknownKeys`, `appendSkillMetric`,
+  `isTrivialDeliverableImpl`, `firstLineImpl`) are used by both the loading and the
+  running half.
+- `src/studio/studio_app.cpp` — 107 definitions, nearly all touching ImGui state, so
+  the split needs a window to test in, not just a compiler.
+
+`scripts/dev/split_tu.py` is the tool that did the three that moved. It moves
+definitions byte-identically, rebuilds the original by deletion, and refuses to
+guess which top-level statements are constants.

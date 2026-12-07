@@ -1,0 +1,639 @@
+// session_runtime_lifecycle.cpp -- split out of session_runtime (design 11, P4).
+// Moved verbatim; the include block is repeated.
+#include "core/runtime/session_runtime.h"
+#include "core/store/config.h"
+#include "core/context/context_assembler.h"
+#include "core/context/image_input.h"
+#include "core/context/prompts.h"
+#include "core/context/project_context.h"
+#include "core/agent/skill_trigger.h"
+#include "core/store/snapshot.h"
+#include "view/view_model.h"
+#include "platform/app/terminal_status.h"
+#include "tools/agent/absorb_tool.h"
+#include "tools/file/file_tool.h"
+#include "tools/file/format_tool.h"
+#include "common/json_utils.h"
+#include "tools/file/md_file_tool.h"
+#include "tools/agent/memory_tool.h"
+#include "tools/shell/shell_tool.h"
+#include "tools/web/web_tools.h"
+#include "common/debug_log.h"
+#include <algorithm>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <ctime>
+#include <filesystem>
+#include <utility>
+#include "platform/app/paths.h"
+namespace fs = std::filesystem;
+
+bool SessionRuntime::submit(const std::string& text) {
+    if (!agent_ || text.empty()) return false;
+
+    // Busy: queue the message instead of dropping it (drained when the turn ends).
+    if (busy_.load()) {
+        pendingQueue_.push_back(text);
+        return false;
+    }
+
+    // Idle -- the only safe window to add to or erase from the MCP server vector
+    // (the render loop walks it every frame). This is what makes "edit mcp.json,
+    // then send a message" work without a restart.
+    if (mcpManager_) {
+        if (mcpManager_->reloadIfChanged(mcp::configPath()))
+            debugLogf("[Runtime] mcp.json reloaded before this turn");
+        // Handles removed by the reload are unregistered by syncTools at the turn
+        // boundary; only then is it safe to drop them from the pool.
+        mcpManager_->reapRemoved();
+    }
+
+    // Ensure the session DB exists so quick commands (/help etc.) persist.
+    if (agent_->ensureStorage) agent_->ensureStorage();
+
+    std::string trimmed = text;
+    auto s = trimmed.find_first_not_of(" \t\r\n");
+    auto e = trimmed.find_last_not_of(" \t\r\n");
+    trimmed = (s == std::string::npos) ? std::string() : trimmed.substr(s, e - s + 1);
+    if (trimmed.empty()) return false;
+
+    // /workspace: display only, no turn.
+    if (trimmed == "/workspace") {
+        notice("[Workspace] " + workspace_);
+        return false;
+    }
+
+    if (trimmed == "/compress") {
+        agent_->addPersistedMessage(Message::User("/compress"));
+        agent_->requestCompact();
+        return true; // run() sees compactRequested_ and compresses
+    }
+
+    // /<skill> <topic>: direct skill trigger (rules live in core/skill_trigger,
+    // unit-tested). An unknown token resolves to Kind::None and falls through as
+    // an ordinary message, so /usr/bin paths, "//" comments and natural language
+    // are never intercepted. "/skill list" stays the safe listing entry point.
+    // This branch runs BEFORE the vision "@path" parsing below, so
+    // "/monica D:\dir @C:\a.png" hands the whole line to the skill engine.
+    {
+        const auto installed = SkillRunner::listSkills(skillsDir_);
+        const auto trig = skill_trigger::parse(trimmed, installed);
+
+        if (trig.kind == skill_trigger::Result::Kind::List) {
+            std::string msg = "[skill] available:";
+            for (const auto& n : installed)
+                msg += "\n- " + n;
+            if (installed.empty())
+                msg += "\n(none)";
+            else
+                msg += "\n\nUsage: /<skill> <topic>";
+            notice(msg);
+            return false;
+        }
+
+        if (trig.kind == skill_trigger::Result::Kind::Trigger) {
+            if (trig.topic.empty()) {
+                notice("[skill] usage: /" + trig.name + " <topic>");
+                return false;
+            }
+            // Skills carry no image input yet: say so instead of silently
+            // dropping the attachments.
+            if (trimmed.find('@') != std::string::npos)
+                notice("[image] images ignored: skills do not carry image input yet.");
+            pendingSkillRun_ = PendingSkillRun{trig.name, trig.topic, trimmed};
+            return true;
+        }
+    }
+
+    // "/clear" is handled here rather than in Agent: wiping the session must also
+    // restore the fixed system prompt and the workspace context, and the core has
+    // no access to the prompt files. Same path as F3, except the session database
+    // (and the visible history) stay as they are.
+    if (trimmed == "/clear") {
+        reinitConversation(true);
+        agent_->addPersistedMessage(Message::System(
+            "[clear] context cleared. System prompt, directory tree and AGENTS.md were "
+            "reloaded; the visible history is kept, the model starts fresh."));
+        notice("[clear] context cleared; prompt and workspace context reloaded.");
+        return false;
+    }
+
+    // Other quick commands handled by the backend (/help /undo /restore).
+    if (agent_->handleQuickCommand(trimmed)) return false;
+
+    // /wish: start, inspect or cancel the wish mode. Starting it also starts a
+    // turn -- a wish that only sets a flag would sit there doing nothing.
+    if (trimmed == "/wish" || trimmed.rfind("/wish ", 0) == 0) {
+        std::string arg = trimmed.size() > 6 ? trimmed.substr(6) : std::string();
+        const size_t b = arg.find_first_not_of(" \t");
+        arg = (b == std::string::npos) ? std::string() : arg.substr(b);
+
+        if (arg.empty()) {
+            const Wish w = agent_->wishSnapshot();
+            std::string msg;
+            if (!w.active) {
+                msg = "[wish] not active. Usage: /wish <what you want built>";
+            } else {
+                msg = "[wish] active: " + w.objective + "\n" + std::to_string(w.passes) +
+                      " pass(es), " + std::to_string(w.decisions) + " decision(s), " +
+                      (agent_->hasUnfinishedTodo() ? "TODO still open" : "TODO clear") +
+                      ".\n/wish cancel stops it; the TODO list is kept.";
+            }
+            notice(msg);
+            return false;
+        }
+        if (arg == "cancel") {
+            agent_->cancelWish();
+            notice("[wish] cancelled. The TODO list and the recorded decisions are kept.");
+            return false;
+        }
+        agent_->startWish(arg);
+        notice("[wish] started: " + arg +
+               "\nThe model decides the open questions itself and keeps working until its "
+               "TODO list is empty. /wish cancel stops it.");
+        pendingTurn_ = PendingTurn{arg, {}};
+        return true;
+    }
+
+    // /end_task <id> | all: stop a background task. Killing is deliberate: ESC only
+    // detaches from a wait, it never kills a build the user started on purpose.
+    if (trimmed == "/end_task" || trimmed.rfind("/end_task ", 0) == 0) {
+        std::string arg = trimmed.size() > 9 ? trimmed.substr(9) : std::string();
+        const size_t b = arg.find_first_not_of(" \t");
+        arg = (b == std::string::npos) ? std::string() : arg.substr(b);
+        std::string msg;
+        if (arg.empty()) {
+            const auto snaps = taskRegistry_.snapshots();
+            if (snaps.empty()) {
+                msg = "[bg] no background tasks in this session.";
+            } else {
+                msg = "[bg] tasks:";
+                for (const auto& t : snaps)
+                    msg += "\n- bg#" + std::to_string(t.id) + " " + bg_task::stateLabel(t.state) +
+                           (t.exitCode >= 0 ? " (exit " + std::to_string(t.exitCode) + ")" : "") +
+                           " -- " + t.command;
+                msg += "\nUsage: /end_task <id> or /end_task all";
+            }
+        } else if (arg == "all") {
+            const size_t n = taskRegistry_.endAll();
+            msg = "[bg] stopped " + std::to_string(n) + " task(s).";
+        } else {
+            std::string err;
+            const int id = std::atoi(arg.c_str());
+            if (id <= 0)
+                msg = "[bg] '" + arg + "' is not a task id.";
+            else if (taskRegistry_.end(id, err))
+                msg = "[bg] bg#" + std::to_string(id) + " stopped.";
+            else
+                msg = "[bg] " + err + ".";
+        }
+        notice(msg);
+        return false;
+    }
+
+    // /approval: what the policy is and what has been remembered. Without this the
+    // persisted grants are invisible, and an invisible allow-list is a bad one.
+    if (trimmed == "/approval" || trimmed.rfind("/approval ", 0) == 0) {
+        std::string arg = trimmed.size() > 9 ? trimmed.substr(9) : std::string();
+        const size_t b = arg.find_first_not_of(" \t");
+        arg = (b == std::string::npos) ? std::string() : arg.substr(b);
+        std::string msg;
+        if (arg == "clear") {
+            agent_->clearGrants();
+            config_.approvalGrants.clear();
+            saveConfig(config_);
+            msg = "[approval] remembered commands cleared.";
+        } else if (!arg.empty() && arg != "list") {
+            msg = "[approval] usage: /approval, /approval clear";
+        } else {
+            msg = "[approval] mode: " + approvalModeName(agent_->approvalMode()) +
+                  "\n  strict   -- every delete/overwrite asks, no ALWAYS\n"
+                  "  balanced -- destructive asks, build output runs (default)\n"
+                  "  loose    -- only format/partition is refused\n";
+            const auto grants = agent_->grants();
+            if (grants.empty()) {
+                msg += "remembered: (none)";
+            } else {
+                msg += "remembered (" + std::to_string(grants.size()) + "):";
+                for (const auto& g : grants)
+                    msg += "\n- " + g;
+                msg += "\n/approval clear forgets them all.";
+            }
+        }
+        notice(msg);
+        return false;
+    }
+
+    // "@<path>" image markers (vision). Runs after the skill branch, so a
+    // "/monica ... @C:\a.png" line was already handed to the skill engine.
+    std::string turnText = trimmed;
+    std::vector<ImageAttachment> images;
+    {
+        auto parsed = image_input::parseMarkers(trimmed, workspace_);
+        if (!parsed.ok()) {
+            notice(parsed.error + "\n(message not sent)");
+            return false;
+        }
+        if (!parsed.images.empty()) {
+            if (!modelSupportsVision(config_.model)) {
+                notice("[image] model '" + config_.model +
+                       "' does not accept image input. Switch to a Flash model (F10).\n"
+                       "(message not sent)");
+                return false;
+            }
+            images = std::move(parsed.images);
+            turnText = parsed.text;
+            // Markers-only message: give the turn something to answer.
+            if (turnText.empty()) turnText = "Describe the attached image(s).";
+        }
+    }
+
+    pendingTurn_ = PendingTurn{turnText, std::move(images)};
+    return true;
+}
+
+void SessionRuntime::doWork() {
+    if (!agent_) return;
+
+    // A user-triggered skill is its own phase: no model turn first, exactly like
+    // the "/<skill> <topic>" line always meant.
+    std::optional<PendingSkillRun> skillRun;
+    if (pendingSkillRun_) {
+        skillRun = std::move(pendingSkillRun_);
+        pendingSkillRun_.reset();
+    }
+    if (skillRun) {
+        // A user-invoked skill starts un-cancelled. Agent::cancel() (ESC, F3, F4,
+        // /clear) latches ToolRegistry's cancel flag and only newTurn() ever cleared
+        // it -- a skill phase never calls newTurn(), so without this the first cancel
+        // probe hit kills the whole run before round 1 with no output at all. The
+        // guard lived in TuiApp::startSkill before the move; both trigger paths (the
+        // run_skill tool and a typed "/<skill> <topic>") now meet here, so it lives
+        // here.
+        tools_.resetCancel();
+        events::Event start(events::Kind::TurnStart, nextSeq());
+        start.turn = "skill:" + skillRun->name;
+        start.model = config_.model;
+        start.session = storage_.sessionId();
+        emit(start);
+        const bool ok = runSkillBlocking(skillRun->name, skillRun->topic, skillRun->rawInput);
+        events::Event end(events::Kind::TurnEnd, nextSeq());
+        end.reason = ok ? "skill_done" : "skill_cancelled";
+        emit(end);
+        return;
+    }
+
+    bool userTurn = false;
+    if (pendingTurn_) {
+        PendingTurn t = std::move(*pendingTurn_);
+        pendingTurn_.reset();
+        agent_->startTurn(t.text, std::move(t.images));
+        userTurn = true;
+    }
+    // A finished background task reports itself even when nothing else is going on:
+    // wakeForFinishedTasks() started this turn for exactly that. Injected AFTER
+    // startTurn() so the report follows the user's own line when both are present.
+    {
+        const std::vector<int> done = takeTaskReport();
+        if (!done.empty()) {
+            reportFinishedTasks(done);
+            // With no user line driving the turn, the System message alone reads as
+            // an FYI and the model answers "noted". The nudge is what turns it into
+            // work: read the output, carry the task on, say what changed.
+            if (!userTurn)
+                agent_->setTurnNudge(
+                    "[background report] A background task you started finished while nothing else "
+                    "was running. Read what it printed with task_output, then carry the work on: "
+                    "what changed, what it means for the user, the next step. Do not start the "
+                    "same "
+                    "work again.");
+        }
+    }
+    runTurnLoop();
+}
+
+void SessionRuntime::runTurnLoop() {
+    skillCallsThisTurn_ = 0;
+    {
+        std::lock_guard<std::mutex> lk(skillMutex_);
+        lastSkillThisTurn_.clear();
+        turnRequest_.release();
+    }
+
+    for (;;) {
+        // --- Turn boundary (the only writer's window) ----------------------
+        // Both calls below mutate state the Agent thread reads while building a
+        // request (ToolRegistry's bare unordered_maps, Agent's auto-tool set).
+        // Running them here -- on the agent thread, with no turn in flight -- is
+        // what lets the registry stay lock-free.
+        if (toolsReloadRequested_.exchange(false)) {
+            debugLogf("[Runtime] applying deferred tool reload (config saved mid-turn)");
+            setupTools();
+            applyConfigToAgent();
+        }
+        if (mcpManager_) {
+            const mcp::Manager::SyncResult res = mcpManager_->syncTools(tools_);
+            if (!res.added.empty()) agent_->addAutoTools(res.added);
+            if (!res.removed.empty()) agent_->removeAutoTools(res.removed);
+        }
+        // P3 after the registry is settled: the capability map must name exactly
+        // the tools the request will carry.
+        refreshCapabilitiesBlock();
+        // [MEMORY] rides with it: both are per-turn dynamic blocks read from a file
+        // the model may have rewritten during the previous turn.
+        refreshMemoryBlock();
+        // The title is asked for only while this database has none, so a session
+        // reopened tomorrow never asks again. With no database open yet, allow it:
+        // submit() creates the database before this loop can run.
+        agent_->setTitleWanted(!storage_.isOpen() || storage_.title().empty());
+
+        agent_->newTurn();
+        {
+            events::Event start(events::Kind::TurnStart, nextSeq());
+            start.turn = std::to_string(++turnSeq_);
+            start.model = config_.model;
+            start.session = storage_.sessionId();
+            emit(start);
+        }
+        agent_->run();
+        // The title arrives with the last chunk of the stream: persist it the moment
+        // the turn is back, on the thread that wrote every other row, while the
+        // database is still open.
+        if (std::string streamed = agent_->takeTitle(); !streamed.empty() && storage_.isOpen())
+            storage_.setTitle(streamed);
+        // Nothing came back (the first answer was a tool call, or the server
+        // refused to label it): the first user message is the honest fallback, and
+        // it also stops the next turn from asking again.
+        if (storage_.isOpen() && storage_.title().empty()) {
+            const std::string fallback =
+                view_model::sessionTitleFallback(agent_->getSession().getContextMessages());
+            if (!fallback.empty()) storage_.setTitle(fallback);
+        }
+        {
+            // A failed turn must be visible on the stream even when the agent
+            // settled on Idle: the HTTP-retry path only leaves a persisted message.
+            std::string turnReason = "idle";
+            if (agent_->turnFailed()) {
+                turnReason = "error";
+                events::Event err(events::Kind::Error, nextSeq());
+                err.text = agent_->turnError();
+                emit(err);
+            } else if (tools_.isCancelled()) {
+                turnReason = "cancelled";
+            }
+            events::Event end(events::Kind::TurnEnd, nextSeq());
+            end.reason = turnReason;
+            emit(end);
+        }
+        // ESC during the model turn: stop. newTurn() resets the cancel flags,
+        // so this check has to happen before the next iteration starts.
+        if (tools_.isCancelled()) break;
+
+        // Image first: turn_requests pushes it to the front of the queue.
+        std::optional<PendingImages> images;
+        {
+            std::lock_guard<std::mutex> lk(skillMutex_);
+            if (pendingImages_) {
+                images = std::move(pendingImages_);
+                pendingImages_.reset();
+                turnRequest_.drop(turn_requests::Kind::Image);
+            }
+        }
+        if (images) {
+            // Synthetic user message: images are only legal in a user message, so
+            // the framework speaks on the model's behalf. No turn nudge -- after
+            // this round the model should keep working like after any user message.
+            Message msg = Message::User("View the attached image(s) and continue the task.");
+            msg.images = std::move(images->images);
+            msg.synthetic = true;
+            agent_->addPersistedMessage(msg);
+            if (tools_.isCancelled()) break;
+            continue; // next iteration calls newTurn() + run()
+        }
+
+        PendingSkill sk;
+        {
+            std::lock_guard<std::mutex> lk(skillMutex_);
+            if (pendingSkill_) {
+                sk = std::move(*pendingSkill_);
+                pendingSkill_.reset();
+                turnRequest_.drop(turn_requests::Kind::Skill);
+            }
+        }
+
+        if (!sk.name.empty()) {
+            const bool skillOk = runSkillBlocking(sk.name, sk.topic, std::string());
+
+            // ESC during the skill run: do not resume the conversation.
+            if (tools_.isCancelled()) break;
+
+            // One-shot System message for the follow-up turn. A skill's output is
+            // raw material, not a verdict: pipelines like avenger -> steve -> musk
+            // need the main agent to review the produced document and say what is
+            // weak before moving on, so the wrap-up is NOT capped to a few lines.
+            agent_->setTurnNudge(
+                skillOk
+                    ? "[skill done] '" + sk.name +
+                          "' finished -- its narration and final document are the messages above.\n"
+                          "- Never call run_skill again for this same skill to 'check' its "
+                          "result; read the produced files instead.\n"
+                          "- Review what came out against what the user asked: what it decided, "
+                          "what is weak or unproven, whether the document is complete.\n"
+                          "- Then report normally -- as thorough as the task deserves: result, "
+                          "where it is on disk, the real gaps, and the next step. A pipeline "
+                          "stage that has not run yet should be named here.\n"
+                    : "[skill stopped] '" + sk.name +
+                          "' did not finish -- cancelled or failed.\n"
+                          "- Do not retry unless the user asks.\n"
+                          "- Say what happened, what was already produced, and the next step.\n");
+            continue;
+        }
+
+        // 1b. Background tasks that finished since the last check. This outranks the
+        // wish: the model asked to be told, and the output is only useful while the
+        // instruction that started it is still in context. The ids pile up in one
+        // slot (registry hook -> taskReport_), so three tasks that ended together are
+        // one message and one extra round, not three of each.
+        {
+            const std::vector<int> done = takeTaskReport();
+            if (!done.empty()) {
+                reportFinishedTasks(done);
+                continue; // let the model react to the result
+            }
+        }
+
+        // 2. A queued user message outranks the wish. Leaving it until the wish
+        // finishes would hide it for hours, so break out here: the caller drains the
+        // queue and starts a normal turn, and the wish state survives for it.
+        if (pendingCount() > 0) break;
+        // 3. Wish: keep working while the checklist is open. Nothing is injected --
+        // the [WISH], [TODO] and [USER REQUEST ON-GOING] blocks are rebuilt from
+        // state by buildChatRequest() on every pass.
+        {
+            const Wish w = agent_->endWishPass();
+            if (w.active) {
+                const std::string stop = agent_->wishStopReason(w);
+                if (stop.empty()) {
+                    // A pass that called no tool is the signal the user calls "it
+                    // silently gave up". Ending the wish on the first one hides why
+                    // from the model -- it just sees its own text and a new turn.
+                    // Say it out loud once, with the open checklist; the second one
+                    // still ends the wish (wish_mode::kMaxIdleRounds).
+                    if (w.idleRounds == 1) {
+                        std::string nudge = "[wish] That pass called no tool, so nothing advanced.";
+                        const std::string todo = agent_->unfinishedTodoText();
+                        if (!todo.empty()) nudge += " Still open:\n" + todo;
+                        nudge +=
+                            "\nA pass with no tool call is not progress. Take the next action "
+                            "now: call the tool that moves the checklist. If the work really is "
+                            "finished, mark it done with update_todo(action=\"done\"). One more "
+                            "pass without a tool call ends the wish.";
+                        agent_->setTurnNudge(nudge);
+                    }
+                    continue;
+                }
+                std::string msg = "**Wish stopped** (" + stop + ")\n";
+                const auto decisions = agent_->wishDecisions();
+                if (!decisions.empty()) {
+                    msg += "\nDecisions taken for you:\n";
+                    for (const auto& d : decisions)
+                        msg += "- " + d + "\n";
+                }
+                const std::string todo = agent_->unfinishedTodoText();
+                if (!todo.empty()) msg += "\nStill open:\n" + todo;
+                notice(msg);
+                agent_->cancelWish();
+            }
+        }
+        break;
+    }
+
+    {
+        std::lock_guard<std::mutex> lk(skillMutex_);
+        pendingSkill_.reset();
+        pendingImages_.reset();
+        turnRequest_.release();
+        lastSkillThisTurn_.clear();
+    }
+    skillCallsThisTurn_ = 0;
+}
+
+bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string& topic,
+                                      const std::string& rawInput) {
+    if (!agent_) return false;
+    if (agent_->ensureStorage) agent_->ensureStorage();
+
+    // Persist the exact user line so history replays match what was typed.
+    // Empty == agent-triggered (run_skill): the user never typed anything, so do
+    // not invent a user bubble -- the "[Role] ..." narration is the evidence.
+    if (!rawInput.empty()) agent_->addPersistedMessage(Message::User(rawInput));
+    // One id per run, stamped on every message the run writes: that is what lets
+    // the chat fold a whole debate into one block, and because it is persisted a
+    // replay regroups exactly as the live session did. Wall-clock based rather
+    // than an in-process counter -- a counter restarts at zero and would collide
+    // with the ids already sitting in the database.
+    const std::string skillRunId =
+        "skill-" + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                      std::chrono::system_clock::now().time_since_epoch())
+                                      .count());
+    {
+        std::lock_guard<std::mutex> lk(skillMutex_);
+        skillStatus_ = "Preparing skill...";
+    }
+    // The main loop is Idle during a skill phase, so the state has to be
+    // reported from here or the host would show "idle" while a debate runs.
+    if (terminalStatusEnabled_) terminal_status::working("skill: " + name);
+    if (onStreamingTick) onStreamingTick();
+
+    SkillRunner::Callbacks cbs;
+    int events = 0;
+    cbs.onEvent = [this, &events, skillRunId](const std::string& role, const std::string& kind,
+                                              const std::string& text) {
+        ++events;
+        std::string content;
+        if (kind == "vote")
+            content = "**[" + role + " vote]** " + text;
+        else if (kind == "document")
+            content = text;
+        else
+            content = "**[" + role + "]** " + text; // message / system
+        if (agent_) {
+            Message m = Message::Assistant(content);
+            m.skillRunId = skillRunId;
+            agent_->addPersistedMessage(m);
+        }
+
+        events::Event e(events::Kind::SkillEvent, nextSeq());
+        e.role = role;
+        e.sub = kind;
+        e.text = text;
+        emit(e);
+    };
+    cbs.onProgress = [this](const std::string& st) {
+        {
+            std::lock_guard<std::mutex> lk(skillMutex_);
+            skillStatus_ = st;
+        }
+        if (onStreamingTick) onStreamingTick();
+    };
+
+    auto runner =
+        std::make_shared<SkillRunner>(config_, &tools_, cbs, buildSharedContext(), skillsDir_);
+    runner->setCancelProbe([this]() { return tools_.isCancelled(); });
+
+    SkillRunner* r = runner.get();
+    {
+        // Publish under the lock so the dock (skillAgentStatuses) and ESC (cancel)
+        // can reach this runner while it runs.
+        std::lock_guard<std::mutex> lk(skillMutex_);
+        skillRunner_ = std::move(runner);
+    }
+
+    // A skill that dies silently is the worst failure mode there is: the dock shows
+    // it for a moment, nothing reaches the chat, and the Release log (WARNING+) has
+    // no trace. Both halves are recorded here -- the exception text when it throws,
+    // and "produced nothing" when it returns without a single event.
+    std::string crash;
+    try {
+        r->run(name, topic);
+    } catch (const std::exception& e) {
+        crash = e.what();
+    } catch (...) {
+        crash = "unknown exception";
+    }
+    if (!crash.empty()) {
+        debugLogErrf("[skill] %s crashed: %s (topic: %.120s)", name.c_str(), crash.c_str(),
+                     topic.c_str());
+        const std::string msg = "[skill] " + name + " crashed before it could report anything:\n" +
+                                crash + "\n(topic: " + topic +
+                                ")\nThe session is intact; fix the cause and re-run.";
+        if (agent_) agent_->addPersistedMessage(Message::System(msg));
+    } else if (events == 0) {
+        debugLogWarnf("[skill] %s produced no event (topic: %.120s)", name.c_str(), topic.c_str());
+        const std::string msg =
+            "[skill] " + name + " finished without producing a single message (topic: " + topic +
+            ").\nCommon causes: the topic is not something the skill can act on, the agent "
+            "budget ran out before the first round, or the API rejected the first request. "
+            "Check projv_files/logs/proJV-<date>.log and try a narrower topic.";
+        if (agent_) agent_->addPersistedMessage(Message::System(msg));
+    }
+
+    {
+        std::lock_guard<std::mutex> lk(skillMutex_);
+        skillRunner_.reset();
+        skillStatus_.clear();
+    }
+    if (terminalStatusEnabled_) terminal_status::done("skill: " + name + " finished");
+    if (onTurnComplete) onTurnComplete();
+    return !tools_.isCancelled();
+}
+
+void SessionRuntime::startSkill(const std::string& name, const std::string& topic,
+                                const std::string& rawInput) {
+    // Identical to the user typing "/<skill> <topic>": one code path, so the
+    // history row, the bubbles and the dock behave the same either way.
+    const std::string line = rawInput.empty() ? ("/" + name + " " + topic) : rawInput;
+    if (submit(line)) startAsync();
+}
+

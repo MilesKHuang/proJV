@@ -12,5 +12,6 @@ set(PROJV_VIEW_SOURCES
     ${SRC_DIR}/view/theme_colors.cpp
     ${SRC_DIR}/view/theme_manager.cpp
     ${SRC_DIR}/view/view_model.cpp
+    ${SRC_DIR}/view/view_model_json.cpp
     ${SRC_DIR}/view/view_model.h
 )

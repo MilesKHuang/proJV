@@ -114,7 +114,8 @@ def scan(masked):
             # a member is `Type Class::name(`, not `std::string name(`: the token
             # immediately before the name is what separates the two.
             qualifier = head[:head.rfind(name)]
-            defs.append((start, j + 1, name, bool(re.search(r'::\s*$', qualifier))))
+            is_member = bool(re.search(r'(::|~)\s*$', qualifier))
+            defs.append((start, j + 1, name, is_member))
         depth = 0
         i = j + 1
     return defs
@@ -143,7 +144,9 @@ def main():
         print('no braced top-level definition found in', args.file)
         return 1
     first = defs[0][0]
-    includes = [l for l in lines[:first] if l.lstrip().startswith('#include')]
+    includes = [l for l in lines[:first]
+                if l.lstrip().startswith('#include')
+                or re.match(r'^(using |namespace \w+ =)', l)]
 
     where = {}
     for out_file, names in out_map.items():

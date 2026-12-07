@@ -240,3 +240,20 @@
 ---
 
 返回 -> [开发指南](README.md) | 改动配方 -> [recipes](recipes.md)
+
+## 仍然既是甲又是乙的文件
+
+11 号文档把 `agent.cpp` 拆成四个 TU、`session_runtime.cpp` 拆成四个（其中
+`session_runtime_tools.cpp` 是工具组装点）、`view_model.cpp` 拆成两个（派生与
+序列化）。有三个文件是**有意**保持完整的，因为机械拆分还缺一个前置步骤：
+
+- `src/client/deepseek.cpp`：SSE 那一半和请求体那一半共用 `ctx` 结构体和三张
+  marker 表。这四样得先搬进 `deepseek_internal.h`，拆分才站得住。
+- `src/core/agent/skill_runner.cpp`：八个文件内 helper（`strArr`、`toLower`、
+  `checkEnum`、`editDistance`、`warnUnknownKeys`、`appendSkillMetric`、
+  `isTrivialDeliverableImpl`、`firstLineImpl`）被"加载"和"执行"两半同时使用。
+- `src/studio/studio_app.cpp`：107 个定义，几乎每个都碰 ImGui 状态，拆分需要一个
+  能开窗测试的环境，光有编译器不够。
+
+`scripts/dev/split_tu.py` 就是拆成的那三个用的工具：按定义逐块搬移、字节不变，
+原文件用删除法重建，并且拒绝猜测哪些顶层语句是常量。
