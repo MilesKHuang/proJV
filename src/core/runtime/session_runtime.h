@@ -79,8 +79,21 @@ class SessionRuntime {
     // The resident daily pane: owns projv_files/daily (writable root), keeps no
     // /undo snapshot store, and is the only session that may see that directory.
     // Must be called before initialize().
-    void setResident(bool on) { resident_ = on; }
-    bool resident() const { return resident_; }
+    //
+    // The three effects are named here rather than left as three bare
+    // `if (resident_)` in different places (design 12, stage 2a): "what does
+    // resident change?" used to be a grep question, and a fourth effect would have
+    // been invisible.
+    struct Capabilities {
+        bool dailyRoot = false;     // projv_files/daily is a writable root
+        bool snapshots = true;      // /undo on
+        bool absorbReport = false;  // the report-removing tool exists
+    };
+    void setResident(bool on) {
+        capabilities_ = on ? Capabilities{true, false, true} : Capabilities{};
+    }
+    bool resident() const { return capabilities_.dailyRoot; }
+    const Capabilities& capabilities() const { return capabilities_; }
 
     // The roots this session may touch. The studio's file tree marks rows outside
     // them, so a refusal is visible before the click instead of after.
@@ -269,7 +282,7 @@ class SessionRuntime {
     // Empty on a fresh install, and then every turn costs exactly what it did before.
     std::vector<skill_index::Doc> skillDocs_;    std::string sessionsDir_;         // where the DBs go (override, else sessions/)
     std::string sessionsDirOverride_; // setSessionsDir(); "" = projv_files/sessions
-    bool resident_ = false;           // the studio's daily pane (see setResident)
+    Capabilities capabilities_;      // setResident() sets all three at once
     std::vector<std::string> promptFiles_;
     int activePromptIndex_ = 0;
 

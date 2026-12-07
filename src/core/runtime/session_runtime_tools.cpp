@@ -35,7 +35,7 @@ void SessionRuntime::setupTools() {
     // to the exe. projv_files is writable -- that is what "add a skill" means --
     // except sessions/ and logs/, which are history and stay read-only.
     if (workspace_.empty()) workspace_ = getWorkspaceDir();
-    paths_ = ToolPaths::forSession(workspace_, getProjvDir(), resident_);
+    paths_ = ToolPaths::forSession(workspace_, getProjvDir(), capabilities_.dailyRoot);
     const std::string ws = workspace_;
     if (agent_) agent_->setWorkspacePath(paths_.describe());
 
@@ -46,7 +46,7 @@ void SessionRuntime::setupTools() {
     // pane on another folder gets its own and cannot see this one's files.
     {
         std::string snapErr;
-        if (resident_) {
+        if (!capabilities_.snapshots) {
             // The daily pane writes reports, not code: nothing to undo, and a
             // snapshot store per day would copy the workspace every midnight.
             snapshotStore_ = snapshot::kNoStore;
@@ -70,7 +70,7 @@ void SessionRuntime::setupTools() {
     // only session that writes reports, and it is the one place where nobody can
     // answer an approval dialog. Every other session keeps its destructive work on
     // exec_shell, where delete_guard asks first.
-    if (resident_)
+    if (capabilities_.absorbReport)
         registerAbsorbTool(tools_, (fs::path(getProjvDir()) / "daily" / "reports").string());
     // update_memory: the one cross-session memory file. Registered here (not in
     // the TUI) so every front-end and every skill sub-agent that gets this
