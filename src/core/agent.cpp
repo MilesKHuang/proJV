@@ -1,11 +1,11 @@
 #include "core/agent.h"
 #include "core/prompts.h"
 #include "core/help_text.h"
-#include "tools/wish_tool.h"
+#include "core/agent/wish_tool.h"
 #include "json.hpp"
 #include "common/debug_log.h"
 #include "core/snapshot.h"
-#include "tools/diff_capture.h"
+#include "core/tool/diff_capture.h"
 #include <cstdio>
 #include <algorithm>
 #include <chrono>

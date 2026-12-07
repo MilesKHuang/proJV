@@ -94,32 +94,32 @@ set(COMMON_SOURCES
     ${SRC_DIR}/core/delete_guard.cpp
     ${SRC_DIR}/core/snapshot.cpp
     ${SRC_DIR}/core/session.cpp
-    ${SRC_DIR}/tools/registry.cpp
-    ${SRC_DIR}/tools/tool_paths.cpp
-    ${SRC_DIR}/tools/file_tool.cpp
+    ${SRC_DIR}/core/tool/registry.cpp
+    ${SRC_DIR}/core/tool/tool_paths.cpp
+    ${SRC_DIR}/tools/file/file_tool.cpp
     # The daily pane's one report-removing operation (absorb_report). Separate file
     # because it is the only tool whose permission is its own path bound.
-    ${SRC_DIR}/tools/absorb_tool.cpp
-    ${SRC_DIR}/tools/format_tool.cpp
-    ${SRC_DIR}/tools/md_file_tool.cpp
-    ${SRC_DIR}/tools/edit_file_tool.cpp
-    ${SRC_DIR}/tools/diff_capture.cpp
-    ${SRC_DIR}/tools/file_search_tool.cpp
-    ${SRC_DIR}/tools/web_tools.cpp
-    ${SRC_DIR}/tools/todo_tool.cpp
-    ${SRC_DIR}/tools/wish_tool.cpp
+    ${SRC_DIR}/tools/agent/absorb_tool.cpp
+    ${SRC_DIR}/tools/file/format_tool.cpp
+    ${SRC_DIR}/tools/file/md_file_tool.cpp
+    ${SRC_DIR}/tools/file/edit_file_tool.cpp
+    ${SRC_DIR}/core/tool/diff_capture.cpp
+    ${SRC_DIR}/tools/file/file_search_tool.cpp
+    ${SRC_DIR}/tools/web/web_tools.cpp
+    ${SRC_DIR}/core/context/todo.cpp
+    ${SRC_DIR}/core/agent/wish_tool.cpp
     # The one cross-session memory file (design 09, P0): the file format, the
     # trimming caps and the update_memory tool live together so the writer and the
     # reader cannot disagree about the limits.
-    ${SRC_DIR}/tools/memory_tool.cpp
+    ${SRC_DIR}/tools/agent/memory_tool.cpp
     # Background tasks: detached children with file-backed output. Platform-agnostic
     # (the #ifdefs live inside task_registry.cpp), so it belongs here.
     ${SRC_DIR}/core/task_registry.cpp
-    ${SRC_DIR}/tools/task_output_tool.cpp
+    ${SRC_DIR}/tools/shell/task_output_tool.cpp
     # Output shaping for exec_shell (tail-first truncation). Platform-agnostic and
     # shared by both process runners, so it lives here, not in PLATFORM_SOURCES.
-    ${SRC_DIR}/tools/shell_output.cpp
-    ${SRC_DIR}/platform/isystem_util.cpp
+    ${SRC_DIR}/common/shell_output.cpp
+    ${SRC_DIR}/platform/process/isystem_util.cpp
     ${SRC_DIR}/core/storage.cpp
     ${SRC_DIR}/core/tool_list_parser.cpp
     ${SRC_DIR}/core/prompts_loader.cpp
@@ -142,7 +142,7 @@ set(COMMON_SOURCES
     ${SRC_DIR}/core/image_input.cpp
     ${SRC_DIR}/core/skill_trigger.cpp
     ${SRC_DIR}/core/skill_runner.cpp
-    ${SRC_DIR}/core/terminal_status.cpp
+    ${SRC_DIR}/platform/app/terminal_status.cpp
     # Paste detection: pure timing/boolean logic, no FTXUI. Lives in the lib (not
     # in proJV_tui) because the unit test links proJV_lib only.
     ${SRC_DIR}/tui/paste_flatten.cpp
@@ -177,10 +177,13 @@ set(COMMON_SOURCES
     # Install / shim management (--install / --post-install / --uninstall /
     # --purge). Cross-platform: std::filesystem plus a few #ifdef blocks, so the
     # unit tests link it from here.
-    ${SRC_DIR}/platform/install_shim.cpp
-    ${SRC_DIR}/platform/cli_args.cpp
-    ${SRC_DIR}/platform/log_files.cpp
-    ${SRC_DIR}/platform/system_stats.cpp
+    ${SRC_DIR}/platform/app/install_shim.cpp
+    ${SRC_DIR}/platform/app/cli_args.cpp
+    ${SRC_DIR}/platform/app/log_files.cpp
+    # The one header every tool reads its roots from (design 11, P2): the
+    # workspace, the exe dir and the projv_files/ tree that hangs off it.
+    ${SRC_DIR}/platform/app/paths.cpp
+    ${SRC_DIR}/platform/system/system_stats.cpp
     ${EXTERNAL_DIR}/loguru.cpp
 )
 
@@ -194,33 +197,34 @@ set(HEADERS
     ${SRC_DIR}/common/sha256.h
     ${SRC_DIR}/core/session.h
     ${SRC_DIR}/core/storage.h
-    ${SRC_DIR}/tools/registry.h
-    ${SRC_DIR}/tools/tool_paths.h
+    ${SRC_DIR}/core/tool/registry.h
+    ${SRC_DIR}/core/tool/tool_paths.h
     ${SRC_DIR}/core/skill_config.h
     ${SRC_DIR}/core/image_input.h
     ${SRC_DIR}/core/skill_trigger.h
     ${SRC_DIR}/common/base64.h
     ${SRC_DIR}/core/sub_agent.h
     ${SRC_DIR}/core/skill_runner.h
-    ${SRC_DIR}/core/terminal_status.h
+    ${SRC_DIR}/platform/app/terminal_status.h
     ${SRC_DIR}/core/mcp_protocol.h
     ${SRC_DIR}/core/mcp_config.h
     ${SRC_DIR}/core/mcp_process.h
     ${SRC_DIR}/core/mcp_manager.h
-    ${SRC_DIR}/platform/install_shim.h
-    ${SRC_DIR}/platform/cli_args.h
-    ${SRC_DIR}/platform/log_files.h
+    ${SRC_DIR}/platform/app/install_shim.h
+    ${SRC_DIR}/platform/app/cli_args.h
+    ${SRC_DIR}/platform/app/log_files.h
+    ${SRC_DIR}/platform/app/paths.h
     ${SRC_DIR}/client/curl_error.h
-    ${SRC_DIR}/tools/file_tool.h
-    ${SRC_DIR}/tools/absorb_tool.h
-    ${SRC_DIR}/tools/diff_capture.h
-    ${SRC_DIR}/tools/python_tool_manager.h
+    ${SRC_DIR}/tools/file/file_tool.h
+    ${SRC_DIR}/tools/agent/absorb_tool.h
+    ${SRC_DIR}/core/tool/diff_capture.h
+    ${SRC_DIR}/tools/shell/python_tool_manager.h
     ${SRC_DIR}/common/json_utils.h
-    ${SRC_DIR}/tools/shell_output.h
+    ${SRC_DIR}/common/shell_output.h
     ${SRC_DIR}/core/task_registry.h
     ${SRC_DIR}/core/wish.h
-    ${SRC_DIR}/tools/wish_tool.h
-    ${SRC_DIR}/tools/memory_tool.h
+    ${SRC_DIR}/core/agent/wish_tool.h
+    ${SRC_DIR}/tools/agent/memory_tool.h
     # Headless event stream + the runtime that emits it (design 08). Header-only, so
     # they need no COMMON_SOURCES entry; listed for the IDE view.
     ${SRC_DIR}/core/events.h
@@ -236,19 +240,19 @@ set(HEADERS
 # --- Platform-specific sources -------------------------------------------
 if(WIN32)
     set(PLATFORM_SOURCES
-        ${SRC_DIR}/tools/shell_tool.cpp
-        ${SRC_DIR}/tools/python_tool_manager.cpp
-        ${SRC_DIR}/platform/process_runner_win.cpp
-        ${SRC_DIR}/platform/system_util_win.cpp
-        ${SRC_DIR}/platform/system_stats_win.cpp
+        ${SRC_DIR}/tools/shell/shell_tool.cpp
+        ${SRC_DIR}/tools/shell/python_tool_manager.cpp
+        ${SRC_DIR}/platform/process/process_runner_win.cpp
+        ${SRC_DIR}/platform/process/system_util_win.cpp
+        ${SRC_DIR}/platform/system/system_stats_win.cpp
     )
 else()
     set(PLATFORM_SOURCES
-        ${SRC_DIR}/tools/shell_tool.cpp
-        ${SRC_DIR}/tools/python_tool_manager.cpp
-        ${SRC_DIR}/platform/process_runner_linux.cpp
-        ${SRC_DIR}/platform/system_util_linux.cpp
-        ${SRC_DIR}/platform/system_stats_linux.cpp
+        ${SRC_DIR}/tools/shell/shell_tool.cpp
+        ${SRC_DIR}/tools/shell/python_tool_manager.cpp
+        ${SRC_DIR}/platform/process/process_runner_linux.cpp
+        ${SRC_DIR}/platform/process/system_util_linux.cpp
+        ${SRC_DIR}/platform/system/system_stats_linux.cpp
     )
 endif()
 
@@ -416,7 +420,7 @@ if(WIN32)
     # D1: Win32 has the only complete IME pipeline. No SDL2 on this platform.
     list(APPEND STUDIO_SOURCES ${STUDIO_DIR}/main_studio.cpp
                                ${IMGUI_DIR}/backends/imgui_impl_win32.cpp
-                               ${SRC_DIR}/platform/desktop_win.cpp)
+                               ${SRC_DIR}/platform/desktop/desktop_win.cpp)
     find_package(OpenGL REQUIRED)
 else()
     # D1: SDL2, because GLFW has no IME support at all. System library, the same
@@ -426,7 +430,7 @@ else()
     find_package(SDL2 CONFIG REQUIRED)
     list(APPEND STUDIO_SOURCES ${STUDIO_DIR}/main_studio_sdl.cpp
                                ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
-                               ${SRC_DIR}/platform/desktop_linux.cpp)
+                               ${SRC_DIR}/platform/desktop/desktop_linux.cpp)
     find_package(OpenGL REQUIRED)
 endif()
 

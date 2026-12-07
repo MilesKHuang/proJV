@@ -6,13 +6,14 @@
 #include "core/skill_runner.h"
 #include "core/skill_config.h"
 #include "core/config.h"
-#include "platform/isystem_util.h"
+#include "platform/process/isystem_util.h"
 #include "json.hpp"
 
 #include <filesystem>
 #include <fstream>
 #include <string>
 #include <vector>
+#include "platform/app/paths.h"
 
 namespace {
 

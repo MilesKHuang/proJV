@@ -14,7 +14,7 @@
 #include "studio/design/path_text.h"
 #include "studio/design/tokens.h"
 #include "studio/design/work_clock.h"
-#include "platform/isystem_stats.h"
+#include "platform/system/isystem_stats.h"
 
 #include <algorithm>
 #include <chrono>

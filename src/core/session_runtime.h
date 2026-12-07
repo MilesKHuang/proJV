@@ -28,9 +28,9 @@
 #include "core/task_registry.h"
 #include "core/turn_requests.h"
 #include "core/worker_wait.h"
-#include "tools/registry.h"
-#include "tools/tool_paths.h"
-#include "tools/python_tool_manager.h"
+#include "core/tool/registry.h"
+#include "core/tool/tool_paths.h"
+#include "tools/shell/python_tool_manager.h"
 #include "core/session_info.h"
 
 #include <atomic>

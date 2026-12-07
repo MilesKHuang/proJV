@@ -3,13 +3,13 @@
 // No network, no UI, temp workspace only.
 #include "doctest.h"
 
-#include "tools/registry.h"
-#include "tools/file_tool.h"
-#include "tools/format_tool.h"
-#include "tools/md_file_tool.h"
-#include "tools/shell_tool.h" // registerEditFileTool
-#include "tools/diff_capture.h"
-#include "platform/iprocess_runner.h"
+#include "core/tool/registry.h"
+#include "tools/file/file_tool.h"
+#include "tools/file/format_tool.h"
+#include "tools/file/md_file_tool.h"
+#include "tools/shell/shell_tool.h" // registerEditFileTool
+#include "core/tool/diff_capture.h"
+#include "platform/process/iprocess_runner.h"
 #include "json.hpp"
 
 #include <filesystem>

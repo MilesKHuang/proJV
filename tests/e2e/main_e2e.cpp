@@ -10,8 +10,8 @@
 #include "tui/config_view.h"
 
 #include "core/config.h"
-#include "platform/iprocess_runner.h"
-#include "platform/isystem_util.h"
+#include "platform/process/iprocess_runner.h"
+#include "platform/process/isystem_util.h"
 #include "json.hpp"
 
 #include <ftxui/component/component.hpp>

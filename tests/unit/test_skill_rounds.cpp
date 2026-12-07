@@ -8,7 +8,7 @@
 #include "doctest/doctest.h"
 #include "core/config.h"
 #include "core/skill_runner.h"
-#include "platform/isystem_util.h"
+#include "platform/process/isystem_util.h"
 
 #include <string>
 #include <vector>

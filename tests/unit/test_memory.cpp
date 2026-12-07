@@ -6,7 +6,7 @@
 // an unchanged file (a block that changes every turn breaks the KV prefix cache).
 #include "doctest.h"
 
-#include "tools/memory_tool.h"
+#include "tools/agent/memory_tool.h"
 
 #include <string>
 

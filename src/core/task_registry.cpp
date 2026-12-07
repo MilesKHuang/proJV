@@ -1,7 +1,7 @@
 // proJV -- background tasks (see task_registry.h for the design and the reasons).
 #include "core/task_registry.h"
 
-#include "tools/shell_output.h"
+#include "common/shell_output.h"
 
 #include <algorithm>
 #include <chrono>

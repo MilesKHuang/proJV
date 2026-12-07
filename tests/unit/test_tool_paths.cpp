@@ -7,11 +7,11 @@
 #include "doctest.h"
 
 #include "json.hpp"
-#include "tools/registry.h"
-#include "tools/file_tool.h"
-#include "tools/md_file_tool.h"
-#include "tools/shell_tool.h" // registerEditFileTool
-#include "tools/tool_paths.h"
+#include "core/tool/registry.h"
+#include "tools/file/file_tool.h"
+#include "tools/file/md_file_tool.h"
+#include "tools/shell/shell_tool.h" // registerEditFileTool
+#include "core/tool/tool_paths.h"
 
 #include <filesystem>
 #include <fstream>

@@ -16,15 +16,15 @@
 #include "core/skill_trigger.h"
 #include "core/snapshot.h"
 #include "core/view_model.h"
-#include "core/terminal_status.h"
-#include "tools/absorb_tool.h"
-#include "tools/file_tool.h"
-#include "tools/format_tool.h"
+#include "platform/app/terminal_status.h"
+#include "tools/agent/absorb_tool.h"
+#include "tools/file/file_tool.h"
+#include "tools/file/format_tool.h"
 #include "common/json_utils.h"
-#include "tools/md_file_tool.h"
-#include "tools/memory_tool.h"
-#include "tools/shell_tool.h"
-#include "tools/web_tools.h"
+#include "tools/file/md_file_tool.h"
+#include "tools/agent/memory_tool.h"
+#include "tools/shell/shell_tool.h"
+#include "tools/web/web_tools.h"
 #include "common/debug_log.h"
 
 #include <algorithm>
@@ -34,6 +34,7 @@
 #include <ctime>
 #include <filesystem>
 #include <utility>
+#include "platform/app/paths.h"
 
 namespace fs = std::filesystem;
 

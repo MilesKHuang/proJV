@@ -6,7 +6,7 @@
 // which is exactly what the design requires for testability.
 #include "doctest/doctest.h"
 
-#include "platform/install_shim.h"
+#include "platform/app/install_shim.h"
 
 #include <cstdlib>
 #include <filesystem>

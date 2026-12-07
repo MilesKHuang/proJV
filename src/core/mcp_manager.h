@@ -30,7 +30,7 @@
 #include "client/models.h"
 #include "core/mcp_config.h"
 #include "core/mcp_process.h"
-#include "tools/registry.h"
+#include "core/tool/registry.h"
 
 #include <atomic>
 #include <functional>

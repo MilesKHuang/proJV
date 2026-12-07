@@ -6,7 +6,7 @@
 #include "doctest/doctest.h"
 #include "client/deepseek.h"
 #include "core/agent.h"
-#include "tools/registry.h"
+#include "core/tool/registry.h"
 
 #include <filesystem>
 #include <fstream>

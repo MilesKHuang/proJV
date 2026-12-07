@@ -2,7 +2,7 @@
 #include "doctest.h"
 
 #include "tui/todo_view.h"
-#include "tools/todo_tool.h"
+#include "core/context/todo.h"
 
 #include <ftxui/dom/elements.hpp>
 #include <ftxui/screen/screen.hpp>

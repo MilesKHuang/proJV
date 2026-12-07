@@ -6,6 +6,7 @@
 #include <iterator>
 #include <vector>
 #include <algorithm>
+#include "platform/app/paths.h"
 
 // ============================================================================
 // Built-in default assistant prompt -- the one role seed.

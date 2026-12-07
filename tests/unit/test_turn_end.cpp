@@ -8,7 +8,7 @@
 //      assistant(tool_calls) -> tool pair (no orphaned tool_calls).
 #include "doctest.h"
 
-#include "tools/registry.h"
+#include "core/tool/registry.h"
 #include "core/session.h"
 #include "client/models.h"
 

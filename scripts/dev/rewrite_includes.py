@@ -45,16 +45,17 @@ def repo_root():
 
 
 def tracked_sources(root):
-    """Every tracked source file under src/, studio/ and tests/."""
-    out = subprocess.run(["git", "ls-files"], capture_output=True, text=True,
-                         check=True, cwd=root)
+    """Every source file under src/ and tests/ (walked, not `git ls-files`: a
+    file created in this very stage has to be rewritten too)."""
     files = []
-    for line in out.stdout.splitlines():
-        p = line.strip().replace("\\", "/")
-        if not p.endswith(SOURCE_EXTS):
-            continue
-        if p.startswith(("src/", "studio/", "tests/")):
-            files.append(p)
+    for top in ("src", "tests"):
+        for dirpath, dirnames, filenames in os.walk(os.path.join(root, top)):
+            dirnames[:] = [d for d in dirnames if d not in ("build", "__pycache__")]
+            for name in filenames:
+                if not name.endswith(SOURCE_EXTS):
+                    continue
+                rel = os.path.relpath(os.path.join(dirpath, name), root)
+                files.append(rel.replace("\\", "/"))
     return files
 
 

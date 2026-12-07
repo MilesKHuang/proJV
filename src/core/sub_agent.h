@@ -5,7 +5,7 @@
 #pragma once
 #include "client/deepseek.h"
 #include "core/session.h"
-#include "tools/registry.h"
+#include "core/tool/registry.h"
 
 #include <atomic>
 #include <functional>

@@ -5,7 +5,7 @@
 // the old proJV.log share the directory.
 #include "doctest.h"
 
-#include "platform/log_files.h"
+#include "platform/app/log_files.h"
 
 #include <chrono>
 #include <cstdio>

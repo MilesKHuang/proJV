@@ -18,12 +18,13 @@
 
 #include "core/session_runtime.h"
 #include "core/snapshot.h"
-#include "platform/isystem_util.h"
+#include "platform/process/isystem_util.h"
 
 #include <chrono>
 #include <filesystem>
 #include <string>
 #include <vector>
+#include "platform/app/paths.h"
 
 namespace fs = std::filesystem;
 

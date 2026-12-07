@@ -17,17 +17,17 @@
 #include "tui/theme_editor_view.h"
 #include "tui/theme_manager.h"
 #include "tui/theme_map.h"
-#include "platform/isystem_util.h"
-#include "platform/iprocess_runner.h"
-#include "platform/install_shim.h"
-#include "platform/cli_args.h"
-#include "platform/log_files.h"
+#include "platform/process/isystem_util.h"
+#include "platform/process/iprocess_runner.h"
+#include "platform/app/install_shim.h"
+#include "platform/app/cli_args.h"
+#include "platform/app/log_files.h"
 #include "core/config.h"
 #include "core/events.h"
 #include "core/view_model.h"
 #include "core/help_text.h"
 #include "core/session_runtime.h"
-#include "core/terminal_status.h"
+#include "platform/app/terminal_status.h"
 
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/screen_interactive.hpp>
@@ -45,6 +45,7 @@
 #include <string>
 #include <thread>
 #include <vector>
+#include "platform/app/paths.h"
 
 using namespace ftxui;
 

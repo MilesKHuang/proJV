@@ -31,7 +31,7 @@
 #include "studio/design/file_tree.h"
 #include "studio/design/work_clock.h"
 #include "client/models.h"
-#include "platform/iprocess_runner.h"
+#include "platform/process/iprocess_runner.h"
 #include "tui/slash_menu.h"
 
 class ISystemStats;

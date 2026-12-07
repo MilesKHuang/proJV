@@ -10,12 +10,12 @@
 #include "client/deepseek.h"
 #include "core/agent.h"
 #include "core/context_assembler.h"
-#include "tools/file_tool.h"
-#include "tools/format_tool.h"
-#include "tools/md_file_tool.h"
-#include "tools/registry.h"
-#include "tools/shell_tool.h"
-#include "tools/tool_paths.h"
+#include "tools/file/file_tool.h"
+#include "tools/file/format_tool.h"
+#include "tools/file/md_file_tool.h"
+#include "core/tool/registry.h"
+#include "tools/shell/shell_tool.h"
+#include "core/tool/tool_paths.h"
 
 #include <algorithm>
 #include <filesystem>

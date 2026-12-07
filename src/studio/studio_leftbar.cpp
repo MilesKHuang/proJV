@@ -28,7 +28,7 @@
 #include "studio/design/chrome.h"
 #include "studio/design/path_text.h"
 #include "studio/design/tokens.h"
-#include "platform/isystem_stats.h"
+#include "platform/system/isystem_stats.h"
 #include "studio/studio_app.h"
 #include "studio/studio_theme.h"
 #include "studio/studio_ui.h"

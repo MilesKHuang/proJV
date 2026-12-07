@@ -6,9 +6,9 @@
 // capability nobody can answer an approval dialog for has to refuse loudly.
 #include "doctest.h"
 
-#include "tools/absorb_tool.h"
-#include "tools/registry.h"
-#include "tools/tool_paths.h"
+#include "tools/agent/absorb_tool.h"
+#include "core/tool/registry.h"
+#include "core/tool/tool_paths.h"
 
 #include "json.hpp"
 

@@ -1,7 +1,7 @@
 // proJV TUI -- TODO panel renderer (1:1 with legacy renderTodoPanel).
 #pragma once
 
-#include "tools/todo_tool.h"
+#include "core/context/todo.h"
 
 #include <ftxui/dom/elements.hpp>
 

@@ -5,7 +5,7 @@
 // the TTY gate (a redirected stdout must receive 0 bytes).
 #include "doctest/doctest.h"
 
-#include "core/terminal_status.h"
+#include "platform/app/terminal_status.h"
 
 #include <string>
 #include <vector>

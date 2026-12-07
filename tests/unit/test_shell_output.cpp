@@ -6,7 +6,7 @@
 //   * the cut never lands inside a UTF-8 character;
 //   * the notice states how much was dropped, so the model can ask for more.
 #include "doctest/doctest.h"
-#include "tools/shell_output.h"
+#include "common/shell_output.h"
 
 #include <string>
 

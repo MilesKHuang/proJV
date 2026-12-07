@@ -12,8 +12,8 @@
 #include "doctest.h"
 #include "core/agent.h"
 #include "client/deepseek.h"
-#include "tools/registry.h"
-#include "tools/todo_tool.h"
+#include "core/tool/registry.h"
+#include "core/context/todo.h"
 
 namespace {
 

@@ -8,6 +8,7 @@
 #include <fstream>
 #include <set>
 #include <sstream>
+#include "platform/app/paths.h"
 
 namespace fs = std::filesystem;
 

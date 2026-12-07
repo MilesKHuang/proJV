@@ -13,8 +13,8 @@
 #include "doctest/doctest.h"
 #include "client/deepseek.h"
 #include "core/agent.h"
-#include "tools/registry.h"
-#include "tools/todo_tool.h"
+#include "core/tool/registry.h"
+#include "core/context/todo.h"
 
 #include <string>
 

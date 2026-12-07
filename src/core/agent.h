@@ -5,8 +5,8 @@
 #include "core/snapshot.h"
 #include "core/delete_guard.h"
 #include "client/deepseek.h"
-#include "tools/registry.h"
-#include "tools/todo_tool.h"
+#include "core/tool/registry.h"
+#include "core/context/todo.h"
 #include "core/wish.h"
 #include "core/tool_list_parser.h"
 #include <functional>

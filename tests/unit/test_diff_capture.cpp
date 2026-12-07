@@ -6,7 +6,7 @@
 // terminates on large or binary input.
 #include "doctest.h"
 
-#include "tools/diff_capture.h"
+#include "core/tool/diff_capture.h"
 
 #include <string>
 

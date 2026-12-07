@@ -4,7 +4,7 @@
 #pragma once
 #include "client/models.h"
 #include "core/skill_config.h"
-#include "tools/registry.h"
+#include "core/tool/registry.h"
 
 #include <atomic>
 #include <functional>

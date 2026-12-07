@@ -7,10 +7,10 @@
 #include "core/token_estimate.h"
 #include "common/debug_log.h"
 #include "studio/design/path_text.h"
-#include "platform/iprocess_runner.h"
-#include "platform/idesktop.h"
-#include "platform/isystem_stats.h"
-#include "platform/isystem_util.h"
+#include "platform/process/iprocess_runner.h"
+#include "platform/desktop/idesktop.h"
+#include "platform/system/isystem_stats.h"
+#include "platform/process/isystem_util.h"
 #include "tui/approval_logic.h"
 #include "tui/paste_flatten.h"
 #include "tui/theme_manager.h"
@@ -21,6 +21,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include "platform/app/paths.h"
 
 namespace studio {
 namespace {

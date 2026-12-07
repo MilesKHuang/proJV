@@ -24,11 +24,11 @@
 
 #include "core/config.h"
 #include "common/debug_log.h"
-#include "platform/cli_args.h"
-#include "platform/idesktop.h"
-#include "platform/iprocess_runner.h"
-#include "platform/isystem_util.h"
-#include "platform/log_files.h"
+#include "platform/app/cli_args.h"
+#include "platform/desktop/idesktop.h"
+#include "platform/process/iprocess_runner.h"
+#include "platform/process/isystem_util.h"
+#include "platform/app/log_files.h"
 #include "studio/studio_app.h"
 #include "studio/studio_theme.h"
 #include "tui/terminal.h"
@@ -117,6 +117,7 @@ ShotArgs shotWanted(int argc, char** argv) {
 
 #include "imgui_impl_opengl3.h"
 #include "imgui_impl_win32.h"
+#include "platform/app/paths.h"
 
 // opengl32's ABI is GL 1.1; a 3.3 context needs the ARB entry points.
 typedef HGLRC(WINAPI* PFN_wglCreateContextAttribsARB)(HDC, HGLRC, const int*);

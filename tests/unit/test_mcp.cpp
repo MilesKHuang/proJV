@@ -17,7 +17,7 @@
 #include "core/mcp_config.h"
 #include "core/mcp_manager.h"
 #include "core/mcp_protocol.h"
-#include "tools/registry.h"
+#include "core/tool/registry.h"
 
 #include <atomic>
 #include <chrono>

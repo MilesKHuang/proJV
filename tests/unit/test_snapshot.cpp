@@ -6,7 +6,7 @@
 #include "doctest.h"
 
 #include "core/snapshot.h"
-#include "platform/isystem_util.h"
+#include "platform/process/isystem_util.h"
 #include "common/sha256.h"
 
 #include <chrono>

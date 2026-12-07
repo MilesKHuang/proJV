@@ -19,11 +19,11 @@
 
 #include "core/config.h"
 #include "common/debug_log.h"
-#include "platform/cli_args.h"
-#include "platform/idesktop.h"
-#include "platform/iprocess_runner.h"
-#include "platform/isystem_util.h"
-#include "platform/log_files.h"
+#include "platform/app/cli_args.h"
+#include "platform/desktop/idesktop.h"
+#include "platform/process/iprocess_runner.h"
+#include "platform/process/isystem_util.h"
+#include "platform/app/log_files.h"
 #include "studio/studio_app.h"
 #include "studio/studio_theme.h"
 #include "tui/terminal.h"
@@ -35,6 +35,7 @@
 
 #include "imgui_impl_opengl3.h"
 #include "imgui_impl_sdl2.h"
+#include "platform/app/paths.h"
 
 namespace {
 

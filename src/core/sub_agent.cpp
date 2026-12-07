@@ -3,7 +3,7 @@
 // same reasoning_content echo, same file-request round cap. Made generic.
 #include "core/sub_agent.h"
 #include "core/skill_text.h"
-#include "tools/file_tool.h"
+#include "tools/file/file_tool.h"
 #include "json.hpp"
 #include "common/debug_log.h"
 

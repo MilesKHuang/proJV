@@ -3,12 +3,13 @@
 #include "tui/app_tui.h"
 
 #include "core/config.h"
-#include "core/terminal_status.h"
+#include "platform/app/terminal_status.h"
 #include "tui/theme_manager.h"
 #include "common/debug_log.h"
 
 #include <algorithm>
 #include <ctime>
+#include "platform/app/paths.h"
 
 namespace {
 // Empty fallbacks so a call before initialize() can never dereference null.

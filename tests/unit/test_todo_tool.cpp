@@ -6,8 +6,8 @@
 // refusing those would refuse every honest done.
 #include "doctest.h"
 
-#include "tools/registry.h"
-#include "tools/todo_tool.h"
+#include "core/tool/registry.h"
+#include "core/context/todo.h"
 
 #include <mutex>
 #include <string>

@@ -13,6 +13,7 @@
 #include <iterator>
 #include <sstream>
 #include <thread>
+#include "platform/app/paths.h"
 
 namespace fs = std::filesystem;
 
