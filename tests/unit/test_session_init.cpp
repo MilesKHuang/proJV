@@ -198,3 +198,33 @@ TEST_CASE("runtime: opening a database file keeps the fixed prefix") {
     rt.shutdown();
     again.shutdown();
 }
+
+TEST_CASE("runtime initialize: setSessionsDir moves the databases, the daily pane's override") {
+    // Design 12, 2a: the resident daily pane points its databases at
+    // projv_files/daily/db so a stray lazy-create never lands in the user's session
+    // list. The default path is covered above; this is the override.
+    SnapshotGuard snap;
+    const fs::path ws = makeTempWorkspace("daily_db");
+    const fs::path dbDir = ws / "projv_files" / "daily" / "db";
+    std::error_code ec;
+    fs::create_directories(dbDir, ec);
+
+    SessionRuntime rt;
+    rt.setWorkspace(ws.string());
+    rt.setSessionsDir(dbDir.string());
+    REQUIRE(rt.initialize());
+
+    rt.submit("hello");
+    const std::vector<SessionInfo> sessions = rt.listSessions();
+    REQUIRE_FALSE(sessions.empty());
+
+    bool underDbDir = false;
+    for (const SessionInfo& session : sessions) {
+        if (!contains(session.path, ".db")) continue;
+        if (contains(session.path, "/daily/db/") || contains(session.path, "\\daily\\db\\"))
+            underDbDir = true;
+    }
+    CHECK(underDbDir);
+
+    rt.shutdown();
+}
