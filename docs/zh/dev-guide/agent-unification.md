@@ -151,6 +151,36 @@
 
 这就是 3a 要排在 3b 完成之前的原因：没有文件清单，机制无从强制。
 
+## 3c：只读子 Agent —— 它需要的输入
+
+12 号文档 3c：主 Agent 可以派发一个**只读**子 Agent，默认关闭。所需的零件都已经存在，
+下面这一样是读者否则得自己推出来的东西。
+
+按每个工具的 `def.name` 实测，注册表里的工具可以干净地分成两类：
+
+| 只读 | 为什么安全 |
+|---|---|
+| `read_file` | 读本会话可读的路径 |
+| `list_dir` | 列出条目名 |
+| `file_search` | 按名字找文件 |
+| `grep_files` | 搜内容 |
+| `web_search` | 走网络，不写本地 |
+| `fetch_url` | 走网络，不写本地 |
+
+其余全部排除，其中两个的理由值得写下来：
+
+- `exec_shell` 即使某条命令看起来无害也要排除：它能写用户能写的任何东西，一个握着它的
+  "只读"Agent 是句谎话。
+- `task_output` 排除，因为子 Agent 没有自己的后台任务；它要读的那张表属于会话。
+
+剩下的（`write_file`、`edit_file`、`md_file`、`format_file`、`update_memory`、
+`absorb_report`）是写或删，直接不在白名单里——这正是重点：不在表里的工具根本调不到，而
+`runRoleTurn` 已经会拒绝 `roleWhitelist_` 之外的任何名字。
+
+所以 3c 是**装配**，不是新机制：用这份白名单构造一个角色 `Agent`，`depth = 1`、
+`mayWrite = false`、不接存储、不接快照，在配置开关后面给主 Agent 注册一个
+`dispatch_readonly` 工具，返回角色的 `TurnResult.text`。
+
 ## 不能丢的三条语义
 
 一个 squad 能跑十个角色九十轮，靠的就是这三条，它们也是"这不是一次机械换类型"的原因：

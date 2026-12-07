@@ -188,6 +188,39 @@ Order to do it in:
 That is why 3a comes before finishing 3b: without the file list, the mechanism has
 nothing to enforce.
 
+## 3c: the read-only sub-agent -- the input it needs
+
+Design 12 section 3c: the main agent may dispatch a **read-only** sub-agent, off by
+default. Everything it needs already exists; what follows is the one thing a reader
+would otherwise have to derive.
+
+The registry's tools split cleanly, measured from the `def.name` of each one:
+
+| Read-only | Why it is safe |
+|---|---|
+| `read_file` | reads a path the session may read |
+| `list_dir` | names entries |
+| `file_search` | finds files by name |
+| `grep_files` | searches content |
+| `web_search` | network, no local write |
+| `fetch_url` | network, no local write |
+
+Everything else is out, and two of them for a reason worth writing down:
+
+- `exec_shell` is excluded even though a given command might be harmless: it can write
+  anything the user can, so a "read-only" agent holding it is a lie.
+- `task_output` is excluded because a sub-agent has no background tasks of its own; the
+  registry it would read belongs to the session.
+
+The rest (`write_file`, `edit_file`, `md_file`, `format_file`, `update_memory`,
+`absorb_report`) are writes or deletes and are simply absent from the whitelist, which
+is the point: a tool that is not in the table cannot be called, and `runRoleTurn`
+already refuses anything outside `roleWhitelist_`.
+
+So 3c is assembly, not new mechanism: construct a role `Agent` with that whitelist,
+`depth = 1`, `mayWrite = false`, no storage, no snapshot, register a `dispatch_readonly`
+tool on the main agent behind a config flag, and return the role's `TurnResult.text`.
+
 ## What must not be lost
 
 Three behaviours are why a squad can run ten roles for ninety rounds; they are the
