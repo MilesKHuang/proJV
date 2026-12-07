@@ -2,7 +2,7 @@
 // configurable max_tool_iters, and stop_when early stop. Scripted responders.
 #include "doctest.h"
 
-#include "core/agent/skill_runner.h"
+#include "core/agent/squad_runner.h"
 #include "core/store/config.h"
 #include "core/tool/registry.h"
 #include "platform/process/isystem_util.h"
@@ -120,11 +120,11 @@ TEST_CASE("engine: tool_mode=auto reaches capability tools, max_tool_iters honor
         return makeCall("emit", nlohmann::json{{"summary", "done"}});
     };
     std::vector<std::string> events;
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&events](const std::string& r, const std::string& k, const std::string& t) {
         events.push_back(r + "|" + k + "|" + t);
     };
-    SkillRunner sr(testConfig(), &reg, cbs, "", root);
+    SquadRunner sr(testConfig(), &reg, cbs, "", root);
     sr.setResponder("a", a);
     sr.run("t_auto", "T");
 
@@ -141,8 +141,8 @@ TEST_CASE("engine: stop_when halts the round loop early") {
     auto a = [](const std::string&, const std::vector<Message>&) {
         return makeCall("emit", nlohmann::json{{"summary", "STOP"}}); // slot a == "STOP"
     };
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", root);
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", root);
     sr.setResponder("a", a);
     sr.run("t_stop", "T");
     CHECK(sr.lastRounds() == 1); // stopped at round 1, not max_rounds=5
@@ -174,8 +174,8 @@ TEST_CASE("engine: a response with multiple tool_calls executes ALL of them") {
     }
 
     int n = 0;
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), &reg, cbs, "", root);
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), &reg, cbs, "", root);
     sr.setResponderMulti(
         "a", [&n](const std::string&, const std::vector<Message>&) -> std::vector<ToolCall> {
             if (++n == 1)
@@ -227,8 +227,8 @@ TEST_CASE("engine: mcp__ tools never reach a skill subagent") {
         if (++n <= 2) return makeCall("mcp__fake__echo", nlohmann::json{{"msg", "x"}});
         return makeCall("emit", nlohmann::json{{"summary", "done"}});
     };
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), &reg, cbs, "", root);
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), &reg, cbs, "", root);
     sr.setResponder("a", a);
     sr.run("t_mcp", "T");
 

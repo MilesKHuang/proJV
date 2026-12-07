@@ -22,7 +22,7 @@ ChatView / bubbles (src/tui/*)  <-- onEvent / onProgress
 ```
 
 A skill is its own phase: after the tool phase ends, `SessionRuntime::runSkillBlocking`
-constructs a `SkillRunner`, which owns a pool of `SubAgent`s. Each `SubAgent`
+constructs a `SquadRunner`, which owns a pool of `SubAgent`s. Each `SubAgent`
 runs its own LLM loop; the runner interprets `config.json` (rounds, actions,
 slots, votes) and emits `[Role]` messages into the same chat.
 
@@ -95,7 +95,7 @@ No vcpkg / conan / npm / pip.
   runner thread only after a join, never from a worker thread.
 - **Cancellation.** `Esc` -> `Agent::cancel()` -> `ToolRegistry::cancelAll()` ->
   `IProcessRunner::Cancel()`; skills additionally use a cancel probe
-  (`SkillRunner::setCancelProbe`) because the runner cannot be reached from the
+  (`SquadRunner::setCancelProbe`) because the runner cannot be reached from the
   TUI directly.
 - **One process runner.** `Run()` serializes the whole child-process lifetime on
   purpose. Do not turn it into a pool; concurrent workers must use in-process

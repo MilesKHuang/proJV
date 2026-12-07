@@ -74,7 +74,7 @@ class SubAgent {
         return lastNarration_;
     }
 
-    // Last turn's cost, for the skill metrics log (see skill_runner.cpp).
+    // Last turn's cost, for the skill metrics log (see squad_runner.cpp).
     int lastIterations() const { return lastIters_; }
     bool lastWasReport() const { return !lastMarker_; }
     // Did the last turn's verb call carry the finish flag set to true?

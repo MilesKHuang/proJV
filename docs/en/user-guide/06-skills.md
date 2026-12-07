@@ -5,11 +5,11 @@
 
 ## What a skill is
 
-A skill is a folder of data, not code. Drop it into `projv_files/skills/` and it
+A skill is a folder of data, not code. Drop it into `projv_files/squads/` and it
 becomes runnable; nothing is recompiled.
 
 ```
-projv_files/skills/monica/
+projv_files/squads/monica/
 ├── config.json        agents, round_steps, convergence
 ├── supervisor.md      one system prompt per agent
 ├── worker.md
@@ -105,11 +105,11 @@ Ask the agent in plain language, or read the guide yourself:
 ```
 
 The authoring guide ships with the binary at
-`projv_files/skills/_authoring/skill-authoring.md` -- a folder without
+`projv_files/squads/_authoring/skill-authoring.md` -- a folder without
 `config.json`, so it is documentation the agent can read, not a runnable skill.
-You can also copy `projv_files/skills/monica/` and edit it.
+You can also copy `projv_files/squads/monica/` and edit it.
 
-Skills are ordinary files, and `projv_files/skills/` is **writable** for the agent
+Skills are ordinary files, and `projv_files/squads/` is **writable** for the agent
 (the same permission as the workspace). Two consequences worth knowing:
 
 - A skill runs with the tools listed in its own `config.json` `tools` array. If a
@@ -121,7 +121,7 @@ Skills are ordinary files, and `projv_files/skills/` is **writable** for the age
   agent), so review the result with `git status` / `git diff`.
 
 There is no built-in skill generator any more; the old `skill_maker` was removed in
-v0.8.0. If you still have `projv_files/skills/skill_maker/`, delete the folder.
+v0.8.0. If you still have `projv_files/squads/skill_maker/`, delete the folder.
 
 Keep in mind:
 

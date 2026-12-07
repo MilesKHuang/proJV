@@ -51,11 +51,11 @@ Covers: agent, skills, context, session, runtime, mcp, daily routine.
 - `unit/test_skill_monica.cpp`
 - `unit/test_skill_parallel.cpp`
 - `unit/test_skill_rounds.cpp`
-- `unit/test_skill_runner.cpp`
+- `unit/test_squad_runner.cpp`
 - `unit/test_skill_sop.cpp`
 - `unit/test_skill_swarm.cpp`
 - `unit/test_skill_thinking.cpp`
-- `unit/test_skill_trigger.cpp`
+- `unit/test_squad_trigger.cpp`
 - `unit/test_snapshot.cpp`
 - `unit/test_storage_diff.cpp`
 - `unit/test_task_registry.cpp`

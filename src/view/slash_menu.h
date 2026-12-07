@@ -26,8 +26,8 @@ std::vector<Command> builtins();
 // builtins() + one entry per installed skill ("/<folder> <topic>").
 // A skill's description comes from its config.json; a broken or missing config
 // yields an empty description rather than dropping the skill.
-std::vector<Command> all(const std::vector<std::string>& installedSkills,
-                         const std::string& skillsDir);
+std::vector<Command> all(const std::vector<std::string>& installedSquads,
+                         const std::string& squadsDir);
 
 // Filter for the text in the input box (leading "/", no spaces yet).
 //   1. prefix matches first ("/w" -> "/wish")

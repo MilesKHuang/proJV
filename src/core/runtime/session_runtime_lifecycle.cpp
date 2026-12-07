@@ -6,7 +6,7 @@
 #include "core/context/image_input.h"
 #include "core/context/prompts.h"
 #include "core/context/project_context.h"
-#include "core/agent/skill_trigger.h"
+#include "core/agent/squad_trigger.h"
 #include "core/store/snapshot.h"
 #include "platform/app/terminal_status.h"
 #include "common/json_utils.h"
@@ -62,17 +62,17 @@ bool SessionRuntime::submit(const std::string& text) {
         return true; // run() sees compactRequested_ and compresses
     }
 
-    // /<skill> <topic>: direct skill trigger (rules live in core/skill_trigger,
+    // /<skill> <topic>: direct skill trigger (rules live in core/squad_trigger,
     // unit-tested). An unknown token resolves to Kind::None and falls through as
     // an ordinary message, so /usr/bin paths, "//" comments and natural language
     // are never intercepted. "/skill list" stays the safe listing entry point.
     // This branch runs BEFORE the vision "@path" parsing below, so
     // "/monica D:\dir @C:\a.png" hands the whole line to the skill engine.
     {
-        const auto installed = SkillRunner::listSkills(skillsDir_);
-        const auto trig = skill_trigger::parse(trimmed, installed);
+        const auto installed = SquadRunner::listSquads(squadsDir_);
+        const auto trig = squad_trigger::parse(trimmed, installed);
 
-        if (trig.kind == skill_trigger::Result::Kind::List) {
+        if (trig.kind == squad_trigger::Result::Kind::List) {
             std::string msg = "[skill] available:";
             for (const auto& n : installed)
                 msg += "\n- " + n;
@@ -84,7 +84,7 @@ bool SessionRuntime::submit(const std::string& text) {
             return false;
         }
 
-        if (trig.kind == skill_trigger::Result::Kind::Trigger) {
+        if (trig.kind == squad_trigger::Result::Kind::Trigger) {
             if (trig.topic.empty()) {
                 notice("[skill] usage: /" + trig.name + " <topic>");
                 return false;
@@ -261,7 +261,7 @@ void SessionRuntime::doWork() {
         // it -- a skill phase never calls newTurn(), so without this the first cancel
         // probe hit kills the whole run before round 1 with no output at all. The
         // guard lived in TuiApp::startSkill before the move; both trigger paths (the
-        // run_skill tool and a typed "/<skill> <topic>") now meet here, so it lives
+        // run_squad tool and a typed "/<skill> <topic>") now meet here, so it lives
         // here.
         tools_.resetCancel();
         events::Event start(events::Kind::TurnStart, nextSeq());
@@ -428,7 +428,7 @@ void SessionRuntime::runTurnLoop() {
                 skillOk
                     ? "[skill done] '" + sk.name +
                           "' finished -- its narration and final document are the messages above.\n"
-                          "- Never call run_skill again for this same skill to 'check' its "
+                          "- Never call run_squad again for this same skill to 'check' its "
                           "result; read the produced files instead.\n"
                           "- Review what came out against what the user asked: what it decided, "
                           "what is weak or unproven, whether the document is complete.\n"
@@ -517,7 +517,7 @@ bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string
     if (agent_->ensureStorage) agent_->ensureStorage();
 
     // Persist the exact user line so history replays match what was typed.
-    // Empty == agent-triggered (run_skill): the user never typed anything, so do
+    // Empty == agent-triggered (run_squad): the user never typed anything, so do
     // not invent a user bubble -- the "[Role] ..." narration is the evidence.
     if (!rawInput.empty()) agent_->addPersistedMessage(Message::User(rawInput));
     // One id per run, stamped on every message the run writes: that is what lets
@@ -538,7 +538,7 @@ bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string
     if (terminalStatusEnabled_) terminal_status::working("skill: " + name);
     if (onStreamingTick) onStreamingTick();
 
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     int events = 0;
     cbs.onEvent = [this, &events, skillRunId](const std::string& role, const std::string& kind,
                                               const std::string& text) {
@@ -571,10 +571,10 @@ bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string
     };
 
     auto runner =
-        std::make_shared<SkillRunner>(config_, &tools_, cbs, buildSharedContext(), skillsDir_);
+        std::make_shared<SquadRunner>(config_, &tools_, cbs, buildSharedContext(), squadsDir_);
     runner->setCancelProbe([this]() { return tools_.isCancelled(); });
 
-    SkillRunner* r = runner.get();
+    SquadRunner* r = runner.get();
     {
         // Publish under the lock so the dock (skillAgentStatuses) and ESC (cancel)
         // can reach this runner while it runs.

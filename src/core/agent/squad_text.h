@@ -1,7 +1,7 @@
 // proJV -- deliverable text rules, shared by the skill engine and SubAgent.
 //
 // One place decides "is this text a report, or just an acknowledgement?". Both
-// SkillRunner (which validates the final deliverable) and SubAgent (which may
+// SquadRunner (which validates the final deliverable) and SubAgent (which may
 // swap a bare stop-word for the prose the model already wrote) must agree, or a
 // value that one side keeps would be retried by the other.
 #pragma once
@@ -11,7 +11,7 @@
 #include <cctype>
 #include <string>
 
-namespace skill_text {
+namespace squad_text {
 
 // "DONE", "done.", "OK" -- the model acknowledging a stop instruction instead of
 // writing a report. A stop-word test, NOT a length test: a short but real verdict
@@ -64,4 +64,4 @@ inline bool payloadIsTrivial(const std::string& jsonArgs) {
     return true;
 }
 
-} // namespace skill_text
+} // namespace squad_text

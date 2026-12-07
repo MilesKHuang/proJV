@@ -2,7 +2,7 @@
 // BigbangParticipant (roundtable.cpp): same tool_choice force/auto fallback,
 // same reasoning_content echo, same file-request round cap. Made generic.
 #include "core/agent/sub_agent.h"
-#include "core/agent/skill_text.h"
+#include "core/agent/squad_text.h"
 #include "tools/file/file_tool.h"
 #include "json.hpp"
 #include "common/debug_log.h"
@@ -383,7 +383,7 @@ std::string SubAgent::turn(const std::string& message, const std::string& verb, 
             // but a stop-word ("DONE") and the turn produced real prose, the prose is
             // the deliverable. Only the stop-word list counts -- a short verdict like
             // "ship it" is a real answer and stays as it is.
-            if (skill_text::isSubstantive(narr) && skill_text::payloadIsTrivial(args)) return narr;
+            if (squad_text::isSubstantive(narr) && squad_text::payloadIsTrivial(args)) return narr;
             return args;
         }
     }

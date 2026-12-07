@@ -19,33 +19,33 @@ std::string coderWith(const std::string& toolsLine) {
 
 } // namespace
 
-TEST_CASE("prompt upgrade: old coder tool list gains run_skill exactly once") {
+TEST_CASE("prompt upgrade: old coder tool list gains run_squad exactly once") {
     const std::string oldText = coderWith(kOldCoderLine);
     const std::string once = upgradeSeededPrompt("coder.md", oldText);
 
     CHECK(once != oldText);
-    CHECK(once.find(std::string(kOldCoderLine) + ", run_skill, view_image\n") != std::string::npos);
+    CHECK(once.find(std::string(kOldCoderLine) + ", run_squad, view_image\n") != std::string::npos);
 
     // Idempotent: the upgraded line starts with the old one, so a naive
-    // find() would append a second run_skill. It must not.
+    // find() would append a second run_squad. It must not.
     const std::string twice = upgradeSeededPrompt("coder.md", once);
     CHECK(twice == once);
-    CHECK(twice.find("run_skill, run_skill") == std::string::npos);
+    CHECK(twice.find("run_squad, run_squad") == std::string::npos);
 
     // Count occurrences of the suffix.
     size_t pos = 0, hits = 0;
-    while ((pos = twice.find("run_skill", pos)) != std::string::npos) {
+    while ((pos = twice.find("run_squad", pos)) != std::string::npos) {
         ++hits;
         pos += 9;
     }
     CHECK(hits == 1);
 }
 
-TEST_CASE("prompt upgrade: an install that already has run_skill gains view_image once") {
-    const std::string withRun = coderWith(std::string(kOldCoderLine) + ", run_skill");
+TEST_CASE("prompt upgrade: an install that already has run_squad gains view_image once") {
+    const std::string withRun = coderWith(std::string(kOldCoderLine) + ", run_squad");
     const std::string up = upgradeSeededPrompt("coder.md", withRun);
 
-    CHECK(up.find("run_skill, view_image\n") != std::string::npos);
+    CHECK(up.find("run_squad, view_image\n") != std::string::npos);
     CHECK(upgradeSeededPrompt("coder.md", up) == up); // idempotent
     CHECK(up.find("view_image, view_image") == std::string::npos);
 }

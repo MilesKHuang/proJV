@@ -25,7 +25,7 @@ const std::vector<CmdHint>& commands() {
     // One entry per handler that actually exists:
     //   handleQuickCommand (agent.cpp) -> /clear /help /undo /undo! /restore
     //   TuiApp::sendMessage            -> /compress /wish /end_task /approval /workspace
-    //   skill_trigger                  -> /skill list, /<skill> <topic>
+    //   squad_trigger                  -> /skill list, /<skill> <topic>
     // A menu entry that does nothing when picked is worse than a missing one.
     static const std::vector<CmdHint> table = {
         {"/help", "", "Show the command help in chat"},

@@ -13,7 +13,7 @@
 #include "core/context/image_input.h"
 #include "core/context/prompts.h"
 #include "core/context/project_context.h"
-#include "core/agent/skill_trigger.h"
+#include "core/agent/squad_trigger.h"
 #include "core/store/snapshot.h"
 #include "platform/app/terminal_status.h"
 #include "common/json_utils.h"
@@ -82,8 +82,8 @@ bool SessionRuntime::initialize() {
         // its own fixed-rate loop (30 fps in the studio) and leaves it unset.
         if (onStreamingTick) onStreamingTick();
     });
-    skillsDir_ = getProjvDir() + "/skills";
-    SkillRunner::ensureDefaultSkills(skillsDir_);
+    squadsDir_ = getProjvDir() + "/skills";
+    SquadRunner::ensureDefaultSquads(squadsDir_);
     // projv_files/memory.md: seed the three headings on a fresh install, never
     // overwrite. Every session does this, so the file exists before the first
     // turn can read it; the content is empty until update_memory writes an item.
@@ -287,7 +287,7 @@ void SessionRuntime::startAsync() {
 // ---- front-end actions --------------------------------------------------
 
 void SessionRuntime::cancel() {
-    std::shared_ptr<SkillRunner> runner;
+    std::shared_ptr<SquadRunner> runner;
     {
         std::lock_guard<std::mutex> lk(skillMutex_);
         pendingQueue_.clear();
@@ -376,8 +376,8 @@ std::vector<bg_task::Snapshot> SessionRuntime::taskSnapshots() const {
     return taskRegistry_.snapshots();
 }
 
-std::vector<std::string> SessionRuntime::installedSkills() const {
-    return SkillRunner::listSkills(skillsDir_);
+std::vector<std::string> SessionRuntime::installedSquads() const {
+    return SquadRunner::listSquads(squadsDir_);
 }
 
 std::string SessionRuntime::skillStatus() const {
@@ -385,7 +385,7 @@ std::string SessionRuntime::skillStatus() const {
     return skillStatus_;
 }
 
-std::vector<SkillRunner::AgentSnapshot> SessionRuntime::skillAgentStatuses() const {
+std::vector<SquadRunner::AgentSnapshot> SessionRuntime::skillAgentStatuses() const {
     std::lock_guard<std::mutex> lk(skillMutex_);
     if (!skillRunner_) return {};
     return skillRunner_->agentStatuses();
@@ -439,8 +439,8 @@ void SessionRuntime::refreshCapabilitiesBlock() {
     ctx::CapabilityInputs in;
     in.tools = tools_.getToolDefinitions();
     in.allowed = agent_->getAllowedTools();
-    in.skills = SkillRunner::listSkills(skillsDir_);
-    in.skillsDir = skillsDir_;
+    in.skills = SquadRunner::listSquads(squadsDir_);
+    in.squadsDir = squadsDir_;
     if (mcpManager_) {
         for (const auto& purpose : mcpManager_->serverPurposes())
             in.mcp.push_back(ctx::McpServerInfo{purpose.name, purpose.description, purpose.tools});
@@ -511,7 +511,7 @@ bool SessionRuntime::stopAgentThread() {
 }
 
 void SessionRuntime::shutdown() {
-    std::shared_ptr<SkillRunner> runner;
+    std::shared_ptr<SquadRunner> runner;
     {
         std::lock_guard<std::mutex> lk(skillMutex_);
         runner = skillRunner_;
@@ -541,7 +541,7 @@ void SessionRuntime::shutdown() {
 }
 
 void SessionRuntime::emergencyShutdown() {
-    std::shared_ptr<SkillRunner> runner;
+    std::shared_ptr<SquadRunner> runner;
     {
         std::lock_guard<std::mutex> lk(skillMutex_);
         runner = skillRunner_;

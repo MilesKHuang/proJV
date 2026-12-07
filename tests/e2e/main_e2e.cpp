@@ -224,7 +224,7 @@ int main(int argc, char** argv) {
                 for (const char* name :
                      {"read_file", "write_file", "exec_shell", "grep_files", "edit_file",
                       "file_search", "list_dir", "format_file", "md_file", "web_search",
-                      "fetch_url", "update_todo", "run_skill", "view_image"})
+                      "fetch_url", "update_todo", "run_squad", "view_image"})
                     check(caps.find(name) != std::string::npos,
                           std::string("request: capability map names ") + name);
                 check(caps.find("Skill") != std::string::npos,

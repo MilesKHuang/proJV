@@ -1,7 +1,7 @@
 // proJV -- the "/" command list (see slash_menu.h).
 #include "view/slash_menu.h"
 
-#include "core/agent/skill_config.h"
+#include "core/agent/squad_config.h"
 
 #include <algorithm>
 #include <cctype>
@@ -47,16 +47,16 @@ std::vector<Command> builtins() {
     return out;
 }
 
-std::vector<Command> all(const std::vector<std::string>& installedSkills,
-                         const std::string& skillsDir) {
+std::vector<Command> all(const std::vector<std::string>& installedSquads,
+                         const std::string& squadsDir) {
     std::vector<Command> out = builtins();
-    std::vector<std::string> skills = installedSkills;
+    std::vector<std::string> skills = installedSquads;
     std::sort(skills.begin(), skills.end());
     for (const auto& name : skills) {
-        SkillConfig cfg;
+        SquadConfig cfg;
         std::string err;
         std::string desc;
-        if (SkillConfig::loadFromJson(skillsDir + "/" + name + "/config.json", cfg, err))
+        if (SquadConfig::loadFromJson(squadsDir + "/" + name + "/config.json", cfg, err))
             desc = cfg.description;
         out.push_back({"/" + name, "<topic>", clipDesc(desc)});
     }

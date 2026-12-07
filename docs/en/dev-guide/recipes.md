@@ -90,13 +90,13 @@ Remember: only agents listed in `round_steps` / `on_converge` may dispatch;
 
 ## 8. Change the skill engine
 
-1. DSL types: `src/core/agent/skill_config.h`; parsing and validation:
-   `SkillRunner::loadFromJson` (`skill_runner.cpp`).
-2. Execution: `SkillRunner::executeSteps` (actions, parallel, cancel),
+1. DSL types: `src/core/agent/squad_config.h`; parsing and validation:
+   `SquadRunner::loadFromJson` (`squad_runner.cpp`).
+2. Execution: `SquadRunner::executeSteps` (actions, parallel, cancel),
    `mergeAction` (slots/votes).
 3. One role's loop: `SubAgent::turn` (`sub_agent.cpp`) - tool dispatch, the
    nudge, concurrency of `request_agent` groups.
-4. Tests: `test_skill_runner.cpp` for the interpreter, `test_skill_parallel.cpp`
+4. Tests: `test_squad_runner.cpp` for the interpreter, `test_skill_parallel.cpp`
    for dispatch, `test_skill_thinking.cpp` for the wire format.
 5. Keep the invariants: UI callbacks only after a join; one turn per agent;
    every tool call gets a result.

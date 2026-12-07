@@ -2,7 +2,7 @@
 // parallel, one layer only, results written back in call order. No API.
 #include "doctest.h"
 
-#include "core/agent/skill_runner.h"
+#include "core/agent/squad_runner.h"
 #include "core/store/config.h"
 #include "platform/process/isystem_util.h"
 #include "json.hpp"
@@ -83,7 +83,7 @@ std::string writeSwarm(const std::string& name, int workers, int maxParallel) {
 }
 
 // Fans one reply out to `workers` targets, then finishes on the next call.
-void setFanOut(SkillRunner& sr, int workers, std::function<void()> beforeDone = {}) {
+void setFanOut(SquadRunner& sr, int workers, std::function<void()> beforeDone = {}) {
     auto calls = std::make_shared<int>(0);
     sr.setResponderMulti(
         "boss", [workers, beforeDone, calls](const std::string&, const std::vector<Message>&) {
@@ -123,8 +123,8 @@ TEST_CASE("swarm: one reply fans out to four workers, all in flight together") {
         };
     };
 
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
     setFanOut(sr, 4);
     sr.setResponder("w1", worker("w1"));
     sr.setResponder("w2", worker("w2"));
@@ -154,8 +154,8 @@ TEST_CASE("swarm: max_parallel caps how many groups run at once") {
         };
     };
 
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
     setFanOut(sr, 4);
     for (int i = 1; i <= 4; ++i)
         sr.setResponder("w" + std::to_string(i), worker("w"));
@@ -173,8 +173,8 @@ TEST_CASE("swarm: repeated dispatches to one worker stay serial and ordered") {
     std::vector<std::string> order;
     std::mutex orderMutex;
 
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
     auto bossCalls = std::make_shared<int>(0);
     sr.setResponderMulti("boss", [bossCalls](const std::string&, const std::vector<Message>&) {
         std::vector<ToolCall> out;
@@ -217,8 +217,8 @@ TEST_CASE("swarm: tool results come back in the original call order") {
     writeSwarm("swarm_order", 4, 16);
 
     std::vector<std::string> toolIds, toolBodies;
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
 
     // Boss: first reply fans out, second reply records what came back.
     int bossCalls = 0;
@@ -265,8 +265,8 @@ TEST_CASE("swarm: workers cannot dispatch, and drivers cannot be dispatched to")
 
     std::string selfDispatch;
     int w2Calls = 0;
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
     int bossCalls = 0;
     sr.setResponderMulti("boss", [&](const std::string&, const std::vector<Message>& m) {
         std::vector<ToolCall> out;
@@ -307,8 +307,8 @@ TEST_CASE("swarm: a throwing worker is turned into an error result, not a crash"
     writeSwarm("swarm_throw", 2, 16);
 
     std::string seen;
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
 
     int bossCalls = 0;
     sr.setResponderMulti("boss", [&](const std::string&, const std::vector<Message>& m) {
@@ -342,8 +342,8 @@ TEST_CASE("swarm: cancel before the run keeps every worker idle") {
     writeSwarm("swarm_cancel", 4, 16);
 
     std::atomic<int> completed{0};
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", skillsRoot());
     setFanOut(sr, 4);
     for (int i = 1; i <= 4; ++i)
         sr.setResponder("w" + std::to_string(i),

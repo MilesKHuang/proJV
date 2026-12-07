@@ -66,7 +66,7 @@ synthetic user message carrying the attachments; the next turn can see them.
   `synthetic = 1`, so a replayed history never looks like you typed it.
 - The tool must be called alone. Other tools in the same round still run and
   their results are kept, but the round stops right after them.
-- `view_image` and `run_skill` cannot be queued in the same round; the second
+- `view_image` and `run_squad` cannot be queued in the same round; the second
   one is refused.
 - Outside the workspace, non-images, more than 8 files or an oversized file are
   refused before anything is sent.

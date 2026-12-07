@@ -3,7 +3,7 @@
 // merges results into named slots / votes, and emits unified events.
 #pragma once
 #include "client/models.h"
-#include "core/agent/skill_config.h"
+#include "core/agent/squad_config.h"
 #include "core/tool/registry.h"
 
 #include <atomic>
@@ -17,7 +17,7 @@
 
 class SubAgent;
 
-class SkillRunner {
+class SquadRunner {
   public:
     struct Callbacks {
         // kind: "message" | "vote" | "document" | "system"
@@ -27,16 +27,16 @@ class SkillRunner {
         std::function<void(const std::string& status)> onProgress;
     };
 
-    SkillRunner(AppConfig cfg, ToolRegistry* tools, Callbacks cbs, std::string sharedContext = "",
-                std::string skillsDir = "");
-    ~SkillRunner();
+    SquadRunner(AppConfig cfg, ToolRegistry* tools, Callbacks cbs, std::string sharedContext = "",
+                std::string squadsDir = "");
+    ~SquadRunner();
 
     // Blocking: runs the whole skill on the calling thread.
     void run(const std::string& skillName, const std::string& topic);
     void cancel();
 
     // External cancel probe. When the runner is owned by a tool executor
-    // (run_skill), the TUI's ESC chain only reaches Agent::cancel() ->
+    // (run_squad), the TUI's ESC chain only reaches Agent::cancel() ->
     // ToolRegistry::cancelAll(); it can never touch this object. Injecting
     // a probe lets every action/round boundary notice that flag and cancel
     // itself instead of running the whole program to completion.
@@ -81,13 +81,13 @@ class SkillRunner {
     std::vector<AgentSnapshot> agentStatuses() const;
 
     // Directory helpers / seeding (mirror ensureDefaultPrompts).
-    static std::vector<std::string> listSkills(const std::string& skillsDir);
-    static void ensureDefaultSkills(const std::string& skillsDir);
+    static std::vector<std::string> listSquads(const std::string& squadsDir);
+    static void ensureDefaultSquads(const std::string& squadsDir);
 
   private:
     void loadAgents();
-    void executeSteps(const std::vector<SkillStep>& steps, int round);
-    void mergeAction(const SkillAction& a, const std::string& result, int round, bool finishFlag);
+    void executeSteps(const std::vector<SquadStep>& steps, int round);
+    void mergeAction(const SquadAction& a, const std::string& result, int round, bool finishFlag);
     bool stopRule(int round) const;
     bool whenMatches(const std::string& when, int round) const;
     std::string fill(const std::string& tmpl, int round,
@@ -108,9 +108,9 @@ class SkillRunner {
     ToolRegistry* tools_ = nullptr;
     Callbacks cbs_;
     std::string sharedContext_;
-    std::string skillsDir_;
+    std::string squadsDir_;
     std::string topic_;
-    SkillConfig config_;
+    SquadConfig config_;
 
     std::map<std::string, std::unique_ptr<SubAgent>> agents_;
     mutable std::mutex snapMutex_; // guards agents_ / displayNames_ for agentStatuses()

@@ -74,7 +74,7 @@ covers the topic you are typing.
 | `wish_decide` | Wish mode only: record a decision taken on your behalf |
 | `wish_block` | Wish mode only: give up and say what is missing |
 | `task_output` | Read a background task's output (same tail-first shaping as `exec_shell`) |
-| `run_skill` | Start an installed skill from inside a turn |
+| `run_squad` | Start an installed skill from inside a turn |
 | `view_image` | Look at images on disk; they arrive in the next turn as a user message (Flash models only) |
 
 `diagram_tool` is not built in: it is the example pytool in

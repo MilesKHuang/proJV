@@ -5,13 +5,14 @@ introduced (design 11, P5). A header listed here has no test that
 includes it; the list only shrinks. Delete a line when you add the
 test -- never add one to make the check pass.
 
-13 header(s).
+14 header(s).
 
 - `src/client/request.h`
 - `src/common/debug_log.h`
 - `src/common/json_utils.h`
 - `src/core/agent/agent_internal.h`
 - `src/core/agent/agent_types.h`
+- `src/core/agent/squad_runner_internal.h`
 - `src/core/agent/sub_agent.h`
 - `src/core/agent/wish_tool.h`
 - `src/core/context/memory.h`

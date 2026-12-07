@@ -40,11 +40,11 @@ set(ENGINE_TESTS
     unit/test_skill_monica.cpp
     unit/test_skill_parallel.cpp
     unit/test_skill_rounds.cpp
-    unit/test_skill_runner.cpp
+    unit/test_squad_runner.cpp
     unit/test_skill_sop.cpp
     unit/test_skill_swarm.cpp
     unit/test_skill_thinking.cpp
-    unit/test_skill_trigger.cpp
+    unit/test_squad_trigger.cpp
     unit/test_snapshot.cpp
     unit/test_storage_diff.cpp
     unit/test_task_registry.cpp
@@ -168,7 +168,7 @@ function(projv_test_target name label sources extra)
     target_link_libraries(${name} PRIVATE proJV_lib ftxui::dom ftxui::component SQLiteCpp)
     # The example skills ship with the package, and the tests read them from there.
     target_compile_definitions(${name} PRIVATE
-        PROJV_EXAMPLE_SKILLS_DIR="${CMAKE_SOURCE_DIR}/projv_files/skills")
+        PROJV_EXAMPLE_SQUADS_DIR="${CMAKE_SOURCE_DIR}/projv_files/squads")
     if(WIN32)
         target_compile_definitions(${name} PRIVATE
             UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)

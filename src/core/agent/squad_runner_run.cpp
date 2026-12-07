@@ -1,7 +1,7 @@
-// skill_runner_run.cpp -- split out of skill_runner (design 11, P4).
+// squad_runner_run.cpp -- split out of squad_runner (design 11, P4).
 // Moved verbatim; the include block is repeated.
-#include "core/agent/skill_runner.h"
-#include "core/agent/skill_text.h"
+#include "core/agent/squad_runner.h"
+#include "core/agent/squad_text.h"
 #include "core/agent/sub_agent.h"
 #include "core/store/config.h"
 #include "json.hpp"
@@ -15,9 +15,9 @@
 #include <thread>
 #include "platform/app/paths.h"
 namespace fs = std::filesystem;
-#include "core/agent/skill_runner_internal.h"
+#include "core/agent/squad_runner_internal.h"
 
-void SkillRunner::run(const std::string& skillName, const std::string& topic) {
+void SquadRunner::run(const std::string& skillName, const std::string& topic) {
     topic_ = topic;
     // A runner must behave the same on its first and only run: a leftover finish
     // flag from an earlier run would stop this one in round 1.
@@ -46,7 +46,7 @@ void SkillRunner::run(const std::string& skillName, const std::string& topic) {
     }
 
     std::string err;
-    if (!SkillConfig::loadFromJson(skillsDir_ + "/" + skillName + "/config.json", config_, err)) {
+    if (!SquadConfig::loadFromJson(squadsDir_ + "/" + skillName + "/config.json", config_, err)) {
         if (cbs_.onEvent) cbs_.onEvent("system", "system", "[skill] " + err);
         return;
     }
@@ -146,7 +146,7 @@ void SkillRunner::run(const std::string& skillName, const std::string& topic) {
         const std::string report = !finishDeliverable_.empty()
                                        ? finishDeliverable_
                                        : (slots_.count("report") ? slots_["report"] : lastDoc_);
-        const bool delivered = !skill_text::isTrivialDeliverable(report);
+        const bool delivered = !squad_text::isTrivialDeliverable(report);
         if (cbs_.onEvent)
             cbs_.onEvent("system", "system",
                          "[skill] finished after " + std::to_string(lastRounds_) + " round(s): " +
@@ -156,7 +156,7 @@ void SkillRunner::run(const std::string& skillName, const std::string& topic) {
     }
 }
 
-void SkillRunner::executeSteps(const std::vector<SkillStep>& steps, int round) {
+void SquadRunner::executeSteps(const std::vector<SquadStep>& steps, int round) {
     for (const auto& st : steps) {
         if (checkCancel()) return;
         if (!whenMatches(st.when, round)) continue;
@@ -175,7 +175,7 @@ void SkillRunner::executeSteps(const std::vector<SkillStep>& steps, int round) {
             for (size_t i = 0; i < st.actions.size(); ++i)
                 th.emplace_back([&, i] {
                     if (checkCancel()) return; // probe hit -> skip this action
-                    const SkillAction& a = st.actions[i];
+                    const SquadAction& a = st.actions[i];
                     try {
                         if (SubAgent* ag = agentById(a.agent)) {
                             results[i] = ag->turn(fill(a.message, round, a.vars), a.tool, force);
@@ -194,7 +194,7 @@ void SkillRunner::executeSteps(const std::vector<SkillStep>& steps, int round) {
         } else {
             for (size_t i = 0; i < st.actions.size(); ++i) {
                 if (checkCancel()) return;
-                const SkillAction& a = st.actions[i];
+                const SquadAction& a = st.actions[i];
                 try {
                     if (SubAgent* ag = agentById(a.agent)) {
                         results[i] = ag->turn(fill(a.message, round, a.vars), a.tool, force);
@@ -215,7 +215,7 @@ void SkillRunner::executeSteps(const std::vector<SkillStep>& steps, int round) {
     }
 }
 
-void SkillRunner::mergeAction(const SkillAction& a, const std::string& r, int round,
+void SquadRunner::mergeAction(const SquadAction& a, const std::string& r, int round,
                               bool finishFlag) {
     (void)round;
     if (a.shape == "vote") {
@@ -268,7 +268,7 @@ void SkillRunner::mergeAction(const SkillAction& a, const std::string& r, int ro
     // deliverable; when it is a bare "DONE" the converge step still runs.
     if (finishFlag) {
         stopRequested_ = true;
-        if (skill_text::isSubstantive(s)) finishDeliverable_ = s;
+        if (squad_text::isSubstantive(s)) finishDeliverable_ = s;
     }
     if (a.emit == "document") lastDoc_ = s; // independent of callback presence
     if (!s.empty()) ++contentEvents_;
@@ -280,7 +280,7 @@ void SkillRunner::mergeAction(const SkillAction& a, const std::string& r, int ro
     }
 }
 
-bool SkillRunner::stopRule(int round) const {
+bool SquadRunner::stopRule(int round) const {
     // A verb call this round carried the finish flag: the job is done.
     if (stopRequested_) return true;
     if (!config_.stopWhenSlot.empty()) {
@@ -302,14 +302,14 @@ bool SkillRunner::stopRule(int round) const {
     return false;
 }
 
-bool SkillRunner::whenMatches(const std::string& when, int round) const {
+bool SquadRunner::whenMatches(const std::string& when, int round) const {
     if (when.empty()) return true;
     if (when == "round==1") return round == 1;
     if (when == "round>1") return round > 1;
     return true;
 }
 
-std::string SkillRunner::fill(const std::string& tmpl, int round,
+std::string SquadRunner::fill(const std::string& tmpl, int round,
                               const std::map<std::string, std::string>& vars) const {
     std::string out;
     out.reserve(tmpl.size() + 64);
@@ -345,7 +345,7 @@ std::string SkillRunner::fill(const std::string& tmpl, int round,
         else if (key == "round_outputs")
             val = roundOutputs();
         else if (key == "skills_dir")
-            val = skillsDir_;
+            val = squadsDir_;
         else {
             auto vit = vars.find(key);
             if (vit != vars.end())
@@ -364,7 +364,7 @@ std::string SkillRunner::fill(const std::string& tmpl, int round,
     return out;
 }
 
-std::string SkillRunner::roundOutputs() const {
+std::string SquadRunner::roundOutputs() const {
     std::string out;
     for (const auto& st : config_.roundSteps)
         for (const auto& a : st.actions)
@@ -376,7 +376,7 @@ std::string SkillRunner::roundOutputs() const {
     return out;
 }
 
-std::string SkillRunner::voteSummary() const {
+std::string SquadRunner::voteSummary() const {
     std::string out;
     for (const auto& ag : config_.agents) {
         auto it = votes_.find(ag.id);
@@ -397,7 +397,7 @@ std::string SkillRunner::voteSummary() const {
     return out;
 }
 
-std::string SkillRunner::residualConcerns() const {
+std::string SquadRunner::residualConcerns() const {
     std::string out;
     for (const auto& ag : config_.agents) {
         auto it = votes_.find(ag.id);
@@ -409,7 +409,7 @@ std::string SkillRunner::residualConcerns() const {
     return out;
 }
 
-std::string SkillRunner::voteLine(const VoteResult& vr) const {
+std::string SquadRunner::voteLine(const VoteResult& vr) const {
     std::string s = vr.agree ? "AGREE" : "DISSENT";
     if (!vr.concerns.empty()) {
         s += " (concerns: ";
@@ -422,19 +422,19 @@ std::string SkillRunner::voteLine(const VoteResult& vr) const {
     return s;
 }
 
-std::string SkillRunner::display(const std::string& agentId) const {
+std::string SquadRunner::display(const std::string& agentId) const {
     std::lock_guard<std::mutex> lk(snapMutex_);
     auto it = displayNames_.find(agentId);
     return it != displayNames_.end() ? it->second : agentId;
 }
 
-SubAgent* SkillRunner::agentById(const std::string& id) {
+SubAgent* SquadRunner::agentById(const std::string& id) {
     std::lock_guard<std::mutex> lk(snapMutex_);
     auto it = agents_.find(id);
     return it == agents_.end() ? nullptr : it->second.get();
 }
 
-std::vector<SkillRunner::AgentSnapshot> SkillRunner::agentStatuses() const {
+std::vector<SquadRunner::AgentSnapshot> SquadRunner::agentStatuses() const {
     std::vector<AgentSnapshot> out;
     std::lock_guard<std::mutex> lk(snapMutex_);
     out.reserve(agents_.size());
@@ -459,7 +459,7 @@ std::vector<SkillRunner::AgentSnapshot> SkillRunner::agentStatuses() const {
     return out;
 }
 
-std::string SkillRunner::handleRequestAgent(const std::string& id, const std::string& msg) {
+std::string SquadRunner::handleRequestAgent(const std::string& id, const std::string& msg) {
     if (id.empty()) return "[error] request_agent needs an 'agent_id'";
     if (drivers_.count(id)) return "[error] cannot dispatch to a driver agent ('" + id + "')";
     SubAgent* ag = agentById(id);

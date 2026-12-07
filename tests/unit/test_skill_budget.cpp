@@ -3,7 +3,7 @@
 //  - submit_reserve is opt-in and, at its default of 0, changes nothing.
 #include "doctest.h"
 
-#include "core/agent/skill_runner.h"
+#include "core/agent/squad_runner.h"
 #include "core/store/config.h"
 #include "platform/process/isystem_util.h"
 #include "json.hpp"
@@ -90,11 +90,11 @@ TEST_CASE("contract: a turn whose budget runs out returns a labelled marker") {
     writeSkill("budget_out", skillJson("budget_out", 2, 0));
 
     std::string slot;
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&slot](const std::string&, const std::string& kind, const std::string& t) {
         if (kind == "message") slot = t;
     };
-    SkillRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
+    SquadRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
     // Keeps calling a non-verb tool until the budget dies: the monica failure
     // shape. Previously this returned "" and the batch looked like it vanished.
     sr.setResponder("a", [](const std::string&, const std::vector<Message>&) {
@@ -113,11 +113,11 @@ TEST_CASE("contract: a response with no text and no tool call is labelled too") 
     writeSkill("budget_silent", skillJson("budget_silent", 1, 0));
 
     std::string slot;
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&slot](const std::string&, const std::string& kind, const std::string& t) {
         if (kind == "message") slot = t;
     };
-    SkillRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
+    SquadRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
     sr.setResponder("a", [](const std::string&, const std::vector<Message>&) { return noCall(); });
     sr.run("budget_silent", "T");
 
@@ -132,11 +132,11 @@ TEST_CASE("contract: a non-monica skill gets the same marker, with its own verb"
     writeSkill("budget_bb", skillJson("budget_bb", 3, 0, "speak"));
 
     std::string slot;
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&slot](const std::string&, const std::string& kind, const std::string& t) {
         if (kind == "message") slot = t;
     };
-    SkillRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
+    SquadRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
     sr.setResponder("a", [](const std::string&, const std::vector<Message>&) {
         return makeCall("emit", {{"summary", "wrong tool"}}); // never calls "speak"
     });
@@ -152,8 +152,8 @@ TEST_CASE("submit_reserve: 0 is the default and injects nothing") {
 
     std::vector<std::vector<Message>> seen;
     int calls = 0;
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
     sr.setResponder("a", [&calls](const std::string&, const std::vector<Message>&) {
         ++calls;
         return makeCall("speak", {{"text", "still exploring"}});
@@ -177,8 +177,8 @@ TEST_CASE("submit_reserve: 2 tells the agent to submit once, near the end") {
     writeSkill("budget_on", skillJson("budget_on", 5, 2));
 
     std::vector<std::vector<Message>> seen;
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
     sr.setResponder("a", [](const std::string&, const std::vector<Message>&) {
         return makeCall("speak", {{"text", "still exploring"}});
     });
@@ -216,8 +216,8 @@ TEST_CASE("submit_reserve: 2 tells the agent to submit once, near the end") {
 TEST_CASE("submit_reserve: must be smaller than max_tool_iters") {
     ensureSysUtil();
     writeSkill("budget_bad", skillJson("budget_bad", 3, 3));
-    SkillConfig cfg;
+    SquadConfig cfg;
     std::string err;
-    CHECK(!SkillConfig::loadFromJson(getProjvDir() + "/skills/budget_bad/config.json", cfg, err));
+    CHECK(!SquadConfig::loadFromJson(getProjvDir() + "/skills/budget_bad/config.json", cfg, err));
     CHECK(has(err, "submit_reserve"));
 }

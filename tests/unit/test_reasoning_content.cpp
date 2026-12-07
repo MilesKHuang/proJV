@@ -38,7 +38,7 @@ TEST_CASE("reasoning_content: assistant with tool_calls and no reasoning") {
     Message m = Message::Assistant();
     ToolCall tc;
     tc.id = "call_1";
-    tc.name = "run_skill";
+    tc.name = "run_squad";
     tc.arguments = "{}";
     m.toolCalls.push_back(tc);
 
@@ -48,7 +48,7 @@ TEST_CASE("reasoning_content: assistant with tool_calls and no reasoning") {
     REQUIRE(j.contains("reasoning_content"));
     CHECK(j["reasoning_content"] == "");
     REQUIRE(j["tool_calls"].is_array());
-    CHECK(j["tool_calls"][0]["function"]["name"] == "run_skill");
+    CHECK(j["tool_calls"][0]["function"]["name"] == "run_squad");
 }
 
 TEST_CASE("reasoning_content: never emitted for non-assistant roles") {

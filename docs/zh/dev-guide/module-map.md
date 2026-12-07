@@ -20,10 +20,10 @@
   （`/clear` 走 `reinitConversation(true)`，保留会话库）。动态的 todo/overview
   消息由 `Agent::buildChatRequest()` 插在固定 system 块之后，前缀缓存才稳定。
 - **一起看。** `chat_view.*`、`view/status.*`（状态行与状态栏，11 号文档起合成一个文件）、`approval_logic.*`、
-  `config_view.*`、`skill_trigger.*`、`core/turn_requests.h`。
+  `config_view.*`、`squad_trigger.*`、`core/turn_requests.h`。
 - **斜杠补全。** `src/tui/slash_menu.{h,cpp}` 是 `/` 命令清单：一张纯表（内置命令 + 已装技能，描述读 `config.json`）加一个「前缀优先、子串其次」的过滤函数。`main_tui.cpp` 用 `InputOption::on_change` 驱动，并在现有 `CatchEvent` 里劫持 Up/Down/Enter/Escape。它只往输入框填字符串，执行路径一行不动。
 - **后台任务 dock。** 右侧 dock 同时显示技能 agent 和正在跑的 `bg#N` 任务（`TaskRegistry::snapshots()`），每行是**最后**一条非空输出，不是第一条：narration 是一整段，第一行是最旧的那句话。
-- **测试。** `tests/golden/*`、`test_approval_logic.cpp`、`test_skill_trigger.cpp`、
+- **测试。** `tests/golden/*`、`test_approval_logic.cpp`、`test_squad_trigger.cpp`、
   `test_agents_md.cpp`、`test_turn_end.cpp`。
 
 ## 2. Markdown 渲染
@@ -110,17 +110,17 @@
 
 - **职责。** 按 JSON 描述跑一个多 Agent 程序：固定角色、轮次、并行动作、槽位/投票、
   收敛、事件输出。
-- **入口。** `src/core/agent/skill_runner.cpp`（`run`、`executeSteps`、`mergeAction`、
+- **入口。** `src/core/agent/squad_runner.cpp`（`run`、`executeSteps`、`mergeAction`、
   `handleRequestAgent`）、`sub_agent.cpp`（每个角色一个 LLM 循环 + 工具分发）、
-  `skill_config.h`（DSL 与校验）。没有任何技能编在二进制里：技能就是用户（或 agent）
+  `squad_config.h`（DSL 与校验）。没有任何技能编在二进制里：技能就是用户（或 agent）
   写出来的一组文件。
 - **并发。** 一条回复里可以有多个 `request_agent`：按目标分组，组间并发
   （受 `max_parallel` 限制），同一目标串行，结果按调用顺序回填。派活只有一层：
   只有 `round_steps` / `on_converge` 里的角色能拿到这个工具。
 - **一起看。** `tools/registry.h`、`client/deepseek.h`、`skills/*/config.json`、
-  `projv_files/skills/_authoring/skill-authoring.md`（随包写作指南；没有 `config.json`，所以
-  `listSkills()` 永远不会把它当成可运行技能）。
-- **测试。** `test_skill_runner.cpp`、`test_skill_engine.cpp`、
+  `projv_files/squads/_authoring/skill-authoring.md`（随包写作指南；没有 `config.json`，所以
+  `listSquads()` 永远不会把它当成可运行技能）。
+- **测试。** `test_squad_runner.cpp`、`test_skill_engine.cpp`、
   `test_skill_swarm.cpp`、`test_skill_parallel.cpp`、`test_skill_thinking.cpp`、
   `test_skill_monica.cpp`。
 
@@ -251,7 +251,7 @@
 
 - `src/client/deepseek.cpp`：SSE 那一半和请求体那一半共用 `ctx` 结构体和三张
   marker 表。这四样得先搬进 `deepseek_internal.h`，拆分才站得住。
-- `src/core/agent/skill_runner.cpp`：八个文件内 helper（`strArr`、`toLower`、
+- `src/core/agent/squad_runner.cpp`：八个文件内 helper（`strArr`、`toLower`、
   `checkEnum`、`editDistance`、`warnUnknownKeys`、`appendSkillMetric`、
   `isTrivialDeliverableImpl`、`firstLineImpl`）被"加载"和"执行"两半同时使用。
 - `src/studio/studio_app.cpp`：107 个定义，几乎每个都碰 ImGui 状态，拆分需要一个

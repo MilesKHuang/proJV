@@ -119,7 +119,7 @@ TEST_CASE("slash_menu: filtering twice gives identical bytes") {
 TEST_CASE("slash_menu: installed skills are listed with their real description") {
     // Against the shipped example skills: this is the format the menu must read,
     // not a simplified one invented for the test.
-    const std::string examples = PROJV_EXAMPLE_SKILLS_DIR;
+    const std::string examples = PROJV_EXAMPLE_SQUADS_DIR;
     const auto all = slash_menu::all({"monica", "musk"}, examples);
     REQUIRE(hasName(all, "/monica"));
     REQUIRE(hasName(all, "/musk"));

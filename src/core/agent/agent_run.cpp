@@ -390,7 +390,7 @@ void Agent::run() {
                     (workspacePath_.empty() ? WS_VIOLATION_GUIDANCE_NO_WS : workspacePath_)));
             }
 
-            // A tool may ask to end the turn here (run_skill). Tool results are
+            // A tool may ask to end the turn here (run_squad). Tool results are
             // already written, so the assistant(tool_calls) -> tool pairing is
             // intact; stopping before the next request keeps the model out of
             // the skill phase entirely.

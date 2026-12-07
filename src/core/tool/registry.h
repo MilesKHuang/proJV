@@ -33,7 +33,7 @@ class ToolRegistry {
     void resetCancel();
 
     // Turn-end request: a tool may ask the Agent to stop after the current tool
-    // round (run_skill -- the skill runs as its own phase outside the turn, so
+    // round (run_squad -- the skill runs as its own phase outside the turn, so
     // the model must not be asked for another round in between). The Agent
     // checks it once, right after the tool results are written, so the
     // assistant(tool_calls) -> tool pairing stays intact.

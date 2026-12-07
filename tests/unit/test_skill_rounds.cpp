@@ -7,7 +7,7 @@
 // signal a long skill gives.
 #include "doctest/doctest.h"
 #include "core/store/config.h"
-#include "core/agent/skill_runner.h"
+#include "core/agent/squad_runner.h"
 #include "platform/process/isystem_util.h"
 
 #include <string>
@@ -60,11 +60,11 @@ bool anyEventContains(const std::vector<std::string>& events, const std::string&
 TEST_CASE("skill: a dispatch-only round still reports its round number") {
     ensureSys();
     std::vector<std::string> events;
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&events](const std::string& r, const std::string& k, const std::string& t) {
         events.push_back(r + "|" + k + "|" + t);
     };
-    SkillRunner sr(testCfg(), nullptr, cbs, "", PROJV_EXAMPLE_SKILLS_DIR);
+    SquadRunner sr(testCfg(), nullptr, cbs, "", PROJV_EXAMPLE_SQUADS_DIR);
     int calls = 0;
     sr.setResponderMulti("supervisor", [&calls](const std::string&, const std::vector<Message>&) {
         ++calls;
@@ -90,12 +90,12 @@ TEST_CASE("skill: a dispatch-only round still reports its round number") {
 TEST_CASE("skill: a round WITH narration still gets its round line, once") {
     ensureSys();
     std::vector<std::string> events;
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&events](const std::string& r, const std::string& k, const std::string& t) {
         events.push_back(r + "|" + k + "|" + t);
     };
 
-    SkillRunner sr(testCfg(), nullptr, cbs, "", PROJV_EXAMPLE_SKILLS_DIR);
+    SquadRunner sr(testCfg(), nullptr, cbs, "", PROJV_EXAMPLE_SQUADS_DIR);
     int calls = 0;
     sr.setResponderMulti("supervisor", [&calls](const std::string&, const std::vector<Message>&) {
         ++calls;

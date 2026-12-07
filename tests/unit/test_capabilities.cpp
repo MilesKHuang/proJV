@@ -32,7 +32,7 @@ bool has(const std::string& hay, const std::string& needle) {
 }
 
 // The real builtin registration, in the order TuiApp uses (a subset: the Agent's
-// update_todo comes from its constructor, run_skill/view_image live in the TUI).
+// update_todo comes from its constructor, run_squad/view_image live in the TUI).
 void registerBuiltins(ToolRegistry& reg, bool reversed = false) {
     if (!reversed) {
         registerFileTools(reg, ToolPaths());
@@ -87,7 +87,7 @@ TEST_CASE("capabilities: every registered builtin has a group of its own") {
         CHECK_MESSAGE(std::string(ctx::groupOf(d.name)) != "Tool", d.name);
     }
     // The three the TUI registers are covered too, plus the pytool fallback.
-    CHECK(std::string(ctx::groupOf("run_skill")) == "Skill");
+    CHECK(std::string(ctx::groupOf("run_squad")) == "Squad");
     CHECK(std::string(ctx::groupOf("view_image")) == "Image");
     CHECK(std::string(ctx::groupOf("diagram_tool")) == "Tool");
 }
@@ -173,7 +173,7 @@ TEST_CASE("capabilities: skills carry a real description, then degrade") {
     ctx::CapabilityInputs in;
     in.tools = reg.getToolDefinitions();
     in.skills = {"alpha", "beta", "gamma"};
-    in.skillsDir = dir.string();
+    in.squadsDir = dir.string();
     const std::string three = ctx::buildCapabilities(in);
     CHECK(has(three, "- alpha -- tidy the repository | 11 agents, 10 rounds"));
     CHECK(has(three, "_authoring/skill-authoring.md"));
@@ -184,7 +184,7 @@ TEST_CASE("capabilities: skills carry a real description, then degrade") {
     ctx::CapabilityInputs many;
     many.tools = reg.getToolDefinitions();
     many.skills = {"alpha", "beta", "gamma", "d1", "d2", "d3", "d4"};
-    many.skillsDir = dir.string();
+    many.squadsDir = dir.string();
     const std::string seven = ctx::buildCapabilities(many);
     CHECK(has(seven, "7 installed"));
     CHECK_FALSE(has(seven, "tidy the repository")); // descriptions omitted
@@ -275,7 +275,7 @@ TEST_CASE("capabilities: an extreme but plausible setup stays under 8 KB") {
     registerBuiltins(reg);
     ctx::CapabilityInputs in;
     in.tools = reg.getToolDefinitions();
-    in.skillsDir = "."; // descriptions read as empty; the count still renders
+    in.squadsDir = "."; // descriptions read as empty; the count still renders
     for (int s = 0; s < 8; ++s)
         in.skills.push_back("skill" + std::to_string(s));
     for (int s = 0; s < 10; ++s) {

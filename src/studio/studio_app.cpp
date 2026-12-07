@@ -191,7 +191,7 @@ bool App::initialize() {
     }
 
     // Skills and models for the menus that exist before the first session does.
-    slashAll_ = slash_menu::all(dailyRt_->installedSkills(), dailyRt_->skillsDir());
+    slashAll_ = slash_menu::all(dailyRt_->installedSquads(), dailyRt_->squadsDir());
     refreshModels();
     finishStartup_ = true;
     return true;
@@ -304,7 +304,7 @@ void App::adoptFinishedPanes() {
                 saveConfig(runtime_->config());
                 themeStatus_ = "theme: " + name;
             };
-            slashAll_ = slash_menu::all(pane.rt->installedSkills(), pane.rt->skillsDir());
+            slashAll_ = slash_menu::all(pane.rt->installedSquads(), pane.rt->squadsDir());
             refreshModels();
             if (!hasApiKey()) openWelcomeModal();
         }
@@ -657,10 +657,10 @@ void App::fillSource() {
             view_model::AgentRow row;
             row.name = a.displayName;
             row.tag = "[" + view_model::truncateToCols(a.displayName, 10) + "]";
-            row.idle = a.activity == SkillRunner::AgentActivity::Idle;
+            row.idle = a.activity == SquadRunner::AgentActivity::Idle;
             row.activity =
                 row.idle ? "idle"
-                         : (a.activity == SkillRunner::AgentActivity::Error ? "error" : "working");
+                         : (a.activity == SquadRunner::AgentActivity::Error ? "error" : "working");
             row.slot = static_cast<int>(speaker_slots::paletteSlot(a.displayName));
             std::string detail = view_model::lastNarrationLine(a.status);
             if (detail.empty()) detail = row.idle ? std::string() : (row.activity + "...");
@@ -1675,7 +1675,7 @@ void App::loadDemoChat() {
     call(6, "format_file", "path", "find . -name view_model.cpp");
     result("format_file", "formatted src/core/view_model.cpp (3 lines changed)", "", false);
     // One skill run: three roles, two rounds, one dissent. The run id is what a
-    // real SkillRunner stamps on every message it writes, and the names have to be
+    // real SquadRunner stamps on every message it writes, and the names have to be
     // in knownSpeakers or the bubble model (rightly) refuses to read "**[X]**" as
     // a role rather than as bold markdown.
     pane.knownSpeakers.insert("Analyst");

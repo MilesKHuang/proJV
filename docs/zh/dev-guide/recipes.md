@@ -87,12 +87,12 @@
 
 ## 8. 修改技能引擎
 
-1. DSL 类型：`src/core/agent/skill_config.h`；解析与校验：
-   `SkillRunner::loadFromJson`（`skill_runner.cpp`）。
-2. 执行：`SkillRunner::executeSteps`（动作、并行、取消）、`mergeAction`（槽位/投票）。
+1. DSL 类型：`src/core/agent/squad_config.h`；解析与校验：
+   `SquadRunner::loadFromJson`（`squad_runner.cpp`）。
+2. 执行：`SquadRunner::executeSteps`（动作、并行、取消）、`mergeAction`（槽位/投票）。
 3. 单个角色的循环：`SubAgent::turn`（`sub_agent.cpp`）—— 工具分发、漏调补救、
    `request_agent` 分组并发。
-4. 测试：`test_skill_runner.cpp` 测解释器，`test_skill_parallel.cpp` 测派活，
+4. 测试：`test_squad_runner.cpp` 测解释器，`test_skill_parallel.cpp` 测派活，
    `test_skill_thinking.cpp` 测请求体。
 5. 守住不变量：UI 回调只在 join 之后；一个 agent 同时只有一个 turn；
    每个工具调用都必须有结果。

@@ -3,7 +3,7 @@
 // out to several workers at once until stop_when fires. Scripted, no network.
 #include "doctest.h"
 
-#include "core/agent/skill_runner.h"
+#include "core/agent/squad_runner.h"
 #include "core/store/config.h"
 #include "platform/process/isystem_util.h"
 #include "json.hpp"
@@ -55,10 +55,10 @@ std::string lastUser(const std::vector<Message>& msgs) {
 
 TEST_CASE("monica: config is the 1 supervisor + 10 worker shape") {
     ensureSysUtil();
-    const std::string root = PROJV_EXAMPLE_SKILLS_DIR;
+    const std::string root = PROJV_EXAMPLE_SQUADS_DIR;
 
     bool found = false;
-    for (auto& n : SkillRunner::listSkills(root))
+    for (auto& n : SquadRunner::listSquads(root))
         if (n == "monica") found = true;
     CHECK(found);
 
@@ -94,20 +94,20 @@ TEST_CASE("monica: config is the 1 supervisor + 10 worker shape") {
 
 TEST_CASE("monica: one supervisor reply dispatches to several workers, then DONE") {
     ensureSysUtil();
-    const std::string root = PROJV_EXAMPLE_SKILLS_DIR;
+    const std::string root = PROJV_EXAMPLE_SQUADS_DIR;
 
     std::atomic<int> inFlight{0}, peak{0};
     std::vector<std::string> workerMessages;
     std::mutex mtx;
     std::vector<std::string> events;
 
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&events](const std::string& r, const std::string& k, const std::string& t) {
         events.push_back(r + "|" + k + "|" + t);
     };
 
     int bossCalls = 0;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", root);
+    SquadRunner sr(testConfig(), nullptr, cbs, "", root);
     sr.setResponderMulti("supervisor", [&bossCalls](const std::string&,
                                                     const std::vector<Message>&) {
         std::vector<ToolCall> out;
@@ -167,16 +167,16 @@ TEST_CASE("skill: a 'DONE' answer in the final step is retried, then reported") 
     // Exactly what happened with monica: the supervisor answered DONE in the
     // on_converge step too, so the user got a "finished" with no deliverable.
     ensureSysUtil();
-    const std::string root = PROJV_EXAMPLE_SKILLS_DIR;
+    const std::string root = PROJV_EXAMPLE_SQUADS_DIR;
 
     std::vector<std::string> events;
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&events](const std::string& r, const std::string& k, const std::string& t) {
         events.push_back(r + "|" + k + "|" + t);
     };
 
     int convergeCalls = 0;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", root);
+    SquadRunner sr(testConfig(), nullptr, cbs, "", root);
     sr.setResponderMulti("supervisor",
                          [&convergeCalls](const std::string&, const std::vector<Message>&) {
                              ++convergeCalls;
@@ -203,16 +203,16 @@ TEST_CASE("skill: a 'DONE' answer in the final step is retried, then reported") 
 
 TEST_CASE("skill: a real report in the final step is not retried") {
     ensureSysUtil();
-    const std::string root = PROJV_EXAMPLE_SKILLS_DIR;
+    const std::string root = PROJV_EXAMPLE_SQUADS_DIR;
 
     std::vector<std::string> events;
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&events](const std::string& r, const std::string& k, const std::string& t) {
         events.push_back(r + "|" + k + "|" + t);
     };
 
     int calls = 0;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", root);
+    SquadRunner sr(testConfig(), nullptr, cbs, "", root);
     sr.setResponderMulti("supervisor", [&calls](const std::string&, const std::vector<Message>&) {
         ++calls;
         std::vector<ToolCall> out;
@@ -238,15 +238,15 @@ TEST_CASE("skill: a stale cancel flag is reported, not silently swallowed") {
     // a user-invoked skill never calls Agent::newTurn() to clear it. Every step was
     // skipped and run() returned with zero events -- the user saw nothing at all.
     ensureSysUtil();
-    const std::string root = PROJV_EXAMPLE_SKILLS_DIR;
+    const std::string root = PROJV_EXAMPLE_SQUADS_DIR;
 
     std::vector<std::string> events;
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&events](const std::string& r, const std::string& k, const std::string& t) {
         events.push_back(r + "|" + k + "|" + t);
     };
 
-    SkillRunner sr(testConfig(), nullptr, cbs, "", root);
+    SquadRunner sr(testConfig(), nullptr, cbs, "", root);
     sr.setCancelProbe([] { return true; }); // as if the flag were left behind
     sr.run("monica", "D:/ws/projv");
 
@@ -256,15 +256,15 @@ TEST_CASE("skill: a stale cancel flag is reported, not silently swallowed") {
 
 TEST_CASE("skill: a clean start runs with no probe hits") {
     ensureSysUtil();
-    const std::string root = PROJV_EXAMPLE_SKILLS_DIR;
+    const std::string root = PROJV_EXAMPLE_SQUADS_DIR;
 
     std::vector<std::string> events;
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&events](const std::string& r, const std::string& k, const std::string& t) {
         events.push_back(r + "|" + k + "|" + t);
     };
 
-    SkillRunner sr(testConfig(), nullptr, cbs, "", root);
+    SquadRunner sr(testConfig(), nullptr, cbs, "", root);
     sr.setCancelProbe([] { return false; });
     sr.setResponderMulti("supervisor", [](const std::string&, const std::vector<Message>&) {
         std::vector<ToolCall> out;

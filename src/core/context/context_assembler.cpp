@@ -1,6 +1,6 @@
 #include "core/context/context_assembler.h"
 
-#include "core/agent/skill_config.h"
+#include "core/agent/squad_config.h"
 #include "common/debug_log.h"
 
 #include <algorithm>
@@ -51,7 +51,7 @@ const BuiltinInfo kBuiltins[] = {
      "only in /wish mode: record a decision taken on the user's behalf instead of asking"},
     {"wish_block", "Plan", "only in /wish mode: stop and say what is missing"},
     {"view_image", "Image", "<=8 images, 30MB each, ends the turn, Flash only"},
-    {"run_skill", "Skill", "minutes, ONE per turn -- the call ends the turn"},
+    {"run_squad", "Squad", "minutes, ONE per turn -- the call ends the turn"},
 };
 
 const BuiltinInfo* findBuiltin(const std::string& name) {
@@ -69,7 +69,7 @@ const BuiltinInfo* findBuiltin(const std::string& name) {
 // callable, and invisible to the model. test_capabilities asserts the rendering,
 // not just groupOf(), because that is the failure mode.
 const char* const kGroupOrder[] = {"File",   "Run",   "Web",   "Docs", "Plan",
-                                   "Memory", "Image", "Skill", "Tool", "Other"};
+                                   "Memory", "Image", "Squad", "Tool", "Other"};
 
 std::string firstSentence(const std::string& s, size_t maxLen) {
     std::string out;
@@ -174,19 +174,19 @@ namespace {
 
 // Skill metadata comes from config.json; the name alone tells the model nothing
 // about whether the workflow is worth its minutes.
-struct SkillMeta {
+struct SquadMeta {
     std::string description;
     int agents = 0;
     int rounds = 0;
     bool ok = false;
 };
 
-SkillMeta readSkillMeta(const std::string& skillsDir, const std::string& name) {
-    SkillMeta m;
-    if (skillsDir.empty()) return m;
-    SkillConfig cfg;
+SquadMeta readSquadMeta(const std::string& squadsDir, const std::string& name) {
+    SquadMeta m;
+    if (squadsDir.empty()) return m;
+    SquadConfig cfg;
     std::string err;
-    if (!SkillConfig::loadFromJson(skillsDir + "/" + name + "/config.json", cfg, err)) return m;
+    if (!SquadConfig::loadFromJson(squadsDir + "/" + name + "/config.json", cfg, err)) return m;
     m.description = cfg.description;
     m.agents = static_cast<int>(cfg.agents.size());
     m.rounds = cfg.maxRounds;
@@ -194,7 +194,7 @@ SkillMeta readSkillMeta(const std::string& skillsDir, const std::string& name) {
     return m;
 }
 
-std::string skillCast(const SkillMeta& m) {
+std::string skillCast(const SquadMeta& m) {
     if (!m.ok) return std::string();
     std::string out;
     if (m.agents > 0) out += std::to_string(m.agents) + (m.agents == 1 ? " agent" : " agents");
@@ -287,7 +287,7 @@ std::string buildCapabilities(const CapabilityInputs& in) {
     std::vector<std::string> skills = in.skills;
     std::sort(skills.begin(), skills.end());
     if (skills.empty()) {
-        out << "Skills  none installed. A skill is a folder under projv_files/skills/ with a "
+        out << "Squads  none installed. A squad is a folder under projv_files/squads/ with a "
                "config.json; the user can ask for one to be written.\n";
     } else {
         out << "Skills  " << skills.size()
@@ -295,7 +295,7 @@ std::string buildCapabilities(const CapabilityInputs& in) {
         const bool full = skills.size() <= 3;
         const bool brief = skills.size() <= 6;
         for (const auto& s : skills) {
-            const SkillMeta m = readSkillMeta(in.skillsDir, s);
+            const SquadMeta m = readSquadMeta(in.squadsDir, s);
             std::string line = "        - " + s;
             // Degrade by count: <=3 up to 200 chars, 4-6 one clipped line, >6 names
             // only. Never the raw description: an author may write a paragraph, and
@@ -312,10 +312,10 @@ std::string buildCapabilities(const CapabilityInputs& in) {
         }
         if (!brief)
             out << "        (descriptions omitted: " << skills.size()
-                << " skills installed. Read projv_files/skills/<name>/config.json.)\n";
+                << " squads installed. Read projv_files/squads/<name>/config.json.)\n";
     }
-    if (!in.skillsDir.empty())
-        out << "        Authoring: " << in.skillsDir << "/_authoring/skill-authoring.md\n";
+    if (!in.squadsDir.empty())
+        out << "        Authoring: " << in.squadsDir << "/_authoring/skill-authoring.md\n";
 
     if (in.mcp.empty()) {
         // One line, not a section: no server is harmless, but "how do I add one"
@@ -351,7 +351,7 @@ std::string buildCapabilities(const CapabilityInputs& in) {
 
     if (!missing.empty())
         out << "Note    Entries marked (not installed) are named by this role's allowlist but do "
-               "not exist; do not call them. Sources of truth: projv_files/skills/<name>/"
+               "not exist; do not call them. Sources of truth: projv_files/squads/<name>/"
                "config.json, projv_files/pytool/<name>/tool.json, projv_files/mcp.json.\n";
 
     std::string text = out.str();

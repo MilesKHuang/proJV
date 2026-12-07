@@ -9,7 +9,7 @@ cases in code.
 
 The app loads skills from:
 
-    {exeDir}/projv_files/skills/
+    {exeDir}/projv_files/squads/
 
 So installing a skill is just **copying its folder there**:
 
@@ -21,7 +21,7 @@ Uninstall = delete the folder. That is the whole story.
 ## Build-time deploy
 
 The build already copies this whole `skills/` directory next to the built exe
-(`<build>/.../projv_files/skills/`) after linking -- see the `POST_BUILD` step
+(`<build>/.../projv_files/squads/`) after linking -- see the `POST_BUILD` step
 in `CMakeLists.txt`. So a freshly built binary can run the examples right away,
 and any release that ships `projv_files/` carries them automatically.
 

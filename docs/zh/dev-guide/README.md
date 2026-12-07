@@ -22,7 +22,7 @@ Agent 回合循环  —— 审批？-> ToolRegistry::execute -> 工具结果
 ChatView / 气泡（src/tui/*）  <-- onEvent / onProgress
 ```
 
-技能是一个独立阶段：工具阶段结束后，`SessionRuntime::runSkillBlocking` 创建 `SkillRunner`，
+技能是一个独立阶段：工具阶段结束后，`SessionRuntime::runSkillBlocking` 创建 `SquadRunner`，
 它持有一组 `SubAgent`。每个 `SubAgent` 跑自己的 LLM 循环；runner 解释
 `config.json`（轮次、动作、槽位、投票），把 `[角色]` 消息发进同一个聊天区。
 
@@ -94,7 +94,7 @@ external/       内置依赖：FTXUI、imgui（docking）、SQLiteCpp、curl、
   绝不直接调。
 - **取消。** `Esc` -> `Agent::cancel()` -> `ToolRegistry::cancelAll()` ->
   `IProcessRunner::Cancel()`；技能另有一条 cancel probe
-  （`SkillRunner::setCancelProbe`），因为 TUI 摸不到 runner 对象。
+  （`SquadRunner::setCancelProbe`），因为 TUI 摸不到 runner 对象。
 - **只有一个进程 runner。** `Run()` 全程持锁是刻意的，不要改成进程池；需要并发的
   场景用内部工具。见 `src/platform/process/iprocess_runner.h` 的注释。
 - **错误格式。** 工具返回字符串；错误以 `Error:` 开头（技能内部是 `[error]`），

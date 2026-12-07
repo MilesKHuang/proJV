@@ -1,6 +1,6 @@
-// SKILL_ENGINE -- SkillRunner implementation (see SKILL_ENGINE.md v1.1).
-#include "core/agent/skill_runner.h"
-#include "core/agent/skill_text.h"
+// SKILL_ENGINE -- SquadRunner implementation (see SKILL_ENGINE.md v1.1).
+#include "core/agent/squad_runner.h"
+#include "core/agent/squad_text.h"
 #include "core/agent/sub_agent.h"
 #include "core/store/config.h"
 #include "json.hpp"
@@ -14,7 +14,7 @@
 #include <sstream>
 #include <thread>
 #include "platform/app/paths.h"
-#include "core/agent/skill_runner_internal.h"
+#include "core/agent/squad_runner_internal.h"
 
 namespace fs = std::filesystem;
 
@@ -42,7 +42,7 @@ void appendSkillMetric(const std::string& agent, const std::string& verb, int it
       << (wasReport ? "report" : "NO_REPORT") << '\n';
 }
 
-bool SkillConfig::loadFromJson(const std::string& path, SkillConfig& out, std::string& err) {
+bool SquadConfig::loadFromJson(const std::string& path, SquadConfig& out, std::string& err) {
     std::ifstream ifs(path);
     if (!ifs) {
         err = "cannot open skill config: " + path;
@@ -122,10 +122,10 @@ bool SkillConfig::loadFromJson(const std::string& path, SkillConfig& out, std::s
                 out.agents.push_back(ag);
             }
 
-        auto loadSteps = [&](const nlohmann::json& arr, std::vector<SkillStep>& dst) -> bool {
+        auto loadSteps = [&](const nlohmann::json& arr, std::vector<SquadStep>& dst) -> bool {
             if (!arr.is_array()) return true;
             for (const auto& s : arr) {
-                SkillStep st;
+                SquadStep st;
                 st.when = s.value("when", std::string(""));
                 st.parallel = s.value("parallel", false);
                 st.progress = s.value("progress", std::string(""));
@@ -133,7 +133,7 @@ bool SkillConfig::loadFromJson(const std::string& path, SkillConfig& out, std::s
                 warnUnknownKeys(s, {"when", "parallel", "progress", "actions"}, "", out.warnings);
                 if (s.contains("actions") && s["actions"].is_array())
                     for (const auto& a : s["actions"]) {
-                        SkillAction ac;
+                        SquadAction ac;
                         ac.agent = a.value("agent", std::string(""));
                         ac.tool = a.value("tool", std::string(""));
                         ac.message = a.value("message", std::string(""));
@@ -196,22 +196,22 @@ bool SkillConfig::loadFromJson(const std::string& path, SkillConfig& out, std::s
     return true;
 }
 
-bool SkillConfig::thinkingEnabled(const std::string& skillLevel, const std::string& agentLevel) {
+bool SquadConfig::thinkingEnabled(const std::string& skillLevel, const std::string& agentLevel) {
     const std::string& v = agentLevel.empty() ? skillLevel : agentLevel;
     return v != "off";
 }
 
 // ---- lifecycle -----------------------------------------------------------
-SkillRunner::SkillRunner(AppConfig cfg, ToolRegistry* tools, Callbacks cbs,
-                         std::string sharedContext, std::string skillsDir)
+SquadRunner::SquadRunner(AppConfig cfg, ToolRegistry* tools, Callbacks cbs,
+                         std::string sharedContext, std::string squadsDir)
     : cfg_(std::move(cfg)), tools_(tools), cbs_(std::move(cbs)),
       sharedContext_(std::move(sharedContext)) {
-    skillsDir_ = skillsDir.empty() ? (getProjvDir() + "/skills") : skillsDir;
+    squadsDir_ = squadsDir.empty() ? (getProjvDir() + "/skills") : squadsDir;
 }
 
-SkillRunner::~SkillRunner() = default;
+SquadRunner::~SquadRunner() = default;
 
-void SkillRunner::cancel() {
+void SquadRunner::cancel() {
     cancelRequested_.store(true);
     // The lock is held on purpose. SubAgent::cancel() only raises flags (its own
     // atomic plus the HTTP client's, which libcurl's write/progress callback reads),
@@ -225,7 +225,7 @@ void SkillRunner::cancel() {
 
 // Boundary probe: called between actions, steps and rounds. A probe hit is
 // promoted to a full cancel() so nested loops and sub-agent HTTP calls stop.
-bool SkillRunner::checkCancel() {
+bool SquadRunner::checkCancel() {
     if (!cancelRequested_.load() && cancelProbe_ && cancelProbe_()) {
         debugLog("[Skill] external cancel probe hit -- stopping the run");
         cancel();
@@ -234,20 +234,20 @@ bool SkillRunner::checkCancel() {
 }
 
 // ---- seeding / discovery -------------------------------------------------
-void SkillRunner::ensureDefaultSkills(const std::string& skillsDir) {
+void SquadRunner::ensureDefaultSquads(const std::string& squadsDir) {
     // Directory only. Skills are user files: nothing is compiled in and seeded
     // any more (the old built-in skill_maker was never used, and a skill written
     // by an agent is a file the user can read and edit). The authoring guide is
-    // shipped as projv_files/skills/_authoring/skill-authoring.md -- it has no
-    // config.json, so listSkills() does not treat it as a runnable skill.
+    // shipped as projv_files/squads/_authoring/skill-authoring.md -- it has no
+    // config.json, so listSquads() does not treat it as a runnable skill.
     std::error_code ec;
-    fs::create_directories(skillsDir, ec);
+    fs::create_directories(squadsDir, ec);
 }
 
-std::vector<std::string> SkillRunner::listSkills(const std::string& skillsDir) {
+std::vector<std::string> SquadRunner::listSquads(const std::string& squadsDir) {
     std::vector<std::string> out;
     std::error_code ec;
-    for (auto& e : fs::directory_iterator(skillsDir, ec)) {
+    for (auto& e : fs::directory_iterator(squadsDir, ec)) {
         if (ec) break;
         if (!e.is_directory()) continue;
         if (fs::exists(e.path() / "config.json")) out.push_back(e.path().filename().string());
@@ -257,8 +257,8 @@ std::vector<std::string> SkillRunner::listSkills(const std::string& skillsDir) {
 }
 
 // ---- agent pool ----------------------------------------------------------
-void SkillRunner::loadAgents() {
-    std::string sdir = skillsDir_ + "/" + config_.name;
+void SquadRunner::loadAgents() {
+    std::string sdir = squadsDir_ + "/" + config_.name;
 
     // Verb tool defs from tools/*.json.
     std::map<std::string, ToolDefinition> jsonDefs;
@@ -315,7 +315,7 @@ void SkillRunner::loadAgents() {
     skillTools.reserve(config_.tools.size());
     for (const auto& t : config_.tools) {
         if (t.rfind("mcp__", 0) == 0) {
-            debugLogWarnf("[SkillRunner] tool '%s' skipped: skills do not use MCP servers",
+            debugLogWarnf("[SquadRunner] tool '%s' skipped: skills do not use MCP servers",
                           t.c_str());
             continue;
         }
@@ -328,7 +328,7 @@ void SkillRunner::loadAgents() {
 
         auto sa = std::make_unique<SubAgent>(ag.displayName, prompt);
         // Role-level thinking overrides the skill-level setting.
-        const bool thinkingOn = SkillConfig::thinkingEnabled(config_.thinking, ag.thinking);
+        const bool thinkingOn = SquadConfig::thinkingEnabled(config_.thinking, ag.thinking);
         sa->configure(cfg_, tools_, skillTools, config_.maxToolIters, thinkingOn);
         sa->setMaxParallel(config_.maxParallel);
         sa->setSubmitReserve(config_.submitReserve);
@@ -390,10 +390,10 @@ void SkillRunner::loadAgents() {
 // mistaken for an empty deliverable, and every skill that ends with a one-line answer
 // would have been retried otherwise.
 bool isTrivialDeliverableImpl(const std::string& s) {
-    return skill_text::isTrivialDeliverable(s);
+    return squad_text::isTrivialDeliverable(s);
 }
 std::string firstLineImpl(const std::string& s) {
-    return skill_text::firstLine(s);
+    return squad_text::firstLine(s);
 }
 
 

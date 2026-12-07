@@ -3,8 +3,8 @@
 #include "doctest.h"
 
 #include "client/deepseek.h"
-#include "core/agent/skill_runner.h"
-#include "core/agent/skill_config.h"
+#include "core/agent/squad_runner.h"
+#include "core/agent/squad_config.h"
 #include "core/store/config.h"
 #include "platform/process/isystem_util.h"
 #include "json.hpp"
@@ -113,22 +113,22 @@ TEST_CASE("thinking: reasoning_effort follows the official enum") {
 }
 
 TEST_CASE("thinking: role level overrides the skill level") {
-    CHECK(SkillConfig::thinkingEnabled("on", ""));     // inherit on
-    CHECK(!SkillConfig::thinkingEnabled("off", ""));   // inherit off
-    CHECK(!SkillConfig::thinkingEnabled("on", "off")); // role wins
-    CHECK(SkillConfig::thinkingEnabled("off", "on"));  // role wins
+    CHECK(SquadConfig::thinkingEnabled("on", ""));     // inherit on
+    CHECK(!SquadConfig::thinkingEnabled("off", ""));   // inherit off
+    CHECK(!SquadConfig::thinkingEnabled("on", "off")); // role wins
+    CHECK(SquadConfig::thinkingEnabled("off", "on"));  // role wins
 }
 
 TEST_CASE("config: illegal values fail with the allowed set spelled out") {
     ensureSysUtil();
-    SkillConfig cfg;
+    SquadConfig cfg;
     std::string err;
 
     const std::string dir = writeSkill("cfg_bad_toolmode", R"JSON({
       "name": "cfg_bad_toolmode", "agents": [{"id":"a","prompt":"p.md"}],
       "tool_mode": "forced"
     })JSON");
-    CHECK(!SkillConfig::loadFromJson(dir + "/config.json", cfg, err));
+    CHECK(!SquadConfig::loadFromJson(dir + "/config.json", cfg, err));
     CHECK(err.find("tool_mode") != std::string::npos);
     CHECK(err.find("auto") != std::string::npos);
 
@@ -137,7 +137,7 @@ TEST_CASE("config: illegal values fail with the allowed set spelled out") {
       "name": "cfg_bad_thinking", "agents": [{"id":"a","prompt":"p.md"}],
       "thinking": "maybe"
     })JSON");
-    CHECK(!SkillConfig::loadFromJson(dir2 + "/config.json", cfg, err));
+    CHECK(!SquadConfig::loadFromJson(dir2 + "/config.json", cfg, err));
     CHECK(err.find("thinking") != std::string::npos);
 
     err.clear();
@@ -145,7 +145,7 @@ TEST_CASE("config: illegal values fail with the allowed set spelled out") {
       "name": "cfg_bad_shape", "agents": [{"id":"a","prompt":"p.md"}],
       "round_steps": [{"actions": [{"agent":"a","tool":"emit","shape":"voting"}]}]
     })JSON");
-    CHECK(!SkillConfig::loadFromJson(dir3 + "/config.json", cfg, err));
+    CHECK(!SquadConfig::loadFromJson(dir3 + "/config.json", cfg, err));
     CHECK(err.find("shape") != std::string::npos);
 
     err.clear();
@@ -153,13 +153,13 @@ TEST_CASE("config: illegal values fail with the allowed set spelled out") {
       "name": "cfg_bad_agent", "agents": [{"id":"a","prompt":"p.md"}],
       "round_steps": [{"actions": [{"agent":"typo","tool":"emit"}]}]
     })JSON");
-    CHECK(!SkillConfig::loadFromJson(dir4 + "/config.json", cfg, err));
+    CHECK(!SquadConfig::loadFromJson(dir4 + "/config.json", cfg, err));
     CHECK(err.find("unknown agent") != std::string::npos);
 }
 
 TEST_CASE("config: unknown keys become warnings, not failures") {
     ensureSysUtil();
-    SkillConfig cfg;
+    SquadConfig cfg;
     std::string err;
 
     // max_recursion was removed in P3a: old configs must still load.
@@ -170,7 +170,7 @@ TEST_CASE("config: unknown keys become warnings, not failures") {
       "max_recursion": 3,
       "round_steps": [{"action": [], "actions": [{"agent":"a","tool":"emit"}]}]
     })JSON");
-    CHECK(SkillConfig::loadFromJson(dir + "/config.json", cfg, err));
+    CHECK(SquadConfig::loadFromJson(dir + "/config.json", cfg, err));
 
     bool sawTypo = false, sawLegacy = false, sawAgent = false;
     for (const auto& w : cfg.warnings) {
@@ -196,11 +196,11 @@ TEST_CASE("config: warnings are emitted as system events when the skill runs") {
     })JSON");
 
     std::vector<std::string> events;
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&events](const std::string& r, const std::string& k, const std::string& t) {
         events.push_back(r + "|" + k + "|" + t);
     };
-    SkillRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
+    SquadRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
     sr.setResponder("a", [](const std::string&, const std::vector<Message>&) {
         return makeCall("emit", nlohmann::json{{"summary", "done"}});
     });
@@ -226,8 +226,8 @@ TEST_CASE("nudge: a prose-only reply triggers one 'call the tool' retry") {
 
     std::vector<std::vector<Message>> seen;
     int calls = 0;
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
     sr.setResponder("a", [&calls](const std::string&, const std::vector<Message>&) {
         if (++calls == 1) return noCall(); // prose only
         return makeCall("emit", nlohmann::json{{"summary", "submitted"}});
@@ -260,8 +260,8 @@ TEST_CASE("nudge: a second prose-only reply ends the turn instead of looping") {
     })JSON");
 
     int calls = 0;
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
     sr.setResponder("a", [&calls](const std::string&, const std::vector<Message>&) {
         ++calls;
         return noCall(); // never calls the tool

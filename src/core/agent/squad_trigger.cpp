@@ -1,9 +1,9 @@
-// proJV -- "/<skill> <topic>" trigger resolution (see skill_trigger.h).
-#include "core/agent/skill_trigger.h"
+// proJV -- "/<skill> <topic>" trigger resolution (see squad_trigger.h).
+#include "core/agent/squad_trigger.h"
 
 #include <cctype>
 
-namespace skill_trigger {
+namespace squad_trigger {
 namespace {
 
 std::string toLowerAscii(const std::string& s) {
@@ -24,7 +24,10 @@ std::string trimCopy(const std::string& s) {
 } // namespace
 
 bool isReservedCommand(const std::string& lowerToken) {
-    static const char* kReserved[] = {"clear", "help", "workspace", "compress"};
+    // `squad` and `skill` are both reserved: a squad may not be named either, or
+    // `/squad` (the list) would be shadowed by a squad called "squad".
+    static const char* kReserved[] = {"clear", "help", "workspace", "compress", "squad",
+                                      "squads", "skill", "skills"};
     for (const char* k : kReserved)
         if (lowerToken == k) return true;
     return false;
@@ -42,7 +45,9 @@ Result parse(const std::string& input, const std::vector<std::string>& installed
     const std::string rest = (sp == std::string::npos) ? std::string() : text.substr(sp + 1);
     const std::string lower = toLowerAscii(token);
 
-    if (lower == "skill" || lower == "skills") {
+    // `/squad` (and the old `/skill`) lists what is installed. Neither triggers a
+    // run: a squad runs by its own name, `/monica <topic>`.
+    if (lower == "squad" || lower == "squads" || lower == "skill" || lower == "skills") {
         r.kind = Result::Kind::List;
         return r;
     }
@@ -59,4 +64,4 @@ Result parse(const std::string& input, const std::vector<std::string>& installed
     return r; // unknown token -> ordinary message
 }
 
-} // namespace skill_trigger
+} // namespace squad_trigger

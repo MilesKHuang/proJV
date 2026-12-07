@@ -83,7 +83,7 @@ TEST_CASE("install: copy rules protect user data and upgrade the binary") {
     CHECK(copy_rule("LICENSE") == CopyRule::Overwrite);
 
     CHECK(copy_rule("projv_files/theme/forest.json") == CopyRule::KeepIfMissing);
-    CHECK(copy_rule("projv_files/skills/monica/config.json") == CopyRule::KeepIfMissing);
+    CHECK(copy_rule("projv_files/squads/monica/config.json") == CopyRule::KeepIfMissing);
     CHECK(copy_rule("projv_files/pytool/__init__.py") == CopyRule::KeepIfMissing);
 
     // Windows separators and case must not change the verdict.

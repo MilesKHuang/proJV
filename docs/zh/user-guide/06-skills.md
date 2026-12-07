@@ -6,10 +6,10 @@
 
 ## 技能是什么
 
-技能是**数据**，不是代码。放进 `projv_files/skills/` 就能跑，不用重新编译。
+技能是**数据**，不是代码。放进 `projv_files/squads/` 就能跑，不用重新编译。
 
 ```
-projv_files/skills/monica/
+projv_files/squads/monica/
 ├── config.json        角色、轮次、收敛规则
 ├── supervisor.md      每个角色一份系统提示词
 ├── worker.md
@@ -90,11 +90,11 @@ Dock，和 TODO 列表放一起。worker 会同时亮起来，这就是「并发
 > 给我写一个审查 PR diff 的技能
 ```
 
-写作指南随二进制一起发在 `projv_files/skills/_authoring/skill-authoring.md`。
+写作指南随二进制一起发在 `projv_files/squads/_authoring/skill-authoring.md`。
 那个目录里没有 `config.json`，所以它只是 agent 能读的文档，不会被当成可运行的技能。
-也可以直接复制 `projv_files/skills/monica/` 改。
+也可以直接复制 `projv_files/squads/monica/` 改。
 
-技能就是文件，而 `projv_files/skills/` 对 agent 是**可写**的（与 workspace 同级权限）。
+技能就是文件，而 `projv_files/squads/` 对 agent 是**可写**的（与 workspace 同级权限）。
 由此有两点需要知道：
 
 - 技能只能用自己 `config.json` 里 `tools` 列出的工具。要改文件就得把
@@ -105,7 +105,7 @@ Dock，和 TODO 列表放一起。worker 会同时亮起来，这就是「并发
   `git diff` 复核。
 
 内置的技能生成器已经删掉了（v0.8.0 移除 `skill_maker`）。如果
-`projv_files/skills/skill_maker/` 还在，可以直接删掉。
+`projv_files/squads/skill_maker/` 还在，可以直接删掉。
 
 几个要点：
 

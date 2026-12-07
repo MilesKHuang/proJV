@@ -351,7 +351,7 @@ install(DIRECTORY "${CMAKE_SOURCE_DIR}/projv_files/"
         PATTERN "sessions" EXCLUDE
         PATTERN "prompts" EXCLUDE)
 
-# The example squads and the authoring guide travel inside projv_files/skills/,
+# The example squads and the authoring guide travel inside projv_files/squads/,
 # so the install(DIRECTORY projv_files/) above already ships them. A skill is a
 # folder; nothing here is compiled in.
 

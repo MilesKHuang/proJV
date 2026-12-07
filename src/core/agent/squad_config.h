@@ -22,7 +22,7 @@ struct SkillAgent {
     std::string thinking;   // "" = inherit the skill-level setting, else "on" | "off"
 };
 
-struct SkillAction {
+struct SquadAction {
     std::string agent;
     std::string tool;           // verb tool name (from tools/*.json)
     std::string message;        // template
@@ -33,14 +33,14 @@ struct SkillAction {
     std::map<std::string, std::string> vars;
 };
 
-struct SkillStep {
+struct SquadStep {
     std::string when; // "" | round==1 | round>1
     bool parallel = false;
     std::string progress;
-    std::vector<SkillAction> actions;
+    std::vector<SquadAction> actions;
 };
 
-struct SkillConfig {
+struct SquadConfig {
     std::string name;
     std::string description;
     std::vector<std::string> tools; // capability-tool whitelist
@@ -67,8 +67,8 @@ struct SkillConfig {
     // parameter, not a magic word in the payload: the same call can carry the
     // final report, so completion and delivery never conflict.
     std::string stopWhenFlag;
-    std::vector<SkillStep> roundSteps;
-    std::vector<SkillStep> onConverge;
+    std::vector<SquadStep> roundSteps;
+    std::vector<SquadStep> onConverge;
 
     // "on" (default) | "off". Role-level agents[i].thinking overrides this.
     std::string thinking = "on";
@@ -80,7 +80,7 @@ struct SkillConfig {
 
     // Parse config.json. Resolves each action's empty `into` to its agent id.
     // Returns false and sets `err` on read/parse error.
-    static bool loadFromJson(const std::string& path, SkillConfig& out, std::string& err);
+    static bool loadFromJson(const std::string& path, SquadConfig& out, std::string& err);
 
     // Role-level thinking overrides the skill level; empty means "inherit".
     // Anything other than "off" is on (on is the API default).

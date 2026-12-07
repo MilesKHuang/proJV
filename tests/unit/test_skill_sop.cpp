@@ -5,8 +5,8 @@
 // one driver fans out to leaves until stop_when fires. All scripted, no network.
 #include "doctest.h"
 
-#include "core/agent/skill_runner.h"
-#include "core/agent/skill_config.h"
+#include "core/agent/squad_runner.h"
+#include "core/agent/squad_config.h"
 #include "core/store/config.h"
 #include "platform/process/isystem_util.h"
 #include "json.hpp"
@@ -55,13 +55,13 @@ std::string readFile(const std::string& p) {
     return std::string((std::istreambuf_iterator<char>(f)), {});
 }
 
-const char* kSkills = PROJV_EXAMPLE_SKILLS_DIR;
+const char* kSkills = PROJV_EXAMPLE_SQUADS_DIR;
 
-SkillConfig load(const std::string& name) {
-    SkillConfig cfg;
+SquadConfig load(const std::string& name) {
+    SquadConfig cfg;
     std::string err;
     const bool ok =
-        SkillConfig::loadFromJson(std::string(kSkills) + "/" + name + "/config.json", cfg, err);
+        SquadConfig::loadFromJson(std::string(kSkills) + "/" + name + "/config.json", cfg, err);
     CHECK(ok);
     CHECK(err.empty());
     return cfg;
@@ -98,7 +98,7 @@ TEST_CASE("sop: the three configs load with a clean bill (no unknown keys)") {
     ensureSysUtil();
     for (const char* name : {"avenger", "steve", "musk"}) {
         INFO(name);
-        SkillConfig cfg = load(name);
+        SquadConfig cfg = load(name);
         // A typo'd key is only a warning -- this is the assertion that catches it.
         CHECK(cfg.warnings.empty());
         CHECK(cfg.name == name);
@@ -130,7 +130,7 @@ TEST_CASE("sop: the three configs load with a clean bill (no unknown keys)") {
 }
 
 TEST_CASE("sop: steve is a script - 7 roles, no driver, engine-counted votes") {
-    SkillConfig cfg = load("steve");
+    SquadConfig cfg = load("steve");
     CHECK(cfg.dynamicDispatch == false); // nobody here can dispatch: the engine runs the script
     CHECK(cfg.converge == "all_agree");
     CHECK(cfg.loopDetect == "design_pm");
@@ -161,11 +161,11 @@ TEST_CASE("sop: steve converges in round 1 when everyone agrees") {
     ensureSysUtil();
     Recorder rec;
     std::vector<std::string> events;
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&events](const std::string& r, const std::string& k, const std::string& t) {
         events.push_back(r + "|" + k + "|" + t);
     };
-    SkillRunner sr(testConfig(), nullptr, cbs, "", kSkills);
+    SquadRunner sr(testConfig(), nullptr, cbs, "", kSkills);
 
     auto role = [&rec](const std::string& id, const std::string& body) {
         return [&rec, id, body](const std::string& verb, const std::vector<Message>& m) {
@@ -211,8 +211,8 @@ TEST_CASE("sop: one dissent sends the plan back to PM, then it converges") {
     ensureSysUtil();
     Recorder rec;
     int uxVotes = 0, pmTurns = 0;
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", kSkills);
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", kSkills);
 
     auto role = [&rec](const std::string& id, const std::string& body) {
         return [&rec, id, body](const std::string& verb, const std::vector<Message>& m) {
@@ -281,8 +281,8 @@ TEST_CASE("sop: avenger dispatches the core three in one reply, then stops") {
     ensureSysUtil();
     Recorder rec;
     int starkTurns = 0;
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", kSkills);
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", kSkills);
 
     sr.setResponderMulti("stark", [&](const std::string& verb, const std::vector<Message>& m) {
         rec.add("stark", m);
@@ -340,8 +340,8 @@ TEST_CASE("sop: musk pairs a task - dev, then an independent test, then stops") 
     ensureSysUtil();
     Recorder rec;
     int muskTurns = 0;
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", kSkills);
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", kSkills);
 
     sr.setResponderMulti("musk", [&](const std::string& verb, const std::vector<Message>& m) {
         rec.add("musk", m);

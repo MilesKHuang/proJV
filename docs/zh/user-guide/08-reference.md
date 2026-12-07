@@ -71,7 +71,7 @@
 | `wish_decide` | 只在许愿模式下：记录一个替你做的决定 |
 | `wish_block` | 只在许愿模式下：放弃并说明缺什么 |
 | `task_output` | 读后台任务的输出（与 `exec_shell` 同样的尾部截断） |
-| `run_skill` | 在对话中启动一个技能 |
+| `run_squad` | 在对话中启动一个技能 |
 | `view_image` | 看磁盘上的图片；图片在下一轮以 user 消息送达（仅 Flash 模型） |
 
 `diagram_tool` 不是内置的，它是示例 pytool（`projv_files/pytool/diagram_tool/`，

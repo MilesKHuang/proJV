@@ -3,7 +3,7 @@
 // The orchestration is gone: it lives in core/SessionRuntime now. This class owns
 // the bubbles on screen, the scroll position, the models list for the F10 dialog
 // and the theme, and it forwards every action to the runtime. It never calls
-// Agent or SkillRunner internals.
+// Agent or SquadRunner internals.
 //
 // Threading: the runtime calls onNotice / onTurnComplete / onStreamingTick from
 // its worker thread. Those only wake the render loop or push into a mutex-guarded
@@ -102,10 +102,10 @@ class TuiApp {
     void startSkill(const std::string& name, const std::string& topic,
                     const std::string& rawInput = std::string());
     std::string getSkillStatus() const;
-    std::vector<SkillRunner::AgentSnapshot> skillAgentStatuses() const;
+    std::vector<SquadRunner::AgentSnapshot> skillAgentStatuses() const;
     size_t pendingCount() const;
-    std::vector<std::string> installedSkills() const;
-    std::string skillsDir() const;
+    std::vector<std::string> installedSquads() const;
+    std::string squadsDir() const;
 
     std::vector<bg_task::Snapshot> taskSnapshots() const;
 

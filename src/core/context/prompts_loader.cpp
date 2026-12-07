@@ -63,7 +63,7 @@ Everything extensible is a file, and projv_files is writable: prompts/*.md, skil
 ## Activation
 Never say "it works now" unless this list says so.
 - prompts/*.md -> next F3 (new chat) or /clear.
-- skills/<name>/ -> next run_skill call; no restart.
+- skills/<name>/ -> next run_squad call; no restart.
 - mcp.json -> your next message (the list is reloaded before the turn starts).
 - pytool/<name>/ -> needs a config save (F2) or a restart.
 - theme/*.json -> needs a restart (the theme menu is built at start-up).
@@ -132,15 +132,15 @@ static std::string upgradeCoderText(std::string content) {
         // right after the match so the upgrade stays idempotent.
         const size_t after = pos + oldLine.size();
         if (after >= content.size() || content[after] == '\r' || content[after] == '\n')
-            content.insert(after, ", run_skill");
+            content.insert(after, ", run_squad");
     }
-    // v0.6.3: view_image joined the tool line. Anchored on a "run_skill" that
+    // v0.6.3: view_image joined the tool line. Anchored on a "run_squad" that
     // ends its line, so a hand-edited prompt whose tool list stops elsewhere is
     // left alone, and a second pass does nothing.
     {
-        static const std::string kDone = "run_skill, view_image";
+        static const std::string kDone = "run_squad, view_image";
         if (content.find(kDone) == std::string::npos) {
-            static const std::string kAnchor = "run_skill";
+            static const std::string kAnchor = "run_squad";
             size_t p = content.find(kAnchor);
             while (p != std::string::npos) {
                 const size_t after = p + kAnchor.size();

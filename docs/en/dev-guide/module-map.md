@@ -22,7 +22,7 @@ the code disagree, the code wins.
   the fixed system block, so the prefix cache stays stable.
 - **Read together with.** `chat_view.*`, `view/status.*` (status line and status
   bar, one file since design 11), `approval_logic.*`, `config_view.*`,
-  `skill_trigger.*`, `core/agent/turn_requests.h`.
+  `squad_trigger.*`, `core/agent/turn_requests.h`.
 - **Slash menu.** `src/tui/slash_menu.{h,cpp}` is the `/` completion list: a pure
   table (builtins + installed skills, description read from `config.json`) plus a
   prefix-then-substring filter. `main_tui.cpp` drives it from `InputOption::on_change`
@@ -32,7 +32,7 @@ the code disagree, the code wins.
   (`TaskRegistry::snapshots()`), each with its latest output line. The line is the
   LAST non-empty line, not the first: a narration is a paragraph and the first line
   is its oldest sentence.
-- **Tests.** `tests/golden/*`, `test_approval_logic.cpp`, `test_skill_trigger.cpp`,
+- **Tests.** `tests/golden/*`, `test_approval_logic.cpp`, `test_squad_trigger.cpp`,
   `test_agents_md.cpp`, `test_turn_end.cpp`.
 
 ## 2. Markdown rendering
@@ -156,18 +156,18 @@ the code disagree, the code wins.
 
 - **Responsibility.** Run a JSON-described multi-agent program: fixed agents,
   rounds, parallel actions, slots/votes, convergence, event emission.
-- **Entry.** `src/core/agent/skill_runner.cpp` (`run`, `executeSteps`, `mergeAction`,
+- **Entry.** `src/core/agent/squad_runner.cpp` (`run`, `executeSteps`, `mergeAction`,
   `handleRequestAgent`), `sub_agent.cpp` (one LLM loop per role, tool
-  dispatch), `skill_config.h` (DSL + validation). Nothing is compiled in and
+  dispatch), `squad_config.h` (DSL + validation). Nothing is compiled in and
   seeded: a skill is a folder the user (or the agent) writes.
 - **Concurrency.** One reply may contain several `request_agent` calls: they are
   grouped by target, groups run concurrently (bounded by `max_parallel`), each
   target stays serial, results are written back in call order. Dispatch is one
   layer deep: only agents in `round_steps` / `on_converge` get the tool.
 - **Read together with.** `tools/registry.h`, `client/deepseek.h`,
-  `skills/*/config.json`, `projv_files/skills/_authoring/skill-authoring.md` (the shipped
-  authoring guide; no `config.json`, so `listSkills()` never lists it).
-- **Tests.** `test_skill_runner.cpp`, `test_skill_engine.cpp`,
+  `skills/*/config.json`, `projv_files/squads/_authoring/skill-authoring.md` (the shipped
+  authoring guide; no `config.json`, so `listSquads()` never lists it).
+- **Tests.** `test_squad_runner.cpp`, `test_skill_engine.cpp`,
   `test_skill_swarm.cpp`, `test_skill_parallel.cpp`, `test_skill_thinking.cpp`,
   `test_skill_monica.cpp`.
 
@@ -346,7 +346,7 @@ because a mechanical split needs a first step that has not been done:
 - `src/client/deepseek.cpp` — the SSE half shares a `ctx` struct and three marker
   tables with the request half. Those four declarations have to move into a
   `deepseek_internal.h` before the split holds.
-- `src/core/agent/skill_runner.cpp` — eight file-local helpers (`strArr`, `toLower`,
+- `src/core/agent/squad_runner.cpp` — eight file-local helpers (`strArr`, `toLower`,
   `checkEnum`, `editDistance`, `warnUnknownKeys`, `appendSkillMetric`,
   `isTrivialDeliverableImpl`, `firstLineImpl`) are used by both the loading and the
   running half.

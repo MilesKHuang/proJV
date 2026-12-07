@@ -3,7 +3,7 @@
 // One event per line, one JSON object per line, no delta merging: a consumer that
 // wants fewer updates merges them itself. This stream is the ONLY interface a
 // front-end, a CI job or the `run` subcommand uses to watch a turn -- it never
-// reaches into Agent or SkillRunner internals.
+// reaches into Agent or SquadRunner internals.
 //
 // Rules this file enforces:
 //   * field names are short ("t" is the event name): a long run emits a lot of

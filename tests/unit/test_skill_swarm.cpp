@@ -3,7 +3,7 @@
 // fire, dispatch worked. Scripted responders, no API.
 #include "doctest.h"
 
-#include "core/agent/skill_runner.h"
+#include "core/agent/squad_runner.h"
 #include "core/store/config.h"
 #include "platform/process/isystem_util.h"
 #include "json.hpp"
@@ -103,8 +103,8 @@ TEST_CASE("swarm: manager dispatches to workers via request_agent") {
         };
     };
 
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs);
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs);
     sr.setResponder("mgr", mgr);
     sr.setResponder("w1", wk(&w1, "w1"));
     sr.setResponder("w2", wk(&w2, "w2"));

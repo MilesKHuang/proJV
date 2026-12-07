@@ -11,11 +11,11 @@
 
 ## 0. The 60-second model
 
-1. A **skill is a folder**, not code: `config.json` + one `.md` prompt per agent + `tools/*.json`. Drop it in `projv_files/skills/` and it runs. Nothing is compiled.
+1. A **skill is a folder**, not code: `config.json` + one `.md` prompt per agent + `tools/*.json`. Drop it in `projv_files/squads/` and it runs. Nothing is compiled.
 2. The engine is an interpreter. It runs **rounds**; each round runs **steps**; each step runs **actions**; each action = one agent + one verb tool + one message.
 3. Two orchestration modes: **script** (the engine owns the cast and the order) or **live** (one *driver* agent decides who works next). Pick one; you cannot mix them in the same skill.
 4. Two hard rules decide whether your skill produces anything: **the engine only emits chat events** (the agent must write files itself), and **template typos fail silently** (an unknown `{{key}}` renders as an empty string).
-5. Install = copy the folder. Invoke = `/skill <name> <topic>`, or `/<name> <topic>`, or the main agent's `run_skill` tool.
+5. Install = copy the folder. Invoke = `/skill <name> <topic>`, or `/<name> <topic>`, or the main agent's `run_squad` tool.
 
 ---
 
@@ -35,9 +35,9 @@ myskill/
 | Folder name | becomes the skill name and the slash command. ASCII, lowercase, no spaces, <=30 chars |
 | Prompt files | named by `agents[].prompt`, relative to the skill folder |
 | Verb tools | every `*.json` in `tools/`; the file name is free, the `name` field is what matters |
-| Install | copy into `<exeDir>/projv_files/skills/<folder>` (Windows: next to `proJV_tui.exe`) |
+| Install | copy into `<exeDir>/projv_files/squads/<folder>` (Windows: next to `proJV_tui.exe`) |
 | Discover | `/skill` or `/skill list` |
-| Run | `/skill myskill <topic>`, `/myskill <topic>`, or the main agent's `run_skill` |
+| Run | `/skill myskill <topic>`, `/myskill <topic>`, or the main agent's `run_squad` |
 | Stop | `Esc` cancels at the next action/step/round boundary |
 
 Capability tools (`read_file`, `exec_shell`, ...) come from the app registry and are **skill-wide**: every agent sees the same list. Verb tools are skill-local and are also given to every agent, which is what lets a worker that has no action in the program still answer.

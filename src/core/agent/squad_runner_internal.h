@@ -1,9 +1,9 @@
-// Shared by the translation units skill_runner was split into: a definition
+// Shared by the translation units squad_runner was split into: a definition
 // used from more than one of them cannot stay file-local.
 #pragma once
 
-#include "core/agent/skill_runner.h"
-#include "core/agent/skill_text.h"
+#include "core/agent/squad_runner.h"
+#include "core/agent/squad_text.h"
 #include "core/agent/sub_agent.h"
 #include "core/store/config.h"
 #include "json.hpp"
@@ -95,7 +95,7 @@ static void warnUnknownKeys(const nlohmann::json& j, const std::vector<std::stri
 }
 
 
-// Defined in skill_runner.cpp (they are tiny wrappers over skill_text); external
+// Defined in squad_runner.cpp (they are tiny wrappers over squad_text); external
 // linkage, so a declaration is all the runner half needs.
 bool isTrivialDeliverableImpl(const std::string& s);
 std::string firstLineImpl(const std::string& s);

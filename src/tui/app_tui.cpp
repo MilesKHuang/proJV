@@ -259,20 +259,20 @@ std::string TuiApp::getSkillStatus() const {
     return runtime_ ? runtime_->skillStatus() : std::string();
 }
 
-std::vector<SkillRunner::AgentSnapshot> TuiApp::skillAgentStatuses() const {
-    return runtime_ ? runtime_->skillAgentStatuses() : std::vector<SkillRunner::AgentSnapshot>{};
+std::vector<SquadRunner::AgentSnapshot> TuiApp::skillAgentStatuses() const {
+    return runtime_ ? runtime_->skillAgentStatuses() : std::vector<SquadRunner::AgentSnapshot>{};
 }
 
 size_t TuiApp::pendingCount() const {
     return runtime_ ? runtime_->pendingCount() : 0;
 }
 
-std::vector<std::string> TuiApp::installedSkills() const {
-    return runtime_ ? runtime_->installedSkills() : std::vector<std::string>{};
+std::vector<std::string> TuiApp::installedSquads() const {
+    return runtime_ ? runtime_->installedSquads() : std::vector<std::string>{};
 }
 
-std::string TuiApp::skillsDir() const {
-    return runtime_ ? runtime_->skillsDir() : std::string();
+std::string TuiApp::squadsDir() const {
+    return runtime_ ? runtime_->squadsDir() : std::string();
 }
 
 std::vector<bg_task::Snapshot> TuiApp::taskSnapshots() const {

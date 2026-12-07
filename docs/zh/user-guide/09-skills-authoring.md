@@ -9,11 +9,11 @@
 
 ## 0. 六十秒理解
 
-1. **skill 是一个文件夹**，不是代码：`config.json` + 每个 agent 一个 `.md` 提示词 + `tools/*.json`。丢进 `projv_files/skills/` 就能跑，不需要编译。
+1. **skill 是一个文件夹**，不是代码：`config.json` + 每个 agent 一个 `.md` 提示词 + `tools/*.json`。丢进 `projv_files/squads/` 就能跑，不需要编译。
 2. 引擎是个解释器：跑**轮**（round）→ 每轮跑**步骤**（step）→ 每步跑**动作**（action）→ 每个动作 = 一个 agent + 一个 verb 工具 + 一条消息。
 3. 两种编排模式：**剧本模式**（引擎掌握阵容与顺序）或**现场模式**（只有一个 *driver* 决定下一步派谁）。二选一，同一个 skill 里不能混。
 4. 两条硬规则决定产出有没有东西：**引擎只发聊天事件**（文件必须由 agent 自己写）；**模板写错不报错**（未知 `{{key}}` 渲染成空串）。
-5. 安装 = 复制文件夹。调用 = `/skill <名字> <题目>`、`/<名字> <题目>`，或主 agent 的 `run_skill`。
+5. 安装 = 复制文件夹。调用 = `/skill <名字> <题目>`、`/<名字> <题目>`，或主 agent 的 `run_squad`。
 
 ---
 
@@ -33,9 +33,9 @@ myskill/
 | 文件夹名 | 就是 skill 名和斜杠命令。ASCII、小写、无空格、≤30 字符 |
 | 提示词文件 | 由 `agents[].prompt` 指定，相对 skill 文件夹 |
 | verb 工具 | `tools/` 下每个 `*.json`；文件名随意，**`name` 字段才是关键** |
-| 安装 | 复制到 `<exeDir>/projv_files/skills/<文件夹>`（Windows 就是 `proJV_tui.exe` 旁边） |
+| 安装 | 复制到 `<exeDir>/projv_files/squads/<文件夹>`（Windows 就是 `proJV_tui.exe` 旁边） |
 | 发现 | `/skill` 或 `/skill list` |
-| 运行 | `/skill myskill <题目>`、`/myskill <题目>`，或主 agent 的 `run_skill` |
+| 运行 | `/skill myskill <题目>`、`/myskill <题目>`，或主 agent 的 `run_squad` |
 | 停止 | `Esc` 在下一个动作/步骤/轮边界取消 |
 
 能力工具（`read_file`、`exec_shell`…）来自应用注册表，**全 skill 共享**：每个 agent 看到同一份清单。verb 工具是 skill 私有的，但也发给每个 agent——所以一个在程序里没有动作的 worker 仍然有工具可回话。

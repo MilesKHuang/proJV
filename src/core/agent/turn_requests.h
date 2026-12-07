@@ -1,7 +1,7 @@
 // proJV -- follow-up turn requests raised by a tool.
 //
 // Two tools end the model's turn and ask the runtime for a turn of their own:
-//   run_skill    -> a skill phase, then a nudge turn so the model can report it;
+//   run_squad    -> a skill phase, then a nudge turn so the model can report it;
 //   view_image   -> a synthetic user message carrying the images, then a turn.
 //
 // A background task is deliberately NOT one of them. It can finish long after the

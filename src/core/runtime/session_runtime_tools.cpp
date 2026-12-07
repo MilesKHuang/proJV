@@ -6,7 +6,7 @@
 #include "core/context/image_input.h"
 #include "core/context/prompts.h"
 #include "core/context/project_context.h"
-#include "core/agent/skill_trigger.h"
+#include "core/agent/squad_trigger.h"
 #include "core/store/snapshot.h"
 #include "platform/app/terminal_status.h"
 #include "tools/agent/absorb_tool.h"
@@ -79,7 +79,7 @@ void SessionRuntime::setupTools() {
     registerSearchTool(tools_, client_);
     registerFetchTool(tools_, client_);
 
-    // run_skill: start an installed skill. The skill does NOT run inside this
+    // run_squad: start an installed skill. The skill does NOT run inside this
     // executor -- it runs as its own phase right after the current turn ends (see
     // runTurnLoop), through the very same function the "/<skill> <topic>" trigger
     // uses. Consequences:
@@ -87,10 +87,10 @@ void SessionRuntime::setupTools() {
     //     dock, the DB and session replay all behave like a user-triggered run;
     //   - the tool_call pairing is never broken, because this executor returns a
     //     plain tool result and the turn stops right after it;
-    //   - ESC keeps working (cancel cancels the published SkillRunner).
+    //   - ESC keeps working (cancel cancels the published SquadRunner).
     {
         ToolDefinition def;
-        def.name = "run_skill";
+        def.name = "run_squad";
         def.description =
             "Start an installed multi-agent skill (a fixed multi-role workflow). The skill "
             "runs as its own phase AFTER your current turn ends: its role narration and "
@@ -118,13 +118,13 @@ void SessionRuntime::setupTools() {
             std::string guess = name;
             if (!guess.empty() && guess[0] == '/') guess.erase(0, 1);
             const auto resolved =
-                skill_trigger::parse("/" + guess, SkillRunner::listSkills(skillsDir_));
-            const std::string folder = resolved.kind == skill_trigger::Result::Kind::Trigger
+                squad_trigger::parse("/" + guess, SquadRunner::listSquads(squadsDir_));
+            const std::string folder = resolved.kind == squad_trigger::Result::Kind::Trigger
                                            ? resolved.name
                                            : std::string();
             if (folder.empty()) {
                 std::string avail;
-                for (const auto& n : SkillRunner::listSkills(skillsDir_))
+                for (const auto& n : SquadRunner::listSquads(squadsDir_))
                     avail += "\n- " + n;
                 return "Error: unknown skill '" + name +
                        "'. Installed skills:" + (avail.empty() ? "\n(none)" : avail);
@@ -163,7 +163,7 @@ void SessionRuntime::setupTools() {
 
     // view_image: the model asks to look at images on disk. The tool returns no
     // pixels -- it registers an image round and ends the turn, exactly like
-    // run_skill. runTurnLoop then appends a synthetic user message carrying the
+    // run_squad. runTurnLoop then appends a synthetic user message carrying the
     // attachments (the API only accepts images in user messages), so the next turn
     // can actually see them.
     {
@@ -173,7 +173,7 @@ void SessionRuntime::setupTools() {
             "Look at images stored on disk (screenshots, diagrams, photos). The images "
             "arrive in the NEXT turn as a user message, because this tool ends the current "
             "turn -- so call it alone: do not batch it with file edits, shell commands or "
-            "run_skill. Other tools in the same round still execute and their results are "
+            "run_squad. Other tools in the same round still execute and their results are "
             "kept, but the round stops afterwards. Requires a vision model (the Flash "
             "line); on other models it returns an error.";
         def.parameters = {

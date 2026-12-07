@@ -1,7 +1,7 @@
 // proJV studio -- the ImGui front-end's state and actions (design 08.5).
 //
 // Same split as the TUI: SessionRuntime owns the work, this class owns what is on
-// screen. It never calls Agent or SkillRunner internals; it submits lines, drives
+// screen. It never calls Agent or SquadRunner internals; it submits lines, drives
 // the runtime's actions, and projects the result through view_model.
 //
 // The one rule that keeps the two front-ends honest: nothing here invents text.

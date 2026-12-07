@@ -7,7 +7,7 @@
 #include <string>
 #include <vector>
 
-namespace skill_trigger {
+namespace squad_trigger {
 
 struct Result {
     enum class Kind {
@@ -30,4 +30,4 @@ bool isReservedCommand(const std::string& lowerToken);
 // have to special-case them: nothing is intercepted, nothing errors.
 Result parse(const std::string& input, const std::vector<std::string>& installed);
 
-} // namespace skill_trigger
+} // namespace squad_trigger

@@ -85,7 +85,7 @@ TEST_CASE("style upgrade: unknown prompt files are never touched") {
     CHECK(upgradeSeededPrompt("compactor.md", text) == text); // different upgrade only
 }
 
-TEST_CASE("style upgrade: coder keeps its run_skill upgrade alongside the style one") {
+TEST_CASE("style upgrade: coder keeps its run_squad upgrade alongside the style one") {
     const std::string oldCoder =
         "# coder\n\n## Hard Rules\n" + std::string(kOldYou) +
         "\n"
@@ -95,7 +95,7 @@ TEST_CASE("style upgrade: coder keeps its run_skill upgrade alongside the style 
 
     CHECK(upgraded.find(kNewFirst) != std::string::npos);
     CHECK(upgraded.find(kNewSecond) != std::string::npos);
-    CHECK(upgraded.find("diagram_tool, run_skill") != std::string::npos);
+    CHECK(upgraded.find("diagram_tool, run_squad") != std::string::npos);
     CHECK(upgradeSeededPrompt("coder.md", upgraded) == upgraded);
 }
 

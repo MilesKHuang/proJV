@@ -24,7 +24,7 @@
 #include "core/agent/agent.h"
 #include "core/runtime/events.h"
 #include "core/mcp/mcp_manager.h"
-#include "core/agent/skill_runner.h"
+#include "core/agent/squad_runner.h"
 #include "core/runtime/task_registry.h"
 #include "core/agent/turn_requests.h"
 #include "core/runtime/worker_wait.h"
@@ -145,11 +145,11 @@ class SessionRuntime {
     int activePromptIndex() const { return activePromptIndex_; }
     // Whether /undo can work in this session's workspace (see snapshot.h).
     bool snapshotsAvailable() const { return snapshot::isAvailable(snapshotStore_); }
-    const std::string& skillsDir() const { return skillsDir_; }
+    const std::string& squadsDir() const { return squadsDir_; }
     std::vector<bg_task::Snapshot> taskSnapshots() const;
-    std::vector<std::string> installedSkills() const;
+    std::vector<std::string> installedSquads() const;
     std::string skillStatus() const;
-    std::vector<SkillRunner::AgentSnapshot> skillAgentStatuses() const;
+    std::vector<SquadRunner::AgentSnapshot> skillAgentStatuses() const;
     // Saved sessions, newest first. `title` is the database's (may be empty);
     // view_model::formatSessionRow decides what a picker shows, so the TUI and the
     // studio cannot drift on it.
@@ -263,7 +263,7 @@ class SessionRuntime {
     std::vector<int> taskReport_;
     TaskRegistry taskRegistry_;
 
-    std::string skillsDir_;
+    std::string squadsDir_;
     std::string sessionsDir_;         // where the DBs go (override, else sessions/)
     std::string sessionsDirOverride_; // setSessionsDir(); "" = projv_files/sessions
     bool resident_ = false;           // the studio's daily pane (see setResident)
@@ -278,7 +278,7 @@ class SessionRuntime {
     std::atomic<bool> busy_{false};
     std::atomic<bool> terminalStatusEnabled_{true};
 
-    // Skill requested by the run_skill tool during the current turn.
+    // Skill requested by the run_squad tool during the current turn.
     struct PendingSkill {
         std::string name;
         std::string topic;
@@ -292,7 +292,7 @@ class SessionRuntime {
     int skillCallsThisTurn_ = 0;
     std::string lastSkillThisTurn_;
 
-    std::shared_ptr<SkillRunner> skillRunner_;
+    std::shared_ptr<SquadRunner> skillRunner_;
     std::string skillStatus_;
     mutable std::mutex skillMutex_;
 

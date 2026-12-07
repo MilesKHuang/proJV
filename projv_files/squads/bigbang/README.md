@@ -31,7 +31,7 @@ it into your runtime skills directory.
 ## Install
 
 Copy this folder into `<projv_files>/skills/` (the `skills/` directory next to
-your proJV data / exe, i.e. the one `projv_files/skills/` points at):
+your proJV data / exe, i.e. the one `projv_files/squads/` points at):
 
     projv_files/
       skills/

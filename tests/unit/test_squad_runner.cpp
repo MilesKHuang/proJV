@@ -1,9 +1,9 @@
-// SkillRunner tests: byte-level parity with the original /bigbang output, plus
+// SquadRunner tests: byte-level parity with the original /bigbang output, plus
 // the convergence contract (unanimous / round cap / loop detection). Scripted
 // responders, no API. The literals below are the frozen reference bytes.
 #include "doctest.h"
 
-#include "core/agent/skill_runner.h"
+#include "core/agent/squad_runner.h"
 #include "core/store/config.h"
 #include "platform/process/isystem_util.h"
 #include "json.hpp"
@@ -84,13 +84,13 @@ TEST_CASE("skill: round-1 unanimous matches golden bytes + events") {
             return noCall();
         };
     };
-    SkillRunner::Callbacks cbs;
+    SquadRunner::Callbacks cbs;
     cbs.onEvent = [&events](const std::string& role, const std::string& kind,
                             const std::string& text) {
         events.push_back(role + "|" + kind + "|" + text);
     };
 
-    SkillRunner sr(testConfig(), nullptr, cbs, "", PROJV_EXAMPLE_SKILLS_DIR);
+    SquadRunner sr(testConfig(), nullptr, cbs, "", PROJV_EXAMPLE_SQUADS_DIR);
     sr.setResponder("sheldon", role(0, "S1", true));
     sr.setResponder("penny", role(1, "P1", true));
     sr.setResponder("leonard", role(2, "L1", true));
@@ -137,8 +137,8 @@ TEST_CASE("skill: round-2 repeat matches golden bytes") {
             return noCall();
         };
     };
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", PROJV_EXAMPLE_SKILLS_DIR);
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", PROJV_EXAMPLE_SQUADS_DIR);
     sr.setResponder("sheldon", role(0, &sc, "S"));
     sr.setResponder("penny", role(1, &pc, "P"));
     sr.setResponder("leonard", role(2, &lc, "L"));
@@ -187,8 +187,8 @@ TEST_CASE("skill: persistent dissent stops at the round cap and still emits a do
             return noCall();
         };
     };
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", PROJV_EXAMPLE_SKILLS_DIR);
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", PROJV_EXAMPLE_SQUADS_DIR);
     sr.setResponder("sheldon", role(&sc, "S"));
     sr.setResponder("penny", role(&pc, "P"));
     sr.setResponder("leonard", role(&lc, "L"));
@@ -207,8 +207,8 @@ TEST_CASE("skill: identical integrator statement twice triggers early stop") {
         if (tool == "write_bigbang_doc") return docCall("# EXEC");
         return noCall();
     };
-    SkillRunner::Callbacks cbs;
-    SkillRunner sr(testConfig(), nullptr, cbs, "", PROJV_EXAMPLE_SKILLS_DIR);
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", PROJV_EXAMPLE_SQUADS_DIR);
     sr.setResponder("sheldon", role);
     sr.setResponder("penny", role);
     sr.setResponder("leonard", role);

@@ -1,4 +1,4 @@
-// Tests for the run_skill turn split (the "end the turn, run the skill, resume"
+// Tests for the run_squad turn split (the "end the turn, run the skill, resume"
 // design).
 //
 // Contract being locked down:
@@ -33,14 +33,14 @@ TEST_CASE("turn end: a tool can request it and the Agent consumes it once") {
     CHECK_FALSE(tools.consumeTurnEndRequest()); // nothing pending
 
     ToolDefinition def;
-    def.name = "run_skill";
+    def.name = "run_squad";
     def.description = "stub";
     tools.registerTool(def, [&tools](const std::string&) {
         tools.requestTurnEnd();
         return "[skill] queued";
     });
 
-    const std::string out = tools.execute("run_skill", "{}");
+    const std::string out = tools.execute("run_squad", "{}");
     CHECK(out == "[skill] queued");
     CHECK(tools.consumeTurnEndRequest());       // honoured exactly once
     CHECK_FALSE(tools.consumeTurnEndRequest()); // and cleared
@@ -60,11 +60,11 @@ TEST_CASE("turn end: the placeholder tool result keeps the pairing legal") {
     s.addMessage(Message::User("please run monica"));
 
     Message asst = Message::Assistant("");
-    asst.toolCalls.push_back(fakeCall("run_skill"));
+    asst.toolCalls.push_back(fakeCall("run_squad"));
     s.addMessage(asst);
     // What the executor returns, written by Agent before the early break.
     s.addMessage(
-        Message::Tool("call_run_skill", "run_skill", "[skill] 'monica' is starting now.", false));
+        Message::Tool("call_run_squad", "run_squad", "[skill] 'monica' is starting now.", false));
 
     CHECK_FALSE(s.hasOrphanedTools());
     CHECK(s.messageCount() == 4);
@@ -84,7 +84,7 @@ TEST_CASE("turn end: dropping the placeholder would orphan the tool_calls") {
     // Locks the reason the executor must NOT return an empty result set.
     Session s;
     Message asst = Message::Assistant("");
-    asst.toolCalls.push_back(fakeCall("run_skill"));
+    asst.toolCalls.push_back(fakeCall("run_squad"));
     s.addMessage(asst);
     s.addMessage(Message::System("[skill] finished")); // never do this
     CHECK(s.hasOrphanedTools());
