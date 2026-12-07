@@ -1,5 +1,6 @@
 // SKILL_ENGINE -- SquadRunner implementation (see SKILL_ENGINE.md v1.1).
 #include "core/agent/squad_runner.h"
+#include "core/agent/agent.h"
 #include "core/agent/squad_text.h"
 #include "core/agent/sub_agent.h"
 #include "core/store/config.h"
@@ -326,31 +327,39 @@ void SquadRunner::loadAgents() {
         std::ifstream f(sdir + "/" + ag.promptFile, std::ios::binary);
         std::string prompt((std::istreambuf_iterator<char>(f)), {});
 
-        auto sa = std::make_unique<SubAgent>(ag.displayName, prompt);
+        // The host owns the client and hands Agent a reference (design 12, 6.1).
+        auto client = std::make_unique<DeepSeekClient>();
+        auto sa = std::make_unique<Agent>(*client, tools_ ? *tools_ : noTools_);
+        sa->setRoleName(ag.displayName);
+        // The role prompt and the shared context are both System messages in the
+        // role's own conversation -- the two seeds SubAgent's ctor used to add.
+        sa->setRoleSystemPrompt(prompt);
+        sa->setRoleSystemPrompt(sharedContext_);
+        sa->setModel(cfg_.model);
+        sa->setRequestParams(cfg_.maxTokens, cfg_.temperature);
         // Role-level thinking overrides the skill-level setting.
         const bool thinkingOn = SquadConfig::thinkingEnabled(config_.thinking, ag.thinking);
-        sa->configure(cfg_, tools_, skillTools, config_.maxToolIters, thinkingOn);
-        sa->setMaxParallel(config_.maxParallel);
-        sa->setSubmitReserve(config_.submitReserve);
-        sa->setFinishFlagName(config_.stopWhenFlag);
-        sa->seedSharedContext(sharedContext_);
+        sa->setRoleThinking(thinkingOn);
+        sa->setRoleMaxParallel(config_.maxParallel);
+        sa->setRoleSubmitReserve(config_.submitReserve);
+        sa->setRoleFinishFlag(config_.stopWhenFlag);
         {
             auto rit = responders_.find(ag.id);
-            if (rit != responders_.end()) sa->setResponder(rit->second);
+            if (rit != responders_.end()) sa->setRoleResponder(rit->second);
             auto mit = multiResponders_.find(ag.id);
-            if (mit != multiResponders_.end()) sa->setResponderMulti(mit->second);
+            if (mit != multiResponders_.end()) sa->setRoleResponderMulti(mit->second);
             auto tit = textResponders_.find(ag.id);
-            if (tit != textResponders_.end()) sa->setResponderText(tit->second);
+            if (tit != textResponders_.end()) sa->setRoleResponderText(tit->second);
         }
         // Every verb tool is available to every agent (skill-local, no conflict
         // with capability tools). This lets request_agent workers -- which have
         // no explicit action in the program -- still have a verb to answer with.
-        for (const auto& kv : jsonDefs)
-            sa->registerToolDef(kv.second);
-        // Schema list: same filtered set as the whitelist above, so what the
+        // Schema list = the same filtered set as the whitelist above, so what the
         // model is shown and what it may call can never disagree.
+        std::vector<ToolDefinition> defs;
+        for (const auto& kv : jsonDefs) defs.push_back(kv.second);
         for (const auto& t : skillTools) {
-            if (regDefs.count(t)) sa->registerToolDef(regDefs[t]);
+            if (regDefs.count(t)) defs.push_back(regDefs[t]);
         }
 
         if (config_.dynamicDispatch && drivers.count(ag.id)) {
@@ -361,7 +370,7 @@ void SquadRunner::loadAgents() {
                 "agents in one reply run concurrently; calls to the same agent run in order.";
             ra.parameters = {{"agent_id", "string", "target agent id", true},
                              {"message", "string", "your request to that agent", true}};
-            sa->registerToolDef(ra);
+            defs.push_back(ra);
             sa->setToolInterceptor(
                 [this](const std::string&, const std::string& args) -> std::string {
                     std::string id, msg;
@@ -375,9 +384,11 @@ void SquadRunner::loadAgents() {
                 });
         }
 
+        sa->setRoleTools(std::move(defs), skillTools, config_.maxToolIters);
         {
             std::lock_guard<std::mutex> lk(snapMutex_);
             displayNames_[ag.id] = ag.displayName;
+            clients_[ag.id] = std::move(client);
             agents_[ag.id] = std::move(sa);
         }
     }

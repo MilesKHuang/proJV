@@ -319,6 +319,9 @@ TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& para
     roleLastIters_ = maxIters;
     roleLastMarker_ = false;
     result.end = TurnEnd::IterationsExhausted;
-    result.text = "[no report] '" + roleName_ + "' exhausted its tool iterations";
+    // The marker has to say why and which tool it wanted: a caller reading
+    // "[no report]" alone cannot tell a silent model from an exhausted budget.
+    result.text = "[no report] '" + roleName_ + "' ran out of tool budget (" +
+                  std::to_string(maxIters) + " iterations) and never called '" + verb + "'";
     return result;
 }

@@ -1,6 +1,7 @@
 // squad_runner_run.cpp -- split out of squad_runner (design 11, P4).
 // Moved verbatim; the include block is repeated.
 #include "core/agent/squad_runner.h"
+#include "core/agent/agent.h"
 #include "core/agent/squad_text.h"
 #include "core/agent/sub_agent.h"
 #include "core/store/config.h"
@@ -116,8 +117,8 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
             // answers the same way. Tell it what was wrong with the last answer.
             for (const auto& st : config_.onConverge) {
                 for (const auto& act : st.actions) {
-                    if (SubAgent* ag = agentById(act.agent))
-                        ag->addUserNudge(
+                    if (Agent* ag = agentById(act.agent))
+                        ag->addRoleUserNudge(
                             "Your last submission was '" + firstLine(prev) +
                             "'. That is the completion signal, not a report. Write the report "
                             "now: put the whole text in the '" +
@@ -177,11 +178,12 @@ void SquadRunner::executeSteps(const std::vector<SquadStep>& steps, int round) {
                     if (checkCancel()) return; // probe hit -> skip this action
                     const SquadAction& a = st.actions[i];
                     try {
-                        if (SubAgent* ag = agentById(a.agent)) {
-                            results[i] = ag->turn(fill(a.message, round, a.vars), a.tool, force);
-                            finished[i] = ag->lastFinishFlag() ? 1 : 0;
-                            appendSkillMetric(a.agent, a.tool, ag->lastIterations(),
-                                              results[i].size(), ag->lastWasReport());
+                        if (Agent* ag = agentById(a.agent)) {
+                            { TurnParams rp; rp.submitTool = a.tool; rp.forceSubmit = force;
+                            results[i] = ag->runRoleTurn(fill(a.message, round, a.vars), rp).text; }
+                            finished[i] = ag->roleLastFinishFlag() ? 1 : 0;
+                            appendSkillMetric(a.agent, a.tool, ag->roleLastIterations(),
+                                              results[i].size(), ag->roleLastWasReport());
                         }
                     } catch (const std::exception& e) {
                         results[i] = std::string("[error] ") + e.what();
@@ -196,11 +198,12 @@ void SquadRunner::executeSteps(const std::vector<SquadStep>& steps, int round) {
                 if (checkCancel()) return;
                 const SquadAction& a = st.actions[i];
                 try {
-                    if (SubAgent* ag = agentById(a.agent)) {
-                        results[i] = ag->turn(fill(a.message, round, a.vars), a.tool, force);
-                        finished[i] = ag->lastFinishFlag() ? 1 : 0;
-                        appendSkillMetric(a.agent, a.tool, ag->lastIterations(), results[i].size(),
-                                          ag->lastWasReport());
+                    if (Agent* ag = agentById(a.agent)) {
+                        { TurnParams rp; rp.submitTool = a.tool; rp.forceSubmit = force;
+                            results[i] = ag->runRoleTurn(fill(a.message, round, a.vars), rp).text; }
+                        finished[i] = ag->roleLastFinishFlag() ? 1 : 0;
+                        appendSkillMetric(a.agent, a.tool, ag->roleLastIterations(), results[i].size(),
+                                          ag->roleLastWasReport());
                     }
                 } catch (const std::exception& e) {
                     results[i] = std::string("[error] ") + e.what();
@@ -428,7 +431,7 @@ std::string SquadRunner::display(const std::string& agentId) const {
     return it != displayNames_.end() ? it->second : agentId;
 }
 
-SubAgent* SquadRunner::agentById(const std::string& id) {
+Agent* SquadRunner::agentById(const std::string& id) {
     std::lock_guard<std::mutex> lk(snapMutex_);
     auto it = agents_.find(id);
     return it == agents_.end() ? nullptr : it->second.get();
@@ -444,9 +447,9 @@ std::vector<SquadRunner::AgentSnapshot> SquadRunner::agentStatuses() const {
         auto dn = displayNames_.find(kv.first);
         s.displayName = dn != displayNames_.end() ? dn->second : kv.first;
         if (kv.second) {
-            s.msgCount = kv.second->messageCount();
-            s.busy = kv.second->busy();
-            s.status = kv.second->lastNarration();
+            s.msgCount = kv.second->roleMessageCount();
+            s.busy = kv.second->roleBusy();
+            s.status = kv.second->roleNarration();
             if (s.busy)
                 s.activity = AgentActivity::Working;
             else if (s.status.rfind("[error]", 0) == 0)
@@ -462,14 +465,17 @@ std::vector<SquadRunner::AgentSnapshot> SquadRunner::agentStatuses() const {
 std::string SquadRunner::handleRequestAgent(const std::string& id, const std::string& msg) {
     if (id.empty()) return "[error] request_agent needs an 'agent_id'";
     if (drivers_.count(id)) return "[error] cannot dispatch to a driver agent ('" + id + "')";
-    SubAgent* ag = agentById(id);
+    Agent* ag = agentById(id);
     if (!ag) return "[error] unknown agent '" + id + "'";
     if (checkCancel()) return "[cancelled]";
     std::string verb = config_.dispatchTool;
-    if (verb.empty()) verb = ag->firstToolName();
+    if (verb.empty()) verb = ag->roleFirstToolName();
     if (verb.empty()) return "[error] no tool for agent '" + id + "'";
-    const std::string result = ag->turn(msg, verb, /*force=*/false);
-    appendSkillMetric(id, verb, ag->lastIterations(), result.size(), ag->lastWasReport());
+    TurnParams rp;
+    rp.submitTool = verb;
+    rp.forceSubmit = false;
+    const std::string result = ag->runRoleTurn(msg, rp).text;
+    appendSkillMetric(id, verb, ag->roleLastIterations(), result.size(), ag->roleLastWasReport());
     return result;
 }
 

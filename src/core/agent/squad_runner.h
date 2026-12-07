@@ -15,7 +15,8 @@
 #include <string>
 #include <vector>
 
-class SubAgent;
+class Agent;
+class DeepSeekClient;
 
 class SquadRunner {
   public:
@@ -98,7 +99,7 @@ class SquadRunner {
     std::string voteLine(const VoteResult& vr) const;
     std::string display(const std::string& agentId) const;
     std::string handleRequestAgent(const std::string& id, const std::string& msg);
-    SubAgent* agentById(const std::string& id);
+    Agent* agentById(const std::string& id);
 
     // True when cancel was requested locally or by the injected probe.
     // Promotes a probe hit into a full cancel() (flag + sub-agent abort).
@@ -112,7 +113,14 @@ class SquadRunner {
     std::string topic_;
     SquadConfig config_;
 
-    std::map<std::string, std::unique_ptr<SubAgent>> agents_;
+    // clients_ is declared FIRST on purpose: members are destroyed in reverse
+    // declaration order, ~Agent() calls cancel() (which touches its client by
+    // reference), so an Agent must die before the client it points at.
+    std::map<std::string, std::unique_ptr<DeepSeekClient>> clients_;
+    std::map<std::string, std::unique_ptr<Agent>> agents_;
+    // Stands in for a missing registry: the tests build a runner with `nullptr`
+    // because every tool call is answered by a responder.
+    ToolRegistry noTools_;
     mutable std::mutex snapMutex_; // guards agents_ / displayNames_ for agentStatuses()
     std::map<std::string, Responder> responders_;
     std::map<std::string, MultiResponder> multiResponders_;
