@@ -74,6 +74,34 @@ Neither has to be in the first commit: `runTurn` can port steps 1–4 and 6 firs
 the file request path stubbed to the same `"OK"` it returns today when iterations run
 out.
 
+### The runner swap: one method at a time
+
+`SquadRunner` calls `SubAgent` through a handful of methods. `Agent` now has a
+`role*` counterpart for every one of them, so the swap is a substitution, not a
+redesign:
+
+| `SubAgent` (today) | `Agent` (after 885e6a4) |
+|---|---|
+| `turn(msg, verb, force) -> std::string` | `runRoleTurn(msg, TurnParams)` -> `TurnResult.text` |
+| `setResponder` / `Multi` / `Text` | `setRoleResponder` / `Multi` / `Text` (same `std::function` shapes) |
+| `configure(cfg, tools, whitelist, iters, thinking)` | ctor + `setRoleTools(defs, whitelist, iters)` + `setRoleThinking` |
+| `registerToolDef(def)` | the vector passed to `setRoleTools` |
+| `seedSharedContext(text)` | `addRoleUserNudge(text)` (it is a user message, as before) |
+| `setFinishFlagName` / `setSubmitReserve` / `setMaxParallel` | `setRoleFinishFlag` / `setRoleSubmitReserve` / `setRoleMaxParallel` |
+| `busy()` / `cancel()` / `messageCount()` / `firstToolName()` | `roleBusy()` / `cancel()` / `roleMessageCount()` / `roleFirstToolName()` |
+| `lastNarration()` / `lastIterations()` / `lastWasReport()` / `lastFinishFlag()` | `roleNarration()` / `roleLastIterations()` / `roleLastWasReport()` / `roleLastFinishFlag()` |
+
+Two things the swap must add, not substitute:
+
+- **A client per role.** `Agent` holds `DeepSeekClient&`, so `SquadRunner` owns one
+  `DeepSeekClient` per role and hands each `Agent` a reference.
+- **The role's system prompt** is `setRoleSystemPrompt`, which appends a System
+  message to that agent's own conversation — what `SubAgent`'s constructor did.
+
+`SquadRunner::setResponder*` keeps its signature and forwards, which is why the 83
+test call sites must compile without a single edit. If they do not, the forwarding is
+wrong, not the tests.
+
 ## What must not be lost
 
 Three behaviours are why a squad can run ten roles for ninety rounds; they are the
