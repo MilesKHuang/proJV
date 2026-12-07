@@ -33,7 +33,8 @@ bool isReservedCommand(const std::string& lowerToken) {
     return false;
 }
 
-Result parse(const std::string& input, const std::vector<std::string>& installed) {
+Result parse(const std::string& input, const std::vector<std::string>& installed,
+             const std::vector<std::string>& skills) {
     Result r;
     const std::string text = trimCopy(input);
     if (text.size() < 2 || text[0] != '/') return r;
@@ -45,10 +46,24 @@ Result parse(const std::string& input, const std::vector<std::string>& installed
     const std::string rest = (sp == std::string::npos) ? std::string() : text.substr(sp + 1);
     const std::string lower = toLowerAscii(token);
 
-    // `/squad` (and the old `/skill`) lists what is installed. Neither triggers a
-    // run: a squad runs by its own name, `/monica <topic>`.
-    if (lower == "squad" || lower == "squads" || lower == "skill" || lower == "skills") {
+    // `/squad` lists the orchestrations, `/skill` the market skills (design 13).
+    // A squad runs by its own name, `/monica <topic>`; a skill is injected by name.
+    if (lower == "squad" || lower == "squads") {
         r.kind = Result::Kind::List;
+        return r;
+    }
+    if (lower == "skill" || lower == "skills") {
+        const std::string arg = trimCopy(rest);
+        if (arg.empty()) {
+            r.kind = Result::Kind::SkillList;
+            return r;
+        }
+        // `/skill <name> [text]`: the name is the first token, the rest is the text
+        // that goes with the turn.
+        const size_t gap = arg.find_first_of(" \t\r\n");
+        r.kind = Result::Kind::SkillTrigger;
+        r.name = gap == std::string::npos ? arg : arg.substr(0, gap);
+        r.topic = gap == std::string::npos ? std::string() : trimCopy(arg.substr(gap + 1));
         return r;
     }
     if (isReservedCommand(lower)) return r;

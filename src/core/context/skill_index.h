@@ -43,4 +43,8 @@ std::vector<Doc> match(const std::vector<Doc>& docs, const std::string& request)
 // file so a reader of the transcript knows where the text came from.
 std::string blockFor(const std::vector<Doc>& docs, const std::string& request);
 
+// The same block for a list that was chosen by hand (`/skill <name>`), where no
+// matching happens. Empty list -> empty string, so the caller has one rule.
+std::string blockForDocs(const std::vector<Doc>& docs);
+
 } // namespace skill_index

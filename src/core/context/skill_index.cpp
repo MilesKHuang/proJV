@@ -119,18 +119,23 @@ std::vector<Doc> match(const std::vector<Doc>& docs, const std::string& request)
     return out;
 }
 
-std::string blockFor(const std::vector<Doc>& docs, const std::string& request) {
-    const std::vector<Doc> hits = match(docs, request);
-    if (hits.empty()) return {};
+std::string blockForDocs(const std::vector<Doc>& docs) {
+    if (docs.empty()) return {};
     std::string out =
         "The following skills apply to this request. They are instructions, not tools: "
         "follow them where they fit, and do not mention that they were injected.\n";
-    for (const Doc& d : hits) {
+    for (const Doc& d : docs) {
         out += "\n### skill: " + d.name + "\n";
         out += d.body.empty() ? d.description : d.body;
         if (!out.empty() && out.back() != '\n') out += '\n';
     }
     return out;
+}
+
+std::string blockFor(const std::vector<Doc>& docs, const std::string& request) {
+    const std::vector<Doc> hits = match(docs, request);
+    if (hits.empty()) return {};
+    return blockForDocs(hits);
 }
 
 } // namespace skill_index

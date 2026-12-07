@@ -82,7 +82,9 @@ bool SessionRuntime::submit(const std::string& text) {
     // "/monica D:\dir @C:\a.png" hands the whole line to the skill engine.
     {
         const auto installed = SquadRunner::listSquads(squadsDir_);
-        const auto trig = squad_trigger::parse(trimmed, installed);
+        std::vector<std::string> skillNames;
+        for (const auto& d : skillDocs_) skillNames.push_back(d.name);
+        const auto trig = squad_trigger::parse(trimmed, installed, skillNames);
 
         if (trig.kind == squad_trigger::Result::Kind::List) {
             std::string msg = "[skill] available:";
@@ -93,6 +95,34 @@ bool SessionRuntime::submit(const std::string& text) {
             else
                 msg += "\n\nUsage: /<skill> <topic>";
             notice(msg);
+            return false;
+        }
+
+        if (trig.kind == squad_trigger::Result::Kind::SkillList) {
+            std::string msg = "[skill] installed:";
+            for (const auto& d : skillDocs_)
+                msg += "\n- " + d.name + " -- " + d.description;
+            if (skillDocs_.empty()) msg += "\n(none -- drop a SKILL.md into projv_files/skills/)";
+            else msg += "\n\nUsage: /skill <name> [text]";
+            notice(msg);
+            return false;
+        }
+
+        if (trig.kind == squad_trigger::Result::Kind::SkillTrigger) {
+            const skill_index::Doc* chosen = nullptr;
+            for (const auto& d : skillDocs_)
+                if (d.name == trig.name) chosen = &d;
+            if (!chosen) {
+                notice("[skill] no such skill: " + trig.name + " (try /skill)");
+                return false;
+            }
+            agent_->setTurnNudge(skill_index::blockForDocs({*chosen}));
+            const std::string rest = trig.topic;
+            if (rest.empty()) {
+                notice("[skill] injected: " + chosen->name);
+                return false;
+            }
+            pendingQueue_.push_back(rest);
             return false;
         }
 

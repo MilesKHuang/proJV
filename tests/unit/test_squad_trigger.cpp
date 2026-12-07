@@ -87,11 +87,20 @@ TEST_CASE("trigger: case-insensitive on the skill name only") {
     CHECK(r.topic == "Tidy Up");
 }
 
-TEST_CASE("trigger: /skill and /skill list list the installed skills") {
-    CHECK(squad_trigger::parse("/skill", installed()).kind == squad_trigger::Result::Kind::List);
-    CHECK(squad_trigger::parse("/skill list", installed()).kind ==
-          squad_trigger::Result::Kind::List);
-    CHECK(squad_trigger::parse("/skills", installed()).kind == squad_trigger::Result::Kind::List);
+TEST_CASE("trigger: /squad lists squads, /skill lists or injects market skills") {
+    // Two species since design 13: an orchestration is listed by /squad, a market
+    // skill by /skill, and a skill is injected by name.
+    CHECK(squad_trigger::parse("/squad", installed()).kind == squad_trigger::Result::Kind::List);
+    CHECK(squad_trigger::parse("/skill", installed()).kind ==
+          squad_trigger::Result::Kind::SkillList);
+    CHECK(squad_trigger::parse("/skills", installed()).kind ==
+          squad_trigger::Result::Kind::SkillList);
+
+    const std::vector<std::string> skills = {"pdf-extract"};
+    const auto inject = squad_trigger::parse("/skill pdf-extract read it", installed(), skills);
+    CHECK(inject.kind == squad_trigger::Result::Kind::SkillTrigger);
+    CHECK(inject.name == "pdf-extract");
+    CHECK(inject.topic == "read it");
 }
 
 TEST_CASE("trigger: unknown names pass through as ordinary messages") {
