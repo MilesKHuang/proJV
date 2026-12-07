@@ -39,6 +39,21 @@ signature and forwards to the `Agent` behind it, **not one call site changes**.
 | `agent_run.cpp` (or a new `agent_role.cpp`) | `Agent` has only the main loop | `runTurn(text, verb, force) -> std::string`, carrying `SubAgent::turn()` over, including the `[no report]` / `[error]` result contract |
 | `agentStatuses()` | returns `SquadRunner::AgentSnapshot` (id, display name, narration, activity) | projected from `AgentStatus`, plus `id` / `displayName`; the studio and TUI consumers follow |
 
+### The step that is not additive
+
+`Agent(DeepSeekClient&, ToolRegistry&)` holds **references** and owns only its
+`Session`. `SubAgent` owns its own `DeepSeekClient` *and* its own `Session`. So "give
+`Agent` a role mode" is not one more field on the class:
+
+- a role needs a client of its own -- model, thinking flag and tool_choice differ per
+  request and per role;
+- the cheapest correct split is to let the **host** own those clients: `SquadRunner`
+  keeps one `DeepSeekClient` per role and hands `Agent` a reference. The client is a
+  resource, the turn is the agent (design 12, section 6.1).
+
+That is the first commit of 2b, and it touches `SquadRunner` only. `Agent` keeps its
+constructor, the main path stays byte-identical, and the four baselines prove it.
+
 ## What must not be lost
 
 Three behaviours are why a squad can run ten roles for ninety rounds; they are the

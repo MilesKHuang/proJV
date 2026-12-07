@@ -36,6 +36,20 @@
 | `agent_run.cpp`（或新增 `agent_role.cpp`） | `Agent` 只有主循环 | `runTurn(text, verb, force) -> std::string`，把 `SubAgent::turn()` 搬过来，含 `[no report]` / `[error]` 的返回契约 |
 | `agentStatuses()` | 返回 `SquadRunner::AgentSnapshot`（id、显示名、旁白、activity） | 从 `AgentStatus` 投影，补 `id` / `displayName`；studio 与 TUI 的消费点跟着改 |
 
+### 有一件事不是纯加法
+
+`Agent(DeepSeekClient&, ToolRegistry&)` 持有的是**引用**，自己只拥有一个 `Session`；
+而 `SubAgent` 自己拥有 `DeepSeekClient` **和** `Session`。所以"给 Agent 加一个角色模式"
+并不是多一个字段：
+
+- 角色需要自己的 client——模型、thinking 标志、tool_choice 都是按请求、按角色不同的；
+- 最省事又正确的切法是让**宿主**拥有这些 client：`SquadRunner` 每个角色留一个
+  `DeepSeekClient`，把引用交给 `Agent`。client 是资源，回合属于 Agent
+  （12 号文档 6.1 节）。
+
+这是 2b 的第一个提交，且**只动 `SquadRunner`**：`Agent` 的构造不变，主路径逐字不动，
+四个基准就是证据。
+
 ## 不能丢的三条语义
 
 一个 squad 能跑十个角色九十轮，靠的就是这三条，它们也是"这不是一次机械换类型"的原因：
