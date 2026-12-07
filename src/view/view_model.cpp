@@ -174,37 +174,6 @@ std::string formatSessionRow(const SessionInfo& info) {
     return name;
 }
 
-std::string sessionTitleFallback(const std::vector<Message>& messages) {
-    for (const auto& m : messages) {
-        if (m.role != "user") continue;
-        std::string out;
-        bool space = true;
-        for (char ch : m.content) {
-            const unsigned char c = static_cast<unsigned char>(ch);
-            if (c == ' ' || c == '\t' || c == '\r' || c == '\n') {
-                if (!space) out.push_back(' ');
-                space = true;
-                continue;
-            }
-            out.push_back(ch);
-            space = false;
-        }
-        while (!out.empty() && out.back() == ' ')
-            out.pop_back();
-        constexpr size_t kMaxTitleCp = 24;
-        size_t n = 0, i = 0;
-        while (i < out.size() && n < kMaxTitleCp) {
-            ++i;
-            while (i < out.size() && (static_cast<unsigned char>(out[i]) & 0xC0) == 0x80)
-                ++i;
-            ++n;
-        }
-        if (i < out.size()) out = out.substr(0, i) + "...";
-        return out;
-    }
-    return std::string();
-}
-
 std::vector<TodoRow> todoRows(const std::string& pendingTodo) {
     std::vector<TodoRow> rows;
     if (pendingTodo.empty()) return rows;

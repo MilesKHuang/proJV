@@ -16,6 +16,7 @@
 #include <string>
 #include <system_error>
 #include <vector>
+#include "core/context/session.h"
 
 namespace fs = std::filesystem;
 
@@ -119,12 +120,12 @@ TEST_CASE("session title fallback: first user line, 24 code points, whitespace f
     std::vector<Message> msgs;
     msgs.push_back(Message::System("system prompt"));
     msgs.push_back(Message::User("  fix   the\n\nbuild  "));
-    CHECK(view_model::sessionTitleFallback(msgs) == "fix the build");
+    CHECK(sessionTitleFallback(msgs) == "fix the build");
 
     std::vector<Message> longOne;
     // 30 ASCII characters: cut to 24 plus the ellipsis.
     longOne.push_back(Message::User("abcdefghijklmnopqrstuvwxyz0123"));
-    const std::string cut = view_model::sessionTitleFallback(longOne);
+    const std::string cut = sessionTitleFallback(longOne);
     CHECK(cut == "abcdefghijklmnopqrstuvwx...");
 
     // A Chinese message is 3 bytes per character; the cut must land between
@@ -134,7 +135,7 @@ TEST_CASE("session title fallback: first user line, 24 code points, whitespace f
         wide += std::string("\xE4\xB8\xAD");
     std::vector<Message> wideMsg;
     wideMsg.push_back(Message::User(wide));
-    const std::string wideCut = view_model::sessionTitleFallback(wideMsg);
+    const std::string wideCut = sessionTitleFallback(wideMsg);
     REQUIRE(wideCut.size() > 3);
     CHECK(wideCut.substr(wideCut.size() - 3) == "...");
     CHECK((wideCut.size() - 3) % 3 == 0);  // whole characters only
@@ -142,5 +143,5 @@ TEST_CASE("session title fallback: first user line, 24 code points, whitespace f
 
     std::vector<Message> empty;
     empty.push_back(Message::System("only a system prompt"));
-    CHECK(view_model::sessionTitleFallback(empty).empty());
+    CHECK(sessionTitleFallback(empty).empty());
 }

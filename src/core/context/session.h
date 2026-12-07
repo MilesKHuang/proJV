@@ -135,3 +135,9 @@ struct Session {
     std::vector<Message> messages;
     mutable std::mutex mtx; // protects messages
 };
+
+// The label a session falls back to when the provider sent no title: the first
+// user message, whitespace flattened, cut to 24 UTF-8 code points (a Chinese
+// character is three bytes; a byte cut would end in half a glyph). "" when the
+// conversation has no user message yet.
+std::string sessionTitleFallback(const std::vector<Message>& messages);

@@ -8,16 +8,8 @@
 #include "core/context/project_context.h"
 #include "core/agent/skill_trigger.h"
 #include "core/store/snapshot.h"
-#include "view/view_model.h"
 #include "platform/app/terminal_status.h"
-#include "tools/agent/absorb_tool.h"
-#include "tools/file/file_tool.h"
-#include "tools/file/format_tool.h"
 #include "common/json_utils.h"
-#include "tools/file/md_file_tool.h"
-#include "tools/agent/memory_tool.h"
-#include "tools/shell/shell_tool.h"
-#include "tools/web/web_tools.h"
 #include "common/debug_log.h"
 #include <algorithm>
 #include <chrono>
@@ -367,7 +359,7 @@ void SessionRuntime::runTurnLoop() {
         // it also stops the next turn from asking again.
         if (storage_.isOpen() && storage_.title().empty()) {
             const std::string fallback =
-                view_model::sessionTitleFallback(agent_->getSession().getContextMessages());
+                sessionTitleFallback(agent_->getSession().getContextMessages());
             if (!fallback.empty()) storage_.setTitle(fallback);
         }
         {

@@ -8,7 +8,6 @@
 #include "core/context/project_context.h"
 #include "core/agent/skill_trigger.h"
 #include "core/store/snapshot.h"
-#include "view/view_model.h"
 #include "platform/app/terminal_status.h"
 #include "tools/agent/absorb_tool.h"
 #include "tools/file/file_tool.h"
