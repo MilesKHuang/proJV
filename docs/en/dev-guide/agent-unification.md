@@ -124,6 +124,21 @@ Measured, so the next pass does not have to search again:
 `Agent::runRoleTurn` already has three unit tests (`tests/unit/test_agent_role.cpp`),
 so if this swap goes red the port is not the suspect -- only the wiring is.
 
+### What the first attempt at the swap learned
+
+The type swap compiled -- and, as predicted, the five squad test files needed **not one
+edit**. It then failed at run time in two places, which is what the next attempt
+starts from:
+
+| Symptom | Cause (found by reading, not by guessing) |
+|---|---|
+| `test_skill_monica` segfaults | `~Agent()` calls `cancel()`, and `cancel()` touches the `DeepSeekClient&` the agent holds. C++ destroys members in **reverse declaration order**, so if `clients_` is declared *after* `agents_` the clients die first and every `Agent` destructor runs on a dangling reference. `clients_` must be declared **before** `agents_`. |
+| `test_skill_budget` misses the budget nudge | `runRoleTurn` falls back to `roleSubmitReserve_` only when `params.submitReserve == 0`; `executeSteps` builds a fresh `TurnParams` and never fills it, so the fallback has to be right — check that `setRoleTools` (which sets `roleMaxIters_`) runs *before* the first turn and that `roleSubmitReserve_` is set from `config_.submitReserve` even when it is 0. |
+
+Neither is a design problem; both are wiring. That is the whole point of porting
+`runRoleTurn` first and testing it separately: when the swap goes red, the port is not
+the suspect.
+
 ## What must not be lost
 
 Three behaviours are why a squad can run ten roles for ninety rounds; they are the
