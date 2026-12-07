@@ -1,0 +1,145 @@
+// agent_side.cpp -- split out of agent (design 11, P4).
+// Moved verbatim; the include block is repeated.
+#include "core/agent/agent.h"
+#include "core/context/prompts.h"
+#include "core/runtime/help_text.h"
+#include "core/agent/wish_tool.h"
+#include "json.hpp"
+#include "common/debug_log.h"
+#include "core/store/snapshot.h"
+#include "core/tool/diff_capture.h"
+#include <cstdio>
+#include <algorithm>
+#include <chrono>
+#include "client/api_errors.h"
+#include <ctime>
+#include <filesystem>
+#include <iterator>
+#include <sstream>
+#include <set>
+#include <unordered_map>
+#include "core/agent/agent_internal.h"
+
+void Agent::updateSnapshot() {
+    std::lock_guard<std::mutex> lk(snapshotMutex_);
+    switch (phase_.load()) {
+    case AgentPhase::Idle:
+        status_.state = AgentState::Idle;
+        break;
+    case AgentPhase::Streaming:
+        status_.state = AgentState::Thinking;
+        break;
+    case AgentPhase::ExecutingTools:
+        status_.state = AgentState::ExecutingTool;
+        break;
+    case AgentPhase::AwaitApproval:
+        status_.state = AgentState::AwaitingApproval;
+        break;
+    case AgentPhase::Error:
+        status_.state = AgentState::Error;
+        break;
+    }
+}
+
+bool Agent::awaitApproval(const ToolCall& call) {
+    {
+        std::lock_guard<std::mutex> lk(approvalMutex_);
+        pendingApproval_ = call;
+        approvalDone_ = false;
+        approvalGranted_ = false;
+        approvalAction_ = 0;
+    }
+    setPhase(AgentPhase::AwaitApproval);
+    updateSnapshot();
+    std::unique_lock<std::mutex> lk(approvalMutex_);
+    approvalCv_.wait(lk, [this]() { return approvalDone_ || cancelRequested_.load(); });
+    const bool granted = approvalGranted_;
+    pendingApproval_.reset();
+    return granted;
+}
+
+void Agent::startWish(const std::string& objective) {
+    std::lock_guard<std::mutex> lk(wishMutex_);
+    wish_.reset(objective);
+}
+
+void Agent::cancelWish() {
+    std::lock_guard<std::mutex> lk(wishMutex_);
+    wish_.clear();
+}
+
+Wish Agent::wishSnapshot() const {
+    std::lock_guard<std::mutex> lk(wishMutex_);
+    return wish_;
+}
+
+Wish Agent::endWishPass() {
+    std::lock_guard<std::mutex> lk(wishMutex_);
+    if (!wish_.active) return wish_;
+    // Remember that a checklist existed: update_todo(done) empties it, and an empty
+    // TODO must only mean "finished" once there was something to finish.
+    if (hasUnfinishedTodo()) wish_.sawTodo = true;
+    ++wish_.passes;
+    if (wish_.progressedThisPass)
+        wish_.idleRounds = 0;
+    else
+        ++wish_.idleRounds;
+    wish_.progressedThisPass = false;
+    return wish_;
+}
+
+bool Agent::hasUnfinishedTodo() const {
+    // Read the data, not the panel: F9 can hide the dock while the checklist
+    // is still the definition of done.
+    std::lock_guard<std::mutex> lk(todoMutex);
+    return !todoData.pendingTodo.empty();
+}
+
+std::string Agent::unfinishedTodoText() const {
+    std::lock_guard<std::mutex> lk(todoMutex);
+    return todoData.pendingTodo;
+}
+
+std::vector<std::string> Agent::wishDecisions() const {
+    std::lock_guard<std::mutex> lk(todoMutex);
+    return todoData.decisions;
+}
+
+std::string Agent::wishStopReason(const Wish& w) const {
+    if (!w.active) return std::string();
+    if (w.blocked) return "blocked: " + w.blockReason;
+    if (w.sawTodo && !hasUnfinishedTodo()) return std::string("todo:done");
+    if (w.idleRounds >= wish_mode::kMaxIdleRounds)
+        return "idle: two passes without a single tool call";
+    if (w.passes >= wish_mode::kMaxPasses)
+        return "passes: " + std::to_string(w.passes) + " (the ceiling)";
+    return std::string();
+}
+
+std::string Agent::wishSystemMessage(const Wish& w) {
+    if (!w.active) return std::string();
+    const int pass = w.passes + 1; // the pass about to run
+    return std::string(WISH_SYSTEM_PREFIX) +
+           "Mode: decide and proceed. This overrides the normal \"ask when ambiguous\" rule.\n"
+           "Wish: " +
+           w.objective +
+           "\n"
+           "- Step 1: call update_todo(init) with a full checklist. That list IS the "
+           "definition of done; every part of the wish needs its own line.\n"
+           "- When a choice would change what you build (language, data model, public API, "
+           "destructive step), do NOT ask. Pick the most defensible option, call "
+           "wish_decide, and continue in the same turn.\n"
+           "- Budget: this is pass " +
+           std::to_string(pass) + " of " + std::to_string(wish_mode::kMaxPasses) +
+           ". You are not running out of turns and you are not running out of context: the "
+           "history is compacted automatically. Never report those as the reason you "
+           "stopped.\n"
+           "- Rework is normal work. When you find an earlier design was wrong, redo it and "
+           "say what changed. A redraw is progress, not a reason to stop.\n"
+           "- A pass in which you call no tool at all advances nothing. If you are not "
+           "finished, call the tool that moves the checklist.\n"
+           "- Never end a turn with a question. If the wish is impossible as written -- "
+           "not merely hard -- call wish_block with the reason.\n"
+           "- The wish is done when every TODO line is marked done.\n";
+}
+

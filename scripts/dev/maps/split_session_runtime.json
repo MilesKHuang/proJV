@@ -1,0 +1,12 @@
+{
+ "out": {
+  "session_runtime_lifecycle.cpp": ["submit", "doWork", "runTurnLoop", "runSkillBlocking",
+                                    "startSkill"],
+  "session_runtime_session.cpp": ["newChat", "reinitConversation", "useSessionFile",
+                                  "takeFixedPrefix", "restoreFixedPrefix", "switchToDialog",
+                                  "listSessions", "switchPrompt", "activePromptContent",
+                                  "setModel", "setMcpEnabled", "saveApiKeyAndConnect",
+                                  "saveFullConfig", "refreshModels", "getAvailableModels"],
+  "session_runtime_tools.cpp": ["setupTools"]
+ }
+}

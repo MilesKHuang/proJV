@@ -1,0 +1,11 @@
+{
+ "out": {
+  "agent_run.cpp": ["run", "makeCallbacks"],
+  "agent_request.cpp": ["buildChatRequest", "estimateRequestTokens", "injectCheckpoint",
+                        "ensureRequestFits", "checkContextWarning", "doCompaction",
+                        "compactSession", "emergencyShrink", "summarizeConversationForSharing"],
+  "agent_side.cpp": ["awaitApproval", "updateSnapshot", "startWish", "cancelWish",
+                     "wishSnapshot", "endWishPass", "hasUnfinishedTodo", "unfinishedTodoText",
+                     "wishDecisions", "wishStopReason", "wishSystemMessage"]
+ }
+}
