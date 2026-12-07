@@ -1,6 +1,6 @@
-#include "todo_tool.h"
-#include "registry.h"
-#include "json_utils.h"
+#include "tools/todo_tool.h"
+#include "tools/registry.h"
+#include "common/json_utils.h"
 #include <algorithm>
 
 // -- Tool description strings (moved from prompts.h) --------------------

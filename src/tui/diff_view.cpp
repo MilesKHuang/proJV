@@ -3,7 +3,7 @@
 // The alignment rule lives in core/diff_rows.cpp (design 08.5, D5): the studio
 // draws the same rows, so pairing/trimming/capping must not exist twice. This
 // file only turns rows into ftxui::Elements.
-#include "diff_view.h"
+#include "tui/diff_view.h"
 
 #include <algorithm>
 #include <string>

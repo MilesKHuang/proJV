@@ -1,5 +1,5 @@
 // proJV -- output shaping for exec_shell (see shell_output.h).
-#include "shell_output.h"
+#include "tools/shell_output.h"
 
 #include <algorithm>
 #include <cstdio>

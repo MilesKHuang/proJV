@@ -3,7 +3,7 @@
 // Only the unit rules live here; the reading is platform code. Kept in its own
 // translation unit (not inline in the header) so the unit test links the same
 // definition the two platform files compile against.
-#include "isystem_stats.h"
+#include "platform/isystem_stats.h"
 
 #include <algorithm>
 

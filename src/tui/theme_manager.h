@@ -4,7 +4,7 @@
 // application now happens in the FTXUI render layer via theme_map::hexToColor.
 #pragma once
 
-#include "theme_colors.h"
+#include "tui/theme_colors.h"
 
 #include <functional>
 #include <string>

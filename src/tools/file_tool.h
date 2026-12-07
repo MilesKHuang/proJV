@@ -1,5 +1,5 @@
 #pragma once
-#include "tool_paths.h"
+#include "tools/tool_paths.h"
 #include <string>
 
 // All file tools take one ToolPaths: the set of roots plus which are writable.

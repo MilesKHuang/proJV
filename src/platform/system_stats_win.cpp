@@ -12,7 +12,7 @@
 // language, and a Chinese Windows would otherwise find nothing.
 //
 // A counter set that does not exist is reported per group with `reason`, never as 0.
-#include "isystem_stats.h"
+#include "platform/isystem_stats.h"
 
 #include <windows.h>
 #include <pdh.h>

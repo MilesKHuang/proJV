@@ -2,7 +2,7 @@
 
 #include "core/config.h"
 #include "core/prompts.h"
-#include "debug_log.h"
+#include "common/debug_log.h"
 #include "json.hpp"
 
 #include <algorithm>

@@ -1,8 +1,8 @@
-#include "registry.h"
-#include "shell_tool.h"
-#include "file_tool.h" // validateToolPath -- same guard as every other file tool
-#include "json_utils.h"
-#include "diff_capture.h"
+#include "tools/registry.h"
+#include "tools/shell_tool.h"
+#include "tools/file_tool.h" // validateToolPath -- same guard as every other file tool
+#include "common/json_utils.h"
+#include "tools/diff_capture.h"
 #include <fstream>
 
 // -- Tool description strings (moved from prompts.h) --------------------

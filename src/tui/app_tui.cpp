@@ -1,11 +1,11 @@
 // proJV TUI -- the view shell (design 08). Everything that is not drawing lives
 // in core/SessionRuntime; this file only forwards, plus the bubble list.
-#include "app_tui.h"
+#include "tui/app_tui.h"
 
 #include "core/config.h"
 #include "core/terminal_status.h"
 #include "tui/theme_manager.h"
-#include "debug_log.h"
+#include "common/debug_log.h"
 
 #include <algorithm>
 #include <ctime>

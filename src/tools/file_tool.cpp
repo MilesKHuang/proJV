@@ -1,7 +1,7 @@
-#include "file_tool.h"
-#include "registry.h"
-#include "json_utils.h"
-#include "diff_capture.h"
+#include "tools/file_tool.h"
+#include "tools/registry.h"
+#include "common/json_utils.h"
+#include "tools/diff_capture.h"
 #include <fstream>
 #include <cstdlib>
 #include <functional>

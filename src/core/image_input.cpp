@@ -1,8 +1,8 @@
 // proJV -- vision input: "@<path>" marker parsing (see image_input.h).
-#include "image_input.h"
+#include "core/image_input.h"
 
-#include "debug_log.h"
-#include "tools/base64.h"
+#include "common/debug_log.h"
+#include "common/base64.h"
 
 #include <algorithm>
 #include <cctype>

@@ -1,5 +1,5 @@
 // proJV TUI -- clipboard helper implementation.
-#include "clipboard.h"
+#include "tui/clipboard.h"
 
 #ifdef _WIN32
 #include <windows.h>

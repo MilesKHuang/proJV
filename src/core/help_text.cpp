@@ -1,5 +1,5 @@
 // proJV -- the one command table (see help_text.h).
-#include "help_text.h"
+#include "core/help_text.h"
 
 namespace help_text {
 namespace {

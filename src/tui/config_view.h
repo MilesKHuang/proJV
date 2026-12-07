@@ -1,7 +1,7 @@
 // proJV TUI -- config/welcome/approval dialog components.
 #pragma once
 
-#include "app_tui.h"
+#include "tui/app_tui.h"
 
 #include <ftxui/component/component.hpp>
 

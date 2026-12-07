@@ -1,5 +1,5 @@
 // proJV -- project context builder implementation (extracted from legacy ui/app.cpp).
-#include "project_context.h"
+#include "core/project_context.h"
 
 #include <algorithm>
 #include <filesystem>

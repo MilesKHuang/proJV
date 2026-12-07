@@ -10,7 +10,7 @@
 // notice queue; the widget tree is touched on the TUI thread only.
 #pragma once
 
-#include "models.h"
+#include "client/models.h"
 #include "core/config.h"
 #include "core/session_runtime.h"
 #include "tui/bubble_model.h"

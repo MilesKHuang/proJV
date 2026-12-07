@@ -1,10 +1,10 @@
 // format_tool.cpp -- format_file: clang-format, with a zero-dependency
 // whitespace fallback for machines without clang-format installed.
-#include "format_tool.h"
-#include "file_tool.h"
-#include "registry.h"
-#include "json_utils.h"
-#include "diff_capture.h"
+#include "tools/format_tool.h"
+#include "tools/file_tool.h"
+#include "tools/registry.h"
+#include "common/json_utils.h"
+#include "tools/diff_capture.h"
 #include "platform/iprocess_runner.h"
 
 #include <algorithm>

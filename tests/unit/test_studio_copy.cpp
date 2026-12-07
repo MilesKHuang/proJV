@@ -16,8 +16,8 @@
 #include <string>
 #include <vector>
 
-#include "design/text_runs.h"
-#include "design/text_select.h"
+#include "studio/design/text_runs.h"
+#include "studio/design/text_select.h"
 
 using studio::Selection;
 using studio::text_runs::charCount;

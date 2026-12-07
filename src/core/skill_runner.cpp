@@ -1,10 +1,10 @@
 // SKILL_ENGINE -- SkillRunner implementation (see SKILL_ENGINE.md v1.1).
-#include "skill_runner.h"
+#include "core/skill_runner.h"
 #include "core/skill_text.h"
 #include "core/sub_agent.h"
 #include "core/config.h"
 #include "json.hpp"
-#include "debug_log.h"
+#include "common/debug_log.h"
 
 #include <algorithm>
 #include <cctype>

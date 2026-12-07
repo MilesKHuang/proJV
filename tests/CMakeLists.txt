@@ -98,18 +98,18 @@ set(TEST_SOURCES
     # --screenshot writes a PNG with no image library; the bytes are pinned here.
     unit/test_png_writer.cpp
     unit/test_worker_wait.cpp
-    ${CMAKE_SOURCE_DIR}/studio/png_writer.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/tokens.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/chrome.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/layout.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/fit.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/actions.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/file_tree.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/path_text.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/gauges.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/work_clock.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/text_select.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/text_runs.cpp
+    ${SRC_DIR}/studio/png_writer.cpp
+    ${SRC_DIR}/studio/design/tokens.cpp
+    ${SRC_DIR}/studio/design/chrome.cpp
+    ${SRC_DIR}/studio/design/layout.cpp
+    ${SRC_DIR}/studio/design/fit.cpp
+    ${SRC_DIR}/studio/design/actions.cpp
+    ${SRC_DIR}/studio/design/file_tree.cpp
+    ${SRC_DIR}/studio/design/path_text.cpp
+    ${SRC_DIR}/studio/design/gauges.cpp
+    ${SRC_DIR}/studio/design/work_clock.cpp
+    ${SRC_DIR}/studio/design/text_select.cpp
+    ${SRC_DIR}/studio/design/text_runs.cpp
     ${SRC_DIR}/tui/speaker_colors.cpp
     ${SRC_DIR}/tui/chat_view.cpp
     ${SRC_DIR}/tui/diff_view.cpp
@@ -147,7 +147,7 @@ target_include_directories(proJV_tests PRIVATE
     ${EXTERNAL_DIR}/FTXUI-7.0.3/include
     ${SRC_DIR}
     ${SRC_DIR}/client
-    ${CMAKE_SOURCE_DIR}/studio
+    ${SRC_DIR}/studio
 )
 
 target_link_libraries(proJV_tests PRIVATE proJV_lib ftxui::dom ftxui::component)
@@ -159,8 +159,8 @@ target_link_libraries(proJV_tests PRIVATE proJV_lib ftxui::dom ftxui::component)
 target_include_directories(proJV_tests PRIVATE ${EXTERNAL_DIR}/SQLiteCpp-3.3.3/include)
 target_link_libraries(proJV_tests PRIVATE SQLiteCpp)
 
-# Example skill repos live in <repo>/skills/ (e.g. monica).
-target_compile_definitions(proJV_tests PRIVATE PROJV_EXAMPLE_SKILLS_DIR="${CMAKE_SOURCE_DIR}/skills")
+# The example skills live in projv_files/skills/ (they ship with the package).
+target_compile_definitions(proJV_tests PRIVATE PROJV_EXAMPLE_SKILLS_DIR="${CMAKE_SOURCE_DIR}/projv_files/skills")
 
 if(WIN32)
     target_compile_definitions(proJV_tests PRIVATE
@@ -184,19 +184,19 @@ add_test(NAME proJV_tests COMMAND proJV_tests)
 # Latin cells.
 add_executable(proJV_copy_probe
     ${CMAKE_SOURCE_DIR}/tests/copy_selftest.cpp
-    ${CMAKE_SOURCE_DIR}/studio/studio_text.cpp
-    ${CMAKE_SOURCE_DIR}/studio/studio_markdown.cpp
-    ${CMAKE_SOURCE_DIR}/studio/studio_theme.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/tokens.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/fit.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/text_select.cpp
-    ${CMAKE_SOURCE_DIR}/studio/design/text_runs.cpp
+    ${SRC_DIR}/studio/studio_text.cpp
+    ${SRC_DIR}/studio/studio_markdown.cpp
+    ${SRC_DIR}/studio/studio_theme.cpp
+    ${SRC_DIR}/studio/design/tokens.cpp
+    ${SRC_DIR}/studio/design/fit.cpp
+    ${SRC_DIR}/studio/design/text_select.cpp
+    ${SRC_DIR}/studio/design/text_runs.cpp
 )
 target_include_directories(proJV_copy_probe PRIVATE
     ${EXTERNAL_DIR}
     ${SRC_DIR}
     ${SRC_DIR}/client
-    ${CMAKE_SOURCE_DIR}/studio
+    ${SRC_DIR}/studio
 )
 target_link_libraries(proJV_copy_probe PRIVATE proJV_lib projv_imgui)
 if(WIN32)

@@ -1,5 +1,5 @@
 // proJV TUI -- theme color model implementation.
-#include "theme_colors.h"
+#include "tui/theme_colors.h"
 
 #include "json.hpp"
 

@@ -1,4 +1,4 @@
-#include "registry.h"
+#include "tools/registry.h"
 #include "platform/iprocess_runner.h"
 #include <cstdio>
 

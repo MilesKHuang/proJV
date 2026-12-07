@@ -1,7 +1,7 @@
-#include "registry.h"
-#include "shell_tool.h"
-#include "file_tool.h" // validateToolPath + isSkippedDirName (shared guards)
-#include "json_utils.h"
+#include "tools/registry.h"
+#include "tools/shell_tool.h"
+#include "tools/file_tool.h" // validateToolPath + isSkippedDirName (shared guards)
+#include "common/json_utils.h"
 #include <string>
 
 // -- Tool description strings (moved from prompts.h) --------------------

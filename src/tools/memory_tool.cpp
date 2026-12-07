@@ -1,8 +1,8 @@
-#include "memory_tool.h"
+#include "tools/memory_tool.h"
 
 #include "core/config.h"
-#include "debug_log.h"
-#include "tools/json_utils.h"
+#include "common/debug_log.h"
+#include "common/json_utils.h"
 #include "tools/registry.h"
 
 #include <algorithm>

@@ -1,8 +1,8 @@
 // proJV -- OSC 7501 status reporter (sender side). See terminal_status.h.
 #include "core/terminal_status.h"
 
-#include "debug_log.h"
-#include "tools/base64.h"
+#include "common/debug_log.h"
+#include "common/base64.h"
 
 #include <cstdio>
 #include <cstdlib>

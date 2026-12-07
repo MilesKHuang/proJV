@@ -1,8 +1,8 @@
 // proJV TUI -- TODO panel renderer implementation.
-#include "todo_view.h"
-#include "markdown_view.h"
-#include "theme_map.h"
-#include "theme_manager.h"
+#include "tui/todo_view.h"
+#include "tui/markdown_view.h"
+#include "tui/theme_map.h"
+#include "tui/theme_manager.h"
 
 #include <sstream>
 #include <string>

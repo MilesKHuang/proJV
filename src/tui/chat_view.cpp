@@ -4,13 +4,13 @@
 // (markdown for assistant replies, plain text otherwise). Borders stay neutral
 // and the text color follows the theme's semantic grading, matching the
 // legacy GUI text-color mapping (see theme_popup.cpp in the pre-TUI code).
-#include "chat_view.h"
+#include "tui/chat_view.h"
 
-#include "diff_view.h"
-#include "markdown_view.h"
-#include "speaker_colors.h"
-#include "theme_map.h"
-#include "theme_manager.h"
+#include "tui/diff_view.h"
+#include "tui/markdown_view.h"
+#include "tui/speaker_colors.h"
+#include "tui/theme_map.h"
+#include "tui/theme_manager.h"
 
 #include <string>
 

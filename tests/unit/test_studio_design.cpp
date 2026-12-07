@@ -6,14 +6,14 @@
 // characters wide") was a geometry bug; this file is what stops those coming back.
 #include "doctest.h"
 
-#include "design/actions.h"
-#include "design/fit.h"
-#include "design/file_tree.h"
-#include "design/gauges.h"
-#include "design/layout.h"
-#include "design/path_text.h"
-#include "design/tokens.h"
-#include "design/work_clock.h"
+#include "studio/design/actions.h"
+#include "studio/design/fit.h"
+#include "studio/design/file_tree.h"
+#include "studio/design/gauges.h"
+#include "studio/design/layout.h"
+#include "studio/design/path_text.h"
+#include "studio/design/tokens.h"
+#include "studio/design/work_clock.h"
 #include "platform/isystem_stats.h"
 
 #include <algorithm>

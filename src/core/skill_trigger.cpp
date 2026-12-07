@@ -1,5 +1,5 @@
 // proJV -- "/<skill> <topic>" trigger resolution (see skill_trigger.h).
-#include "skill_trigger.h"
+#include "core/skill_trigger.h"
 
 #include <cctype>
 

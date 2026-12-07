@@ -29,8 +29,8 @@
 #include <string>
 #include <vector>
 
-#include "models.h"
-#include "agent.h"
+#include "client/models.h"
+#include "core/agent.h"
 #include "core/session_info.h"
 #include "tui/bubble_model.h"
 #include "tui/theme_colors.h"

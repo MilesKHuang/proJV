@@ -20,12 +20,12 @@
 #include "tools/absorb_tool.h"
 #include "tools/file_tool.h"
 #include "tools/format_tool.h"
-#include "tools/json_utils.h"
+#include "common/json_utils.h"
 #include "tools/md_file_tool.h"
 #include "tools/memory_tool.h"
 #include "tools/shell_tool.h"
 #include "tools/web_tools.h"
-#include "debug_log.h"
+#include "common/debug_log.h"
 
 #include <algorithm>
 #include <chrono>

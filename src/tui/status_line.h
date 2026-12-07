@@ -1,8 +1,8 @@
 // proJV TUI -- status line text + theme color (1:1 with the input-area status line).
 #pragma once
 
-#include "models.h"
-#include "theme_colors.h"
+#include "client/models.h"
+#include "tui/theme_colors.h"
 
 #include <string>
 

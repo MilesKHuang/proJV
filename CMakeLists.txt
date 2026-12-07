@@ -191,7 +191,7 @@ set(HEADERS
     ${SRC_DIR}/core/agent.h
     ${SRC_DIR}/core/delete_guard.h
     ${SRC_DIR}/core/snapshot.h
-    ${SRC_DIR}/tools/sha256.h
+    ${SRC_DIR}/common/sha256.h
     ${SRC_DIR}/core/session.h
     ${SRC_DIR}/core/storage.h
     ${SRC_DIR}/tools/registry.h
@@ -199,7 +199,7 @@ set(HEADERS
     ${SRC_DIR}/core/skill_config.h
     ${SRC_DIR}/core/image_input.h
     ${SRC_DIR}/core/skill_trigger.h
-    ${SRC_DIR}/tools/base64.h
+    ${SRC_DIR}/common/base64.h
     ${SRC_DIR}/core/sub_agent.h
     ${SRC_DIR}/core/skill_runner.h
     ${SRC_DIR}/core/terminal_status.h
@@ -215,7 +215,7 @@ set(HEADERS
     ${SRC_DIR}/tools/absorb_tool.h
     ${SRC_DIR}/tools/diff_capture.h
     ${SRC_DIR}/tools/python_tool_manager.h
-    ${SRC_DIR}/tools/json_utils.h
+    ${SRC_DIR}/common/json_utils.h
     ${SRC_DIR}/tools/shell_output.h
     ${SRC_DIR}/core/task_registry.h
     ${SRC_DIR}/core/wish.h
@@ -334,17 +334,17 @@ if(MSVC)
     target_compile_options(proJV_tui PRIVATE /utf-8)
 endif()
 
-# --- Deploy example skills next to the runtime exe -----------------------
-# The engine reads skills from {exeDir}/projv_files/skills/. Repo example
-# skills live in <repo>/skills/ (bigbang, monica). Copy them next to the built
-# exe after linking, so a plain run finds them and any release that ships
-# projv_files/ carries them too. Installing a skill is just copying its folder
-# into projv_files/skills/; uninstalling is deleting it. No special-casing.
+# --- Deploy projv_files/ into the build tree ----------------------------
+# The engine reads projv_files/ from {exeDir}. A released package gets it from
+# install(); a build tree has to get it too, or a local run has no themes and no
+# skills and looks healthy while it is not (design 11, P1). Only the editable
+# subtrees are synced -- never config.toml, sessions/ or logs/.
 add_custom_command(TARGET proJV_tui POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMAKE_SOURCE_DIR}/skills"
-            "$<TARGET_FILE_DIR:proJV_tui>/projv_files/skills"
-    COMMENT "Deploying example skills -> projv_files/skills/"
+    COMMAND ${CMAKE_COMMAND}
+            -DSRC=${CMAKE_SOURCE_DIR}/projv_files
+            -DDST=$<TARGET_FILE_DIR:proJV_tui>/projv_files
+            -P ${CMAKE_SOURCE_DIR}/cmake/sync_projv_files.cmake
+    COMMENT "Syncing projv_files/ -> build tree"
 )
 
 # --- Dear ImGui (docking branch), vendored: the studio's only GUI dependency --
@@ -372,7 +372,7 @@ endif()
 # --- studio: the GUI front-end (design 08.5 D3) ------------------------------
 # Always built. It links proJV_lib for everything that is not drawing, so the
 # TUI and the window share one orchestration (SessionRuntime) and one view model.
-set(STUDIO_DIR "${CMAKE_CURRENT_SOURCE_DIR}/studio")
+set(STUDIO_DIR "${SRC_DIR}/studio")
 set(STUDIO_SOURCES
     ${STUDIO_DIR}/studio_app.cpp
     ${STUDIO_DIR}/studio_theme.cpp
@@ -459,13 +459,14 @@ else()
     endif()
 endif()
 
-# The studio reads the same projv_files/ layout; a build tree has to carry the
-# example skills next to BOTH binaries or the two front-ends see different worlds.
+# The studio reads the same projv_files/ layout; a build tree has to carry it next
+# to BOTH binaries or the two front-ends see different worlds.
 add_custom_command(TARGET proJV_studio POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-            "${CMAKE_SOURCE_DIR}/skills"
-            "$<TARGET_FILE_DIR:proJV_studio>/projv_files/skills"
-    COMMENT "Deploying example skills -> projv_files/skills/ (studio)"
+    COMMAND ${CMAKE_COMMAND}
+            -DSRC=${CMAKE_SOURCE_DIR}/projv_files
+            -DDST=$<TARGET_FILE_DIR:proJV_studio>/projv_files
+            -P ${CMAKE_SOURCE_DIR}/cmake/sync_projv_files.cmake
+    COMMENT "Syncing projv_files/ -> build tree (studio)"
 )
 
 # --- Tests ---------------------------------------------------------------
@@ -545,13 +546,9 @@ install(DIRECTORY "${CMAKE_SOURCE_DIR}/projv_files/"
         PATTERN "sessions" EXCLUDE
         PATTERN "prompts" EXCLUDE)
 
-# Example skills (bigbang, monica) plus skills/_authoring/: the authoring guide
-# that P3 points at. Nothing is compiled in any more -- a skill is a folder, and
-# the guide has no config.json so listSkills() never treats it as runnable.
-install(DIRECTORY "${CMAKE_SOURCE_DIR}/skills/"
-        DESTINATION projv_files/skills
-        PATTERN "__pycache__" EXCLUDE
-        PATTERN "*.pyc" EXCLUDE)
+# The example squads and the authoring guide travel inside projv_files/skills/,
+# so the install(DIRECTORY projv_files/) above already ships them. A skill is a
+# folder; nothing here is compiled in.
 
 install(FILES
         "${CMAKE_SOURCE_DIR}/README.md"

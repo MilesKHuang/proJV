@@ -1,8 +1,8 @@
 #include <curl/curl.h>
-#include "deepseek.h"
-#include "curl_error.h"
+#include "client/deepseek.h"
+#include "client/curl_error.h"
 #include "json.hpp"
-#include "debug_log.h"
+#include "common/debug_log.h"
 
 // -- Tool-call filter markers (moved from prompts.h) --------------------
 static constexpr const char* TOOL_CALL_START_MARKERS[] = {"[TOOL_CALL]", "<tool_call", "<invoke ",

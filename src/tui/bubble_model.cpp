@@ -1,5 +1,5 @@
 // proJV TUI -- bubble model implementation (1:1 port of legacy derivation logic)
-#include "bubble_model.h"
+#include "tui/bubble_model.h"
 
 #include "json.hpp"
 

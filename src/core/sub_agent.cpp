@@ -1,11 +1,11 @@
 // SKILL_ENGINE -- SubAgent implementation. Logic mirrors the old
 // BigbangParticipant (roundtable.cpp): same tool_choice force/auto fallback,
 // same reasoning_content echo, same file-request round cap. Made generic.
-#include "sub_agent.h"
+#include "core/sub_agent.h"
 #include "core/skill_text.h"
 #include "tools/file_tool.h"
 #include "json.hpp"
-#include "debug_log.h"
+#include "common/debug_log.h"
 
 #include <set>
 #include <utility>

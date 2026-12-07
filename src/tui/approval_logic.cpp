@@ -1,5 +1,5 @@
 // proJV TUI -- approval dialog logic implementation.
-#include "approval_logic.h"
+#include "tui/approval_logic.h"
 
 #include "json.hpp"
 

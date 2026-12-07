@@ -1,7 +1,7 @@
 #include "core/mcp_manager.h"
 
 #include "core/mcp_protocol.h"
-#include "debug_log.h"
+#include "common/debug_log.h"
 
 #include <algorithm>
 #include <chrono>

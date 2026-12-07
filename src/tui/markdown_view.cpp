@@ -5,10 +5,10 @@
 //   * Paragraphs / list items / quotes use paragraph() so long lines soft-wrap
 //     and re-wrap automatically when the terminal is resized.
 //   * Inline styles degrade to line-level color (text content preserved 1:1).
-#include "markdown_view.h"
-#include "markdown_text.h"
-#include "theme_map.h"
-#include "theme_manager.h"
+#include "tui/markdown_view.h"
+#include "tui/markdown_text.h"
+#include "tui/theme_map.h"
+#include "tui/theme_manager.h"
 
 #include <ftxui/dom/table.hpp>
 

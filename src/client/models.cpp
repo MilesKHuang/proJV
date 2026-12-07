@@ -1,7 +1,7 @@
-#include "models.h"
+#include "client/models.h"
 #include "json.hpp"
-#include "debug_log.h"
-#include "tools/base64.h"
+#include "common/debug_log.h"
+#include "common/base64.h"
 
 // --- ToolDefinition ------------------------------------------------
 std::string ToolDefinition::toJsonSchema() const {

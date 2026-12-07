@@ -1,5 +1,5 @@
 #pragma once
-#include "models.h"
+#include "client/models.h"
 #include <string>
 
 bool loadTomlConfig(AppConfig& cfg, const std::string& path = "");

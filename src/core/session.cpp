@@ -1,8 +1,8 @@
-#include "session.h"
-#include "image_input.h"
+#include "core/session.h"
+#include "core/image_input.h"
 #include "json.hpp"
-#include "debug_log.h"
-#include "token_estimate.h"
+#include "common/debug_log.h"
+#include "core/token_estimate.h"
 #include <algorithm>
 #include <set>
 

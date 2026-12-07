@@ -1,8 +1,8 @@
-#include "web_tools.h"
-#include "registry.h"
-#include "json_utils.h"
+#include "tools/web_tools.h"
+#include "tools/registry.h"
+#include "common/json_utils.h"
 #include "client/deepseek.h"
-#include "debug_log.h"
+#include "common/debug_log.h"
 
 #include <string>
 

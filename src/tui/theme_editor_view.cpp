@@ -1,9 +1,9 @@
 // proJV TUI -- theme menu + editor implementation (keyboard-first).
-#include "theme_editor_view.h"
+#include "tui/theme_editor_view.h"
 
-#include "theme_colors.h"
-#include "theme_manager.h"
-#include "theme_map.h"
+#include "tui/theme_colors.h"
+#include "tui/theme_manager.h"
+#include "tui/theme_map.h"
 
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/event.hpp>

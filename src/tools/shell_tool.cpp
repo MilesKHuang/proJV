@@ -1,9 +1,9 @@
 // shell_tool.cpp -- exec_shell via IProcessRunner
-#include "shell_tool.h"
-#include "shell_output.h"
+#include "tools/shell_tool.h"
+#include "tools/shell_output.h"
 #include "core/task_registry.h"
-#include "registry.h"
-#include "json_utils.h"
+#include "tools/registry.h"
+#include "common/json_utils.h"
 #include "platform/iprocess_runner.h"
 #include <cstdlib>
 #include <cstdio>

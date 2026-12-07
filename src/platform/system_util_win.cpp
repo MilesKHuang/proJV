@@ -1,6 +1,6 @@
 // proJV -- Windows system utilities
 #include "platform/isystem_util.h"
-#include "debug_log.h"
+#include "common/debug_log.h"
 
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN

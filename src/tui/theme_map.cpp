@@ -1,5 +1,5 @@
 // proJV TUI -- theme color mapping implementation.
-#include "theme_map.h"
+#include "tui/theme_map.h"
 
 #include <string>
 

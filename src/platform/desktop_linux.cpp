@@ -18,7 +18,7 @@
 // available() == true. Nothing above this file changes.
 #include "platform/idesktop.h"
 
-#include "debug_log.h"
+#include "common/debug_log.h"
 
 #ifndef _WIN32
 

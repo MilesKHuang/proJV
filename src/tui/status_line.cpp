@@ -1,5 +1,5 @@
 // proJV TUI -- status line implementation.
-#include "status_line.h"
+#include "tui/status_line.h"
 
 #include <string>
 

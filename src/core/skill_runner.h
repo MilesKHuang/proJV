@@ -2,7 +2,7 @@
 // Owns a pool of SubAgents, runs a JSON-configured program round by round,
 // merges results into named slots / votes, and emits unified events.
 #pragma once
-#include "models.h"
+#include "client/models.h"
 #include "core/skill_config.h"
 #include "tools/registry.h"
 

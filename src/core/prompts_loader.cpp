@@ -1,6 +1,6 @@
-#include "prompts.h"
-#include "config.h"
-#include "debug_log.h"
+#include "core/prompts.h"
+#include "core/config.h"
+#include "common/debug_log.h"
 #include <fstream>
 #include <filesystem>
 #include <iterator>

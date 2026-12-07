@@ -3,12 +3,12 @@
 // They are registered once at startup and filtered out of every request when no
 // wish is active (Agent::getFilteredToolDefinitions). Registering and unregistering
 // at runtime would touch ToolRegistry's bare maps from two threads; filtering cannot.
-#include "wish_tool.h"
+#include "tools/wish_tool.h"
 
-#include "json_utils.h"
-#include "registry.h"
+#include "common/json_utils.h"
+#include "tools/registry.h"
 #include "core/wish.h"
-#include "todo_tool.h"
+#include "tools/todo_tool.h"
 
 #include <mutex>
 #include <string>

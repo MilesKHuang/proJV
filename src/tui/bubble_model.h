@@ -5,7 +5,7 @@
 // single place that decides which Message becomes which bubble.
 #pragma once
 
-#include "models.h"
+#include "client/models.h"
 
 #include <set>
 #include <string>

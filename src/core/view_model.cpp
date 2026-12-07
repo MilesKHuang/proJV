@@ -1,5 +1,5 @@
 // proJV -- whole-screen view model (see view_model.h).
-#include "view_model.h"
+#include "core/view_model.h"
 
 #include "json.hpp"
 #include "core/speaker_slots.h"

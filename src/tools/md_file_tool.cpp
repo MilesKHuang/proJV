@@ -1,8 +1,8 @@
-#include "md_file_tool.h"
-#include "file_tool.h" // validateToolPath -- the one shared workspace guard
-#include "registry.h"
-#include "json_utils.h"
-#include "diff_capture.h"
+#include "tools/md_file_tool.h"
+#include "tools/file_tool.h" // validateToolPath -- the one shared workspace guard
+#include "tools/registry.h"
+#include "common/json_utils.h"
+#include "tools/diff_capture.h"
 #include <fstream>
 #include <sstream>
 #include <filesystem>

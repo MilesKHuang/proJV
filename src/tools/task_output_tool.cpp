@@ -2,12 +2,12 @@
 //
 // The read side of exec_shell(background:true). Shaping is delegated to the same
 // tail-first shaper as exec_shell, so a 400 MB build log never enters the context.
-#include "shell_tool.h"
+#include "tools/shell_tool.h"
 
 #include "core/task_registry.h"
-#include "json_utils.h"
-#include "registry.h"
-#include "shell_output.h"
+#include "common/json_utils.h"
+#include "tools/registry.h"
+#include "tools/shell_output.h"
 
 #include <string>
 

@@ -1,7 +1,7 @@
 // proJV -- user-level install / shim management. See install_shim.h.
 #include "platform/install_shim.h"
 
-#include "debug_log.h"
+#include "common/debug_log.h"
 
 #include <algorithm>
 #include <cctype>

@@ -8,7 +8,7 @@
 // per-card `gpu_busy_percent`, so attributing it to one session would be a lie.
 // Every group reports GPU as unknown with that reason and prints "-". CPU and
 // memory, the two numbers a session can actually own here, are exact.
-#include "isystem_stats.h"
+#include "platform/isystem_stats.h"
 
 #include <dirent.h>
 #include <unistd.h>

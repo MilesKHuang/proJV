@@ -2,7 +2,7 @@
 //
 // Moved verbatim out of tui/diff_view.cpp: the pairing rule, the context trim and
 // the row cap. Rendering stayed behind.
-#include "diff_rows.h"
+#include "core/diff_rows.h"
 
 #include <algorithm>
 #include <cctype>

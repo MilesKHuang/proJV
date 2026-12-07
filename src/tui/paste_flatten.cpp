@@ -1,5 +1,5 @@
 // proJV TUI -- paste detection implementation (see paste_flatten.h).
-#include "paste_flatten.h"
+#include "tui/paste_flatten.h"
 
 namespace paste_flatten {
 

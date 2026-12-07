@@ -2,7 +2,7 @@
 // login entry. Studio-only (the terminal front-end has none of these).
 #include "platform/idesktop.h"
 
-#include "debug_log.h"
+#include "common/debug_log.h"
 
 #ifdef _WIN32
 #ifndef WIN32_LEAN_AND_MEAN

@@ -1,8 +1,8 @@
-#include "python_tool_manager.h"
-#include "registry.h"
-#include "shell_output.h"
+#include "tools/python_tool_manager.h"
+#include "tools/registry.h"
+#include "tools/shell_output.h"
 #include "core/config.h"
-#include "debug_log.h"
+#include "common/debug_log.h"
 #include "platform/iprocess_runner.h"
 #include "json.hpp"
 #include <filesystem>

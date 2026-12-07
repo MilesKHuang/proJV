@@ -1,8 +1,8 @@
-#include "snapshot.h"
+#include "core/snapshot.h"
 
-#include "config.h"
-#include "debug_log.h"
-#include "tools/sha256.h"
+#include "core/config.h"
+#include "common/debug_log.h"
+#include "common/sha256.h"
 
 #include <SQLiteCpp/SQLiteCpp.h>
 

@@ -1,6 +1,6 @@
-#include "config.h"
+#include "core/config.h"
 #include "toml.hpp"
-#include "debug_log.h"
+#include "common/debug_log.h"
 #include "platform/isystem_util.h"
 #include <fstream>
 #include <sstream>

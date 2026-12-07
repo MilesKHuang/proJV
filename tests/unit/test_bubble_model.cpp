@@ -2,7 +2,7 @@
 #include "doctest.h"
 
 #include "tui/bubble_model.h"
-#include "models.h"
+#include "client/models.h"
 
 #include <set>
 #include <string>

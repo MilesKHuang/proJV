@@ -7,7 +7,7 @@
 // in the first place).
 #include "doctest.h"
 
-#include "png_writer.h"
+#include "studio/png_writer.h"
 
 #include <cstdio>
 #include <string>

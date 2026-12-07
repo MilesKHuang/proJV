@@ -5,7 +5,7 @@
 #include "client/models.h"
 #include "core/session.h"
 #include "core/image_input.h"
-#include "tools/base64.h"
+#include "common/base64.h"
 #include "json.hpp"
 
 #include <filesystem>

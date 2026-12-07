@@ -7,7 +7,7 @@
 
 #include "core/snapshot.h"
 #include "platform/isystem_util.h"
-#include "tools/sha256.h"
+#include "common/sha256.h"
 
 #include <chrono>
 #include <filesystem>

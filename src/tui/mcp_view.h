@@ -1,7 +1,7 @@
 // proJV TUI -- F5 MCP server panel.
 #pragma once
 
-#include "app_tui.h"
+#include "tui/app_tui.h"
 
 #include <ftxui/component/component.hpp>
 

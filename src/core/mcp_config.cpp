@@ -1,7 +1,7 @@
 #include "core/mcp_config.h"
 
 #include "core/config.h"
-#include "debug_log.h"
+#include "common/debug_log.h"
 #include "json.hpp"
 
 #include <filesystem>

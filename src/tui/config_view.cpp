@@ -1,9 +1,9 @@
 // proJV TUI -- config/welcome/approval dialog components implementation.
-#include "config_view.h"
+#include "tui/config_view.h"
 
-#include "approval_logic.h"
-#include "theme_map.h"
-#include "theme_manager.h"
+#include "tui/approval_logic.h"
+#include "tui/theme_map.h"
+#include "tui/theme_manager.h"
 
 #include "core/view_model.h"
 

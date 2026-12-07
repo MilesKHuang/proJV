@@ -1,7 +1,7 @@
 #include "core/context_assembler.h"
 
 #include "core/skill_config.h"
-#include "debug_log.h"
+#include "common/debug_log.h"
 
 #include <algorithm>
 #include <map>

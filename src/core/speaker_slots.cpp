@@ -1,5 +1,5 @@
 // proJV -- speaker palette slots (see speaker_slots.h).
-#include "speaker_slots.h"
+#include "core/speaker_slots.h"
 
 namespace speaker_slots {
 namespace {

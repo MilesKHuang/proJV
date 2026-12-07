@@ -1,5 +1,5 @@
 // proJV TUI -- terminal bootstrap implementation
-#include "terminal.h"
+#include "tui/terminal.h"
 
 #include <cstdio>
 

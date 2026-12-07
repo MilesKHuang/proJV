@@ -9,7 +9,7 @@
 
 #include <vector>
 
-#include "design/text_select.h"
+#include "studio/design/text_select.h"
 
 using studio::columnSpan;
 using studio::lineInRange;

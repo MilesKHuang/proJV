@@ -1,5 +1,5 @@
 // proJV TUI -- theme manager implementation.
-#include "theme_manager.h"
+#include "tui/theme_manager.h"
 
 #include <filesystem>
 #include <fstream>

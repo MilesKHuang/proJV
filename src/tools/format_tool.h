@@ -1,5 +1,5 @@
 #pragma once
-#include "tool_paths.h"
+#include "tools/tool_paths.h"
 #include <string>
 
 // format_file: run clang-format on a single file, or fall back to a built-in

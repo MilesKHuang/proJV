@@ -24,7 +24,7 @@
 
 #include "imgui.h"
 
-#include "studio_text.h"
+#include "studio/studio_text.h"
 
 namespace {
 

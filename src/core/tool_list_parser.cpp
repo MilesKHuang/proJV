@@ -1,4 +1,4 @@
-#include "tool_list_parser.h"
+#include "core/tool_list_parser.h"
 
 std::vector<std::string> parseAvailableTools(const std::string& promptText) {
     static constexpr const char* TAG = "tools available:";

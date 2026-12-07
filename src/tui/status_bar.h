@@ -1,9 +1,9 @@
 // proJV TUI -- status bar text (1:1 with the legacy status bar).
 #pragma once
 
-#include "models.h"
+#include "client/models.h"
 #include "core/session.h"
-#include "theme_colors.h"
+#include "tui/theme_colors.h"
 
 #include <string>
 #include <vector>

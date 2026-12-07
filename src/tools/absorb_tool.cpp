@@ -1,6 +1,6 @@
 #include "tools/absorb_tool.h"
 
-#include "tools/json_utils.h"
+#include "common/json_utils.h"
 #include "tools/registry.h"
 #include "tools/tool_paths.h"
 

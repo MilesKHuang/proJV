@@ -1,5 +1,5 @@
 // proJV TUI -- status bar implementation.
-#include "status_bar.h"
+#include "tui/status_bar.h"
 
 #include <cstdio>
 #include <string>

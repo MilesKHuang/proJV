@@ -1,7 +1,7 @@
-#include "storage.h"
-#include "debug_log.h"
+#include "core/storage.h"
+#include "common/debug_log.h"
 #include "json.hpp"
-#include "token_estimate.h"
+#include "core/token_estimate.h"
 #include <SQLiteCpp/Database.h>
 #include <SQLiteCpp/Statement.h>
 #include <SQLiteCpp/Transaction.h>
