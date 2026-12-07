@@ -8,6 +8,7 @@ set(PROJV_CORE_AGENT_SOURCES
     ${SRC_DIR}/core/agent/delete_guard.h
     ${SRC_DIR}/core/agent/skill_config.h
     ${SRC_DIR}/core/agent/skill_runner.cpp
+    ${SRC_DIR}/core/agent/skill_runner_run.cpp
     ${SRC_DIR}/core/agent/skill_runner.h
     ${SRC_DIR}/core/agent/skill_text.h
     ${SRC_DIR}/core/agent/skill_trigger.cpp
