@@ -115,11 +115,14 @@ exception is a debt, not a design:
   `registerMemoryTool`, which calls the one public entry `applyUpdateToFile(...)`
   and returns the identical tool-result string.
 
-Two remain, both declared in `check_deps.py` with their reason:
+One remains, declared in `check_deps.py` with its reason:
 
 | File | Why it reaches into `tools/` |
 |---|---|
 | `core/runtime/session_runtime_tools.cpp` | the assembly point: it puts the tools into the registry, and it owns the pytool manager |
-| `core/agent/sub_agent.cpp` | a role writes its requested files through the file tool |
+
+The second one went away with `SubAgent`: its `turn()` is now `Agent::runRoleTurn`,
+a role's tools run through the registry against a local whitelist, and no file in
+`core/agent` includes `tools/` any more.
 
 

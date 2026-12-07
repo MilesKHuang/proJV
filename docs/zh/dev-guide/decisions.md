@@ -99,10 +99,9 @@ assistant 消息里含 tool call 时，推理文本要在下一次请求里带�
   `registerMemoryTool`，它调用唯一那个公共入口 `applyUpdateToFile(...)`，返回的工具结果
   字符串一字不差。
 
-仍保留两条，都在 `check_deps.py` 里带着理由：
+仍保留一条，都在 `check_deps.py` 里带着理由：
 
 | 文件 | 为什么还要碰 `tools/` |
 |---|---|
 | `core/runtime/session_runtime_tools.cpp` | 组装点：把工具装进注册表，并持有 pytool 管理器 |
-| `core/agent/sub_agent.cpp` | 角色通过文件工具写它请求的文件 |
 

@@ -2,7 +2,6 @@
 #include "core/agent/squad_runner.h"
 #include "core/agent/agent.h"
 #include "core/agent/squad_text.h"
-#include "core/agent/sub_agent.h"
 #include "core/store/config.h"
 #include "json.hpp"
 #include "common/debug_log.h"

@@ -14,8 +14,6 @@ set(PROJV_CORE_AGENT_SOURCES
     ${SRC_DIR}/core/agent/squad_text.h
     ${SRC_DIR}/core/agent/squad_trigger.cpp
     ${SRC_DIR}/core/agent/squad_trigger.h
-    ${SRC_DIR}/core/agent/sub_agent.cpp
-    ${SRC_DIR}/core/agent/sub_agent.h
     ${SRC_DIR}/core/agent/wish.h
     ${SRC_DIR}/core/agent/wish_tool.cpp
     ${SRC_DIR}/core/agent/wish_tool.h

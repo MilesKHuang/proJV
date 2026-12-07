@@ -42,8 +42,6 @@ ALLOWED = {
 EXCEPTIONS = {
     ('core/runtime/session_runtime_tools.cpp', 'tools/'):
         'the one assembly point: it puts the tools into the registry',
-    ('core/agent/sub_agent.cpp', 'tools/file/file_tool.h'):
-        'a role writes its requested files through the file tool',
 }
 
 
