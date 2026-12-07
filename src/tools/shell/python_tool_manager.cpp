@@ -1,4 +1,5 @@
 #include "tools/shell/python_tool_manager.h"
+#include "core/tool/pytool_cache.h"
 #include "core/tool/registry.h"
 #include "common/shell_output.h"
 #include "platform/app/paths.h"
@@ -257,4 +258,8 @@ std::string PythonToolManager::executePyTool(const std::string& toolDir,
     // pytool that printed a long report lost its conclusion -- exactly the bug M2-A
     // fixed for exec_shell, missed here because pytool has its own return path.
     return shell_output::apply(out, shell_output::kDefaultTailLines, false).text;
+}
+
+void resetPytoolCache() {
+    PythonToolManager::resetPythonCache();
 }

@@ -87,34 +87,39 @@ The refactor merged `status_line` + `status_bar` into `view/status.*`, and
 includes FTXUI, so that merge would put a front-end header inside `src/view/`,
 which is the one place the build enforces "no FTXUI, no ImGui".
 
-## 14. Deliberate: one `core -> view` include remains
+## 14. The tree, and the two edges that are allowed
 
-The tree rule is executable: `python scripts/dev/check_deps.py` reads every include
-under `src/` and prints each edge the tree does not allow. It reports **26** today,
-and every one of them is in the four `session_runtime` translation units: the split
-(design 11, P4) gave each new file the single file's whole include block, and
-`core/runtime/session_runtime.h` still includes a tools header for one member. Those
-26 are a work list, not a design: each is a `#include` line plus the one real
-question behind it.
+The rule is executable: `python scripts/dev/check_deps.py` reads every include under
+`src/` and exits 1 on an edge the tree does not allow. It reports **zero** today. The
+tree it enforces:
 
-`src/core/runtime/session_runtime.cpp` includes `view/view_model.h` for exactly one
-call, `view_model::sessionTitleFallback(messages)` -- a pure string helper that
-builds a picker label from the first user message. Moving that function into
-`core/context/session.h` and deleting the include is the fix; it is left as the one
-recorded edge because the label is defined by what the picker shows, and the next
-handler of this file should decide where it belongs rather than inherit a guess.
+    view -> core -> client | platform -> common
+    tools -> core
+    tui, studio -> everything (they are the leaves; nothing includes them back)
 
-Everything else holds: `tools` reaches `core` through `core/tool`, `core/runtime`
-and `core/agent` only; nothing in `src/view/`, `src/core/`, `src/client/` or
-`src/platform/` includes FTXUI or ImGui; and `core` includes `tools/` from three
-files instead of the twenty it used to:
+Three edges were removed rather than declared, on the principle that a declared
+exception is a debt, not a design:
 
-| File | Why it still reaches into `tools/` |
+- `core -> view`: the runtime included the view model for one pure string helper
+  (`sessionTitleFallback`). It now lives in `core/context/session.h`, where it
+  belongs -- it derives a label from messages, which is a session concern.
+- the header `core/runtime/session_runtime.h -> tools/shell/python_tool_manager.h`:
+  a member type made every includer of the runtime header (the TUI, the studio, all
+  the tests) pull a tools class in. The member is a `shared_ptr` to an incomplete
+  type -- a shared_ptr captures its deleter, so the definition is not needed -- and
+  the one static call the runtime makes is a core-level declaration
+  (`core/tool/pytool_cache.h`) implemented in tools.
+- `memory.md` was filed as a tool. The document format moved to
+  `core/context/memory.{h,cpp}`: the runtime injects that block every turn, and only
+  one of its writers is a tool. `tools/agent/memory_tool.cpp` keeps
+  `registerMemoryTool`, which calls the one public entry `applyUpdateToFile(...)`
+  and returns the identical tool-result string.
+
+Two remain, both declared in `check_deps.py` with their reason:
+
+| File | Why it reaches into `tools/` |
 |---|---|
-| `core/runtime/session_runtime.cpp` | the assembly point: it puts the tools into the registry |
-| `core/runtime/session_runtime.h` | it owns the `PythonToolManager` member |
+| `core/runtime/session_runtime_tools.cpp` | the assembly point: it puts the tools into the registry, and it owns the pytool manager |
 | `core/agent/sub_agent.cpp` | a role writes its requested files through the file tool |
 
-The first is by design. The other two are the next step: the manager belongs to the
-assembly point, and a role's file request belongs behind a callback.
 

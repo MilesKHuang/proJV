@@ -77,29 +77,32 @@ assistant 消息里含 tool call 时，推理文本要在下一次请求里带�
 合进 `speaker_colors.*`：`speaker_colors.h` 里有 FTXUI，那样合并会把前端头文件
 放进 `src/view/`，而"view 里没有 FTXUI/ImGui"是构建强制的唯一一处边界。
 
-## 14. 例外：还剩一条 `core -> view` 的 include
+## 14. 树的规则，以及允许保留的两条边
 
 树的规则是可执行的：`python scripts/dev/check_deps.py` 读 `src/` 下每一个 include，
-把树不允许的边逐条打出来。今天它报 **26** 条，全部集中在 `session_runtime` 那四个
-翻译单元里：拆分（11 号文档 P4）给每个新文件复制了单文件那份完整 include 块，而
-`core/runtime/session_runtime.h` 还为一个成员 include 了 tools 的头。这 26 条是一份
-工作清单，不是设计：每一条都是"一行 include + 它背后那一个真问题"。
+出现树不允许的边就以 1 退出。今天它报 **0 条**。它守的树是：
 
-`src/core/runtime/session_runtime.cpp` 为了一个调用 include 了
-`view/view_model.h`：`view_model::sessionTitleFallback(messages)`，一个把首条用户
-消息压成选择器标签的纯字符串函数。修法是把该函数搬进 `core/context/session.h`
-并删掉这个 include；之所以留作唯一记录在案的边，是因为"标签长什么样"由选择器
-展示什么决定，应该由下一个动这个文件的人决定它归谁，而不是继承一个猜测。
+    view -> core -> client | platform -> common
+    tools -> core
+    tui、studio -> 所有（它们是叶子，没有东西反向 include 它们）
 
-其余边界成立：`tools` 只经由 `core/tool`、`core/runtime`、`core/agent` 回到
-`core`；`src/view/`、`src/core/`、`src/client/`、`src/platform/` 里没有任何文件
-include FTXUI 或 ImGui；`core` 里 include `tools/` 的文件从二十个降到三个：
+有三条边不是"声明例外"，而是直接删掉了——声明例外是欠账，不是设计：
+
+- `core -> view`：runtime 为了一个纯字符串函数（`sessionTitleFallback`）引了视图模型。
+  它现在住在 `core/context/session.h`——从消息里派生一个标签，本来就是会话的事。
+- 头文件 `core/runtime/session_runtime.h -> tools/shell/python_tool_manager.h`：一个成员
+  类型让每个包含 runtime 头的文件（TUI、studio、全部测试）都拖进了一个 tools 类。现在
+  成员是不完整类型上的 `shared_ptr`——shared_ptr 会捕获自己的删除器，所以不需要定义——
+  而 runtime 唯一那次静态调用变成 core 级声明（`core/tool/pytool_cache.h`），实现留在 tools。
+- `memory.md` 原先被当成工具。文档格式搬到 `core/context/memory.{h,cpp}`：runtime 每轮都
+  注入那个块，而它的写手只有一个才是工具。`tools/agent/memory_tool.cpp` 只剩
+  `registerMemoryTool`，它调用唯一那个公共入口 `applyUpdateToFile(...)`，返回的工具结果
+  字符串一字不差。
+
+仍保留两条，都在 `check_deps.py` 里带着理由：
 
 | 文件 | 为什么还要碰 `tools/` |
 |---|---|
-| `core/runtime/session_runtime.cpp` | 组装点：把工具装进注册表 |
-| `core/runtime/session_runtime.h` | 它持有 `PythonToolManager` 成员 |
+| `core/runtime/session_runtime_tools.cpp` | 组装点：把工具装进注册表，并持有 pytool 管理器 |
 | `core/agent/sub_agent.cpp` | 角色通过文件工具写它请求的文件 |
 
-第一条是设计。后两条是下一步：管理器属于组装点，角色的文件请求应该藏在一个回调
-后面。

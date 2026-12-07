@@ -30,13 +30,17 @@
 #include "core/runtime/worker_wait.h"
 #include "core/tool/registry.h"
 #include "core/tool/tool_paths.h"
-#include "tools/shell/python_tool_manager.h"
 #include "core/store/session_info.h"
 
 #include <atomic>
 #include <chrono>
 #include <functional>
 #include <memory>
+
+// Owned as a shared_ptr so this header never needs the definition:
+// a shared_ptr captures its deleter, so an incomplete type is enough
+// (design 11, P3: a header must not drag tools/ into core).
+class PythonToolManager;
 #include <mutex>
 #include <optional>
 #include <string>
@@ -247,7 +251,7 @@ class SessionRuntime {
     ToolPaths paths_;
     std::string workspace_;                              // setWorkspace() or the launch directory
     snapshot::Store snapshotStore_ = snapshot::kNoStore; // this workspace's /undo store
-    std::optional<PythonToolManager> pytoolMgr_;
+    std::shared_ptr<PythonToolManager> pytoolMgr_;
     std::unique_ptr<mcp::Manager> mcpManager_;
     std::atomic<bool> toolsReloadRequested_{false};
     Storage storage_;

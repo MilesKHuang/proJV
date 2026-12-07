@@ -628,4 +628,3 @@ void SessionRuntime::startSkill(const std::string& name, const std::string& topi
     const std::string line = rawInput.empty() ? ("/" + name + " " + topic) : rawInput;
     if (submit(line)) startAsync();
 }
-

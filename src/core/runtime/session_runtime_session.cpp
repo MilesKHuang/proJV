@@ -1,6 +1,7 @@
 // session_runtime_session.cpp -- split out of session_runtime (design 11, P4).
 // Moved verbatim; the include block is repeated.
 #include "core/runtime/session_runtime.h"
+#include "core/tool/pytool_cache.h"
 #include "core/store/config.h"
 #include "core/context/context_assembler.h"
 #include "core/context/image_input.h"
@@ -258,7 +259,7 @@ void SessionRuntime::saveFullConfig(const AppConfig& next) {
     client_.setConfig(config_);
     // The auto-detection cache is keyed on nothing; a changed python path must
     // invalidate it, or the new setting is ignored for the rest of the process.
-    if (previousPython != config_.pythonPath) PythonToolManager::resetPythonCache();
+    if (previousPython != config_.pythonPath) resetPytoolCache();
     // Tool-table writes must not race the agent thread: ToolRegistry's maps are a
     // bare unordered_map and the Agent iterates them in buildChatRequest() ->
     // getFilteredToolDefinitions(). While a turn (or a skill -- it sets the same
@@ -294,4 +295,3 @@ std::vector<ModelInfo> SessionRuntime::getAvailableModels() const {
     std::lock_guard<std::mutex> lk(modelsMutex_);
     return availableModels_;
 }
-

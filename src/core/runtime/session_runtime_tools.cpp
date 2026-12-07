@@ -17,6 +17,7 @@
 #include "tools/agent/memory_tool.h"
 #include "tools/shell/shell_tool.h"
 #include "tools/web/web_tools.h"
+#include "tools/shell/python_tool_manager.h"
 #include "common/debug_log.h"
 #include <algorithm>
 #include <chrono>
@@ -218,11 +219,10 @@ void SessionRuntime::setupTools() {
         });
     }
 
-    pytoolMgr_.emplace(config_.pythonPath, ws);
+    pytoolMgr_ = std::make_shared<PythonToolManager>(config_.pythonPath, ws);
     pytoolMgr_->scanAndRegister(tools_, procRunner_);
 
     // Wire the process runner so ToolRegistry::cancelAll() can interrupt a
     // running exec_shell / pytool subprocess (Agent::cancel() -> cancelAll()).
     tools_.setProcessRunner(procRunner_);
 }
-

@@ -17,7 +17,7 @@
 #include "core/store/snapshot.h"
 #include "platform/app/terminal_status.h"
 #include "common/json_utils.h"
-#include "tools/agent/memory_tool.h"
+#include "core/context/memory.h"
 #include "common/debug_log.h"
 
 #include <algorithm>
@@ -58,7 +58,6 @@ void SessionRuntime::setWorkspace(const std::string& dir) {
     // header says "before initialize()".
     workspace_ = dir;
 }
-
 
 // ---- initialize ---------------------------------------------------------
 
@@ -261,7 +260,6 @@ bool SessionRuntime::initialize() {
 
 // ---- submit: every user line enters here --------------------------------
 
-
 // ---- run: the blocking body --------------------------------------------
 
 void SessionRuntime::run() {
@@ -284,13 +282,9 @@ void SessionRuntime::startAsync() {
     });
 }
 
-
-
 // ---- skill phase --------------------------------------------------------
 
-
 // ---- front-end actions --------------------------------------------------
-
 
 void SessionRuntime::cancel() {
     std::shared_ptr<SkillRunner> runner;
@@ -487,21 +481,6 @@ void SessionRuntime::applyConfigToAgent() {
 }
 
 // ---- session lifecycle --------------------------------------------------
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
 
 void SessionRuntime::joinModelsThread() {
     if (modelsThread_.joinable()) {
