@@ -33,10 +33,14 @@ foreach ($exe in "proJV_tui.exe", "proJV_studio.exe") {
 }
 $pf = Join-Path $bin "projv_files"
 New-Item -ItemType Directory -Force -Path $pf | Out-Null
-foreach ($sub in "prompts", "skills") {
+foreach ($sub in "prompts", "squads", "skills", "theme", "pytool") {
     $src = Join-Path $release "projv_files\$sub"
     if (Test-Path $src) {
-        Copy-Item $src (Join-Path $pf $sub) -Recurse -Force
+        # Clear the destination first: Copy-Item into an existing directory nests the
+        # source inside it (theme\theme), which silently halves what the run sees.
+        $dst = Join-Path $pf $sub
+        if (Test-Path $dst) { Remove-Item $dst -Recurse -Force }
+        Copy-Item $src $dst -Recurse -Force
     }
 }
 $cfg = @"
@@ -90,6 +94,15 @@ $vmPath = Join-Path $outDir "view_model.json"
 & (Join-Path $bin "proJV_studio.exe") --demo-chat --dump-view-model $vmPath | Out-Null
 if (-not (Test-Path $vmPath)) { throw "the studio did not write $vmPath" }
 
+# --- artifact 2b: the shape of the requests the model was given ----------
+# The bodies themselves carry the workspace path, the date and the repository state,
+# so they cannot be a baseline. The shape can: the model, the sampling parameters,
+# the tool names offered and the role sequence. A rename or a per-turn injection
+# shows up here and nowhere else.
+$shapePath = Join-Path $outDir "request_shape.jsonl"
+& "py" -3 (Join-Path $root "scripts\dev\request_shape.py") $captures $shapePath | Out-Null
+if (-not (Test-Path $shapePath)) { throw "request_shape.py wrote nothing" }
+
 # --- artifact 3: the case counts -----------------------------------------
 $ctestOut = & ctest --test-dir (Join-Path $root "build") -C Release -N
 $entries = ([regex]::Match(($ctestOut -join "`n"), "Total Tests:\s*(\d+)")).Groups[1].Value
@@ -107,7 +120,7 @@ foreach ($t in "engine", "tools", "client", "view", "studio") {
     (New-Object System.Text.UTF8Encoding($false)))
 
 # --- record or compare ---------------------------------------------------
-$names = "event_stream.jsonl", "view_model.json", "counts.txt"
+$names = "event_stream.jsonl", "view_model.json", "request_shape.jsonl", "counts.txt"
 if ($record) {
     Get-ChildItem -Path $outDir -File | ForEach-Object {
         Copy-Item $_.FullName (Join-Path (Join-Path $base "expected") $_.Name) -Force

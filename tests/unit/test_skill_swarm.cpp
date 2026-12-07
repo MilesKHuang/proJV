@@ -104,7 +104,9 @@ TEST_CASE("swarm: manager dispatches to workers via request_agent") {
     };
 
     SquadRunner::Callbacks cbs;
-    SquadRunner sr(testConfig(), nullptr, cbs);
+    // Explicit directory: this test builds its fixture under a scratch dir, so it
+    // must not depend on where the product looks by default.
+    SquadRunner sr(testConfig(), nullptr, cbs, "", getProjvDir() + "/skills");
     sr.setResponder("mgr", mgr);
     sr.setResponder("w1", wk(&w1, "w1"));
     sr.setResponder("w2", wk(&w2, "w2"));

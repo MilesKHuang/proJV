@@ -206,7 +206,7 @@ SquadRunner::SquadRunner(AppConfig cfg, ToolRegistry* tools, Callbacks cbs,
                          std::string sharedContext, std::string squadsDir)
     : cfg_(std::move(cfg)), tools_(tools), cbs_(std::move(cbs)),
       sharedContext_(std::move(sharedContext)) {
-    squadsDir_ = squadsDir.empty() ? (getProjvDir() + "/skills") : squadsDir;
+    squadsDir_ = squadsDir.empty() ? (getProjvDir() + "/squads") : squadsDir;
 }
 
 SquadRunner::~SquadRunner() = default;

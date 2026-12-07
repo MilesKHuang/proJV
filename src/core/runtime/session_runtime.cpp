@@ -82,7 +82,7 @@ bool SessionRuntime::initialize() {
         // its own fixed-rate loop (30 fps in the studio) and leaves it unset.
         if (onStreamingTick) onStreamingTick();
     });
-    squadsDir_ = getProjvDir() + "/skills";
+    squadsDir_ = getProjvDir() + "/squads";
     SquadRunner::ensureDefaultSquads(squadsDir_);
     // projv_files/memory.md: seed the three headings on a fresh install, never
     // overwrite. Every session does this, so the file exists before the first
