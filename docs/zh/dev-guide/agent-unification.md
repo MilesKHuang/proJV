@@ -93,6 +93,28 @@
 `SquadRunner::setResponder*` 保持签名并在内部转调，这就是那 83 处测试调用点**必须一行不改
 就能编译**的原因。如果它们改不动，问题在转调，不在测试。
 
+### 换类型的十二个接触点
+
+已经定位好，下一轮不用再摸一遍：
+
+| 文件 | 位置 | 改法 |
+|---|---|---|
+| `squad_runner.h` | `class SubAgent;` | `class Agent;` |
+| `squad_runner.h` | `std::map<std::string, std::unique_ptr<SubAgent>> agents_` | 换成 `Agent`；另加一个平行的 `map<string, unique_ptr<DeepSeekClient>> clients_`（宿主持有，`Agent` 收引用） |
+| `squad_runner.h` | `SubAgent* agentById(...)` | `Agent*` |
+| `squad_runner.cpp` | `make_unique<SubAgent>(displayName, prompt)` | 先造 client，再 `make_unique<Agent>(*client, tools)` + `setRoleSystemPrompt` + `setModel` / `setRequestParams` + `setRoleThinking` |
+| `squad_runner.cpp` | `sa->configure(cfg, tools, whitelist, iters, thinking)` | `setRoleTools(defs, whitelist, iters)`；配置字段走 `setModel` / `setRequestParams` |
+| `squad_runner.cpp` | `->setResponder*`、`->setMaxParallel`、`->setSubmitReserve`、`->setFinishFlagName`、`->registerToolDef`、`->seedSharedContext` | 按替换表换成 `role*` 名字 |
+| `squad_runner.cpp` | `for (auto& kv : agents_) kv.second->cancel();` | 映射换成 `Agent` 后不用改 |
+| `squad_runner_run.cpp:119` | `if (SubAgent* ag = agentById(act.agent))` | `Agent*` |
+| `squad_runner_run.cpp:180`、`:199` | 同上 | `Agent*` |
+| `squad_runner_run.cpp:431` | `SubAgent* SquadRunner::agentById(...)` | `Agent*` |
+| `squad_runner_run.cpp:437` | `agentStatuses()` 从 `->busy()` / `->lastNarration()` / `->messageCount()` / `->lastIters()` 拼 `AgentSnapshot` | `roleBusy()` / `roleNarration()` / `roleMessageCount()` / `roleLastIterations()` |
+| `squad_runner_run.cpp:465` | `SubAgent* ag = agentById(id); ... ag->turn(msg, verb, force)` | `ag->runRoleTurn(msg, params).text` |
+
+`Agent::runRoleTurn` 已经有三个单测（`tests/unit/test_agent_role.cpp`），所以这次换类型如果
+变红，嫌疑不在移植，只在接线。
+
 ## 不能丢的三条语义
 
 一个 squad 能跑十个角色九十轮，靠的就是这三条，它们也是"这不是一次机械换类型"的原因：
