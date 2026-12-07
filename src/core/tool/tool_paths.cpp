@@ -148,8 +148,51 @@ std::string ToolPaths::resolve(const std::string& rawPath, bool forWrite,
                "').\nWritable roots: " + describe() +
                "\nRead it if you need its content; never try to write it again.";
     }
+    // The batch's own write scope, if this thread has one (design 12, 4.3). After
+    // the root check, so the model hears about the real boundary first; before
+    // success, so the scope is never advisory.
+    if (forWrite && !writeScopeAllows(resolved)) {
+        return std::string(kWorkspaceViolationPrefix) + " Path '" + rawPath +
+               "' is outside this batch's write scope.\nThis turn may write: " +
+               describeWriteScope() +
+               "\nRead it if you need its content, or ask the dispatcher to hand you the "
+               "file; do not try to write it again.";
+    }
     outResolved = resolved;
     return "";
+}
+
+namespace {
+thread_local std::vector<std::string> g_writeScope;
+}
+
+void setWriteScope(std::vector<std::string> absolutePaths) {
+    g_writeScope = std::move(absolutePaths);
+}
+
+void clearWriteScope() {
+    g_writeScope.clear();
+}
+
+bool writeScopeActive() {
+    return !g_writeScope.empty();
+}
+
+bool writeScopeAllows(const std::string& resolvedPath) {
+    if (g_writeScope.empty()) return true;
+    for (const auto& allowed : g_writeScope)
+        if (pathIsUnder(resolvedPath, allowed)) return true;
+    return false;
+}
+
+std::string describeWriteScope() {
+    if (g_writeScope.empty()) return "(anything this session may write)";
+    std::string out;
+    for (const auto& p : g_writeScope) {
+        if (!out.empty()) out += "; ";
+        out += p;
+    }
+    return out;
 }
 
 std::string ToolPaths::describe() const {

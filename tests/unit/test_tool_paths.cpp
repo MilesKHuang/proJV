@@ -178,3 +178,49 @@ TEST_CASE("edit_file and md_file also refuse a read-only root") {
     const std::string body((std::istreambuf_iterator<char>(in)), {});
     CHECK(body == "# log\n"); // untouched
 }
+
+TEST_CASE("write scope: off by default, so nothing changes for a session") {
+    // Design 12, 4.3: the mechanism is off unless a role installs it. This is the
+    // case that keeps the four baselines honest.
+    clearWriteScope();
+    CHECK_FALSE(writeScopeActive());
+    CHECK(writeScopeAllows("/anywhere/at/all"));
+
+    ToolPaths p("/tmp/ws-scope");
+    std::string out;
+    CHECK(p.resolve("/tmp/ws-scope/a.txt", true, out).empty());
+}
+
+TEST_CASE("write scope: inside passes, outside is refused with the marker and the list") {
+    ToolPaths p("/tmp/ws-scope");
+    std::string out;
+
+    setWriteScope({"/tmp/ws-scope/given.cpp"});
+    CHECK(writeScopeActive());
+    CHECK(p.resolve("/tmp/ws-scope/given.cpp", true, out).empty());
+
+    const std::string refused = p.resolve("/tmp/ws-scope/other.cpp", true, out);
+    CHECK(refused.rfind(kWorkspaceViolationPrefix, 0) == 0);
+    CHECK(refused.find("given.cpp") != std::string::npos);   // names what is allowed
+    CHECK(refused.find("write scope") != std::string::npos); // and why
+    clearWriteScope();
+}
+
+TEST_CASE("write scope: reads are never restricted") {
+    ToolPaths p("/tmp/ws-scope");
+    std::string out;
+    setWriteScope({"/tmp/ws-scope/given.cpp"});
+    // A role has to read before it can change anything.
+    CHECK(p.resolve("/tmp/ws-scope/other.cpp", false, out).empty());
+    clearWriteScope();
+}
+
+TEST_CASE("write scope: a directory in the scope allows its children") {
+    ToolPaths p("/tmp/ws-scope");
+    std::string out;
+    setWriteScope({"/tmp/ws-scope/src"});
+    CHECK(p.resolve("/tmp/ws-scope/src/a.cpp", true, out).empty());
+    CHECK(p.resolve("/tmp/ws-scope/src/deep/b.cpp", true, out).empty());
+    CHECK_FALSE(p.resolve("/tmp/ws-scope/other/a.cpp", true, out).empty());
+    clearWriteScope();
+}

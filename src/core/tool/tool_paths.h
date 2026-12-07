@@ -70,3 +70,23 @@ bool pathIsUnder(const std::string& path, const std::string& root);
 // The marker Agent::run() matches to raise the "outside the allowed roots"
 // warning. Kept as a literal contract between the tools and the agent.
 extern const char* const kWorkspaceViolationPrefix;
+
+// --- per-thread write scope (design 12, section 4.3, stage 3b) --------------
+//
+// A role may only write the files its batch was given, and the mechanism has to
+// enforce it: before this, the guarantee lived entirely in the dispatch prompt.
+//
+// The scope is per WORKING THREAD, the same shape as the diff-capture slot
+// (decisions.md 9), because roles run concurrently and share one tool table. Each
+// entry is an absolute path; a file allows itself, a directory allows its children
+// (pathIsUnder decides). Reads are never restricted -- a role has to read to change
+// anything.
+//
+// With no scope set -- every session but a role -- nothing changes at all. That is
+// the mechanism being off, not a permission being widened, and the four baselines
+// are the proof.
+void setWriteScope(std::vector<std::string> absolutePaths);
+void clearWriteScope();
+bool writeScopeActive();
+bool writeScopeAllows(const std::string& resolvedPath);
+std::string describeWriteScope();
