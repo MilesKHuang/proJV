@@ -51,6 +51,7 @@ set(ENGINE_TESTS
     unit/test_task_registry.cpp
     unit/test_todo_tool.cpp
     unit/test_token_estimate.cpp
+    unit/test_turn_params.cpp
     unit/test_turn_end.cpp
     unit/test_view_image.cpp
     unit/test_worker_wait.cpp
