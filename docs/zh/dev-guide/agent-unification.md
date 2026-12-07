@@ -67,6 +67,32 @@
 第 5 步就是消掉第二条 `core -> tools` 例外的动作，第 7 步属于 3a。两者都不必放进第一个提交：
 `runTurn` 可以先移植第 1–4 步和第 6 步，文件请求路径暂时返回今天轮次耗尽时那句 `"OK"`。
 
+### 换类型：一个方法对一个方法
+
+`SquadRunner` 通过少数几个方法调用 `SubAgent`。`Agent` 现在为每一个都准备了 `role*`
+对应物，所以这次换类型是**替换**，不是重新设计：
+
+| `SubAgent`（今天） | `Agent`（`885e6a4` 之后） |
+|---|---|
+| `turn(msg, verb, force) -> std::string` | `runRoleTurn(msg, TurnParams)` → `TurnResult.text` |
+| `setResponder` / `Multi` / `Text` | `setRoleResponder` / `Multi` / `Text`（`std::function` 形状相同） |
+| `configure(cfg, tools, whitelist, iters, thinking)` | 构造函数 + `setRoleTools(defs, whitelist, iters)` + `setRoleThinking` |
+| `registerToolDef(def)` | 放进传给 `setRoleTools` 的那个 vector |
+| `seedSharedContext(text)` | `addRoleUserNudge(text)`（它本来就作为一条 user 消息） |
+| `setFinishFlagName` / `setSubmitReserve` / `setMaxParallel` | `setRoleFinishFlag` / `setRoleSubmitReserve` / `setRoleMaxParallel` |
+| `busy()` / `cancel()` / `messageCount()` / `firstToolName()` | `roleBusy()` / `cancel()` / `roleMessageCount()` / `roleFirstToolName()` |
+| `lastNarration()` / `lastIterations()` / `lastWasReport()` / `lastFinishFlag()` | `roleNarration()` / `roleLastIterations()` / `roleLastWasReport()` / `roleLastFinishFlag()` |
+
+有两件不是替换、而是必须新增：
+
+- **每个角色一个 client。** `Agent` 持有 `DeepSeekClient&`，所以由 `SquadRunner`
+  为每个角色持有一个 `DeepSeekClient`，把引用交给对应的 `Agent`。
+- **角色的 system prompt** 走 `setRoleSystemPrompt`，它往那个 agent 自己的会话里追加一条
+  System 消息——正是 `SubAgent` 构造时做的事。
+
+`SquadRunner::setResponder*` 保持签名并在内部转调，这就是那 83 处测试调用点**必须一行不改
+就能编译**的原因。如果它们改不动，问题在转调，不在测试。
+
 ## 不能丢的三条语义
 
 一个 squad 能跑十个角色九十轮，靠的就是这三条，它们也是"这不是一次机械换类型"的原因：
