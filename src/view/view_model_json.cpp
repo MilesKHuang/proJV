@@ -238,5 +238,4 @@ std::string toJson(const Screen& s) {
     return j.dump(2, ' ', false, nlohmann::json::error_handler_t::replace) + "\n";
 }
 
-
 } // namespace view_model

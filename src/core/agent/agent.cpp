@@ -171,7 +171,6 @@ void Agent::setPhase(AgentPhase p, const std::string& msgIn) {
     phaseCallback_(p, msg);
 }
 
-
 // ========== Public API ==========
 
 void Agent::approveTool(int action) {
@@ -311,12 +310,9 @@ void Agent::replaceSystemPrompt(const std::string& newPrompt) {
     addPersistedMessage(Message::System(newPrompt));
 }
 
-
 // ========== Streaming callbacks ==========
 
-
 // ========== Compaction ==========
-
 
 // The API has already rejected the request as too big, so this is not the place
 // to be gentle: the summary is a bonus, shrinking is the job. Compaction first
@@ -329,12 +325,6 @@ namespace {
 // hard line now, not a hint. Counting them keeps the status bar, the pressure
 // warning and the gate on the same number.
 } // namespace
-
-
-
-
-
-
 
 // ========== Tool execution ==========
 ToolResult Agent::executeTool(const ToolCall& call) {
@@ -442,7 +432,6 @@ bool Agent::policyNeedsApproval(const std::string& command) const {
 
 // ========== Build request ==========
 
-
 bool Agent::isToolAllowed(const std::string& name) const {
     // Auto-registered tools (MCP) win first: they are not in the prompt and
     // never will be.
@@ -531,15 +520,6 @@ void Agent::setRequestParams(int mt, double t) {
 }
 
 // ========== /wish ==========
-
-
-
-
-
-
-
-
-
 
 bool Agent::handleQuickCommand(const std::string& input) {
     std::string c = input;

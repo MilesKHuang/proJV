@@ -558,4 +558,3 @@ StreamCallbacks Agent::makeCallbacks() {
     };
     return cb;
 }
-

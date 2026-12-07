@@ -142,4 +142,3 @@ std::string Agent::wishSystemMessage(const Wish& w) {
            "not merely hard -- call wish_block with the reason.\n"
            "- The wish is done when every TODO line is marked done.\n";
 }
-

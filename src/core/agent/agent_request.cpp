@@ -330,4 +330,3 @@ ChatRequest Agent::buildChatRequest() const {
     if (onRequestBody) onRequestBody(client.buildRequestBody(req));
     return req;
 }
-
