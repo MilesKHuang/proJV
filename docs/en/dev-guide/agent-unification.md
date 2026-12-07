@@ -1,0 +1,68 @@
+# Agent unification (design 12) — what is left and how to do it
+
+Design 12 ends with one class that can call a model: `Agent`. `SubAgent` is a second
+implementation of the same turn loop with seven things missing (no project prefix, no
+storage, no send gate, no 413 recovery, no compaction, no approval, no diff record).
+This page is the plan for deleting it, written after measuring the code rather than
+after reading the design.
+
+## Where we are
+
+| Stage | State |
+|---|---|
+| 1 — tool interceptor on `Agent` | done (`Agent::setToolInterceptor`, consulted in `executeToolInner` after the allowlist check) |
+| 2a — `resident`'s three effects get names | done (`SessionRuntime::Capabilities`: `dailyRoot`, `snapshots`, `absorbReport`) |
+| 1 — turn parameters / turn result, capability objects instead of booleans, role status held by `Agent` | not started |
+| 2b — `SubAgent` merged into `Agent` | not started; plan below |
+| 3a/3b/3c — dispatch injection, write scope, read-only sub-agents | not started |
+
+## 2b: the measurement
+
+**Test injection points: 83, in ten files, in three shapes.**
+
+| Shape | Count | Meaning |
+|---|---:|---|
+| `setResponder` | 64 | one scripted tool call |
+| `setResponderMulti` | 15 | several calls in one reply (parallel dispatch) |
+| `setResponderText` | 4 | prose with no tool call |
+
+The design predicted that these would have to be rewritten (it budgets a third of the
+effort for it). They do not: as long as `SquadRunner::setResponder*` keeps its
+signature and forwards to the `Agent` behind it, **not one call site changes**.
+
+**Production sites that must change: four.**
+
+| Site | Today | After |
+|---|---|---|
+| `squad_runner.cpp` (`loadAgents`) | `make_unique<SubAgent>(displayName, prompt)` | `make_unique<Agent>(role mode)`: no storage, no snapshot store, no tool registration |
+| `squad_runner.h` | forward decl, `map<string, unique_ptr<SubAgent>>`, `agentById() -> SubAgent*` | the same, typed `Agent` |
+| `agent_run.cpp` (or a new `agent_role.cpp`) | `Agent` has only the main loop | `runTurn(text, verb, force) -> std::string`, carrying `SubAgent::turn()` over, including the `[no report]` / `[error]` result contract |
+| `agentStatuses()` | returns `SquadRunner::AgentSnapshot` (id, display name, narration, activity) | projected from `AgentStatus`, plus `id` / `displayName`; the studio and TUI consumers follow |
+
+## What must not be lost
+
+Three behaviours are why a squad can run ten roles for ninety rounds; they are the
+reason this is not a mechanical type swap:
+
+1. **Each role cancels on its own.** One role's ESC must not stop the others.
+2. **One turn at a time per role.** Two dispatches to the same role would write over
+   its conversation.
+3. **Same target serial, different targets parallel.** Monica's parallelism depends
+   on it, and so does determinism.
+
+Plus the two string contracts every tool result already obeys: a role's text comes
+back with `[no report]` or `[error]` prefixes, and `Agent`'s own results must keep
+the `Error:` / `__WORKSPACE_VIOLATION__` shape (see `decisions.md` 5).
+
+## Order of work
+
+1. `Agent::runTurn` next to the existing loop (both live for one commit; the main
+   path is untouched, so the four baselines must not move).
+2. `SquadRunner` holds `Agent`; `setResponder*` forwards. The 83 sites stay as they
+   are — if they do not compile unchanged, the forwarding is wrong.
+3. `agentStatuses()` projects `AgentStatus`; the dock consumers follow.
+4. Delete `sub_agent.cpp`, and the `core -> tools` edge it owns with it (see
+   `decisions.md` 14: it is the second of the two declared exceptions).
+
+Each step is one commit, and each is gated by: build, the six test executables, the
+four baselines, `check_deps.py`, `check_tests.py`, `check_includes.py`.
