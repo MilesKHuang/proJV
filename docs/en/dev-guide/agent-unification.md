@@ -163,6 +163,31 @@ Four tests, straight from the section: write inside the scope passes, write outs
 refused with the marker and names the scope, reads are unaffected, and two threads do
 not see each other's scope.
 
+### 3b is enforced but not yet installed -- and why
+
+`setWriteScope` / `clearWriteScope` exist and are tested (`test_tool_paths.cpp`), and
+`ToolPaths::resolve` refuses a write outside the scope with the existing
+`__WORKSPACE_VIOLATION__:` marker. What is missing is who calls it.
+
+`SquadRunner` creates the batches, but it does not know **which files a batch is
+allowed to write**: the file list lives in the dispatch message as prose ("Files:
+a.cpp, b.h"), and parsing prose to derive a permission would be the prompt enforcing
+itself with extra steps. A per-action config field is static, which is useless for a
+squad whose batch changes with the topic.
+
+So the file list has to come from the dispatcher -- the same piece of code 3a adds.
+Order to do it in:
+
+1. **3a**: the dispatch call carries `{target, message, files}`; `handleRequestAgent`
+   receives them.
+2. **3b wiring**: around each dispatch group, a scope guard that calls
+   `setWriteScope(files)` on the worker thread and clears it when the group ends.
+3. A test at the squad level: a worker that writes a file outside its `files` gets the
+   marker back, with the allowed list in it.
+
+That is why 3a comes before finishing 3b: without the file list, the mechanism has
+nothing to enforce.
+
 ## What must not be lost
 
 Three behaviours are why a squad can run ten roles for ninety rounds; they are the
