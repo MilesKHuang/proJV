@@ -24,15 +24,15 @@
 #include <thread>
 #include <vector>
 
-#include "core/config.h"
-#include "core/session_runtime.h"
-#include "core/view_model.h"
-#include "core/daily_routine.h"
+#include "core/store/config.h"
+#include "core/runtime/session_runtime.h"
+#include "view/view_model.h"
+#include "core/runtime/daily_routine.h"
 #include "studio/design/file_tree.h"
 #include "studio/design/work_clock.h"
 #include "client/models.h"
 #include "platform/process/iprocess_runner.h"
-#include "tui/slash_menu.h"
+#include "view/slash_menu.h"
 
 class ISystemStats;
 struct StatsSnapshot;

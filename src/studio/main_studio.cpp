@@ -22,7 +22,7 @@
 
 #include "studio/png_writer.h"
 
-#include "core/config.h"
+#include "core/store/config.h"
 #include "common/debug_log.h"
 #include "platform/app/cli_args.h"
 #include "platform/desktop/idesktop.h"
@@ -33,7 +33,7 @@
 #include "studio/studio_theme.h"
 #include "tui/terminal.h"
 #include "studio/studio_ui.h"
-#include "tui/theme_manager.h"
+#include "view/theme_manager.h"
 
 namespace {
 

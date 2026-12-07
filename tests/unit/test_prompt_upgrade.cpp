@@ -3,7 +3,7 @@
 // they must be idempotent and must never touch a hand-edited prompt.
 #include "doctest.h"
 
-#include "core/prompts.h"
+#include "core/context/prompts.h"
 
 #include <string>
 

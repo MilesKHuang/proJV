@@ -12,6 +12,10 @@ add_compile_definitions(PROJV_VERSION="${PROJECT_VERSION}")
 set(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 set(EXTERNAL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external")
 set(SRC_DIR      "${CMAKE_CURRENT_SOURCE_DIR}/src")
+# Both are needed by the per-module source lists below, so they are defined with
+# the other paths rather than next to the targets that use them.
+set(STUDIO_DIR   "${SRC_DIR}/studio")
+set(IMGUI_DIR    "${EXTERNAL_DIR}/imgui-1.93.0-docking")
 
 # --- Third-party dependencies --------------------------------------------
 # The bundled deps (FTXUI / SQLiteCpp / libcurl) each ship install() rules
@@ -83,192 +87,53 @@ else()
     set(CURL_LIBRARY ${CURL_LIBRARIES})
 endif()
 
-# --- Common sources (platform-agnostic business logic) -------------------
-set(COMMON_SOURCES
-    ${SRC_DIR}/client/models.cpp
-    ${SRC_DIR}/client/deepseek.cpp
-    ${SRC_DIR}/client/curl_error.cpp
-    ${SRC_DIR}/core/config.cpp
-    ${SRC_DIR}/core/agent.cpp
-    ${SRC_DIR}/core/api_errors.cpp
-    ${SRC_DIR}/core/delete_guard.cpp
-    ${SRC_DIR}/core/snapshot.cpp
-    ${SRC_DIR}/core/session.cpp
-    ${SRC_DIR}/core/tool/registry.cpp
-    ${SRC_DIR}/core/tool/tool_paths.cpp
-    ${SRC_DIR}/tools/file/file_tool.cpp
-    # The daily pane's one report-removing operation (absorb_report). Separate file
-    # because it is the only tool whose permission is its own path bound.
-    ${SRC_DIR}/tools/agent/absorb_tool.cpp
-    ${SRC_DIR}/tools/file/format_tool.cpp
-    ${SRC_DIR}/tools/file/md_file_tool.cpp
-    ${SRC_DIR}/tools/file/edit_file_tool.cpp
-    ${SRC_DIR}/core/tool/diff_capture.cpp
-    ${SRC_DIR}/tools/file/file_search_tool.cpp
-    ${SRC_DIR}/tools/web/web_tools.cpp
-    ${SRC_DIR}/core/context/todo.cpp
-    ${SRC_DIR}/core/agent/wish_tool.cpp
-    # The one cross-session memory file (design 09, P0): the file format, the
-    # trimming caps and the update_memory tool live together so the writer and the
-    # reader cannot disagree about the limits.
-    ${SRC_DIR}/tools/agent/memory_tool.cpp
-    # Background tasks: detached children with file-backed output. Platform-agnostic
-    # (the #ifdefs live inside task_registry.cpp), so it belongs here.
-    ${SRC_DIR}/core/task_registry.cpp
-    ${SRC_DIR}/tools/shell/task_output_tool.cpp
-    # Output shaping for exec_shell (tail-first truncation). Platform-agnostic and
-    # shared by both process runners, so it lives here, not in PLATFORM_SOURCES.
-    ${SRC_DIR}/common/shell_output.cpp
-    ${SRC_DIR}/platform/process/isystem_util.cpp
-    ${SRC_DIR}/core/storage.cpp
-    ${SRC_DIR}/core/tool_list_parser.cpp
-    ${SRC_DIR}/core/prompts_loader.cpp
-    ${SRC_DIR}/core/project_context.cpp
-    ${SRC_DIR}/core/context_assembler.cpp
-    # SessionRuntime: the whole orchestration with no view attached (design 08).
-    # The TUI and the `run` subcommand both drive it through submit/run/cancel.
-    ${SRC_DIR}/core/session_runtime.cpp
-    # routine.json -> "what should run now": pure date logic plus the driver the
-    # studio's resident daily pane ticks. Front-end neutral (no FTXUI, no ImGui),
-    # so the unit test links it from here -- the studio only owns the pane.
-    ${SRC_DIR}/core/daily_routine.cpp
-    # Bounded join (worker_wait.h): a worker that ignores its cancel flag must not
-    # be able to keep the process — or the window — alive at exit.
-    ${SRC_DIR}/core/worker_wait.cpp
-    # The one command table (/help, the "/" menu, F1). In the lib so the unit test
-    # can link it without pulling in the TUI.
-    ${SRC_DIR}/core/help_text.cpp
-    ${SRC_DIR}/core/sub_agent.cpp
-    ${SRC_DIR}/core/image_input.cpp
-    ${SRC_DIR}/core/skill_trigger.cpp
-    ${SRC_DIR}/core/skill_runner.cpp
-    ${SRC_DIR}/platform/app/terminal_status.cpp
-    # Paste detection: pure timing/boolean logic, no FTXUI. Lives in the lib (not
-    # in proJV_tui) because the unit test links proJV_lib only.
-    ${SRC_DIR}/tui/paste_flatten.cpp
-    # --- Front-end-neutral view logic (design 08.5, D5) --------------------
-    # These translation units live under src/tui for historical reasons but
-    # contain no FTXUI type (verified: no ftxui include in any of them). They sit
-    # in the lib so proJV_tui, proJV_studio and the unit tests share ONE copy of
-    # the derivation rules instead of three that drift. The TUI's own rendering
-    # (chat_view, markdown_view, theme_map, the dialogs) stays in proJV_tui.
-    ${SRC_DIR}/tui/bubble_model.cpp
-    ${SRC_DIR}/tui/markdown_text.cpp
-    ${SRC_DIR}/tui/status_line.cpp
-    ${SRC_DIR}/tui/status_bar.cpp
-    ${SRC_DIR}/tui/approval_logic.cpp
-    ${SRC_DIR}/tui/slash_menu.cpp
-    ${SRC_DIR}/tui/theme_colors.cpp
-    ${SRC_DIR}/tui/theme_manager.cpp
-    # The whole-screen view model (design 08.5, D4): Source -> Screen -> one JSON
-    # object. The contract both front-ends render from.
-    ${SRC_DIR}/core/view_model.cpp
-    # Unified diff -> aligned rows: the pairing/trim/cap rule the TUI and the
-    # studio both draw (design 08.5, D5).
-    ${SRC_DIR}/core/diff_rows.cpp
-    # Palette slots for speaker accents: the table the TUI and the studio share.
-    ${SRC_DIR}/core/speaker_slots.cpp
-    # MCP client (stdio JSON-RPC): framing, three-pipe child control, config,
-    # resident server pool. Platform-agnostic; the #ifdefs live in mcp_process.
-    ${SRC_DIR}/core/mcp_protocol.cpp
-    ${SRC_DIR}/core/mcp_config.cpp
-    ${SRC_DIR}/core/mcp_process.cpp
-    ${SRC_DIR}/core/mcp_manager.cpp
-    # Install / shim management (--install / --post-install / --uninstall /
-    # --purge). Cross-platform: std::filesystem plus a few #ifdef blocks, so the
-    # unit tests link it from here.
-    ${SRC_DIR}/platform/app/install_shim.cpp
-    ${SRC_DIR}/platform/app/cli_args.cpp
-    ${SRC_DIR}/platform/app/log_files.cpp
-    # The one header every tool reads its roots from (design 11, P2): the
-    # workspace, the exe dir and the projv_files/ tree that hangs off it.
-    ${SRC_DIR}/platform/app/paths.cpp
-    ${SRC_DIR}/platform/system/system_stats.cpp
+# --- Source lists --------------------------------------------------------
+# One file per directory tree under cmake/sources/ (design 11, P3 section 3.4).
+# Each list is grouped by the path it lives at, so the file that describes a
+# module cannot drift away from the directory the module is.
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/common.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/client.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/core-tool.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/core-context.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/core-agent.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/core-store.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/core-runtime.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/core-mcp.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/view.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/tools.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/platform.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/tui.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/studio.cmake)
+
+# proJV_lib is still exactly one library (design 11, section 3.2): the tree is a
+# rule about directories and includes, not a link boundary. Only the assembly
+# point (core/runtime/session_runtime_tools.cpp) may include tools/.
+set(PROJV_LIB_SOURCES
+    ${PROJV_COMMON_SOURCES}
+    ${PROJV_CLIENT_SOURCES}
+    ${PROJV_CORE_TOOL_SOURCES}
+    ${PROJV_CORE_CONTEXT_SOURCES}
+    ${PROJV_CORE_AGENT_SOURCES}
+    ${PROJV_CORE_STORE_SOURCES}
+    ${PROJV_CORE_RUNTIME_SOURCES}
+    ${PROJV_CORE_MCP_SOURCES}
+    ${PROJV_VIEW_SOURCES}
+    ${PROJV_TOOLS_SOURCES}
+    ${PROJV_PLATFORM_SOURCES}
     ${EXTERNAL_DIR}/loguru.cpp
 )
-
-set(HEADERS
-    ${SRC_DIR}/client/models.h
-    ${SRC_DIR}/client/deepseek.h
-    ${SRC_DIR}/core/config.h
-    ${SRC_DIR}/core/agent.h
-    ${SRC_DIR}/core/delete_guard.h
-    ${SRC_DIR}/core/snapshot.h
-    ${SRC_DIR}/common/sha256.h
-    ${SRC_DIR}/core/session.h
-    ${SRC_DIR}/core/storage.h
-    ${SRC_DIR}/core/tool/registry.h
-    ${SRC_DIR}/core/tool/tool_paths.h
-    ${SRC_DIR}/core/skill_config.h
-    ${SRC_DIR}/core/image_input.h
-    ${SRC_DIR}/core/skill_trigger.h
-    ${SRC_DIR}/common/base64.h
-    ${SRC_DIR}/core/sub_agent.h
-    ${SRC_DIR}/core/skill_runner.h
-    ${SRC_DIR}/platform/app/terminal_status.h
-    ${SRC_DIR}/core/mcp_protocol.h
-    ${SRC_DIR}/core/mcp_config.h
-    ${SRC_DIR}/core/mcp_process.h
-    ${SRC_DIR}/core/mcp_manager.h
-    ${SRC_DIR}/platform/app/install_shim.h
-    ${SRC_DIR}/platform/app/cli_args.h
-    ${SRC_DIR}/platform/app/log_files.h
-    ${SRC_DIR}/platform/app/paths.h
-    ${SRC_DIR}/client/curl_error.h
-    ${SRC_DIR}/tools/file/file_tool.h
-    ${SRC_DIR}/tools/agent/absorb_tool.h
-    ${SRC_DIR}/core/tool/diff_capture.h
-    ${SRC_DIR}/tools/shell/python_tool_manager.h
-    ${SRC_DIR}/common/json_utils.h
-    ${SRC_DIR}/common/shell_output.h
-    ${SRC_DIR}/core/task_registry.h
-    ${SRC_DIR}/core/wish.h
-    ${SRC_DIR}/core/agent/wish_tool.h
-    ${SRC_DIR}/tools/agent/memory_tool.h
-    # Headless event stream + the runtime that emits it (design 08). Header-only, so
-    # they need no COMMON_SOURCES entry; listed for the IDE view.
-    ${SRC_DIR}/core/events.h
-    ${SRC_DIR}/core/session_runtime.h
-    # Whole-screen view model + the shared diff alignment (design 08.5).
-    ${SRC_DIR}/core/view_model.h
-    ${SRC_DIR}/core/speaker_slots.h
-    ${SRC_DIR}/core/diff_rows.h
-    # Deliverable text rules shared by SkillRunner and SubAgent.
-    ${SRC_DIR}/core/skill_text.h
-)
-
-# --- Platform-specific sources -------------------------------------------
-if(WIN32)
-    set(PLATFORM_SOURCES
-        ${SRC_DIR}/tools/shell/shell_tool.cpp
-        ${SRC_DIR}/tools/shell/python_tool_manager.cpp
-        ${SRC_DIR}/platform/process/process_runner_win.cpp
-        ${SRC_DIR}/platform/process/system_util_win.cpp
-        ${SRC_DIR}/platform/system/system_stats_win.cpp
-    )
-else()
-    set(PLATFORM_SOURCES
-        ${SRC_DIR}/tools/shell/shell_tool.cpp
-        ${SRC_DIR}/tools/shell/python_tool_manager.cpp
-        ${SRC_DIR}/platform/process/process_runner_linux.cpp
-        ${SRC_DIR}/platform/process/system_util_linux.cpp
-        ${SRC_DIR}/platform/system/system_stats_linux.cpp
-    )
-endif()
-
 # --- Release build: strip debug logs -------------------------------------
 # Use generator expression for multi-config generators (MSVC/Xcode).
 # $<$<CONFIG:Release>:PROJV_RELEASE> adds the define only for Release config.
 add_compile_definitions($<$<CONFIG:Release>:PROJV_RELEASE>)
 
 # --- Static library (proJV_lib) ------------------------------------------
-add_library(proJV_lib STATIC ${COMMON_SOURCES} ${PLATFORM_SOURCES} ${HEADERS})
+add_library(proJV_lib STATIC ${PROJV_LIB_SOURCES})
 
 # Common includes
 target_include_directories(proJV_lib PRIVATE
     ${EXTERNAL_DIR}
     ${SRC_DIR}
-    ${SRC_DIR}/client
     ${CURL_INCLUDE_DIR}
 )
 
@@ -305,27 +170,11 @@ endif()
 # Everything front-end-neutral (bubble_model, markdown_text, status_line,
 # status_bar, approval_logic, slash_menu, theme_colors, theme_manager) is in
 # proJV_lib; listing it twice would be a duplicate-symbol link error.
-add_executable(proJV_tui
-    ${SRC_DIR}/tui/main_tui.cpp
-    ${SRC_DIR}/tui/terminal.cpp
-    ${SRC_DIR}/tui/app_tui.cpp
-    ${SRC_DIR}/tui/chat_view.cpp
-    ${SRC_DIR}/tui/diff_view.cpp
-    ${SRC_DIR}/tui/speaker_colors.cpp
-    ${SRC_DIR}/tui/markdown_view.cpp
-    ${SRC_DIR}/tui/todo_view.cpp
-    ${SRC_DIR}/tui/config_view.cpp
-    ${SRC_DIR}/tui/mcp_view.cpp
-    ${SRC_DIR}/tui/theme_map.cpp
-    ${SRC_DIR}/tui/theme_editor_view.cpp
-    ${SRC_DIR}/tui/clipboard.cpp
-)
+add_executable(proJV_tui ${PROJV_TUI_SOURCES})
 target_include_directories(proJV_tui PRIVATE
     ${EXTERNAL_DIR}/FTXUI-7.0.3/include
     ${EXTERNAL_DIR}
     ${SRC_DIR}
-    ${SRC_DIR}/client
-    ${SRC_DIR}/tui
 )
 target_link_libraries(proJV_tui PRIVATE proJV_lib ftxui::component)
 
@@ -355,7 +204,6 @@ add_custom_command(TARGET proJV_tui POST_BUILD
 # Version + commit are recorded in AGENTS.md's vendored table. Only the core
 # library and the two backends each platform needs are compiled; the demo and the
 # example backends stay out of the build (they are not shipped).
-set(IMGUI_DIR "${EXTERNAL_DIR}/imgui-1.93.0-docking")
 add_library(projv_imgui STATIC
     ${IMGUI_DIR}/imgui.cpp
     ${IMGUI_DIR}/imgui_draw.cpp
@@ -376,51 +224,11 @@ endif()
 # --- studio: the GUI front-end (design 08.5 D3) ------------------------------
 # Always built. It links proJV_lib for everything that is not drawing, so the
 # TUI and the window share one orchestration (SessionRuntime) and one view model.
-set(STUDIO_DIR "${SRC_DIR}/studio")
-set(STUDIO_SOURCES
-    ${STUDIO_DIR}/studio_app.cpp
-    ${STUDIO_DIR}/studio_theme.cpp
-    ${STUDIO_DIR}/studio_markdown.cpp
-    ${STUDIO_DIR}/studio_text.cpp
-    ${STUDIO_DIR}/studio_input.cpp
-    ${STUDIO_DIR}/studio_ui.cpp
-    ${STUDIO_DIR}/studio_leftbar.cpp
-    ${STUDIO_DIR}/studio_modals.cpp
-    ${STUDIO_DIR}/png_writer.cpp
-    # tui::beepIdle(): the studio makes the TUI's own "a turn ended" sound, and one
-    # implementation is better than a second MessageBeep that can drift from it.
-    ${SRC_DIR}/tui/terminal.cpp
-    # The design system: pure tokens + layout + text fitting (no ImGui), then the
-    # widget kit that paints them.
-    ${STUDIO_DIR}/design/tokens.cpp
-    ${STUDIO_DIR}/design/layout.cpp
-    ${STUDIO_DIR}/design/fit.cpp
-    ${STUDIO_DIR}/design/actions.cpp
-    ${STUDIO_DIR}/design/file_tree.cpp
-    ${STUDIO_DIR}/design/path_text.cpp
-    ${STUDIO_DIR}/design/gauges.cpp
-    ${STUDIO_DIR}/design/work_clock.cpp
-    # The three draggable chrome sizes: the read path (computeFrame) and the drag
-    # handles call the same functions, so a drag stops where a resize stops.
-    ${STUDIO_DIR}/design/chrome.cpp
-    # What a text selection covers: the ordering the surface, the highlight and the
-    # clipboard share. ImGui-free so the unit tests can pin it (see tests/CMakeLists).
-    ${STUDIO_DIR}/design/text_select.cpp
-    # Selection arithmetic on RENDERED lines: character offsets measured by the font
-    # that draws them, so a click, a highlight and a copy agree on a mixed Latin/CJK
-    # line. ImGui-free (it consumes offsets the layout already measured), unit-tested.
-    ${STUDIO_DIR}/design/text_runs.cpp
-    ${STUDIO_DIR}/ui/ui.cpp
-)
 set(STUDIO_BACKEND_SOURCES
     ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
 )
 
 if(WIN32)
-    # D1: Win32 has the only complete IME pipeline. No SDL2 on this platform.
-    list(APPEND STUDIO_SOURCES ${STUDIO_DIR}/main_studio.cpp
-                               ${IMGUI_DIR}/backends/imgui_impl_win32.cpp
-                               ${SRC_DIR}/platform/desktop/desktop_win.cpp)
     find_package(OpenGL REQUIRED)
 else()
     # D1: SDL2, because GLFW has no IME support at all. System library, the same
@@ -428,18 +236,13 @@ else()
     # CONFIG mode: SDL2 ships sdl2-config.cmake in libsdl2-dev; CMake itself has
     # no FindSDL2 module, so the explicit form says what is actually looked for.
     find_package(SDL2 CONFIG REQUIRED)
-    list(APPEND STUDIO_SOURCES ${STUDIO_DIR}/main_studio_sdl.cpp
-                               ${IMGUI_DIR}/backends/imgui_impl_sdl2.cpp
-                               ${SRC_DIR}/platform/desktop/desktop_linux.cpp)
     find_package(OpenGL REQUIRED)
 endif()
 
-add_executable(proJV_studio ${STUDIO_SOURCES} ${STUDIO_BACKEND_SOURCES})
+add_executable(proJV_studio ${PROJV_STUDIO_SOURCES} ${STUDIO_BACKEND_SOURCES})
 target_include_directories(proJV_studio PRIVATE
     ${EXTERNAL_DIR}
     ${SRC_DIR}
-    ${SRC_DIR}/client
-    ${STUDIO_DIR}
 )
 target_link_libraries(proJV_studio PRIVATE proJV_lib projv_imgui)
 
@@ -483,7 +286,7 @@ if(PROJV_BUILD_E2E)
         ${SRC_DIR}/tui/app_tui.cpp
         ${SRC_DIR}/tui/chat_view.cpp
         ${SRC_DIR}/tui/diff_view.cpp
-        ${SRC_DIR}/tui/speaker_colors.cpp
+        ${SRC_DIR}/view/speaker_colors.cpp
         ${SRC_DIR}/tui/markdown_view.cpp
         ${SRC_DIR}/tui/todo_view.cpp
         ${SRC_DIR}/tui/config_view.cpp
@@ -497,8 +300,6 @@ if(PROJV_BUILD_E2E)
         ${EXTERNAL_DIR}/FTXUI-7.0.3/include
         ${EXTERNAL_DIR}
         ${SRC_DIR}
-        ${SRC_DIR}/client
-        ${SRC_DIR}/tui
     )
     target_link_libraries(proJV_e2e PRIVATE proJV_lib ftxui::component)
     target_compile_definitions(proJV_e2e PRIVATE

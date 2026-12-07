@@ -12,7 +12,7 @@
 
 #include "imgui.h"
 
-#include "tui/markdown_text.h"
+#include "view/markdown_text.h"
 
 namespace studio_md {
 

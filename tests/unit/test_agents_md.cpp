@@ -3,7 +3,7 @@
 // capped at 16 KiB, and a missing or empty file injects nothing at all.
 #include "doctest.h"
 
-#include "core/project_context.h"
+#include "core/context/project_context.h"
 
 #include <filesystem>
 #include <fstream>

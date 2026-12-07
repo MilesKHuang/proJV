@@ -15,7 +15,7 @@
 #include <string>
 
 #include "studio/design/tokens.h"
-#include "tui/theme_colors.h"
+#include "view/theme_colors.h"
 
 namespace studio_theme {
 

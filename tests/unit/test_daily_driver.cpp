@@ -3,7 +3,7 @@
 // instead of a sleep.
 #include "doctest.h"
 
-#include "core/daily_routine.h"
+#include "core/runtime/daily_routine.h"
 
 #include <filesystem>
 #include <fstream>

@@ -1,7 +1,7 @@
 // proJV TUI -- F5 MCP server panel implementation.
 #include "tui/mcp_view.h"
 
-#include "core/view_model.h"
+#include "view/view_model.h"
 
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/event.hpp>

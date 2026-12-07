@@ -5,10 +5,10 @@
 #include "doctest.h"
 
 #include "client/models.h"
-#include "core/image_input.h"
-#include "core/turn_requests.h"
+#include "core/context/image_input.h"
+#include "core/agent/turn_requests.h"
 #include "json.hpp"
-#include "tui/bubble_model.h"
+#include "view/bubble_model.h"
 
 #include <filesystem>
 #include <fstream>

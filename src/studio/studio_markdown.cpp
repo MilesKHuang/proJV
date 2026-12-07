@@ -5,7 +5,7 @@
 #include <cstring>
 
 #include "studio/studio_theme.h"
-#include "tui/theme_manager.h"
+#include "view/theme_manager.h"
 
 namespace studio_md {
 namespace {

@@ -1,7 +1,7 @@
 // Approval dialog logic tests.
 #include "doctest.h"
 
-#include "tui/approval_logic.h"
+#include "view/approval_logic.h"
 
 #include <string>
 #include <vector>

@@ -1,7 +1,7 @@
 // chat_view golden tests: render chat history (plain colored text) to Screen.
 #include "doctest.h"
 
-#include "tui/bubble_model.h"
+#include "view/bubble_model.h"
 #include "tui/chat_view.h"
 
 #include <ftxui/dom/elements.hpp>

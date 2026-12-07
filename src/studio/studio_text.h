@@ -24,7 +24,7 @@
 #include "studio/design/text_runs.h"
 #include "studio/design/text_select.h"
 #include "imgui.h"
-#include "tui/markdown_text.h"
+#include "view/markdown_text.h"
 
 namespace studio {
 

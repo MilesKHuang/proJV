@@ -19,7 +19,7 @@
 #include "common/debug_log.h"
 #include "studio/studio_markdown.h"
 #include "studio/studio_theme.h"
-#include "tui/theme_manager.h"
+#include "view/theme_manager.h"
 
 namespace studio {
 namespace {

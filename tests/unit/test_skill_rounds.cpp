@@ -6,8 +6,8 @@
 // nothing told the user work was happening. The round count is the only progress
 // signal a long skill gives.
 #include "doctest/doctest.h"
-#include "core/config.h"
-#include "core/skill_runner.h"
+#include "core/store/config.h"
+#include "core/agent/skill_runner.h"
 #include "platform/process/isystem_util.h"
 
 #include <string>

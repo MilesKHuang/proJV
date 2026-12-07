@@ -7,8 +7,8 @@
 // it is checked here instead.
 #include "doctest.h"
 
-#include "core/skill_config.h"
-#include "core/skill_text.h"
+#include "core/agent/skill_config.h"
+#include "core/agent/skill_text.h"
 
 #include "json.hpp"
 

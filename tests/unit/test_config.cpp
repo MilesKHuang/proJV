@@ -4,7 +4,7 @@
 // it, and the file quietly disagrees with the UI. Every key the panel writes must
 // load back to the same value.
 #include "doctest/doctest.h"
-#include "core/config.h"
+#include "core/store/config.h"
 #include "client/models.h"
 
 #include <filesystem>

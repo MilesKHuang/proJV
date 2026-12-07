@@ -1,19 +1,19 @@
 // proJV studio -- the front-end's state and actions (see studio_app.h).
 #include "studio/studio_app.h"
 
-#include "core/help_text.h"
-#include "core/snapshot.h"
-#include "core/speaker_slots.h"
-#include "core/token_estimate.h"
+#include "core/runtime/help_text.h"
+#include "core/store/snapshot.h"
+#include "view/speaker_slots.h"
+#include "core/context/token_estimate.h"
 #include "common/debug_log.h"
 #include "studio/design/path_text.h"
 #include "platform/process/iprocess_runner.h"
 #include "platform/desktop/idesktop.h"
 #include "platform/system/isystem_stats.h"
 #include "platform/process/isystem_util.h"
-#include "tui/approval_logic.h"
-#include "tui/paste_flatten.h"
-#include "tui/theme_manager.h"
+#include "view/approval_logic.h"
+#include "view/paste_flatten.h"
+#include "view/theme_manager.h"
 
 #include <algorithm>
 #include <chrono>

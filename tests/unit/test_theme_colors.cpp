@@ -1,7 +1,7 @@
 // ThemeColors model tests -- verify the 74-field list is complete and JSON round-trips.
 #include "doctest.h"
 
-#include "tui/theme_colors.h"
+#include "view/theme_colors.h"
 
 #include <string>
 

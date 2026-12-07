@@ -20,9 +20,9 @@
 
 #include "imgui.h"
 
-#include "core/diff_rows.h"
+#include "view/diff_rows.h"
 #include "common/debug_log.h"
-#include "core/speaker_slots.h"
+#include "view/speaker_slots.h"
 #include "studio/design/actions.h"
 #include "studio/design/chrome.h"
 #include "studio/design/fit.h"
@@ -34,7 +34,7 @@
 #include "studio/studio_markdown.h"
 #include "studio/studio_text.h"
 #include "studio/studio_theme.h"
-#include "tui/theme_manager.h"
+#include "view/theme_manager.h"
 #include "studio/ui/ui.h"
 
 namespace studio {

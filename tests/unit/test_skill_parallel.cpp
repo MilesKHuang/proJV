@@ -2,8 +2,8 @@
 // parallel, one layer only, results written back in call order. No API.
 #include "doctest.h"
 
-#include "core/skill_runner.h"
-#include "core/config.h"
+#include "core/agent/skill_runner.h"
+#include "core/store/config.h"
 #include "platform/process/isystem_util.h"
 #include "json.hpp"
 

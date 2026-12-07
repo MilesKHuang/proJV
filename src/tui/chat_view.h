@@ -1,7 +1,7 @@
 // proJV TUI -- chat view: render chat bubbles to FTXUI elements.
 #pragma once
 
-#include "tui/bubble_model.h"
+#include "view/bubble_model.h"
 
 #include <ftxui/dom/elements.hpp>
 

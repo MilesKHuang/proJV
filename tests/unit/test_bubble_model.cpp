@@ -1,7 +1,7 @@
 // Bubble derivation unit tests -- lock the 1:1 rules from legacy render_chat.cpp.
 #include "doctest.h"
 
-#include "tui/bubble_model.h"
+#include "view/bubble_model.h"
 #include "client/models.h"
 
 #include <set>

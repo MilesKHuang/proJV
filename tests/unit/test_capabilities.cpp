@@ -8,8 +8,8 @@
 #include "doctest.h"
 
 #include "client/deepseek.h"
-#include "core/agent.h"
-#include "core/context_assembler.h"
+#include "core/agent/agent.h"
+#include "core/context/context_assembler.h"
 #include "tools/file/file_tool.h"
 #include "tools/file/format_tool.h"
 #include "tools/file/md_file_tool.h"

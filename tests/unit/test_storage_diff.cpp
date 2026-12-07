@@ -7,7 +7,7 @@
 #include "doctest.h"
 
 #include "client/models.h"
-#include "core/storage.h"
+#include "core/store/storage.h"
 
 #include <SQLiteCpp/Database.h>
 

@@ -3,8 +3,8 @@
 #include "doctest.h"
 
 #include "client/models.h"
-#include "core/session.h"
-#include "core/image_input.h"
+#include "core/context/session.h"
+#include "core/context/image_input.h"
 #include "common/base64.h"
 #include "json.hpp"
 

@@ -9,7 +9,7 @@
 #include "doctest.h"
 
 #include "core/tool/registry.h"
-#include "core/session.h"
+#include "core/context/session.h"
 #include "client/models.h"
 
 #include <string>

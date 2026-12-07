@@ -1,0 +1,403 @@
+#pragma once
+#include "core/agent/agent_types.h"
+#include "client/models.h"
+#include "core/context/session.h"
+#include "core/store/storage.h"
+#include "core/store/snapshot.h"
+#include "core/agent/delete_guard.h"
+#include "client/deepseek.h"
+#include "core/tool/registry.h"
+#include "core/context/todo.h"
+#include "core/agent/wish.h"
+#include "core/context/tool_list_parser.h"
+#include <functional>
+#include <thread>
+#include <atomic>
+#include <mutex>
+#include <condition_variable>
+#include <set>
+#include <vector>
+#include <optional>
+
+// Is this request allowed to ask DeepSeek for a conversation title?
+//
+// Two conditions, both cheap and both outside the request builder so the rule can
+// be tested without a live turn:
+//   - `titleWanted`: the session database has no title yet (the runtime reads it,
+//     so reopening an old session tomorrow never asks again);
+//   - the conversation has not been answered yet: the FIRST request is the only
+//     one. Round 2 of the same turn already carries an assistant message, and
+//     asking there would change that round's sampling parameters and add up to
+//     five seconds of waiting for a title nobody needs twice.
+inline bool requestWantsTitle(bool titleWanted, const std::vector<Message>& messages) {
+    if (!titleWanted) return false;
+    for (const auto& m : messages) {
+        if (m.role == "assistant") return false;
+    }
+    return true;
+}
+
+class Agent {
+  public:
+    Agent(DeepSeekClient& client, ToolRegistry& tools);
+    ~Agent();
+
+    void setStorage(Storage* s) { storage = s; }
+    // The workspace's snapshot store (see snapshot.h): one per workspace, shared
+    // by every session in it. kNoStore leaves /undo off and nothing else.
+    void setSnapshotStore(snapshot::Store s) { snapshotStore_ = s; }
+    std::function<void(std::function<void()>)> enqueueWrite;
+    std::function<void()> ensureStorage;
+    void addPersistedMessage(const Message& msg);
+    void loadFromStorage();
+
+    // `images` are vision attachments parsed from the user's "@path" markers.
+    // They are persisted with the message row (paths only); an empty vector
+    // keeps the plain-text behavior.
+    void startTurn(const std::string& text, std::vector<ImageAttachment> images = {});
+    void run();
+
+    // One-shot System message injected at the start of the NEXT turn. Used after
+    // a skill phase to tell the model "the skill finished, report it now".
+    // Persisted as a System message (invisible in the chat), so it survives the
+    // HTTP retry path and is visible in later turns too.
+    void setTurnNudge(const std::string& nudge) { turnNudge_ = nudge; }
+
+    void approveTool(int action);
+
+    // The single exec_shell call currently waiting for the user, or nullopt.
+    // The approval dialog must read this and nothing else: the session copy
+    // happens to hold the same batch, but it is not the source of truth and
+    // reading it couples the UI to whatever the agent thread last wrote.
+    std::optional<ToolCall> pendingApproval() const;
+    void cancel();
+    AgentStatus getStatus() const;
+    // True between Agent::cancel() and the next turn start. The status line reads
+    // it through AgentStatus::cancelling so both front-ends can show "Stopping...".
+    bool isCancelling() const;    AgentPhase getPhase() const { return phase_.load(); }
+    const Session& getSession() const { return session; }
+    void clearSession();
+    void newTurn();
+    void requestCompact() { compactRequested_.store(true); }
+
+    Session::PressureLevel getContextPressure() const;
+    size_t getEstimatedContextTokens() const;
+    size_t getContextWindowSize() const { return contextBudget.windowTokens; }
+
+    bool handleQuickCommand(const std::string& input);
+
+    // Three states, not a bool: "there was nothing worth compressing" and "the
+    // compactor call failed" need opposite reactions. Only Done may drop the
+    // original messages (see doCompaction); a failure keeps the history intact
+    // and is reported, because losing the transcript to a network error is worse
+    // than a turn that stops.
+    enum class CompactionResult { Done, Skipped, Failed };
+    CompactionResult compactSession(bool force = false);
+
+    void setModel(const std::string& model);
+    void setRequestParams(int maxTokens, double temperature);
+    // config.toml "approval_mode" (F2): how much the agent asks. Deny is outside
+    // the dial -- formatting/partitioning never runs, whatever the mode.
+    // This is a deliberate mirror of AppConfig::approvalMode, not a second source of
+    // truth: the agent thread reads it on every tool call, so it has to be atomic,
+    // and AppConfig (a plain struct owned by the TUI) cannot be. TuiApp pushes it in
+    // applyConfigToAgent(), the same way maxTokens and model are pushed.
+    void setApprovalMode(ApprovalMode m) { approvalMode_.store(m, std::memory_order_release); }
+    ApprovalMode approvalMode() const { return approvalMode_.load(std::memory_order_acquire); }
+    // "ALWAYS" is only offered outside Strict mode.
+    bool canAlways() const { return approvalMode() != ApprovalMode::Strict; }
+    // Commands allowed forever, loaded from config.toml at startup.
+    void setPersistentGrants(const std::vector<std::string>& grants) {
+        std::lock_guard<std::mutex> lk(approvalMutex_);
+        grants_ = grants;
+    }
+    std::vector<std::string> grants() const {
+        std::lock_guard<std::mutex> lk(approvalMutex_);
+        return grants_;
+    }
+    void clearGrants() {
+        std::lock_guard<std::mutex> lk(approvalMutex_);
+        grants_.clear();
+    }
+    // Called on the agent thread when the user clicked ALWAYS, so the TUI can write
+    // the grant into config.toml. Persistence lives in the TUI: core has no config.
+    std::function<void(const std::string&)> onGrantPersist;
+    // Debug seam for the headless `run --dump-request` (design 08): when set, the
+    // serialized request body of every model call is handed over before it is sent.
+    // Null in every normal run; the caller decides how many to print.
+    std::function<void(const std::string&)> onRequestBody;
+
+    // Did the last completed turn fail without producing an answer? True for the
+    // two paths that otherwise leave only a persisted "[HTTP retry failed]" row or
+    // an error phase. The headless front-end needs it for its exit code; the TUI
+    // ignores it, because the failure is already a bubble. Cleared by newTurn().
+    bool turnFailed() const { return turnFailed_; }
+    const std::string& turnError() const { return turnError_; }
+    // Would this command text reach the approval dialog right now? The turn loop
+    // and the tests both go through this, so the rule has exactly one home.
+    bool policyNeedsApproval(const std::string& command) const;
+
+    // A bounded digest of this conversation for a skill's shared context.
+    // Skills used to receive the WHOLE transcript: in a long session that is hundreds
+    // of thousands of tokens, and every sub-agent carried all of it. This reuses the
+    // compactor's shape (same prompt, same "overview + todo + transcript slice" input),
+    // is read-only -- it never applies the compaction -- and falls back to the local
+    // digest (user request + TODO + overview + last turns) whenever the model call
+    // fails, so a skill never fails because summarising did.
+    std::string summarizeConversationForSharing();
+    // Reasoning effort (official enum: none/low/high/max). Anything unusable
+    // falls back to the official default "high".
+    void setReasoningEffort(const std::string& effort) {
+        const std::string v = normalizeReasoningEffort(effort);
+        configReasoningEffort = v.empty() ? kReasoningEffortOfficialDefault() : v;
+    }
+    void setSystemPrompt(const std::string& sp) {
+        systemPrompt_ = sp;
+        reloadAllowedTools();
+    }
+    // Replace the first system message in session with a new prompt.
+    // Keeps all other messages intact -- used for role switching without clearing context.
+    void replaceSystemPrompt(const std::string& newPrompt);
+
+    // P3, the capability map. Built by the TUI (it owns skill and MCP metadata),
+    // stored here as opaque text: the Agent never parses it, rewrites it or
+    // regenerates it, it only inserts it before the per-turn block. One turn
+    // means one string, so the two buildChatRequest() calls of a turn (normal +
+    // HTTP retry) send identical bytes.
+    void setCapabilitiesBlock(std::string block) { capabilitiesBlock_ = std::move(block); }
+
+    // [MEMORY]: the cross-session memory block (projv_files/memory.md), rebuilt
+    // once per turn by the runtime that owns the file. Opaque text like the map
+    // above: the Agent never parses or regenerates it. Empty means "nothing stored
+    // yet" and inserts nothing, so a fresh install sends exactly the bytes it sent
+    // before this block existed.
+    void setMemoryBlock(std::string block) { memoryBlock_ = std::move(block); }
+
+    // --- the conversation title (DeepSeek extension) ---------------------
+    // Whether the NEXT request may ask for a title. The runtime decides: true only
+    // while the session database has no title yet. buildChatRequest() adds the
+    // second half of the rule (this must be the conversation's first request, i.e.
+    // no assistant message exists), so a title is asked for at most once per
+    // session even across restarts.
+    void setTitleWanted(bool wanted) { titleWanted_ = wanted; }
+    // The title the stream delivered, taken out in one go (empty = none arrived).
+    // Persisted by the runtime, which owns the database handle.
+    std::string takeTitle() {
+        std::string t;
+        t.swap(pendingTitle_);
+        return t;
+    }
+
+    // Refresh the persisted [ENVIRONMENT] block in place (it is P1, so a config
+    // save that changes a toolchain path would otherwise stay stale until F3).
+    // Returns false when no environment message exists yet.
+    bool replaceEnvironmentBlock(const std::string& text);
+
+    // --- Tool visibility (two orthogonal channels) ----------------------
+    //   allowedTools_  -- parsed from the "tools available:" line of the role
+    //                     prompt. Empty means "no restriction": the old escape
+    //                     hatch, kept byte-for-byte.
+    //   autoToolNames_ -- tools that become visible by being registered. MCP
+    //                     tool names only exist at runtime (mcp__fs__read_file),
+    //                     so a user cannot pre-write them into a prompt.
+    // They must stay separate: pushing MCP names into allowedTools_ would make
+    // it non-empty and silently disable every builtin for a user who deleted the
+    // tools line on purpose. Query-time only -- never cached, because there are
+    // three setSystemPrompt/replaceSystemPrompt call sites.
+    bool isToolAllowed(const std::string& name) const;
+    void addAutoTools(const std::vector<std::string>& names);
+    void removeAutoTools(const std::vector<std::string>& names);
+    size_t autoToolCount() const { return autoToolNames_.size(); }
+    // Read-only view of the role allowlist, for the capability map (P3). It must
+    // be the same list getFilteredToolDefinitions() applies, or the map would
+    // describe a different tool set than the request carries.
+    const std::vector<std::string>& getAllowedTools() const { return allowedTools_; }
+    void setWorkspacePath(const std::string& ws) { workspacePath_ = ws; }
+    void setContextWindow(size_t window) {
+        configContextWindow = window;
+        contextBudget = Session::computeContextBudget(effectiveContextWindow(), configMaxTokens);
+    }
+
+    std::function<void(int prompt, int completion)> onTokenUsage;
+    // Called (from the agent thread) whenever streamed reasoning/content
+    // updates the status snapshot. The TUI uses it to post a redraw event.
+    std::function<void()> onStreamingTick;
+    // The stream itself, one delta at a time. Separate from onStreamingTick
+    // because that one is a repaint request with no payload: the headless event
+    // stream needs the text, and an in-process front-end must not pay for it.
+    std::function<void(const std::string& text, bool thinking)> onDelta;
+    // One event before the tool runs and one after, both on the agent thread.
+    // The runtime projects them onto the headless stream; nothing in-process
+    // listens, so they are unset in the TUI and the studio.
+    std::function<void(const ToolCall& call)> onToolCallStart;
+    std::function<void(const ToolCall& call, const ToolResult& result)> onToolResultDone;
+    // Called (from the agent thread) on every loop phase change, so the TUI can
+    // mirror the state into the hosting terminal (OSC 7501). `msg` is a short,
+    // single-line, human-readable summary; empty means "use the phase default".
+    // core/ must not depend on tui/, so this is a plain callback.
+    void setPhaseCallback(std::function<void(AgentPhase, const std::string&)> cb) {
+        phaseCallback_ = std::move(cb);
+    }
+    Session::ContextBudget contextBudget;
+
+    TodoData copyTodoData() const {
+        std::lock_guard<std::mutex> lock(todoMutex);
+        return todoData;
+    }
+
+    std::vector<Message> getNewMessagesSince(int64_t sinceId) const;
+
+    // --- /wish mode ------------------------------------------------------
+    // A wish keeps the turn loop going until the TODO list is empty. The state is
+    // deliberately small: the objective, the TODO and the overview are already
+    // injected every turn, so a wish only needs a switch and three counters.
+    void startWish(const std::string& objective);
+    void cancelWish();
+    Wish wishSnapshot() const;
+    // Called by the TUI once per completed pass: rolls progressedThisPass into
+    // idleRounds and counts the pass. Returns the snapshot after the roll.
+    Wish endWishPass();
+    bool hasUnfinishedTodo() const;
+    // Remaining TODO lines, for the "wish stopped" report.
+    std::string unfinishedTodoText() const;
+    std::vector<std::string> wishDecisions() const;
+    // Why the loop must stop, given the current wish state ("" = keep going).
+    std::string wishStopReason(const Wish& w) const;
+
+    // The tools this request carries: registry minus the role allowlist minus the
+    // /wish tools while no wish is active. Public so tests can assert the wish
+    // filter -- it is the only thing standing between the model and a tool that
+    // would write decisions nobody asked for.
+    std::vector<ToolDefinition> getFilteredToolDefinitions() const;
+
+  private:
+    // The [WISH] system message, inserted after P3 while a wish is active.
+    static std::string wishSystemMessage(const Wish& w);
+    // Verdict for one command text, existence check included.
+    delete_guard::Verdict evaluateCommandPolicy(const std::string& command) const;
+    // Does this verdict still need the user's click?
+    bool policyNeedsApproval(const delete_guard::Verdict& v, const std::string& command) const;
+
+  private:
+    void reloadAllowedTools() { allowedTools_ = parseAvailableTools(systemPrompt_); }
+    StreamCallbacks makeCallbacks();
+    ChatRequest buildChatRequest() const;
+    CompactionResult doCompaction(bool force = false);
+    void checkContextWarning();
+    ToolResult executeTool(const ToolCall& call);
+    ToolResult executeToolInner(const ToolCall& call);
+
+    // The one send-time gate (see design 08.7 §2): called with the request that
+    // is about to go out, on every path -- the loop, the retry, the overflow
+    // recovery. It owns two thresholds, both relative to availableInput:
+    //   90% -> inject the checkpoint protocol once and keep going;
+    //   95% -> compact; and 95% IS the send ceiling, so a request that stays over
+    //          it is not sent at all. Returns false when the turn must not send.
+    // The estimate is the request's own payload, so "what we check" and "what we
+    // send" cannot drift apart again.
+    bool ensureRequestFits(ChatRequest& req);
+    size_t estimateRequestTokens(const ChatRequest& req) const;
+    // Compaction for a request the API has already rejected: the summary is a
+    // bonus here, shrinking is the point, so the prune runs either way.
+    void emergencyShrink();
+    // The 90% protocol, injected once per crossing: write the state down and keep
+    // working. The model writes the file; this only says what belongs in it.
+    void injectCheckpoint();
+
+    // Shell-command policy. Red lines are refused outright; destructive
+    // commands are asked one exact command at a time (see delete_guard.h).
+    bool awaitApproval(const ToolCall& call);
+    bool hasGrant(const std::string& command) const;
+    static std::string commandOf(const ToolCall& call);
+    // Session identity for the snapshot index (database file name, or a
+    // per-process fallback before the database exists).
+    std::string sessionId() const;
+    void repairSession();
+    void updateSnapshot();
+    // Single writer for phase_: keeps the loop and the OSC 7501 report in sync.
+    void setPhase(AgentPhase p, const std::string& msg = std::string());
+    std::string approvalSummary() const;
+    size_t effectiveContextWindow() const {
+        if (configContextWindow > 0) return configContextWindow;
+        return contextWindowForModel(model_);
+    }
+
+    DeepSeekClient& client;
+    ToolRegistry& toolRegistry;
+    Storage* storage = nullptr;
+    snapshot::Store snapshotStore_ = snapshot::kNoStore;
+    Session session;
+
+    std::atomic<AgentPhase> phase_{AgentPhase::Idle};
+    AgentStatus status_;
+    mutable std::mutex snapshotMutex_;
+    std::function<void(AgentPhase, const std::string&)> phaseCallback_;
+
+    std::string currentContent_;
+    std::string currentReasoning_;
+    std::vector<ToolCall> currentToolCalls_;
+    bool streamFinished_ = false;
+    bool streamError_ = false;
+    std::string streamErrorMsg_;
+    std::string lastFinishReason_;
+    bool turnFailed_ = false;
+    std::string turnError_;
+    int reasoningLengthRetries_ = 0;
+    int streamPromptTokens_ = 0;
+    int streamCompletionTokens_ = 0;
+
+    std::vector<ToolCall> pendingToolCalls_;
+    int toolIndex_ = 0;
+    std::vector<ToolResult> toolResults_;
+    // No round-level tool-call counter on purpose: it never stopped a turn, it only
+    // injected noise every 30 calls. Runaway loops are caught by the consecutive
+    // failure check (two errors in a row) and by doCompaction().
+    // Approval state. One call at a time: the grant it produces is bound to the
+    // exact command text, so the dialog and the wait can never cover a batch.
+    std::optional<ToolCall> pendingApproval_;
+    std::vector<std::string> grants_; // exact exec_shell command texts allowed for the session
+    bool approvalDone_ = false;
+    bool approvalGranted_ = false;
+    int approvalAction_ = 0;
+    mutable std::mutex approvalMutex_;
+    std::condition_variable approvalCv_;
+
+    mutable size_t cachedContextTokens_ = 0;
+    mutable bool contextTokensDirty_ = true;
+    // One-shot guards. A warning repeated on every turn above the line is noise
+    // the model learns to skip, and a checkpoint written twice a turn is the same
+    // file rewritten for nothing. Both reset when the pressure goes away.
+    bool contextWarningSent_ = false;
+    bool checkpointSent_ = false;
+
+    std::atomic<bool> cancelRequested_{false};
+    std::atomic<bool> compactRequested_{false};
+    std::atomic<ApprovalMode> approvalMode_{ApprovalMode::Balanced};
+    TodoData todoData;
+    mutable std::mutex todoMutex;
+
+    // /wish state. Guarded by wishMutex_: the agent thread sets progressedThisPass
+    // and the blocked flag from inside tools, the TUI reads and rolls passes from
+    // the turn loop, and /wish cancel comes from the input thread.
+    Wish wish_;
+    mutable std::mutex wishMutex_;
+
+    std::string turnNudge_;
+    std::string model_ = "deepseek-v4-flash";
+    std::string workspacePath_;
+    std::string systemPrompt_;
+    std::string capabilitiesBlock_;
+    std::string memoryBlock_;
+    // Conversation title (first request only). pendingTitle_ is written from the
+    // stream callback thread, which is the turn thread, and read after run().
+    bool titleWanted_ = false;
+    std::string pendingTitle_;
+    std::vector<std::string> allowedTools_;
+    // Tool names that are visible because they were registered at runtime (MCP).
+    // Written only at a turn boundary, on the agent thread, by McpManager.
+    std::set<std::string> autoToolNames_;
+    size_t configContextWindow = 0;
+    int configMaxTokens = 65536;
+    double configTemperature = 0.0;
+    std::string configReasoningEffort = "max";
+};

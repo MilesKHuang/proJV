@@ -4,7 +4,7 @@
 // the determinism acceptance test of design 08 compares two runs byte for byte.
 #include "doctest.h"
 
-#include "core/events.h"
+#include "core/runtime/events.h"
 
 #include <cstdint>
 #include <set>

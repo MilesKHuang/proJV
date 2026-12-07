@@ -3,8 +3,8 @@
 // responders, no API. The literals below are the frozen reference bytes.
 #include "doctest.h"
 
-#include "core/skill_runner.h"
-#include "core/config.h"
+#include "core/agent/skill_runner.h"
+#include "core/store/config.h"
 #include "platform/process/isystem_util.h"
 #include "json.hpp"
 

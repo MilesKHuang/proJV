@@ -3,8 +3,8 @@
 //  - submit_reserve is opt-in and, at its default of 0, changes nothing.
 #include "doctest.h"
 
-#include "core/skill_runner.h"
-#include "core/config.h"
+#include "core/agent/skill_runner.h"
+#include "core/store/config.h"
 #include "platform/process/isystem_util.h"
 #include "json.hpp"
 

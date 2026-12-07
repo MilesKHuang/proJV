@@ -10,7 +10,7 @@
 #include "tui/markdown_view.h"
 #include "tui/speaker_colors.h"
 #include "tui/theme_map.h"
-#include "tui/theme_manager.h"
+#include "view/theme_manager.h"
 
 #include <string>
 

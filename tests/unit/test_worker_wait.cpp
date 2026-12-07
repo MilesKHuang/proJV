@@ -5,7 +5,7 @@
 // up; an unfinished one is detached and the caller must clean up nothing.
 #include "doctest.h"
 
-#include "core/worker_wait.h"
+#include "core/runtime/worker_wait.h"
 
 #include <atomic>
 #include <chrono>

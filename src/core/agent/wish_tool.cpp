@@ -7,7 +7,7 @@
 
 #include "common/json_utils.h"
 #include "core/tool/registry.h"
-#include "core/wish.h"
+#include "core/agent/wish.h"
 #include "core/context/todo.h"
 
 #include <mutex>

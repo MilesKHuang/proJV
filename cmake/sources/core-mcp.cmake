@@ -1,0 +1,10 @@
+set(PROJV_CORE_MCP_SOURCES
+    ${SRC_DIR}/core/mcp/mcp_config.cpp
+    ${SRC_DIR}/core/mcp/mcp_config.h
+    ${SRC_DIR}/core/mcp/mcp_manager.cpp
+    ${SRC_DIR}/core/mcp/mcp_manager.h
+    ${SRC_DIR}/core/mcp/mcp_process.cpp
+    ${SRC_DIR}/core/mcp/mcp_process.h
+    ${SRC_DIR}/core/mcp/mcp_protocol.cpp
+    ${SRC_DIR}/core/mcp/mcp_protocol.h
+)

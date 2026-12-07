@@ -7,8 +7,8 @@
 // one IS.
 #include "doctest.h"
 
-#include "core/prompts.h"
-#include "core/tool_list_parser.h"
+#include "core/context/prompts.h"
+#include "core/context/tool_list_parser.h"
 
 #include <string>
 #include <vector>

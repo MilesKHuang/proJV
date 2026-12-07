@@ -9,7 +9,7 @@
 #include "tui/app_tui.h"
 #include "tui/config_view.h"
 
-#include "core/config.h"
+#include "core/store/config.h"
 #include "platform/process/iprocess_runner.h"
 #include "platform/process/isystem_util.h"
 #include "json.hpp"

@@ -10,7 +10,7 @@
 #include "doctest.h"
 
 #include "client/deepseek.h"
-#include "core/agent.h"
+#include "core/agent/agent.h"
 
 #include <json.hpp>
 

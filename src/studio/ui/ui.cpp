@@ -8,7 +8,7 @@
 #include "imgui_stdlib.h"
 
 #include "studio/studio_theme.h"
-#include "tui/theme_manager.h"
+#include "view/theme_manager.h"
 
 namespace studio {
 namespace ui {

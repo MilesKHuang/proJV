@@ -3,7 +3,7 @@
 // plain language). Existing seeds must be upgraded once and never twice.
 #include "doctest.h"
 
-#include "core/prompts.h"
+#include "core/context/prompts.h"
 
 #include <string>
 

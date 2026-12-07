@@ -1,0 +1,11 @@
+set(PROJV_CORE_CONTEXT_SOURCES
+    ${SRC_DIR}/core/context/context_assembler.cpp
+    ${SRC_DIR}/core/context/image_input.cpp
+    ${SRC_DIR}/core/context/image_input.h
+    ${SRC_DIR}/core/context/project_context.cpp
+    ${SRC_DIR}/core/context/prompts_loader.cpp
+    ${SRC_DIR}/core/context/session.cpp
+    ${SRC_DIR}/core/context/session.h
+    ${SRC_DIR}/core/context/todo.cpp
+    ${SRC_DIR}/core/context/tool_list_parser.cpp
+)

@@ -5,8 +5,8 @@
 // the other two readers.
 #include "doctest/doctest.h"
 
-#include "core/help_text.h"
-#include "tui/slash_menu.h"
+#include "core/runtime/help_text.h"
+#include "view/slash_menu.h"
 
 #include <algorithm>
 #include <set>

@@ -6,9 +6,9 @@
 //     and re-wrap automatically when the terminal is resized.
 //   * Inline styles degrade to line-level color (text content preserved 1:1).
 #include "tui/markdown_view.h"
-#include "tui/markdown_text.h"
+#include "view/markdown_text.h"
 #include "tui/theme_map.h"
-#include "tui/theme_manager.h"
+#include "view/theme_manager.h"
 
 #include <ftxui/dom/table.hpp>
 

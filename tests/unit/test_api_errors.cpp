@@ -8,7 +8,7 @@
 // and answers an expired key with three compactions.
 #include "doctest.h"
 
-#include "core/api_errors.h"
+#include "client/api_errors.h"
 
 #include <string>
 

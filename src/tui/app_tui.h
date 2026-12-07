@@ -11,10 +11,10 @@
 #pragma once
 
 #include "client/models.h"
-#include "core/config.h"
-#include "core/session_runtime.h"
-#include "tui/bubble_model.h"
-#include "tui/status_bar.h"
+#include "core/store/config.h"
+#include "core/runtime/session_runtime.h"
+#include "view/bubble_model.h"
+#include "view/status_bar.h"
 
 #include <atomic>
 #include <functional>

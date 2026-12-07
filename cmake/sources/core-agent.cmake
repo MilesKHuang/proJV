@@ -1,0 +1,17 @@
+set(PROJV_CORE_AGENT_SOURCES
+    ${SRC_DIR}/core/agent/agent.cpp
+    ${SRC_DIR}/core/agent/agent.h
+    ${SRC_DIR}/core/agent/delete_guard.cpp
+    ${SRC_DIR}/core/agent/delete_guard.h
+    ${SRC_DIR}/core/agent/skill_config.h
+    ${SRC_DIR}/core/agent/skill_runner.cpp
+    ${SRC_DIR}/core/agent/skill_runner.h
+    ${SRC_DIR}/core/agent/skill_text.h
+    ${SRC_DIR}/core/agent/skill_trigger.cpp
+    ${SRC_DIR}/core/agent/skill_trigger.h
+    ${SRC_DIR}/core/agent/sub_agent.cpp
+    ${SRC_DIR}/core/agent/sub_agent.h
+    ${SRC_DIR}/core/agent/wish.h
+    ${SRC_DIR}/core/agent/wish_tool.cpp
+    ${SRC_DIR}/core/agent/wish_tool.h
+)

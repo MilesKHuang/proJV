@@ -2,9 +2,9 @@
 // in core/SessionRuntime; this file only forwards, plus the bubble list.
 #include "tui/app_tui.h"
 
-#include "core/config.h"
+#include "core/store/config.h"
 #include "platform/app/terminal_status.h"
-#include "tui/theme_manager.h"
+#include "view/theme_manager.h"
 #include "common/debug_log.h"
 
 #include <algorithm>

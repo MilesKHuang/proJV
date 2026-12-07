@@ -146,7 +146,6 @@ target_include_directories(proJV_tests PRIVATE
     ${EXTERNAL_DIR}/doctest
     ${EXTERNAL_DIR}/FTXUI-7.0.3/include
     ${SRC_DIR}
-    ${SRC_DIR}/client
     ${SRC_DIR}/studio
 )
 
@@ -195,7 +194,6 @@ add_executable(proJV_copy_probe
 target_include_directories(proJV_copy_probe PRIVATE
     ${EXTERNAL_DIR}
     ${SRC_DIR}
-    ${SRC_DIR}/client
     ${SRC_DIR}/studio
 )
 target_link_libraries(proJV_copy_probe PRIVATE proJV_lib projv_imgui)

@@ -16,8 +16,8 @@
 // one slot early. None of those throw, so only a test catches them.
 #include "doctest.h"
 
-#include "core/session_runtime.h"
-#include "core/snapshot.h"
+#include "core/runtime/session_runtime.h"
+#include "core/store/snapshot.h"
 #include "platform/process/isystem_util.h"
 
 #include <chrono>

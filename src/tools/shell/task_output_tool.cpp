@@ -4,7 +4,7 @@
 // tail-first shaper as exec_shell, so a 400 MB build log never enters the context.
 #include "tools/shell/shell_tool.h"
 
-#include "core/task_registry.h"
+#include "core/runtime/task_registry.h"
 #include "common/json_utils.h"
 #include "core/tool/registry.h"
 #include "common/shell_output.h"

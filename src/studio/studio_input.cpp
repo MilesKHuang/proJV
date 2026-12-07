@@ -34,7 +34,7 @@
 #include "studio/studio_app.h"
 #include "studio/studio_theme.h"
 #include "studio/studio_ui.h"
-#include "tui/theme_manager.h"
+#include "view/theme_manager.h"
 #include "studio/ui/ui.h"
 
 namespace studio {

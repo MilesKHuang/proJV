@@ -7,7 +7,7 @@
 // A real child process is spawned (echo) because the whole point is the file-backed
 // output path; the fake_mcp_server fixture proves the harness can do that.
 #include "doctest/doctest.h"
-#include "core/task_registry.h"
+#include "core/runtime/task_registry.h"
 
 #include <chrono>
 #include <mutex>

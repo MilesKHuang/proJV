@@ -1,0 +1,9 @@
+set(PROJV_CLIENT_SOURCES
+    ${SRC_DIR}/client/api_errors.cpp
+    ${SRC_DIR}/client/curl_error.cpp
+    ${SRC_DIR}/client/curl_error.h
+    ${SRC_DIR}/client/deepseek.cpp
+    ${SRC_DIR}/client/deepseek.h
+    ${SRC_DIR}/client/models.cpp
+    ${SRC_DIR}/client/models.h
+)

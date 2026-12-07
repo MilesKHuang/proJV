@@ -5,7 +5,7 @@
 // modifies, adds and deletes a file and then undoes all three.
 #include "doctest.h"
 
-#include "core/snapshot.h"
+#include "core/store/snapshot.h"
 #include "platform/process/isystem_util.h"
 #include "common/sha256.h"
 

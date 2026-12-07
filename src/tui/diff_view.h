@@ -11,7 +11,7 @@
 #include <string>
 #include <vector>
 
-#include "core/diff_rows.h"
+#include "view/diff_rows.h"
 
 namespace diff_view {
 

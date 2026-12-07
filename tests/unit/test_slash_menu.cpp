@@ -6,7 +6,7 @@
 //   * a space or a missing slash closes the menu;
 //   * two calls with the same input are byte-identical (stable order).
 #include "doctest/doctest.h"
-#include "tui/slash_menu.h"
+#include "view/slash_menu.h"
 
 #include <algorithm>
 #include <filesystem>

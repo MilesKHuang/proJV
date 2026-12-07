@@ -9,8 +9,8 @@
 //      rather than promised.
 #include "doctest.h"
 
-#include "core/speaker_slots.h"
-#include "core/view_model.h"
+#include "view/speaker_slots.h"
+#include "view/view_model.h"
 #include "tui/chat_view.h"
 
 #include <ftxui/dom/elements.hpp>

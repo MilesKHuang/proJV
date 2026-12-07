@@ -6,9 +6,9 @@
 #include "doctest.h"
 
 #include "client/models.h"
-#include "core/session_info.h"
-#include "core/storage.h"
-#include "core/view_model.h"
+#include "core/store/session_info.h"
+#include "core/store/storage.h"
+#include "view/view_model.h"
 
 #include <SQLiteCpp/Database.h>
 

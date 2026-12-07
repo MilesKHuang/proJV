@@ -5,7 +5,7 @@
 // split must hold in every mode, so the same commands are checked mode by mode.
 #include "doctest/doctest.h"
 #include "client/deepseek.h"
-#include "core/agent.h"
+#include "core/agent/agent.h"
 #include "core/tool/registry.h"
 
 #include <filesystem>

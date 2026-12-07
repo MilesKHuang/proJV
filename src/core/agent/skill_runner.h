@@ -1,0 +1,143 @@
+// SKILL_ENGINE -- blackboard interpreter (see SKILL_ENGINE.md v1.1, section 4.3/4.4).
+// Owns a pool of SubAgents, runs a JSON-configured program round by round,
+// merges results into named slots / votes, and emits unified events.
+#pragma once
+#include "client/models.h"
+#include "core/agent/skill_config.h"
+#include "core/tool/registry.h"
+
+#include <atomic>
+#include <functional>
+#include <map>
+#include <memory>
+#include <mutex>
+#include <set>
+#include <string>
+#include <vector>
+
+class SubAgent;
+
+class SkillRunner {
+  public:
+    struct Callbacks {
+        // kind: "message" | "vote" | "document" | "system"
+        std::function<void(const std::string& role, const std::string& kind,
+                           const std::string& text)>
+            onEvent;
+        std::function<void(const std::string& status)> onProgress;
+    };
+
+    SkillRunner(AppConfig cfg, ToolRegistry* tools, Callbacks cbs, std::string sharedContext = "",
+                std::string skillsDir = "");
+    ~SkillRunner();
+
+    // Blocking: runs the whole skill on the calling thread.
+    void run(const std::string& skillName, const std::string& topic);
+    void cancel();
+
+    // External cancel probe. When the runner is owned by a tool executor
+    // (run_skill), the TUI's ESC chain only reaches Agent::cancel() ->
+    // ToolRegistry::cancelAll(); it can never touch this object. Injecting
+    // a probe lets every action/round boundary notice that flag and cancel
+    // itself instead of running the whole program to completion.
+    void setCancelProbe(std::function<bool()> probe) { cancelProbe_ = std::move(probe); }
+
+    // Test seam: scripted reply for one agent (empty == real API).
+    using Responder = std::function<ToolCall(const std::string&, const std::vector<Message>&)>;
+    void setResponder(const std::string& agentId, Responder r) {
+        responders_[agentId] = std::move(r);
+    }
+    // Test seam: scripted MULTI-call reply (parallel tool calls). Empty == unset.
+    using MultiResponder =
+        std::function<std::vector<ToolCall>(const std::string&, const std::vector<Message>&)>;
+    void setResponderMulti(const std::string& agentId, MultiResponder r) {
+        multiResponders_[agentId] = std::move(r);
+    }
+    // Test seam: scripted narration text for one response ("" == none).
+    using TextResponder =
+        std::function<std::string(const std::string&, const std::vector<Message>&)>;
+    void setResponderText(const std::string& agentId, TextResponder r) {
+        textResponders_[agentId] = std::move(r);
+    }
+    bool converged() const { return converged_; }
+    int lastRounds() const { return lastRounds_; }
+    const std::string& lastDoc() const { return lastDoc_; }
+
+    // Coarse activity state for the TUI agent sidebar. Mirrors the main
+    // agent's status line (idle / working / error) so each role can show a
+    // colored state word + a live spinner while it is busy.
+    enum class AgentActivity { Idle, Working, Error };
+
+    // Snapshot of one agent's live state (for the TUI sidebar).
+    struct AgentSnapshot {
+        std::string id;
+        std::string displayName;
+        std::string status; // last narration summary
+        int msgCount = 0;
+        bool busy = false;
+        AgentActivity activity = AgentActivity::Idle;
+    };
+    // Mutex-protected copy of the agent pool; safe to call from the TUI thread.
+    std::vector<AgentSnapshot> agentStatuses() const;
+
+    // Directory helpers / seeding (mirror ensureDefaultPrompts).
+    static std::vector<std::string> listSkills(const std::string& skillsDir);
+    static void ensureDefaultSkills(const std::string& skillsDir);
+
+  private:
+    void loadAgents();
+    void executeSteps(const std::vector<SkillStep>& steps, int round);
+    void mergeAction(const SkillAction& a, const std::string& result, int round, bool finishFlag);
+    bool stopRule(int round) const;
+    bool whenMatches(const std::string& when, int round) const;
+    std::string fill(const std::string& tmpl, int round,
+                     const std::map<std::string, std::string>& vars) const;
+    std::string roundOutputs() const;
+    std::string voteSummary() const;
+    std::string residualConcerns() const;
+    std::string voteLine(const VoteResult& vr) const;
+    std::string display(const std::string& agentId) const;
+    std::string handleRequestAgent(const std::string& id, const std::string& msg);
+    SubAgent* agentById(const std::string& id);
+
+    // True when cancel was requested locally or by the injected probe.
+    // Promotes a probe hit into a full cancel() (flag + sub-agent abort).
+    bool checkCancel();
+
+    AppConfig cfg_;
+    ToolRegistry* tools_ = nullptr;
+    Callbacks cbs_;
+    std::string sharedContext_;
+    std::string skillsDir_;
+    std::string topic_;
+    SkillConfig config_;
+
+    std::map<std::string, std::unique_ptr<SubAgent>> agents_;
+    mutable std::mutex snapMutex_; // guards agents_ / displayNames_ for agentStatuses()
+    std::map<std::string, Responder> responders_;
+    std::map<std::string, MultiResponder> multiResponders_;
+    std::map<std::string, TextResponder> textResponders_;
+    std::map<std::string, std::string> slots_;     // text slots (this round)
+    std::map<std::string, std::string> prevSlots_; // snapshot at end of round
+    std::map<std::string, VoteResult> votes_;      // keyed by voting agent id
+    std::map<std::string, std::string> displayNames_;
+    std::set<std::string> drivers_; // agents allowed to dispatch (one layer only)
+    std::string roundContext_;      // last round's vote summary
+
+    bool converged_ = false;
+    int lastRounds_ = 0;
+    std::string lastDoc_;
+    // A verb call carried the finish flag ("finish": true). Set in mergeAction,
+    // read by stopRule().
+    bool stopRequested_ = false;
+    // The finishing call's payload when it was a real report: on_converge then has
+    // nothing left to produce and is skipped -- the deliverable is the text the
+    // model wrote in the call that also ended the job.
+    std::string finishDeliverable_; // Content events (message/document/vote) emitted so far. A
+                                    // round that adds none
+    // gets a synthetic "round N completed without narration" line, so the chat shows
+    // the real round count instead of one line for ten rounds.
+    size_t contentEvents_ = 0;
+    std::atomic<bool> cancelRequested_{false};
+    std::function<bool()> cancelProbe_; // optional external cancel source
+};

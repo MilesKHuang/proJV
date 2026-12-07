@@ -5,9 +5,9 @@
 // role with the same theme field this file does -- one table, two front-ends.
 #include "tui/speaker_colors.h"
 
-#include "core/speaker_slots.h"
-#include "tui/theme_colors.h"
-#include "tui/theme_manager.h"
+#include "view/speaker_slots.h"
+#include "view/theme_colors.h"
+#include "view/theme_manager.h"
 #include "tui/theme_map.h"
 
 namespace speaker_colors {

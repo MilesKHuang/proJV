@@ -10,7 +10,7 @@
 // resets all four fields and that the three system-message builders go empty.
 
 #include "doctest.h"
-#include "core/agent.h"
+#include "core/agent/agent.h"
 #include "client/deepseek.h"
 #include "core/tool/registry.h"
 #include "core/context/todo.h"

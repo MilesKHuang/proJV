@@ -9,7 +9,7 @@
 #include <cstdio>
 
 #include "studio/design/tokens.h"
-#include "tui/theme_manager.h"
+#include "view/theme_manager.h"
 
 // studio_theme lives at global scope (the theme layer predates the studio
 // namespace), so the tree is spelled once here instead of at every call site.

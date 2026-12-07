@@ -7,8 +7,8 @@
 //      blocked, pass ceiling);
 //   3. /clear really clears it.
 #include "doctest/doctest.h"
-#include "core/agent.h"
-#include "core/wish.h"
+#include "core/agent/agent.h"
+#include "core/agent/wish.h"
 #include "client/deepseek.h"
 #include "core/tool/registry.h"
 #include "core/context/todo.h"
