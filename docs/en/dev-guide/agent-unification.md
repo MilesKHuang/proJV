@@ -54,6 +54,26 @@ signature and forwards to the `Agent` behind it, **not one call site changes**.
 That is the first commit of 2b, and it touches `SquadRunner` only. `Agent` keeps its
 constructor, the main path stays byte-identical, and the four baselines prove it.
 
+### Porting notes: what `SubAgent::turn()` actually does
+
+Read before writing a line of `Agent::runTurn`. Seven steps, five of which map onto
+code `Agent` already has:
+
+| # | Step in `turn()` | On `Agent` today |
+|---|---|---|
+| 1 | Build the request (model, budget, `toolChoice`, `thinking`) | `buildChatRequest()` + `client/request.h`; a role supplies its own values through `TurnParams` |
+| 2 | Answer from a test responder instead of the API (three shapes) | missing — only `setToolInterceptor` exists |
+| 3 | Stream-accumulate text, reasoning and tool calls | `makeCallbacks()` |
+| 4 | Append the assistant message **with `reasoningContent`** | present; the rule is `decisions.md` 7 |
+| 5 | The verb tool: parse `file_requests`, run them while iterations remain, else answer `OK` and finalize | `executeFileRequests()` lives in `SubAgent` and is the reason for that file's `tools/file` include — it becomes a callback the assembly point installs |
+| 6 | Every call in the response gets a tool result (no orphan `tool_calls`) | an invariant `Agent` must keep too |
+| 7 | `request_agent`: group by target, same target serial, different targets concurrent under a `Semaphore(maxParallel)`, results written back in call order, waiting is cancellable | missing by design — design 12 section 4.2 injects the dispatcher instead of building it in |
+
+Step 5 is what removes the second `core -> tools` exception, and step 7 is stage 3a.
+Neither has to be in the first commit: `runTurn` can port steps 1–4 and 6 first, with
+the file request path stubbed to the same `"OK"` it returns today when iterations run
+out.
+
 ## What must not be lost
 
 Three behaviours are why a squad can run ten roles for ninety rounds; they are the

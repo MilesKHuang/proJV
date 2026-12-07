@@ -50,6 +50,23 @@
 这是 2b 的第一个提交，且**只动 `SquadRunner`**：`Agent` 的构造不变，主路径逐字不动，
 四个基准就是证据。
 
+### 移植笔记：`SubAgent::turn()` 到底做什么
+
+动笔写 `Agent::runTurn` 之前先读这个。七步，其中五步在 `Agent` 上已经有对应实现：
+
+| # | `turn()` 里的步骤 | `Agent` 现在的状况 |
+|---|---|---|
+| 1 | 拼请求（模型、预算、`toolChoice`、`thinking`） | `buildChatRequest()` + `client/request.h`；角色通过 `TurnParams` 提供自己的值 |
+| 2 | 用测试 responder 代替真实 API（三种形态） | 缺——目前只有 `setToolInterceptor` |
+| 3 | 流式累加文本、推理与工具调用 | `makeCallbacks()` |
+| 4 | 落 assistant 消息，**带 `reasoningContent`** | 已有；规则见 `decisions.md` 第 7 条 |
+| 5 | verb 工具：解析 `file_requests`，轮次还有就跑，否则回 `OK` 并收尾 | `executeFileRequests()` 在 `SubAgent` 里，也是那个文件 include `tools/file` 的原因——将来变成组装点安装的回调 |
+| 6 | 响应里每个调用都要有工具结果（不留孤儿 `tool_calls`） | `Agent` 也必须守的不变量 |
+| 7 | `request_agent`：按目标分组、同目标串行、异目标在 `Semaphore(maxParallel)` 下并发、结果按调用顺序写回、等待可取消 | 刻意缺失——12 号文档 4.2 节要求由宿主**注入**派发器，而不是内建 |
+
+第 5 步就是消掉第二条 `core -> tools` 例外的动作，第 7 步属于 3a。两者都不必放进第一个提交：
+`runTurn` 可以先移植第 1–4 步和第 6 步，文件请求路径暂时返回今天轮次耗尽时那句 `"OK"`。
+
 ## 不能丢的三条语义
 
 一个 squad 能跑十个角色九十轮，靠的就是这三条，它们也是"这不是一次机械换类型"的原因：
