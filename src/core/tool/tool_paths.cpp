@@ -30,7 +30,9 @@ bool pathIsUnder(const std::string& path, const std::string& root) {
     if (root.empty()) return true;
     try {
         const fs::path base = fs::absolute(fs::path(root)).lexically_normal();
-        const fs::path target = fs::path(path).lexically_normal();
+        // Both sides absolute: a root-relative path ("/tmp/x" on Windows) would
+        // otherwise compare "\tmp\x" against "D:\tmp\x" and fail to contain itself.
+        const fs::path target = fs::absolute(fs::path(path)).lexically_normal();
         auto bit = base.begin();
         auto tit = target.begin();
         for (; bit != base.end(); ++bit, ++tit) {

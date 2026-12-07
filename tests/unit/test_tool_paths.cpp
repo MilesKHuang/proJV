@@ -224,3 +224,14 @@ TEST_CASE("write scope: a directory in the scope allows its children") {
     CHECK_FALSE(p.resolve("/tmp/ws-scope/other/a.cpp", true, out).empty());
     clearWriteScope();
 }
+
+TEST_CASE("pathIsUnder: a path contains itself, root-relative or not") {
+    // Regression: `base` was made absolute and `target` was not, so on Windows
+    // "/tmp/x" (which fs::absolute turns into "D:\tmp\x") never contained itself.
+    // The write scope (design 12, 4.3) compares resolved file paths, so it hit this
+    // on the first turn that used it.
+    CHECK(pathIsUnder("/tmp/batch/a.cpp", "/tmp/batch/a.cpp"));
+    CHECK(pathIsUnder("C:/ws/projv/src/a.cpp", "C:/ws/projv/src/a.cpp"));
+    CHECK(pathIsUnder("/tmp/batch/deep/b.cpp", "/tmp/batch"));
+    CHECK_FALSE(pathIsUnder("/tmp/batch2/a.cpp", "/tmp/batch"));
+}
