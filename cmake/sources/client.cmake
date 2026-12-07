@@ -5,5 +5,6 @@ set(PROJV_CLIENT_SOURCES
     ${SRC_DIR}/client/deepseek.cpp
     ${SRC_DIR}/client/deepseek.h
     ${SRC_DIR}/client/models.cpp
+    ${SRC_DIR}/client/request.cpp
     ${SRC_DIR}/client/models.h
 )

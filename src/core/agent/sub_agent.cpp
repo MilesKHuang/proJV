@@ -13,6 +13,7 @@
 #include <map>
 #include <mutex>
 #include <thread>
+#include "client/request.h"
 
 namespace {
 // Clears the busy flag on every exit path of turn().
@@ -86,19 +87,14 @@ void SubAgent::setNarration(const std::string& s) {
 
 std::vector<ToolCall> SubAgent::doRequest(const std::string& verb, bool force,
                                           std::string& outText) {
-    ChatRequest req;
-    req.model = cfg_.model;
-    req.maxTokens = cfg_.maxTokens;
-    req.temperature = cfg_.temperature;
-    req.stream = true;
+    ChatRequest req = buildBaseRequest(cfg_.model, cfg_.maxTokens, cfg_.temperature,
+                                       session_.getContextMessages(), toolDefs_);
     // Thinking-mode models reject a forced function tool_choice; force=false
     // falls back to "auto" so the model still picks the tool itself.
     req.toolChoice = force ? verb : std::string("auto");
     // Forced tools and thinking mode are mutually exclusive: disable thinking
     // whenever we pin the call, otherwise honour the role's setting.
     req.thinking = force ? false : thinking_;
-    req.tools = toolDefs_;
-    req.messages = session_.getContextMessages();
 
     if (multiResponder_) {
         outText = textResponder_ ? textResponder_(verb, req.messages) : std::string();

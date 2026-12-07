@@ -19,6 +19,7 @@
 #include <set>
 #include <unordered_map>
 #include "core/agent/agent_internal.h"
+#include "client/request.h"
 
 Agent::CompactionResult Agent::doCompaction(bool force) {
     if (cancelRequested_.load()) return CompactionResult::Skipped;
@@ -277,23 +278,19 @@ std::string Agent::summarizeConversationForSharing() {
 }
 
 ChatRequest Agent::buildChatRequest() const {
-    ChatRequest req;
-    req.messages = session.getContextMessages();
-    // Vision: the history's attachments would otherwise be re-encoded and
-    // re-sent on every single request (see Session::stripOldImages). Only the
-    // newest image message keeps its bytes; this copy is what leaves the process,
-    // so the transcript and the DB are untouched.
+    // Vision: the history's attachments would otherwise be re-encoded and re-sent on
+    // every single request (see Session::stripOldImages). Only the newest image
+    // message keeps its bytes; this copy is what leaves the process, so the
+    // transcript and the DB are untouched.
+    std::vector<Message> messages = session.getContextMessages();
     {
-        const size_t dropped = Session::stripOldImages(req.messages);
+        const size_t dropped = Session::stripOldImages(messages);
         if (dropped > 0)
             debugLogf("[Image] request: dropped %zu older attachment(s), newest kept", dropped);
     }
-    req.stream = true;
-    req.model = model_;
-    req.maxTokens = configMaxTokens;
-    req.temperature = configTemperature;
+    ChatRequest req = buildBaseRequest(model_, configMaxTokens, configTemperature,
+                                       std::move(messages), getFilteredToolDefinitions());
     req.reasoningEffort = configReasoningEffort;
-    req.tools = getFilteredToolDefinitions();
     // The title rule lives in requestWantsTitle() so it can be tested without a
     // turn: "the session has no title yet" AND "nothing has been answered here".
     req.title = requestWantsTitle(titleWanted_, req.messages);
