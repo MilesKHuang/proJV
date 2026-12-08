@@ -5,7 +5,6 @@
 #include "view/speaker_slots.h"
 #include "core/context/session.h"
 #include "view/status.h"
-#include "view/status.h"
 
 #include <algorithm>
 #include <cstdio>

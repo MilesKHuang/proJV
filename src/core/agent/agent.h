@@ -332,7 +332,6 @@ class Agent {
     // Does this verdict still need the user's click?
     bool policyNeedsApproval(const delete_guard::Verdict& v, const std::string& command) const;
 
-  private:
     void reloadAllowedTools() { allowedTools_ = parseAvailableTools(systemPrompt_); }
     StreamCallbacks makeCallbacks();
     ChatRequest buildChatRequest() const;
