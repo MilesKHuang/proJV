@@ -43,7 +43,7 @@ const std::vector<CmdHint>& commands() {
         {"/workspace", "", "Print the current workspace path"},
         {"/squad", "", "List squads; run one as /<name> <topic>"},
         {"/skill", "", "List the installed skills (a SKILL.md folder)"},
-        {"/skill <name>", "[text]", "Inject that skill into this turn, bypassing the match"},
+        {"/skill <name>", "[text]", "Inject that skill and run a turn"},
     };
     return table;
 }

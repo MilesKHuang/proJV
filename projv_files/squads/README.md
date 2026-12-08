@@ -1,8 +1,8 @@
-# skills -- installable proJV skills (example source)
+# squads -- installable proJV squads (example source)
 
-Each subfolder here is a **self-contained skill**: a `config.json`, one `.md`
+Each subfolder here is a **self-contained squad**: a `config.json`, one `.md`
 per agent, and a `tools/` folder with the verb tool definitions. The engine
-treats every folder the same -- there are no built-in skills and no special
+treats every folder the same -- there are no built-in squads and no special
 cases in code.
 
 ## Install / uninstall

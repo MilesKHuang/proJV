@@ -47,7 +47,7 @@ Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
   one runner for the process; the studio owns one **per pane** (`Pane::runner`), so one
   pane's ESC cannot cancel another pane's shell. Adding a runner means adding an owner,
   never a pool. The reasoning is written out in `src/platform/process/iprocess_runner.h`.
-- Every extension is a file: skills, roles, themes, pytool folders, prompt files, and MCP
+- Every extension is a file: squads (multi-agent) and skills (prompt injection), roles, themes, pytool folders, prompt files, and MCP
   servers declared in `projv_files/mcp.json`. MCP servers are external processes spoken to over
   stdio JSON-RPC -- never loaded as code, never registered through a plugin registry, never
   installed through a package manager. Do not add a plugin registry, a package manager, or
@@ -62,7 +62,7 @@ Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
   and no ImGui type in it, and imgui/SDL2 only appear in `studio/`. A change that
   alters what is on screen needs `tests/unit/test_view_model.cpp` to agree.
 - Do not let a skill write outside the tool roots. Skills may write the workspace and
-  `projv_files` (prompts, skills, theme, pytool, `mcp.json`) -- the same roots as the main
+  `projv_files` (prompts, squads, skills, theme, pytool, `mcp.json`) -- the same roots as the main
   agent, enforced by `ToolPaths` -- but must report which files they changed, and never touch
   `projv_files/sessions/` or `projv_files/logs/` (read-only). A skill's own `config.json`
   decides which tools it gets; a skill with `exec_shell` has the full power of the shell.

@@ -176,7 +176,7 @@ TEST_CASE("capabilities: skills carry a real description, then degrade") {
     in.squadsDir = dir.string();
     const std::string three = ctx::buildCapabilities(in);
     CHECK(has(three, "- alpha -- tidy the repository | 11 agents, 10 rounds"));
-    CHECK(has(three, "_authoring/skill-authoring.md"));
+    CHECK(has(three, "_authoring/squad-authoring.md"));
 
     // Seven skills: names only, and the block says why.
     for (const char* n : {"d1", "d2", "d3", "d4"})
@@ -290,5 +290,5 @@ TEST_CASE("capabilities: an extreme but plausible setup stays under 8 KB") {
     CHECK(block.size() <= 8000);
     CHECK(has(block, "(+10 more)"));
     CHECK(has(block, "MCP     10 server(s)"));
-    CHECK(has(block, "Skills  8 installed"));
+    CHECK(has(block, "Squads  8 installed"));
 }

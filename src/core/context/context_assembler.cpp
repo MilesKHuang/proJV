@@ -290,7 +290,7 @@ std::string buildCapabilities(const CapabilityInputs& in) {
         out << "Squads  none installed. A squad is a folder under projv_files/squads/ with a "
                "config.json; the user can ask for one to be written.\n";
     } else {
-        out << "Skills  " << skills.size()
+        out << "Squads  " << skills.size()
             << " installed. Each runs as its own phase, not inside this turn.\n";
         const bool full = skills.size() <= 3;
         const bool brief = skills.size() <= 6;
@@ -315,7 +315,7 @@ std::string buildCapabilities(const CapabilityInputs& in) {
                 << " squads installed. Read projv_files/squads/<name>/config.json.)\n";
     }
     if (!in.squadsDir.empty())
-        out << "        Authoring: " << in.squadsDir << "/_authoring/skill-authoring.md\n";
+        out << "        Authoring: " << in.squadsDir << "/_authoring/squad-authoring.md\n";
 
     if (in.mcp.empty()) {
         // One line, not a section: no server is harmless, but "how do I add one"

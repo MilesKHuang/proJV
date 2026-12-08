@@ -18,8 +18,8 @@
 
 namespace fs = std::filesystem;
 
-// ---- skill metrics -------------------------------------------------------
-// One tab-separated line per turn, appended to projv_files/logs/skill_metrics.log.
+// ---- squad metrics -------------------------------------------------------
+// One tab-separated line per turn, appended to projv_files/logs/squad_metrics.log.
 // This exists because a skill's own tool calls live in the SubAgent sessions and
 // never reach the database or the (release-stripped) loguru output -- which made
 // it impossible to answer "how many calls did worker_3 actually spend?" after a
@@ -31,7 +31,7 @@ void appendSkillMetric(const std::string& agent, const std::string& verb, int it
     std::error_code ec;
     const std::string dir = getProjvDir() + "/logs";
     fs::create_directories(dir, ec);
-    const std::string path = dir + "/skill_metrics.log";
+    const std::string path = dir + "/squad_metrics.log";
     std::error_code sizeEc;
     const bool fresh = !fs::exists(path, sizeEc) || fs::file_size(path, sizeEc) == 0;
     std::ofstream f(path, std::ios::app);
@@ -44,7 +44,7 @@ void appendSkillMetric(const std::string& agent, const std::string& verb, int it
 bool SquadConfig::loadFromJson(const std::string& path, SquadConfig& out, std::string& err) {
     std::ifstream ifs(path);
     if (!ifs) {
-        err = "cannot open skill config: " + path;
+        err = "cannot open squad config: " + path;
         return false;
     }
     nlohmann::json j;
@@ -189,7 +189,7 @@ bool SquadConfig::loadFromJson(const std::string& path, SquadConfig& out, std::s
         return false;
     }
     if (out.name.empty()) {
-        err = "skill has no name";
+        err = "squad has no name";
         return false;
     }
     return true;
@@ -237,7 +237,7 @@ void SquadRunner::ensureDefaultSquads(const std::string& squadsDir) {
     // Directory only. Skills are user files: nothing is compiled in and seeded
     // any more (the old built-in skill_maker was never used, and a skill written
     // by an agent is a file the user can read and edit). The authoring guide is
-    // shipped as projv_files/squads/_authoring/skill-authoring.md -- it has no
+    // shipped as projv_files/squads/_authoring/squad-authoring.md -- it has no
     // config.json, so listSquads() does not treat it as a runnable skill.
     std::error_code ec;
     fs::create_directories(squadsDir, ec);
@@ -314,7 +314,7 @@ void SquadRunner::loadAgents() {
     skillTools.reserve(config_.tools.size());
     for (const auto& t : config_.tools) {
         if (t.rfind("mcp__", 0) == 0) {
-            debugLogWarnf("[SquadRunner] tool '%s' skipped: skills do not use MCP servers",
+            debugLogWarnf("[SquadRunner] tool '%s' skipped: squads do not use MCP servers",
                           t.c_str());
             continue;
         }
