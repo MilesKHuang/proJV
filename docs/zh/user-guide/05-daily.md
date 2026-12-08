@@ -189,4 +189,4 @@ projv_files/daily/
 
 ---
 
-下一页 -> [06 技能](06-skills.md) | 想改它 -> [存储与配置](../dev-guide/module-map.md)
+下一页 -> [06 技能](06-squads.md) | 想改它 -> [存储与配置](../dev-guide/module-map.md)

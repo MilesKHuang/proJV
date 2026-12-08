@@ -91,7 +91,7 @@ Linux 自行编译时需要 `libcurl4-openssl-dev` 与 `libsdl2-dev`。
 | **MCP server** | 在 `projv_files/mcp.json` 里指向一个外部进程，它的工具就能以 `mcp__server__tool` 被调用；进程只拉一次、跨回合复用，`F5` 开关 |
 | **成本可见** | 实时 token 数与 `config.toml` 里价格表的费用估算 |
 
-细节 -> [用户指南](docs/zh/user-guide/README.md) · [技能](docs/zh/user-guide/06-skills.md) · [pytool](docs/zh/user-guide/07-pytool.md) · [MCP](docs/zh/user-guide/10-mcp.md)
+细节 -> [用户指南](docs/zh/user-guide/README.md) · [技能](docs/zh/user-guide/06-squads.md) · [pytool](docs/zh/user-guide/07-pytool.md) · [MCP](docs/zh/user-guide/10-mcp.md)
 
 ---
 
@@ -107,8 +107,8 @@ Linux 自行编译时需要 `libcurl4-openssl-dev` 与 `libsdl2-dev`。
 | 你想 | 去这里 |
 |------|-------|
 | 日常使用 | [用户指南](docs/zh/user-guide/README.md) |
-| 跑 / 写技能 | [技能](docs/zh/user-guide/06-skills.md) |
-| 定义自己的流程 | [编写 skill](docs/zh/user-guide/09-skills-authoring.md) |
+| 跑 / 写技能 | [技能](docs/zh/user-guide/06-squads.md) |
+| 定义自己的流程 | [编写 skill](docs/zh/user-guide/09-squads-authoring.md) |
 | 改代码 | [开发指南](docs/zh/dev-guide/README.md) · [模块地图](docs/zh/dev-guide/module-map.md) · [recipes](docs/zh/dev-guide/recipes.md) |
 | 参与贡献 | [CONTRIBUTING_zh](CONTRIBUTING_zh.md) |
 

@@ -110,7 +110,7 @@ No vcpkg / conan / npm / pip.
 
 ---
 
-Read next -> [module map](module-map.md) | Recipes -> [recipes](recipes.md) | Authoring a skill -> [skills authoring](../user-guide/09-skills-authoring.md)
+Read next -> [module map](module-map.md) | Recipes -> [recipes](recipes.md) | Authoring a skill -> [skills authoring](../user-guide/09-squads-authoring.md)
 
 Why the code is the way it is -> [decisions](decisions.md): the twelve rules that break
 something when you break them, plus the two recorded exceptions from the structure

@@ -1,17 +1,17 @@
-# 09 - 编写 skill：不看源码也能搭出 sub-agent 编排
+# 09 - 编写 squad：不看源码也能搭出 sub-agent 编排
 
-> [English](../../en/user-guide/09-skills-authoring.md) | **中文**
+> [English](../../en/user-guide/09-squads-authoring.md) | **中文**
 
-> 读者：需要产出一个**能跑**的 skill 目录的人或 agent。看完这一页就够，不需要读 C++。
+> 读者：需要产出一个**能跑**的 squad 目录的人或 agent。看完这一页就够，不需要读 C++。
 > 想深入引擎：[模块地图](../dev-guide/module-map.md)、[常见做法](../dev-guide/recipes.md)。
 
 ---
 
 ## 0. 六十秒理解
 
-1. **skill 是一个文件夹**，不是代码：`config.json` + 每个 agent 一个 `.md` 提示词 + `tools/*.json`。丢进 `projv_files/squads/` 就能跑，不需要编译。
+1. **squad 是一个文件夹**，不是代码：`config.json` + 每个 agent 一个 `.md` 提示词 + `tools/*.json`。丢进 `projv_files/squads/` 就能跑，不需要编译。
 2. 引擎是个解释器：跑**轮**（round）→ 每轮跑**步骤**（step）→ 每步跑**动作**（action）→ 每个动作 = 一个 agent + 一个 verb 工具 + 一条消息。
-3. 两种编排模式：**剧本模式**（引擎掌握阵容与顺序）或**现场模式**（只有一个 *driver* 决定下一步派谁）。二选一，同一个 skill 里不能混。
+3. 两种编排模式：**剧本模式**（引擎掌握阵容与顺序）或**现场模式**（只有一个 *driver* 决定下一步派谁）。二选一，同一个 squad 里不能混。
 4. 两条硬规则决定产出有没有东西：**引擎只发聊天事件**（文件必须由 agent 自己写）；**模板写错不报错**（未知 `{{key}}` 渲染成空串）。
 5. 安装 = 复制文件夹。调用 = `/skill <名字> <题目>`、`/<名字> <题目>`，或主 agent 的 `run_squad`。
 
@@ -30,15 +30,15 @@ myskill/
 
 | 项 | 规则 |
 |---|---|
-| 文件夹名 | 就是 skill 名和斜杠命令。ASCII、小写、无空格、≤30 字符 |
-| 提示词文件 | 由 `agents[].prompt` 指定，相对 skill 文件夹 |
+| 文件夹名 | 就是 squad 名和斜杠命令。ASCII、小写、无空格、≤30 字符 |
+| 提示词文件 | 由 `agents[].prompt` 指定，相对 squad 文件夹 |
 | verb 工具 | `tools/` 下每个 `*.json`；文件名随意，**`name` 字段才是关键** |
 | 安装 | 复制到 `<exeDir>/projv_files/squads/<文件夹>`（Windows 就是 `proJV_tui.exe` 旁边） |
 | 发现 | `/skill` 或 `/skill list` |
 | 运行 | `/skill myskill <题目>`、`/myskill <题目>`，或主 agent 的 `run_squad` |
 | 停止 | `Esc` 在下一个动作/步骤/轮边界取消 |
 
-能力工具（`read_file`、`exec_shell`…）来自应用注册表，**全 skill 共享**：每个 agent 看到同一份清单。verb 工具是 skill 私有的，但也发给每个 agent——所以一个在程序里没有动作的 worker 仍然有工具可回话。
+能力工具（`read_file`、`exec_shell`…）来自应用注册表，**全 squad 共享**：每个 agent 看到同一份清单。verb 工具是 squad 私有的，但也发给每个 agent——所以一个在程序里没有动作的 worker 仍然有工具可回话。
 
 ---
 
@@ -61,7 +61,7 @@ myskill/
 
 | 键 | 类型 | 默认 | 允许值 / 范围 | 含义 |
 |---|---|---|---|---|
-| `name` | string | -（**必填**） | 与文件夹同名 | skill 名 = 斜杠命令 |
+| `name` | string | -（**必填**） | 与文件夹同名 | squad 名 = 斜杠命令 |
 | `description` | string | `""` | 自由文本 | 一行说明，`/skill list` 显示 |
 | `tools` | string[] | `[]` | 注册表里的工具名 | 所有 agent 共享的能力白名单 |
 | `agents` | object[] | -（**必填**） | 见下 | 阵容 |
@@ -74,7 +74,7 @@ myskill/
 | `submit_reserve` | int | `0` | `0 .. max_tool_iters-1` | 预留最后 N 次给提交工具 |
 | `max_parallel` | int | `16` | `1 .. 64` | 一个回合内并发派发的组数 |
 | `tool_mode` | string | `"verb"` | `verb` \| `auto` | `verb` 锁定动作工具；`auto` 让模型自选 |
-| `thinking` | string | `"on"` | `on` \| `off` | 整个 skill 的思考模式 |
+| `thinking` | string | `"on"` | `on` \| `off` | 整个 squad 的思考模式 |
 | `stop_when` | object | - | `{"flag": "finish"}` | verb 调用把这个布尔设为 true 时停止轮循环（`{slot, equals}` 是旧版精确字符串形式） |
 | `round_steps` | step[] | `[]` | 见 §4 | 程序主体 |
 | `on_converge` | step[] | `[]` | 见 §4 | 循环结束后跑一次 |
@@ -85,12 +85,12 @@ myskill/
 |---|---|---|---|
 | `id` | string | -（**必填**） | 动作里引用的名字；小写加 `_` |
 | `display_name` | string | `id` | 聊天区与侧栏显示为 `[名字]` |
-| `prompt` | string | `""` | skill 文件夹内的文件名 |
-| `thinking` | string | `""` | `""` = 继承 skill 级；`on`/`off` 覆盖 |
+| `prompt` | string | `""` | squad 文件夹内的文件名 |
+| `thinking` | string | `""` | `""` = 继承 squad 级；`on`/`off` 覆盖 |
 
 **加载时直接拒绝**（整个运行停下并报错）：`tool_mode`、`converge`、`thinking`、`when`、`shape`、`emit` 出现未知值；`max_rounds < 1`；`max_tool_iters < 1`；`submit_reserve >= max_tool_iters`；`max_parallel` 不在 1..64；动作引用了未声明的 agent；agent 缺 `id`；缺 `name`。
 
-**只警告不拒绝**（聊天里出现 `[skill] config: unknown key 'x'`，并给"你是不是想写"的编辑距离建议）：加载器不认识的任何键。**把它当错别字处理，不要当噪音。**
+**只警告不拒绝**（聊天里出现 `[squad] config: unknown key 'x'`，并给"你是不是想写"的编辑距离建议）：加载器不认识的任何键。**把它当错别字处理，不要当噪音。**
 
 ---
 
@@ -136,12 +136,12 @@ myskill/
 
 | 变量 | 值 |
 |---|---|
-| `{{topic}}` | 启动 skill 时的题目 |
+| `{{topic}}` | 启动 squad 时的题目 |
 | `{{round}}` / `{{max_rounds}}` | 当前轮 / 上限 |
 | `{{round_context}}` | 上一轮的投票摘要 |
 | `{{residual_concerns}}` | 每条异议一行 |
 | `{{round_outputs}}` | 本轮所有 `emit: message` 的文本，带角色前缀 |
-| `{{skills_dir}}` | skills 目录绝对路径 |
+| `{{skills_dir}}` | squads 目录绝对路径 |
 | `{{X.current}}` | 本轮写入的 slot `X` |
 | `{{X.prev}}` | **上一轮结束时**的 slot `X` |
 | `{{变量名}}` | 动作 `vars` 里的值 |
@@ -208,9 +208,9 @@ for round = 1 .. max_rounds:
 
 ---
 
-## 9. 交付纪律 —— 每个 skill 都会踩的那一脚
+## 9. 交付纪律 —— 每个 squad 都会踩的那一脚
 
-引擎只发聊天事件，**从不替你写文件**。一个收尾只"汇报"的 skill，会产出一段漂亮对话和磁盘上的一片空白。
+引擎只发聊天事件，**从不替你写文件**。一个收尾只"汇报"的 squad，会产出一段漂亮对话和磁盘上的一片空白。
 
 在收尾动作里明确要求：
 
@@ -362,7 +362,7 @@ lead 的提示词里必须原话写上：**如果你用叙述结束、既没调 
 | 步骤 | 怎么做 | 通过标准 |
 |---|---|---|
 | 能加载 | `/skill list` 能看到，然后随便给个题目跑一次 | 聊天里没有 `[skill]` 错误行 |
-| 无错字 | 看开跑头几秒 | 没有 `[skill] config: unknown key` 警告 |
+| 无错字 | 看开跑头几秒 | 没有 `[squad] config: unknown key` 警告 |
 | 提示词存在 | 每个 `agents[].prompt` 文件都在文件夹里 | 不会以空提示词启动 |
 | verb 存在 | 动作里用到的每个 `tool` 都在 `tools/*.json` 的 `name` 里 | agent 第一回合就调得动 |
 | 行为正确 | `tests/unit/test_skill_<名字>.cpp`，用 `setResponder` / `setResponderMulti` / `setResponderText`，不联网、不需要 Key | 断言动作顺序、数票、停止规则 |
@@ -407,7 +407,7 @@ lead 的提示词里必须原话写上：**如果你用叙述结束、既没调 
 ## 16. 已知限制（2026-10）
 
 1. **引擎只发事件。** 除非 agent 自己写，否则什么都没落盘。
-2. **skill 内部没有审批门。** 主 agent 的删除审批对话框管不到子代理的 `exec_shell`；只能在提示词里硬约束（只跑构建/测试、只在项目目录内、不 push、不删目录）。
+2. **squad 内部没有审批门。** 主 agent 的删除审批对话框管不到子代理的 `exec_shell`；只能在提示词里硬约束（只跑构建/测试、只在项目目录内、不 push、不删目录）。
 3. **动作失败会被当成异议。** 异常或空回复在投票里变成 `[high]`，所以一次瞬时 API 错误就可能阻断收敛。运行长期不收敛时先看 `skill_metrics.log`。
 4. **模板写错是静默的**（§5）。
 5. **派发只有一层深**；driver 不能被派发。

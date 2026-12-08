@@ -1,12 +1,12 @@
-# 06 - 技能
+# 06 - Squad 编排
 
-> [English](../../en/user-guide/06-skills.md) | **中文**
+> [English](../../en/user-guide/06-squads.md) | **中文**
 
-> 读完这页你能：跑一个多 Agent 技能、看懂侧边栏、自己写一个技能目录。
+> 读完这页你能：跑一个多 Agent 编排、看懂侧边栏、自己写一个编排目录。
 
-## 技能是什么
+## 编排是什么
 
-技能是**数据**，不是代码。放进 `projv_files/squads/` 就能跑，不用重新编译。
+编排是**数据**，不是代码。放进 `projv_files/squads/` 就能跑，不用重新编译。
 
 ```
 projv_files/squads/monica/
@@ -24,9 +24,9 @@ projv_files/squads/monica/
 /bigbang 加一层 tile 缓存   # 三方圆桌辩论 -> 一份执行文档
 ```
 
-技能名就是命令名。`Esc` 停止。
+编排名就是命令名。`Esc` 停止。
 
-## 示例技能
+## 示例编排
 
 ### bigbang
 
@@ -34,7 +34,7 @@ projv_files/squads/monica/
 本身就是产品。
 
 题材不必是软件：规则里的「文件路径 / 类 / 接口」按「部件 / 步骤 / 材料 / 人」来读，
-所以开店方案、课程大纲也能吃到同样的三个审阅者。技能自带联网，文档开头先给五行
+所以开店方案、课程大纲也能吃到同样的三个审阅者。编排自带联网，文档开头先给五行
 白话，再进细节。产出 `docs/reports/bigbang-<slug>.md`。
 
 ### monica
@@ -52,7 +52,7 @@ clang-format 就用真格式化，没装就退化成空白清理）。
 
 ### SOP pipeline：avenger -> steve -> musk
 
-三个技能串成一条商业化落地流水线，也正好演示技能编排的两种方式：
+三个编排串成一条商业化落地流水线，也正好演示编排编排的两种方式：
 
 1. **avenger** —— 任意题材的调研。Stark 是唯一 driver。第 1 轮只派 `research_aud`
    做摸底：把领域本身学一遍，产出一张知识地图（术语表、关键问题、每条线该找的**信源
@@ -76,7 +76,7 @@ clang-format 就用真格式化，没装就退化成空白清理）。
 
 ## 活动区
 
-技能运行时，标题栏下面有一条活动区，列出每个角色：实时图标 + 它最后说的一行。
+编排运行时，标题栏下面有一条活动区，列出每个角色：实时图标 + 它最后说的一行。
 活动区会自动换行，120 列终端一行三个角色，窄终端一行两个；空闲时保留一行
 「(no active agents)」，聊天区顶部不会跳动。后台任务不在这里 —— 它们留在右侧
 Dock，和 TODO 列表放一起。worker 会同时亮起来，这就是「并发派活真的生效了」的
@@ -87,33 +87,33 @@ Dock，和 TODO 列表放一起。worker 会同时亮起来，这就是「并发
 用一句话让 agent 写，或者自己看随包文档：
 
 ```
-> 给我写一个审查 PR diff 的技能
+> 给我写一个审查 PR diff 的编排
 ```
 
 写作指南随二进制一起发在 `projv_files/squads/_authoring/skill-authoring.md`。
-那个目录里没有 `config.json`，所以它只是 agent 能读的文档，不会被当成可运行的技能。
+那个目录里没有 `config.json`，所以它只是 agent 能读的文档，不会被当成可运行的编排。
 也可以直接复制 `projv_files/squads/monica/` 改。
 
-技能就是文件，而 `projv_files/squads/` 对 agent 是**可写**的（与 workspace 同级权限）。
+编排就是文件，而 `projv_files/squads/` 对 agent 是**可写**的（与 workspace 同级权限）。
 由此有两点需要知道：
 
-- 技能只能用自己 `config.json` 里 `tools` 列出的工具。要改文件就得把
+- 编排只能用自己 `config.json` 里 `tools` 列出的工具。要改文件就得把
   `write_file` / `edit_file` 写进那份清单，引擎不会替你放宽。
-- 清单里带 `exec_shell` 的技能等于拥有你 shell 的全部能力。装第三方技能前先读它的
+- 清单里带 `exec_shell` 的编排等于拥有你 shell 的全部能力。装第三方编排前先读它的
   `config.json`，中途不会有任何确认框。
-- 技能写文件不进 diff 气泡（那个视图只属于主 agent），改完用 `git status` /
+- 编排写文件不进 diff 气泡（那个视图只属于主 agent），改完用 `git status` /
   `git diff` 复核。
 
-内置的技能生成器已经删掉了（v0.8.0 移除 `skill_maker`）。如果
+内置的编排生成器已经删掉了（v0.8.0 移除 `skill_maker`）。如果
 `projv_files/squads/skill_maker/` 还在，可以直接删掉。
 
 几个要点：
 
-- `tools` 是**技能级**的，所有角色看到同一套能力工具；
+- `tools` 是**编排级**的，所有角色看到同一套能力工具；
 - 只有出现在 `round_steps` / `on_converge` 里的角色可以派活（`request_agent`），
   普通 worker 拿不到这个工具；
 - 配置里写了非法值会明确报错，写了未知键会在聊天里以警告提示。
 
 ---
 
-下一篇 -> [07 pytool](07-pytool.md) | 想自己设计流程 -> [09 编写 skill](09-skills-authoring.md) | 想看引擎 -> [模块地图](../dev-guide/module-map.md)
+下一篇 -> [07 pytool](07-pytool.md) | 想自己设计流程 -> [09 编写 squad](09-squads-authoring.md) | 想看引擎 -> [模块地图](../dev-guide/module-map.md)

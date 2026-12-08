@@ -93,7 +93,7 @@ Prefer to build? -> [install guide](docs/en/user-guide/01-install.md)
 | **MCP servers** | point `projv_files/mcp.json` at an external process and its tools become callable as `mcp__server__tool`; the process is spawned once and reused across turns, `F5` to toggle it |
 | **Cost awareness** | live token counts and a price estimate from `config.toml` |
 
-Details -> [user guide](docs/en/user-guide/README.md) · [skills](docs/en/user-guide/06-skills.md) · [pytool](docs/en/user-guide/07-pytool.md) · [MCP](docs/en/user-guide/10-mcp.md)
+Details -> [user guide](docs/en/user-guide/README.md) · [skills](docs/en/user-guide/06-squads.md) · [pytool](docs/en/user-guide/07-pytool.md) · [MCP](docs/en/user-guide/10-mcp.md)
 
 ---
 
@@ -108,8 +108,8 @@ Details -> [user guide](docs/en/user-guide/README.md) · [skills](docs/en/user-g
 | You want to | Go to |
 |-------------|-------|
 | use it daily | [user guide](docs/en/user-guide/README.md) |
-| run or write skills | [skills](docs/en/user-guide/06-skills.md) |
-| define your own workflow | [authoring a skill](docs/en/user-guide/09-skills-authoring.md) |
+| run or write skills | [skills](docs/en/user-guide/06-squads.md) |
+| define your own workflow | [authoring a skill](docs/en/user-guide/09-squads-authoring.md) |
 | change the code | [dev guide](docs/en/dev-guide/README.md) · [module map](docs/en/dev-guide/module-map.md) · [recipes](docs/en/dev-guide/recipes.md) |
 | contribute | [CONTRIBUTING](CONTRIBUTING.md) |
 

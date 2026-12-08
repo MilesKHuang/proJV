@@ -15,7 +15,7 @@ tree; the same content is on the project's documentation site.
 
 # 09 - Authoring a skill: the sub-agent orchestra, without reading the source
 
-> [中文](../../zh/user-guide/09-skills-authoring.md) | **English**
+> [中文](../../zh/user-guide/09-squads-authoring.md) | **English**
 
 > Audience: a person or an agent that must produce a **working** skill folder.
 > Everything you need is on this page. No C++ knowledge required.

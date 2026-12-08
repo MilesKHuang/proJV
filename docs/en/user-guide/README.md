@@ -13,11 +13,12 @@ run multi-agent skills.
 | 03 | [roles](03-roles.md) | Switch roles with Tab and write your own role `.md` |
 | 04 | [images](04-images.md) | Send an image with `@path` |
 | 05 | [daily use](05-daily.md) | Sessions, TODO panel, themes, compaction |
-| 06 | [skills](06-skills.md) | Run `bigbang` / `monica`, read the agent sidebar, author your own |
+| 06 | [squads](06-squads.md) | Run `bigbang` / `monica`, read the agent sidebar, author your own |
 | 07 | [pytool](07-pytool.md) | Write a Python tool the agent can call |
 | 08 | [reference](08-reference.md) | Every shortcut, `/` command and `config.toml` key |
-| 09 | [authoring a skill](09-skills-authoring.md) | Define your own workflow: a skill folder with agents, rounds and verb tools |
+| 09 | [authoring a squad](09-squads-authoring.md) | Define your own workflow: a folder with agents, rounds and verb tools |
 | 10 | [MCP servers](10-mcp.md) | Connect an external MCP server and call its tools |
+| 11 | [skills](11-skills.md) | Load a `SKILL.md` instruction page into one turn with `/skill` |
 
 ## What it needs
 

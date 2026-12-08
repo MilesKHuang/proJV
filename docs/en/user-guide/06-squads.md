@@ -1,11 +1,11 @@
-# 06 - Skills
+# 06 - Squads
 
-> After this page you can run a multi-agent skill, read the sidebar, and author
-> your own skill folder.
+> After this page you can run a multi-agent squad, read the sidebar, and author
+> your own squad folder.
 
-## What a skill is
+## What a squad is
 
-A skill is a folder of data, not code. Drop it into `projv_files/squads/` and it
+A squad is a folder of data, not code. Drop it into `projv_files/squads/` and it
 becomes runnable; nothing is recompiled.
 
 ```
@@ -24,9 +24,9 @@ projv_files/squads/monica/
 /bigbang add a tile cache # three-role debate -> one execution doc
 ```
 
-The skill name doubles as the command. `Esc` stops it.
+The squad name doubles as the command. `Esc` stops it.
 
-## Example skills
+## Example squads
 
 ### bigbang
 
@@ -35,7 +35,7 @@ document. Thinking mode stays on; the debate is the product.
 
 The topic does not have to be software: the rules read "file path / class /
 interface" as "part / step / material / person", so a shop-opening plan or a
-course outline gets the same three reviewers. The skill can search the web, and
+course outline gets the same three reviewers. The squad can search the web, and
 the document opens with five lines a new graduate can follow before any detail.
 Writes `docs/reports/bigbang-<slug>.md`.
 
@@ -56,8 +56,8 @@ Dead code is only ever reported. Workers have no shell; formatting goes through
 
 ### The SOP pipeline: avenger -> steve -> musk
 
-Three skills that chain into one commercialisation pipeline, and they show the
-two ways a skill can be orchestrated:
+Three squads that chain into one commercialisation pipeline, and they show the
+two ways a squad can be orchestrated:
 
 1. **avenger** - research on any topic. Stark is the only driver. Round 1 sends
    `research_aud` alone to learn the field and write a knowledge map (vocabulary,
@@ -88,7 +88,7 @@ driver (monica, avenger, musk).
 
 ## The activity strip
 
-While a skill runs, a strip under the title bar lists every role: its live icon
+While a squad runs, a strip under the title bar lists every role: its live icon
 and the last line it narrated. The strip wraps, so a 120 column terminal shows
 three roles per row and a narrow one shows two; an idle app keeps a single
 "(no active agents)" line so the chat above never jumps. Running background
@@ -101,31 +101,31 @@ really is concurrent.
 Ask the agent in plain language, or read the guide yourself:
 
 ```
-> write me a skill that reviews a PR diff
+> write me a squad that reviews a PR diff
 ```
 
 The authoring guide ships with the binary at
 `projv_files/squads/_authoring/skill-authoring.md` -- a folder without
-`config.json`, so it is documentation the agent can read, not a runnable skill.
+`config.json`, so it is documentation the agent can read, not a runnable squad.
 You can also copy `projv_files/squads/monica/` and edit it.
 
-Skills are ordinary files, and `projv_files/squads/` is **writable** for the agent
+Squads are ordinary files, and `projv_files/squads/` is **writable** for the agent
 (the same permission as the workspace). Two consequences worth knowing:
 
-- A skill runs with the tools listed in its own `config.json` `tools` array. If a
-  workflow is supposed to modify files, the skill must list `write_file` /
+- A squad runs with the tools listed in its own `config.json` `tools` array. If a
+  workflow is supposed to modify files, the squad must list `write_file` /
   `edit_file` -- the engine does not widen it for you.
-- A skill that lists `exec_shell` has the full power of your shell. Read a
-  third-party skill's `config.json` before installing it. Nothing prompts you.
+- A squad that lists `exec_shell` has the full power of your shell. Read a
+  third-party squad's `config.json` before installing it. Nothing prompts you.
 - Skill writes are not shown in the diff bubble (that view belongs to the main
   agent), so review the result with `git status` / `git diff`.
 
-There is no built-in skill generator any more; the old `skill_maker` was removed in
+There is no built-in squad generator any more; the old `skill_maker` was removed in
 v0.8.0. If you still have `projv_files/squads/skill_maker/`, delete the folder.
 
 Keep in mind:
 
-- `tools` is **skill-wide**, every agent sees the same capability tools;
+- `tools` is **squad-wide**, every agent sees the same capability tools;
 - only agents that appear in `round_steps` / `on_converge` may dispatch
   (`request_agent`); workers never get it;
 - an illegal config value fails loudly, an unknown key is reported as a
@@ -133,4 +133,4 @@ Keep in mind:
 
 ---
 
-Next -> [07 pytool](07-pytool.md) | Design your own workflow -> [09 authoring a skill](09-skills-authoring.md) | Want to change the engine -> [module map](../dev-guide/module-map.md)
+Next -> [07 pytool](07-pytool.md) | Design your own workflow -> [09 authoring a squad](09-squads-authoring.md) | Want to change the engine -> [module map](../dev-guide/module-map.md)

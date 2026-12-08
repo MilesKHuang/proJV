@@ -227,4 +227,4 @@ projv_files/daily/
 
 ---
 
-Next -> [06 skills](06-skills.md) | Want to change it -> [storage / config](../dev-guide/module-map.md)
+Next -> [06 skills](06-squads.md) | Want to change it -> [storage / config](../dev-guide/module-map.md)

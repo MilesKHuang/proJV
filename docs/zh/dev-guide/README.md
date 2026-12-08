@@ -113,6 +113,6 @@ external/       内置依赖：FTXUI、imgui（docking）、SQLiteCpp、curl、
 还有一个类要删 -> [Agent 统一](agent-unification.md)：把 `SubAgent` 并进 `Agent` 的实测
 计划，包括其中那部分实测下来并不需要做的工作。
 
-那个窗口 -> [studio](studio-gui.md)：同一引擎的 Dear ImGui 前端，以及让它与 TUI 保持一致的那份视图模型。编写 skill -> [skill 编写指南](../user-guide/09-skills-authoring.md)：不看源码也能搭出 sub-agent 编排（配置全表、模板陷阱、两种模式、两个可复制例子、起飞前清单）
+那个窗口 -> [studio](studio-gui.md)：同一引擎的 Dear ImGui 前端，以及让它与 TUI 保持一致的那份视图模型。编写 skill -> [skill 编写指南](../user-guide/09-squads-authoring.md)：不看源码也能搭出 sub-agent 编排（配置全表、模板陷阱、两种模式、两个可复制例子、起飞前清单）
 
 安全边界 -> [安全边界](security-model.md)：哪些路径有检查、哪些没有、为什么不做沙箱
