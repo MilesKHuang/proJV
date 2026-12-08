@@ -281,6 +281,10 @@ class SessionRuntime {
     // Market-style skills: projv_files/skills/*/SKILL.md, scanned once at startup.
     // Empty on a fresh install, and then every turn costs exactly what it did before.
     std::vector<skill_index::Doc> skillDocs_;
+    // Skills this session has already injected, as "name (path)". The body enters the
+    // conversation once; this note is what survives compaction, because the [Skills]
+    // line is rebuilt from it every turn and never stored as a message.
+    std::vector<std::string> usedSkills_;
     std::string sessionsDir_;         // where the DBs go (override, else sessions/)
     std::string sessionsDirOverride_; // setSessionsDir(); "" = projv_files/sessions
     Capabilities capabilities_;       // setResident() sets all three at once

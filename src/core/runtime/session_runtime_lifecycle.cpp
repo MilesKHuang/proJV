@@ -127,7 +127,20 @@ bool SessionRuntime::submit(const std::string& text) {
             // the name is recorded, whatever the user typed. With text the turn
             // carries it; without text the turn carries a line saying so, because
             // "injected" and "did nothing" must never be the same answer.
-            agent_->setTurnSkillBlock(skill_index::blockForDocs({*chosen}));
+            // Record it once, then inject. The note is a string, not the body, so a
+            // long session carries a line, not a document.
+            const std::string note = chosen->name + " (" + chosen->path + ")";
+            bool known = false;
+            for (const auto& s : usedSkills_)
+                if (s == note) known = true;
+            if (!known) usedSkills_.push_back(note);
+
+            std::string block = "[Skills] active:";
+            for (const auto& s : usedSkills_) block += "\n- " + s;
+            block += "\nRe-read that file before relying on its details.";
+            block += "\n\n" + skill_index::blockForDocs({*chosen});
+
+            agent_->setTurnSkillBlock(block);
             std::string rest = trig.topic;
             if (rest.empty())
                 rest = "(no message: the user loaded this skill and typed nothing. Say in one "
