@@ -401,7 +401,7 @@ TEST_CASE("view_model: a skill run folds into one block per role") {
     };
     Screen s = build(src);
     REQUIRE(s.chat.size() == 4); // three role blocks for run-a, one for run-b
-    CHECK(s.chat[0].kind == "skillrun");
+    CHECK(s.chat[0].kind == "squadrun");
     CHECK(s.chat[0].speaker == "Analyst");
     CHECK(s.chat[0].children.size() == 2);
     CHECK(s.chat[1].children.size() == 2); // the vote is a child, not a block of its own
@@ -411,7 +411,7 @@ TEST_CASE("view_model: a skill run folds into one block per role") {
     // The key carries the persisted run id, so a replay regroups identically.
     CHECK(s.chat[0].key == "s:run-a:Analyst");
 
-    src.skillsCollapsed = true;
+    src.squadsCollapsed = true;
     s = build(src);
     REQUIRE(s.chat.size() == 4);
     CHECK(s.chat[0].collapsed);
@@ -421,7 +421,7 @@ TEST_CASE("view_model: a skill run folds into one block per role") {
     CHECK(s.chat[1].collapsed);
 
     // Without a run id the messages stay flat rows, exactly as before.
-    src.skillsCollapsed = false;
+    src.squadsCollapsed = false;
     src.bubbles = {mkSpeaker("Analyst", "loose", false)};
     REQUIRE(build(src).chat.size() == 1);
     CHECK(build(src).chat[0].kind == "speaker");

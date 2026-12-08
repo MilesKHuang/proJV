@@ -450,7 +450,7 @@ class App {
     std::string demoStreamText_;
     bool toolsCollapsed_ = true;
     // Same rule for skill runs: a debate is the noisiest thing in a transcript.
-    bool skillsCollapsed_ = true;
+    bool squadsCollapsed_ = true;
     std::set<std::string> expandedKeys_; // rows the user opened by hand
     bool dock_ = true;
     bool wantExit_ = false;

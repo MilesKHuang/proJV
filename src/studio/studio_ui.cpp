@@ -414,7 +414,7 @@ bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, in
     // A row that carries a label is a message: it gets a card. A bare text row is
     // a continuation of the one above it and stays on the surface.
     const bool carded = !row.label.empty() || row.kind == "tool" || row.kind == "result" ||
-                        row.kind == "diff" || row.kind == "system" || row.kind == "skillrun";
+                        row.kind == "diff" || row.kind == "system" || row.kind == "squadrun";
     // A frame-local counter, not the row index: a container's children need ids
     // that cannot collide with the next row's, and index*10 ran out of room the
     // moment a block could hold children of its own.
@@ -434,7 +434,7 @@ bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, in
         // not work" report.
         if (ImGui::BeginChild("##bubble", ImVec2(width, 0.0f), flags,
                               ImGuiWindowFlags_NoScrollWithMouse)) {
-            if (row.kind == "skillrun") {
+            if (row.kind == "squadrun") {
                 // A skill run's role block. The header stays in BOTH states: it is
                 // the fold's own hit target, and a header that disappears when the
                 // block opens leaves no way back.
@@ -958,7 +958,7 @@ void drawStatusLine(App& app, const Frame& f) {
     // which case "Idle" sits at the top of a two-line stack instead of floating in
     // the middle of a box twice its height.
     const std::string work = app.workSummary();
-    const bool hasSecond = !s.skillStatus.empty() || !work.empty();
+    const bool hasSecond = !s.squadStatus.empty() || !work.empty();
     const float lineH = hasSecond ? std::max(1.0f, box.h * 0.5f) : box.h;
     const layout::Rect top{box.x, box.y, box.w, lineH};
     const layout::Rect bottom{box.x, box.y + lineH, box.w, box.h - lineH};
@@ -982,8 +982,8 @@ void drawStatusLine(App& app, const Frame& f) {
     ui::fittedText(m, layout::Rect{x, top.y, std::max(1.0f, top.right() - x), top.h}, s.statusText,
                    fld(s.statusColor), tiers, 2, false, 0.0f);
 
-    if (!s.skillStatus.empty()) {
-        const std::string pill = "[squad] " + s.skillStatus;
+    if (!s.squadStatus.empty()) {
+        const std::string pill = "[squad] " + s.squadStatus;
         const float w = std::min(bottom.w, ui::measure(m, pill, Type::Caption, false) +
                                                2.0f * tokens::spacePx(m, Space::Sm));
         const float h = std::min(bottom.h, tokens::linePx(m, Type::Caption) +

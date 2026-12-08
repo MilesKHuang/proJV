@@ -595,7 +595,7 @@ void App::fillSource() {
         s.promptFiles = static_cast<int>(files.size());
         if (idx >= 0 && idx < static_cast<int>(files.size()))
             s.roleName = stripMd(files[static_cast<size_t>(idx)]);
-        s.skillStatus = runtime_->squadStatus();
+        s.squadStatus = runtime_->squadStatus();
         s.queued = static_cast<int>(runtime_->pendingCount());
     }
     if (runtime_ && runtime_->agent()) {
@@ -646,7 +646,7 @@ void App::fillSource() {
     s.bubbles = active().chat;
     s.bubbleKeys = active().chatKeys;
     s.toolsCollapsed = toolsCollapsed_;
-    s.skillsCollapsed = skillsCollapsed_;
+    s.squadsCollapsed = squadsCollapsed_;
     // std::set, so the order is sorted: build() must stay deterministic.
     s.expandedKeys.assign(expandedKeys_.begin(), expandedKeys_.end());
     s.reasoningExpanded = reasoningExpanded_;

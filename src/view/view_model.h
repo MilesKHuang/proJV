@@ -110,7 +110,7 @@ struct ChatRow {
 
     // -- nesting (design 08.6, batch 2) --------------------------------------
     // A skill run's messages from ONE role fold into a container (`kind ==
-    // "skillrun"`): `summary` is its header line, `children` the role blocks it
+    // "squadrun"`): `summary` is its header line, `children` the role blocks it
     // holds. One level deep on purpose -- a container of containers would need a
     // second fold state and buys nothing.
     std::vector<ChatRow> children;
@@ -289,7 +289,7 @@ struct Source {
     int roleIndex = 0;
     int promptFiles = 0;
     int queued = 0;
-    std::string skillStatus;
+    std::string squadStatus;
 
     // chat
     std::vector<bubble_model::Bubble> bubbles;
@@ -303,7 +303,7 @@ struct Source {
     // at derivation time, so build() stays a pure function of Source.
     bool toolsCollapsed = false;
     // The same switch for skill runs: a debate is the noisiest thing in a chat.
-    bool skillsCollapsed = false;
+    bool squadsCollapsed = false;
     std::vector<std::string> expandedKeys;
     bool reasoningExpanded = false;
     AgentStatus status;
@@ -381,7 +381,7 @@ struct Screen {
     std::string statusText;
     std::string statusColor;
     bool statusSpinner = false;
-    std::string skillStatus;
+    std::string squadStatus;
 
     std::vector<Segment> statusBar;
 

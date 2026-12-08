@@ -380,7 +380,7 @@ std::vector<ChatRow> deriveChat(const Source& src) {
             box.labelColor = paletteFieldName(b.speaker);
             box.textColor = cText;
             box.extraColor = cToolResult;
-            box.kind = "skillrun";
+            box.kind = "squadrun";
             box.speaker = b.speaker;
             box.key = "s:" + b.skillRunId + ":" + b.speaker;
             int j = i;
@@ -413,7 +413,7 @@ std::vector<ChatRow> deriveChat(const Source& src) {
                           std::to_string(box.children.size()) +
                           (box.children.size() == 1 ? " msg" : " msgs");
             box.collapsible = true;
-            box.collapsed = src.skillsCollapsed && !containsKey(src.expandedKeys, box.key);
+            box.collapsed = src.squadsCollapsed && !containsKey(src.expandedKeys, box.key);
             i = j - 1;
             rows.push_back(std::move(box));
             continue;
@@ -518,7 +518,7 @@ std::vector<ChatRow> deriveChat(const Source& src) {
     // A run that is still writing messages is the last block on screen and the
     // agent is busy: that is the only "in progress" the view model can state
     // without reading a clock.
-    if (src.busy && !rows.empty() && rows.back().kind == "skillrun") rows.back().status = "running";
+    if (src.busy && !rows.empty() && rows.back().kind == "squadrun") rows.back().status = "running";
     return rows;
 }
 
@@ -604,7 +604,7 @@ Screen build(const Source& src) {
         s.statusText = line.text;
         s.statusColor = fieldName(line.color);
         s.statusSpinner = src.busy;
-        s.skillStatus = src.skillStatus;
+        s.squadStatus = src.squadStatus;
     }
 
     // Status bar: status_bar::renderSegments() fed from the same numbers.

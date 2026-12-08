@@ -199,7 +199,7 @@ std::string toJson(const Screen& s) {
     j["status_line"] = {{"text", s.statusText},
                         {"color", s.statusColor},
                         {"spinner", s.statusSpinner},
-                        {"skill", s.skillStatus}};
+                        {"skill", s.squadStatus}};
     j["status_bar"] = segmentsJson(s.statusBar);
     j["keycaps"] = segmentsJson(s.keycaps);
 
