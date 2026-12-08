@@ -55,7 +55,7 @@ behaviour-neutral.
 
 - Branch from `main`: `feat/<short-slug>`, `fix/<short-slug>`,
   `docs/<short-slug>`.
-- Commit subjects follow `type(scope): summary` -- `feat(tools)`, `fix(skill)`,
+- Commit subjects follow `type(scope): summary` -- `feat(tools)`, `fix(squad)`,
   `docs:`, `build:`, `chore(tests)`.
 - In the body, say **why** and list the files that changed shape (new config
   keys, new tools, new seams). Reviewers read the body, not the diff.
@@ -83,8 +83,8 @@ Checklist in [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md
   own conversion; a new visual element needs a theme field, never a literal RGB.
 - Adding or editing a directory in `external/` without a row in AGENTS.md's
   "Vendored dependencies" table. Vendored code is read-only: fixes go upstream.
-- A skill that deletes code it decided was dead. Dead code is reported, never
-  removed. (Skills may write files inside the tool roots -- workspace and
+- A squad that deletes code it decided was dead. Dead code is reported, never
+  removed. (squads may write files inside the tool roots -- workspace and
   `projv_files` -- but must report what they changed; `projv_files/sessions` and
   `projv_files/logs` stay read-only for everyone.)
 - Re-adding a tool inventory to `prompts/*.md`, or any prompt text that spells the

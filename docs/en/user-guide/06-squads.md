@@ -117,7 +117,7 @@ Squads are ordinary files, and `projv_files/squads/` is **writable** for the age
   `edit_file` -- the engine does not widen it for you.
 - A squad that lists `exec_shell` has the full power of your shell. Read a
   third-party squad's `config.json` before installing it. Nothing prompts you.
-- Skill writes are not shown in the diff bubble (that view belongs to the main
+- squad writes are not shown in the diff bubble (that view belongs to the main
   agent), so review the result with `git status` / `git diff`.
 
 There is no built-in squad generator any more; the old `skill_maker` was removed in

@@ -28,7 +28,7 @@
 - **`exec_shell` 就是一个 shell。** 放行之后它能读写当前用户能读写的任何
   路径、能出网、能启动任意程序。上面的分类器只拦它认得出的命令；一个运行时
   才删除文件的脚本不会被检查。
-- **技能与 pytool** 权限相同。`config.json` 里带 `exec_shell` 的技能拥有完整
+- **编排与 pytool** 权限相同。`config.json` 里带 `exec_shell` 的编排拥有完整
   shell 能力；pytool 是由主程序拉起的 Python 进程。
 - **MCP 服务器** 是外部进程，走 stdio JSON-RPC。它们以当前用户身份运行，在
   `projv_files/mcp.json` 里配置即视为受信任。
@@ -59,6 +59,6 @@ docker run --rm -it \
 | 会话 | `projv_files/sessions/*.db` | 明文 SQLite，未加密 |
 | 日志 | `projv_files/logs/proJV-YYYY-MM-DD.log` | 明文，保留 7 天 |
 | 崩溃现场 | `projv_files/logs/crash-*.*` | 文本 + minidump |
-| 技能 / pytool / MCP 配置 | `projv_files/` | 明文，用户可改 |
+| 编排 / pytool / MCP 配置 | `projv_files/` | 明文，用户可改 |
 
 除了你自己发起的 API 请求，没有任何数据离开本机。没有遥测。

@@ -47,7 +47,7 @@ CI 在 `ctest` 之后跑这三条；当一次改动声称"行为不变"时，用
 ## 分支与提交
 
 - 从 `main` 开分支：`feat/<简短名>`、`fix/<简短名>`、`docs/<简短名>`。
-- 提交标题用 `type(scope): summary` —— `feat(tools)`、`fix(skill)`、`docs:`、
+- 提交标题用 `type(scope): summary` —— `feat(tools)`、`fix(squad)`、`docs:`、
   `build:`、`chore(tests)`。
 - 正文写清**为什么**，并列出形态变化的地方（新增配置键、新增工具、新增测试缝）。
   评审看的是正文，不是 diff。
@@ -73,7 +73,7 @@ CI 在 `ctest` 之后跑这三条；当一次改动声称"行为不变"时，用
   不许写字面 RGB。
 - 在 AGENTS.md 的「Vendored dependencies」表里没有对应行的情况下，新增或改动
   `external/` 下的目录。vendored 代码只读：修复往上游提，不改副本。
-- 让技能删除它自行判定为死代码的东西。死代码只报告，不删除。（技能可以写工具根内的
+- 让编排删除它自行判定为死代码的东西。死代码只报告，不删除。（编排可以写工具根内的
   文件 —— workspace 与 `projv_files` —— 但必须报告改了什么；`projv_files/sessions` 和
   `projv_files/logs` 对所有人只读。）
 - 在 `prompts/*.md` 里重新手写工具清单，或让提示词里出现 allowlist 触发串的字面量。

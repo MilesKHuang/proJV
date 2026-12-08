@@ -13,7 +13,7 @@ std::string todayLogPath(const std::string& logDir);
 // Delete <logDir>/proJV-YYYY-MM-DD.log files older than keepDays.
 //
 // Anything that does not match that exact pattern stays: crash-*.dmp,
-// skill_metrics.log, the old proJV.log and whatever a user dropped there all
+// squad_metrics.log, the old proJV.log and whatever a user dropped there all
 // share this directory, and deleting the wrong file is worse than keeping one
 // too many. keepDays <= 0 disables pruning entirely.
 //

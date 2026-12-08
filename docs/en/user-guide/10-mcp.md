@@ -155,8 +155,8 @@ or raise `timeout_ms`. The symptom of skipping this is a server stuck in
 - **No resources or prompts methods.** Tools only.
 - **No multi-round input requests.** A server answering `input_required` shows up
   as a clear tool error.
-- **Skills never see MCP tools.** Skill subagents run concurrently and would share
-  one server's stdin; `mcp__*` names in a skill's `tools` list are skipped at load.
+- **squads never see MCP tools.** squad subagents run concurrently and would share
+  one server's stdin; `mcp__*` names in a squad's `tools` list are skipped at load.
 
 ## 8. Troubleshooting
 

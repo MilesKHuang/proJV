@@ -23,7 +23,7 @@
 - [ ] if build steps or the "do not" rules changed: `AGENTS.md` updated too
 - [ ] `README.md` / `README_zh.md` updated if user-visible surface changed
 - [ ] no secrets: no `config.toml`, no `projv_files/sessions/`, no keys, no logs
-- [ ] if this touches the skill engine: UI callbacks still only after a join,
+- [ ] if this touches the squad engine: UI callbacks still only after a join,
       one turn per agent, every tool call still gets a result
 - [ ] if this touches tools: every path still goes through `validateToolPath`
 

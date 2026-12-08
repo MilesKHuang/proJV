@@ -227,8 +227,8 @@ int main(int argc, char** argv) {
                       "fetch_url", "update_todo", "run_squad", "view_image"})
                     check(caps.find(name) != std::string::npos,
                           std::string("request: capability map names ") + name);
-                check(caps.find("Skill") != std::string::npos,
-                      "request: capability map has a skill section");
+                check(caps.find("Squad") != std::string::npos,
+                      "request: capability map has a squad section");
             } catch (...) {
             }
         }

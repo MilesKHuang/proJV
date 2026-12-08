@@ -16,12 +16,12 @@ DeepSeekClient (src/client/deepseek.*)  -- libcurl, SSE, retries
    |  StreamCallbacks: text / thinking / tool_call
    v
 Agent turn loop  -- approve? -> ToolRegistry::execute -> tool result
-   |                      (or: skill phase, see below)
+   |                      (or: squad phase, see below)
    v
 ChatView / bubbles (src/tui/*)  <-- onEvent / onProgress
 ```
 
-A skill is its own phase: after the tool phase ends, `SessionRuntime::runSkillBlocking`
+A squad is its own phase: after the tool phase ends, `SessionRuntime::runSkillBlocking`
 constructs a `SquadRunner`, which owns a pool of `SubAgent`s. Each `SubAgent`
 runs its own LLM loop; the runner interprets `config.json` (rounds, actions,
 slots, votes) and emits `[Role]` messages into the same chat.
@@ -51,7 +51,7 @@ src/
 │   ├── tool/      tool registry, path matrix (ToolPaths), diff capture slot
 │   ├── context/   session, context assembler, project context, prompts, images,
 │   │              token estimate, todo state
-│   ├── agent/     Agent, SubAgent, the skill engine, wish, delete guard
+│   ├── agent/     Agent, SubAgent, the squad engine, wish, delete guard
 │   ├── store/     config.toml, SQLite storage, snapshots
 │   ├── runtime/   SessionRuntime, background tasks, daily routine, events
 │   └── mcp/       MCP client (stdio JSON-RPC): framing, child control, config
@@ -90,27 +90,27 @@ No vcpkg / conan / npm / pip.
 
 ## Code conventions that actually matter
 
-- **Threading.** The TUI thread owns FTXUI. Long work (API, tools, skills) runs
+- **Threading.** The TUI thread owns FTXUI. Long work (API, tools, squads) runs
   on worker threads. UI callbacks (`onEvent`, `onProgress`) are called from the
   runner thread only after a join, never from a worker thread.
 - **Cancellation.** `Esc` -> `Agent::cancel()` -> `ToolRegistry::cancelAll()` ->
-  `IProcessRunner::Cancel()`; skills additionally use a cancel probe
+  `IProcessRunner::Cancel()`; squads additionally use a cancel probe
   (`SquadRunner::setCancelProbe`) because the runner cannot be reached from the
   TUI directly.
 - **One process runner.** `Run()` serializes the whole child-process lifetime on
   purpose. Do not turn it into a pool; concurrent workers must use in-process
   tools. See the note in `src/platform/process/iprocess_runner.h`.
 - **Error format.** Tools return strings; errors start with `Error:` (or
-  `[error]` inside skills) and are meant to be read by the model.
+  `[error]` inside squads) and are meant to be read by the model.
 - **Test seam.** `SubAgent` accepts scripted responders
-  (`setResponder` / `setResponderMulti` / `setResponderText`), so skill tests
+  (`setResponder` / `setResponderMulti` / `setResponderText`), so squad tests
   never touch the network.
 - **Encoding.** Sources are UTF-8; MSVC builds need `/utf-8` (already set per
   target).
 
 ---
 
-Read next -> [module map](module-map.md) | Recipes -> [recipes](recipes.md) | Authoring a skill -> [skills authoring](../user-guide/09-squads-authoring.md)
+Read next -> [module map](module-map.md) | Recipes -> [recipes](recipes.md) | Authoring a squad -> [squads authoring](../user-guide/09-squads-authoring.md)
 
 Why the code is the way it is -> [decisions](decisions.md): the twelve rules that break
 something when you break them, plus the two recorded exceptions from the structure

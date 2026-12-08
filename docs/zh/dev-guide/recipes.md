@@ -12,7 +12,7 @@
    用 `registry.registerTool` 注册执行体。
 2. `src/tui/app_tui.cpp` 的 `setupTools()`：调用你的 `register*Tool(...)`。
 3. `CMakeLists.txt` 的 `COMMON_SOURCES`：加入这个 `.cpp`。
-4. 想让技能能用，把它加进某个技能的 `tools` 数组。
+4. 想让编排能用，把它加进某个编排的 `tools` 数组。
 5. 测试：在 `tests/unit/` 里用临时目录当工作区，直接 `registry.execute(...)`，
    不需要 TUI。
 
@@ -30,7 +30,7 @@
 
 ---
 
-## 3. 新增或修改技能
+## 3. 新增或修改编排
 
 1. 改 `skills/<名字>/config.json`：`agents`、`round_steps`、`on_converge`、`tools`、
    `max_rounds`、`max_parallel`、`thinking`、`stop_when`。
@@ -40,7 +40,7 @@
    漏一个就会走真实 API。
 5. 确认：`/skill list`，然后 `/<名字> <主题>`。
 
-注意：只有 `round_steps` / `on_converge` 里出现的角色能派活；`tools` 是技能里所有
+注意：只有 `round_steps` / `on_converge` 里出现的角色能派活；`tools` 是编排里所有
 角色共享的。
 
 ---
@@ -48,7 +48,7 @@
 ## 4. 新增 `/` 命令
 
 1. `src/core/agent/agent.cpp` 的 `handleCommand()`（纯界面的命令放
-   `src/tui/app_tui.cpp`）—— 分支要加在技能触发之前。
+   `src/tui/app_tui.cpp`）—— 分支要加在编排触发之前。
 2. 同步更新 `agent.cpp` 里的 `QUICK_HELP`，否则 `/help` 里看不到。
 3. 测试：断言返回值以及写入会话的消息。
 4. 文档：更新 `docs/*/user-guide/08-reference.md`。
@@ -85,7 +85,7 @@
 
 ---
 
-## 8. 修改技能引擎
+## 8. 修改编排引擎
 
 1. DSL 类型：`src/core/agent/squad_config.h`；解析与校验：
    `SquadRunner::loadFromJson`（`squad_runner.cpp`）。

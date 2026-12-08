@@ -80,8 +80,8 @@ Prefer to build? -> [install guide](docs/en/user-guide/01-install.md)
 
 | Capability | Detail |
 |-----------|--------|
-| **Tool orchestration** | read / write / edit files, targeted line ranges, directory trees, regex grep, shell, todo, skills — the model decides |
-| **Skills** | `/monica <dir>` (10 concurrent workers tidy up a repo), `/bigbang` (three-role debate -> one execution doc); new ones are plain folders -- ask the agent to write one, guide at `projv_files/squads/_authoring/` |
+| **Tool orchestration** | read / write / edit files, targeted line ranges, directory trees, regex grep, shell, todo, squads — the model decides |
+| **squads** | `/monica <dir>` (10 concurrent workers tidy up a repo), `/bigbang` (three-role debate -> one execution doc); new ones are plain folders -- ask the agent to write one, guide at `projv_files/squads/_authoring/` |
 | **Vision input** | `@path` attaches screenshots or images; directories expand to their images |
 | **Thinking chain** | reasoning streamed live, collapsible, `F8` for the full trace; `reasoning_effort` sets the depth (none / low / high / max) |
 | **1M context** | the full DeepSeek V4 1M-token window, with automatic compression when pressure builds |
@@ -93,7 +93,7 @@ Prefer to build? -> [install guide](docs/en/user-guide/01-install.md)
 | **MCP servers** | point `projv_files/mcp.json` at an external process and its tools become callable as `mcp__server__tool`; the process is spawned once and reused across turns, `F5` to toggle it |
 | **Cost awareness** | live token counts and a price estimate from `config.toml` |
 
-Details -> [user guide](docs/en/user-guide/README.md) · [skills](docs/en/user-guide/06-squads.md) · [pytool](docs/en/user-guide/07-pytool.md) · [MCP](docs/en/user-guide/10-mcp.md)
+Details -> [user guide](docs/en/user-guide/README.md) · [squads](docs/en/user-guide/06-squads.md) · [pytool](docs/en/user-guide/07-pytool.md) · [MCP](docs/en/user-guide/10-mcp.md)
 
 ---
 
@@ -101,15 +101,15 @@ Details -> [user guide](docs/en/user-guide/README.md) · [skills](docs/en/user-g
 
 - File tools are confined to the workspace and `projv_files/`; `sessions/` and `logs/` are read-only to the model.
 - Shell commands that delete or overwrite ask first; disk formatting and partitioning are refused outright.
-- There is **no OS sandbox**: `exec_shell`, skills and MCP servers run as your user. Full detail and a Docker recipe: [security model](docs/en/dev-guide/security-model.md).
+- There is **no OS sandbox**: `exec_shell`, squads and MCP servers run as your user. Full detail and a Docker recipe: [security model](docs/en/dev-guide/security-model.md).
 
 ## Where to go next
 
 | You want to | Go to |
 |-------------|-------|
 | use it daily | [user guide](docs/en/user-guide/README.md) |
-| run or write skills | [skills](docs/en/user-guide/06-squads.md) |
-| define your own workflow | [authoring a skill](docs/en/user-guide/09-squads-authoring.md) |
+| run or write squads | [squads](docs/en/user-guide/06-squads.md) |
+| define your own workflow | [authoring a squad](docs/en/user-guide/09-squads-authoring.md) |
 | change the code | [dev guide](docs/en/dev-guide/README.md) · [module map](docs/en/dev-guide/module-map.md) · [recipes](docs/en/dev-guide/recipes.md) |
 | contribute | [CONTRIBUTING](CONTRIBUTING.md) |
 

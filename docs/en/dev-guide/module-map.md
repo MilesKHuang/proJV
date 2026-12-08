@@ -13,7 +13,7 @@ the code disagree, the code wins.
   `src/tui/app_tui.cpp`. `setupTools()` is where every tool gets registered; it lives
   in `src/core/runtime/session_runtime_tools.cpp`, the one file in `core` that is
   allowed to include `tools/` (design 11, P4).
-- **Data flow.** key event -> `TuiApp` -> agent or skill; agent callbacks ->
+- **Data flow.** key event -> `TuiApp` -> agent or squad; agent callbacks ->
   `ChatView` bubbles + status bar.
 - **Fixed context injection.** The directory tree and `AGENTS.md` both come from
   `TuiApp::injectWorkspaceContext()`; startup, `F3` and `/clear` share it (`/clear`
@@ -24,11 +24,11 @@ the code disagree, the code wins.
   bar, one file since design 11), `approval_logic.*`, `config_view.*`,
   `squad_trigger.*`, `core/agent/turn_requests.h`.
 - **Slash menu.** `src/tui/slash_menu.{h,cpp}` is the `/` completion list: a pure
-  table (builtins + installed skills, description read from `config.json`) plus a
+  table (builtins + installed squads, description read from `config.json`) plus a
   prefix-then-substring filter. `main_tui.cpp` drives it from `InputOption::on_change`
   and hijacks Up/Down/Enter/Escape in the existing `CatchEvent` while it is open.
   It only fills the input box; nothing in the execution path changes.
-- **Background dock.** The right dock shows skill agents and running `bg#N` tasks
+- **Background dock.** The right dock shows squad agents and running `bg#N` tasks
   (`TaskRegistry::snapshots()`), each with its latest output line. The line is the
   LAST non-empty line, not the first: a narration is a paragraph and the first line
   is its oldest sentence.
@@ -74,9 +74,9 @@ the code disagree, the code wins.
   opaque text, so the map names exactly the tools the request carries. The per-turn
   dynamic block (user request, TODO, overview) goes after the prefix, and
   `Session::applyCompaction()` inserts its summary at the same index.
-- **Why P3 is not persisted.** MCP servers register at a turn boundary and skills can
+- **Why P3 is not persisted.** MCP servers register at a turn boundary and squads can
   be written at any moment, so a stored copy is stale by construction. Identical input
-  produces identical bytes (tool names are sorted, servers and skills sorted too),
+  produces identical bytes (tool names are sorted, servers and squads sorted too),
   which keeps the KV prefix cache hitting until the tool table really changes.
 - **Data flow.** `AppConfig` + `Session` -> `ChatRequest` -> callbacks ->
   `Storage` (SQLite) + UI.
@@ -128,7 +128,7 @@ the code disagree, the code wins.
   `ToolPaths(root)` (implicit single writable root).
 - **Diff capture.** The four writing tools snapshot the file around their own
   write and call `diff_capture::record` (`diff_capture.{h,cpp}`). The slot is
-  `thread_local`, not a registry member: skill workers share one registry across
+  `thread_local`, not a registry member: squad workers share one registry across
   parallel threads. `Agent::executeTool` resets it before the call and takes it
   after, then hangs it on the tool message. Display-only -- it is persisted with
   the row and never serialized.
@@ -152,14 +152,14 @@ the code disagree, the code wins.
   together cost one model call, not three. A kill counts as a finish -- otherwise the
   model waits forever on an id that will never speak again. The report text is
   `bg_task::finishedReportText`, pure and unit-tested.
-## 7. Skill engine
+## 7. squad engine
 
 - **Responsibility.** Run a JSON-described multi-agent program: fixed agents,
   rounds, parallel actions, slots/votes, convergence, event emission.
 - **Entry.** `src/core/agent/squad_runner.cpp` (`run`, `executeSteps`, `mergeAction`,
   `handleRequestAgent`), `sub_agent.cpp` (one LLM loop per role, tool
   dispatch), `squad_config.h` (DSL + validation). Nothing is compiled in and
-  seeded: a skill is a folder the user (or the agent) writes.
+  seeded: a squad is a folder the user (or the agent) writes.
 - **Concurrency.** One reply may contain several `request_agent` calls: they are
   grouped by target, groups run concurrently (bounded by `max_parallel`), each
   target stays serial, results are written back in call order. Dispatch is one
@@ -185,7 +185,7 @@ the code disagree, the code wins.
   as `0` / empty -- "unknown", never "instant".
 - **Tests.** `test_storage_diff.cpp` covers the `diff` round trip and the
   migration from a pre-`diff` schema; everything else is covered indirectly by
-  the skill and agent suites.
+  the squad and agent suites.
 
 ## 9. Platform
 
@@ -221,7 +221,7 @@ the code disagree, the code wins.
   happened as a stream of events. This is what a GUI, a CI job or a box talks to;
   there is no second interface.
 - **Entry.** `src/core/session_runtime.{h,cpp}`. Three ways in -- `submit(text)`
-  (dispatch every slash command, the `@image` markers and the skill trigger;
+  (dispatch every slash command, the `@image` markers and the squad trigger;
   returns "a turn is pending"), `run()` (blocking) or `startAsync()`, `cancel()`.
   One way out -- `std::function<void(const events::Event&)> onEvent`.
 - **Event contract.** `src/core/runtime/events.h` is header-only and byte-deterministic:
@@ -236,7 +236,7 @@ the code disagree, the code wins.
   database -- so the callbacks are unset there and cost a null check.
 - **Ownership.** The runtime owns the one `AppConfig`, the `Agent`, the tool
   registry, `ToolPaths`, the MCP pool, storage, the background-task registry, the
-  skill runner, the pending queues and the capability map. `TuiApp` is a view: it
+  squad runner, the pending queues and the capability map. `TuiApp` is a view: it
   holds the bubbles, the scroll position, the theme and the dialogs, and forwards.
 - **Threading.** `run()` and `startAsync()` latch on one `busy_` flag, so they never
   overlap. Callbacks fire on the turn thread; a front-end queues a redraw instead
@@ -266,7 +266,7 @@ the code disagree, the code wins.
   prevent: put it in the derivation and let the TUI ignore it.
 - **The chat.** `view_model::ChatRow` carries the fold fields (`key`,
   `collapsible`, `collapsed`, `summary`, `status`, `durationText`, `diffSummary`,
-  `diffText`, `extraFull`, `lines`) and `children` for a skill run's role blocks.
+  `diffText`, `extraFull`, `lines`) and `children` for a squad run's role blocks.
   The fold is DERIVED (`deriveChat`), the state is INPUT (`Source::toolsCollapsed`
   / `skillsCollapsed` / `expandedKeys`), and the row identity is `Source::bubbleKeys`
   -- built in `studio_app.cpp` where bubbles are appended, never a row index.

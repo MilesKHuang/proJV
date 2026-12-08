@@ -34,7 +34,7 @@
   the user can, reach the network, and start arbitrary programs. The
   classifier above only gates commands it can recognise; a shell script that
   deletes files at runtime is not inspected.
-- **Skills and pytools** run with the same privileges. A skill whose
+- **squads and pytools** run with the same privileges. A squad whose
   `config.json` grants `exec_shell` has the full power of the shell. A pytool
   is a Python process started by the binary.
 - **MCP servers** are external processes spoken to over stdio JSON-RPC. They
@@ -68,7 +68,7 @@ the image.
 | Sessions | `projv_files/sessions/*.db` | plain SQLite, unencrypted |
 | Logs | `projv_files/logs/proJV-YYYY-MM-DD.log` | plain text, 7 days |
 | Crash dumps | `projv_files/logs/crash-*.*` | plain text + minidump |
-| Skills / pytools / MCP config | `projv_files/` | plain text, user-editable |
+| squads / pytools / MCP config | `projv_files/` | plain text, user-editable |
 
 Nothing leaves the machine except the API requests you make. There is no
 telemetry.

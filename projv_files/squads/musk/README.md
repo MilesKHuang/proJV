@@ -16,7 +16,7 @@ against the same DoD, Musk judges. Same task returned three times is escalated,
 not looped.
 
 The dev/test round trip happens inside one driver turn (`max_tool_iters=120`),
-so it does not burn skill rounds; the driver's context grows linearly, which is
+so it does not burn squad rounds; the driver's context grows linearly, which is
 why leaves report <=15 lines plus evidence and keep the detail in files.
 
 ## Knobs
@@ -32,8 +32,8 @@ why leaves report <=15 lines plus evidence and keep the detail in files.
 
 ## Safety, stated plainly
 
-The shell tool has **no approval dialog** on the skill path (approval lives only
-on the main agent). So this skill is trusted to police itself: build / test /
+The shell tool has **no approval dialog** on the squad path (approval lives only
+on the main agent). So this squad is trusted to police itself: build / test /
 read-only diagnostics only, nothing outside the job directory, no `git push`, no
 deletes, no installs. `musk.md`, `dev.md` and `test.md` all repeat that rule on
 purpose - it is the only gate there is. If a hard guarantee is ever needed, it

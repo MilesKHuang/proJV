@@ -47,7 +47,7 @@
 | `/end_task <id>` / `/end_task all` | 停掉后台任务（整棵进程树一起杀） |
 | `/approval` | 查看当前审批档位和"永久允许"的命令；`/approval clear` 全部忘掉 |
 | `/skill list` | 列出已安装技能 |
-| `/<技能> <主题>` | 运行技能，例如 `/monica D:\proj` |
+| `/<编排> <主题>` | 运行编排，例如 `/monica D:\proj` |
 | `@<路径>` | 附加图片（仅 Flash 模型） |
 
 在输入框里打 `/`，上方会列出命令：继续打字实时过滤，`↑`/`↓` 移动，`Enter` 把命令填进输入框（**不发送**），`Esc` 只关清单。打了空格（如 `/monica `）清单自动消失，不会挡住你要打的主题。
@@ -71,7 +71,7 @@
 | `wish_decide` | 只在许愿模式下：记录一个替你做的决定 |
 | `wish_block` | 只在许愿模式下：放弃并说明缺什么 |
 | `task_output` | 读后台任务的输出（与 `exec_shell` 同样的尾部截断） |
-| `run_squad` | 在对话中启动一个技能 |
+| `run_squad` | 在对话中启动一个编排 |
 | `view_image` | 看磁盘上的图片；图片在下一轮以 user 消息送达（仅 Flash 模型） |
 
 `diagram_tool` 不是内置的，它是示例 pytool（`projv_files/pytool/diagram_tool/`，
@@ -120,9 +120,9 @@
 | 现象 | 原因 |
 |------|------|
 | `outside the workspace` | 路径不在启动目录（即工作区）下 |
-| 技能里工具报 "not allowed" | 该技能的 `tools` 列表没包含它 |
+| 编排里工具报 "not allowed" | 该编排的 `tools` 列表没包含它 |
 | `cannot dispatch to a driver agent` | 派活只有一层，这是设计如此 |
-| `[skill] config: unknown key 'x'` | `config.json` 里写错了键名，值被忽略 |
+| `[squad] config: unknown key 'x'` | `config.json` 里写错了键名，值被忽略 |
 | `format_file` 说没找到 | 装 `clang-format`，或配 `clang_format_path`。Visual Studio 自带一个：`...\VC\Tools\Llvm\x64\bin\clang-format.exe` |
 | 「TLS certificate verification failed」 | proJV 会校验证书，且**没有关闭校验的开关**。若公司代理或网关重签 TLS，把该代理的根证书装进系统信任存储（Windows：受信任的根证书颁发机构；Linux：`/usr/local/share/ca-certificates` + `update-ca-certificates`）。另外检查系统时间：日期不对也是同样的报错。 |
 | 执行 shell 命令前弹了窗 | 这条命令会删除或覆盖真实数据（`rm`/`del`、`mv`/`cp` 覆盖已存在的文件、`git clean`/`reset --hard`/`commit`/`push`、内联 `python -c`/`node -e` 里删文件或写文件的调用）。`approval_mode = balanced` 下重定向（`> log.txt`）和只读的一行式脚本（`py -3 -c "import sqlite3; ..."`）不弹。「执行一次」= 现在跑；「总是」= 现在跑，**并把这条原文记进 `config.toml`**，以后不再问；「否」= 整批工具调用作废并告诉模型。`strict` 档没有「总是」。 |

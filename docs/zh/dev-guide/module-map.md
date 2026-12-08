@@ -14,15 +14,15 @@
   `run()`。工具注册集中在 `setupTools()`，它在
   `src/core/runtime/session_runtime_tools.cpp`——`core` 里唯一允许 include `tools/`
   的文件（11 号文档 P4）。
-- **数据流。** 按键 -> `TuiApp` -> agent 或技能；回调 -> 气泡 + 状态栏。
+- **数据流。** 按键 -> `TuiApp` -> agent 或编排；回调 -> 气泡 + 状态栏。
 - **固定上下文注入点。** 目录树与 `AGENTS.md` 都由
   `TuiApp::injectWorkspaceContext()` 注入；启动、`F3`、`/clear` 三条路径共用它
   （`/clear` 走 `reinitConversation(true)`，保留会话库）。动态的 todo/overview
   消息由 `Agent::buildChatRequest()` 插在固定 system 块之后，前缀缓存才稳定。
 - **一起看。** `chat_view.*`、`view/status.*`（状态行与状态栏，11 号文档起合成一个文件）、`approval_logic.*`、
   `config_view.*`、`squad_trigger.*`、`core/turn_requests.h`。
-- **斜杠补全。** `src/tui/slash_menu.{h,cpp}` 是 `/` 命令清单：一张纯表（内置命令 + 已装技能，描述读 `config.json`）加一个「前缀优先、子串其次」的过滤函数。`main_tui.cpp` 用 `InputOption::on_change` 驱动，并在现有 `CatchEvent` 里劫持 Up/Down/Enter/Escape。它只往输入框填字符串，执行路径一行不动。
-- **后台任务 dock。** 右侧 dock 同时显示技能 agent 和正在跑的 `bg#N` 任务（`TaskRegistry::snapshots()`），每行是**最后**一条非空输出，不是第一条：narration 是一整段，第一行是最旧的那句话。
+- **斜杠补全。** `src/tui/slash_menu.{h,cpp}` 是 `/` 命令清单：一张纯表（内置命令 + 已装编排，描述读 `config.json`）加一个「前缀优先、子串其次」的过滤函数。`main_tui.cpp` 用 `InputOption::on_change` 驱动，并在现有 `CatchEvent` 里劫持 Up/Down/Enter/Escape。它只往输入框填字符串，执行路径一行不动。
+- **后台任务 dock。** 右侧 dock 同时显示编排 agent 和正在跑的 `bg#N` 任务（`TaskRegistry::snapshots()`），每行是**最后**一条非空输出，不是第一条：narration 是一整段，第一行是最旧的那句话。
 - **测试。** `tests/golden/*`、`test_approval_logic.cpp`、`test_squad_trigger.cpp`、
   `test_agents_md.cpp`、`test_turn_end.cpp`。
 
@@ -59,8 +59,8 @@
   TUI 在 `McpManager::syncTools()` 之后重建，作为不透明文本交给 Agent，因此地图里列的
   就是这次请求真正带的工具。每轮动态块（用户请求、TODO、overview）插在前缀之后，
   `Session::applyCompaction()` 的摘要插在同一位置。
-- **P3 为什么不落库。** MCP server 在轮边界才注册，skill 随时可能被写出来，存一份必然
-  过期。同样的输入产生同样的字节（工具名、server 名、skill 名都排序），所以只要工具表
+- **P3 为什么不落库。** MCP server 在轮边界才注册，squad 随时可能被写出来，存一份必然
+  过期。同样的输入产生同样的字节（工具名、server 名、squad 名都排序），所以只要工具表
   不变，KV 前缀缓存就一直命中。
 - **数据流。** `AppConfig` + `Session` -> `ChatRequest` -> 回调 ->
   `Storage`（SQLite）+ UI。
@@ -98,7 +98,7 @@
   测试里写 `ToolPaths(root)`（隐式单可写根）。
 - **diff 捕获。** 四个写文件的工具在自己的写入前后各拍一次快照，交给
   `diff_capture::record`（`diff_capture.{h,cpp}`）。这个槽是 `thread_local` 而不是
-  注册表成员——技能 worker 会并行共享同一个注册表。`Agent::executeTool` 在调用前
+  注册表成员——编排 worker 会并行共享同一个注册表。`Agent::executeTool` 在调用前
   `reset`、调用后 `take`，再挂到 tool 消息上。只用于显示：随消息行进库，永不序列化。
 - **测试。** `test_file_tools.cpp`、`test_diff_capture.cpp`、`test_web_api.cpp`。
 
@@ -106,20 +106,20 @@
 - **后台任务。** `src/core/task_registry.{h,cpp}` 起独立子进程，输出直接写进每个任务自己的临时文件——管道没人读会在 OS 缓冲区满时把子进程卡死。每个 registry 一个监视线程（不是每个任务一个），在 `shutdown()` 里 join；Windows 额外用带 `KILL_ON_JOB_CLOSE` 的 Job Object，proJV 崩溃也会带走子进程。`exec_shell(background:true)` 起任务，`task_output` 读输出，`/end_task` 杀任务。
 - **结束的任务自己上报。** 监视线程调 registry 的结束回调（`setOnFinished`），运行时把 id 记进一个槽，醒着的一方把槽取空：回合还在跑就在轮次边界取，已经空闲就自己起一轮（`SessionRuntime::wakeForFinishedTasks()`，和 `drainPendingQueue` 一样由前端每帧调用）。攒在一起的 id 是**一条**消息，所以三个任务同时结束只花一次模型调用，不是三次。被杀也算结束——否则模型会一直等着一个再也不会说话的任务。报告文本是 `bg_task::finishedReportText`，纯函数，有单元测试。
 
-## 7. 技能引擎
+## 7. 编排引擎
 
 - **职责。** 按 JSON 描述跑一个多 Agent 程序：固定角色、轮次、并行动作、槽位/投票、
   收敛、事件输出。
 - **入口。** `src/core/agent/squad_runner.cpp`（`run`、`executeSteps`、`mergeAction`、
   `handleRequestAgent`）、`sub_agent.cpp`（每个角色一个 LLM 循环 + 工具分发）、
-  `squad_config.h`（DSL 与校验）。没有任何技能编在二进制里：技能就是用户（或 agent）
+  `squad_config.h`（DSL 与校验）。没有任何编排编在二进制里：编排就是用户（或 agent）
   写出来的一组文件。
 - **并发。** 一条回复里可以有多个 `request_agent`：按目标分组，组间并发
   （受 `max_parallel` 限制），同一目标串行，结果按调用顺序回填。派活只有一层：
   只有 `round_steps` / `on_converge` 里的角色能拿到这个工具。
 - **一起看。** `tools/registry.h`、`client/deepseek.h`、`skills/*/config.json`、
   `projv_files/squads/_authoring/skill-authoring.md`（随包写作指南；没有 `config.json`，所以
-  `listSquads()` 永远不会把它当成可运行技能）。
+  `listSquads()` 永远不会把它当成可运行编排）。
 - **测试。** `test_squad_runner.cpp`、`test_skill_engine.cpp`、
   `test_skill_swarm.cpp`、`test_skill_parallel.cpp`、`test_skill_thinking.cpp`、
   `test_skill_monica.cpp`。
@@ -131,11 +131,11 @@
   （建库/开库、追加消息、checkpoint）。
 - **表结构。** `messages` 有三列只用于显示：`diff TEXT`（写文件的工具产出的
   unified diff）、`duration_ms`（这次调用花了多久）、`skill_run_id`（这条角色消息
-  属于哪一次技能运行，重放时会话按同样方式折叠）。三者都绝不能进 `to_json`。老库靠
+  属于哪一次编排运行，重放时会话按同样方式折叠）。三者都绝不能进 `to_json`。老库靠
   与 `reasoning_content` / `image_paths` / `synthetic` 同一段 try-`ALTER TABLE` 迁移，
   两个新列读回 `0` / 空串——表示"未知"，而不是"瞬时完成"。
 - **测试。** `test_storage_diff.cpp` 覆盖 `diff` 的存取往返，以及从无 `diff` 列的
-  旧库迁移；其余由技能与 agent 套件间接覆盖。
+  旧库迁移；其余由编排与 agent 套件间接覆盖。
 
 ## 9. 平台抽象
 
@@ -168,7 +168,7 @@
 - **职责。** 不挂任何界面跑完一轮用户请求，并把过程描述成一串事件。GUI、CI、
   盒子都只跟这一个接口说话，没有第二套。
 - **入口。** `src/core/session_runtime.{h,cpp}`。三个入口 —— `submit(text)`
-  （所有斜杠命令、`@图片` 标记、技能触发的解析都在这里；返回"有回合待跑"）、
+  （所有斜杠命令、`@图片` 标记、编排触发的解析都在这里；返回"有回合待跑"）、
   `run()`（阻塞）或 `startAsync()`、`cancel()`。一个出口 ——
   `std::function<void(const events::Event&)> onEvent`。
 - **事件契约。** `src/core/runtime/events.h` 是 header-only 且逐字节确定的：一行一个 JSON
@@ -181,7 +181,7 @@
   `Agent::onToolCallStart` / `onToolResultDone`。进程内的前端一个都不订阅——它们读
   `AgentStatus` 和数据库——所以这些回调在那里是空的，只值一次空指针判断。
 - **所有权。** 运行时持有唯一一份 `AppConfig`、`Agent`、工具注册表、`ToolPaths`、
-  MCP 进程池、存储、后台任务注册表、技能引擎、待处理队列与能力图。`TuiApp` 只是
+  MCP 进程池、存储、后台任务注册表、编排引擎、待处理队列与能力图。`TuiApp` 只是
   视图：气泡、滚动位置、主题与弹窗，其余全部转发。
 - **线程。** `run()` 与 `startAsync()` 用同一个 `busy_` latch，永远不会重叠。回调在
   跑回合的线程上触发；前端只能排队重绘，不能在回调里碰控件。`TuiApp::onNotice` 把
@@ -207,7 +207,7 @@
   `view_model` 存在的意义所要阻止的分叉：写进推导，让 TUI 选择忽略。
 - **聊天区。** `view_model::ChatRow` 携带折叠字段（`key`、`collapsible`、
   `collapsed`、`summary`、`status`、`durationText`、`diffSummary`、`diffText`、
-  `extraFull`、`lines`），skill run 的角色块用 `children`。折叠是**推导**出来的
+  `extraFull`、`lines`），squad run 的角色块用 `children`。折叠是**推导**出来的
   （`deriveChat`），状态是**输入**（`Source::toolsCollapsed` / `skillsCollapsed` /
   `expandedKeys`），行身份来自 `Source::bubbleKeys`——在 `studio_app.cpp` 追加气泡
   处生成，永远不是行号。新增一种可折叠的行：在 `deriveChat` 填这些字段，再在

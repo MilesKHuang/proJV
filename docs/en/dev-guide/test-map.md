@@ -15,7 +15,7 @@ everywhere; the label says what a change is *expected* to break.
 
 ## `proJV_tests_engine` (engine)
 
-Covers: agent, skills, context, session, runtime, mcp, daily routine.
+Covers: agent, squads, context, session, runtime, mcp, daily routine.
 
 51 files.
 

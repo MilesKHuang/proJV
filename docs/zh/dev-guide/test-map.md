@@ -15,7 +15,7 @@
 
 ## `proJV_tests_engine` (engine)
 
-覆盖: agent, skills, context, session, runtime, mcp, daily routine.
+覆盖: agent, squads, context, session, runtime, mcp, daily routine.
 
 51 files.
 

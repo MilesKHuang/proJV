@@ -78,8 +78,8 @@ Linux 自行编译时需要 `libcurl4-openssl-dev` 与 `libsdl2-dev`。
 
 | 能力 | 说明 |
 |------|------|
-| **工具调度** | 读写改文件、按行区间读取、目录树、正则搜索、shell、todo、技能 —— 由模型决定 |
-| **技能** | `/monica <目录>`（十个 worker 并发整理项目）、`/bigbang`（三方圆桌辩论 -> 一份执行文档）；新技能就是普通文件夹 —— 一句话让 agent 写，指南见 `projv_files/squads/_authoring/` |
+| **工具调度** | 读写改文件、按行区间读取、目录树、正则搜索、shell、todo、编排 —— 由模型决定 |
+| **编排** | `/monica <目录>`（十个 worker 并发整理项目）、`/bigbang`（三方圆桌辩论 -> 一份执行文档）；新编排就是普通文件夹 —— 一句话让 agent 写，指南见 `projv_files/squads/_authoring/` |
 | **图片输入** | `@路径` 附加截图或图片；给一个目录会自动展开其中的图片 |
 | **思考链** | 实时流式显示、可折叠，`F8` 看完整思考；`reasoning_effort` 控制深度（none / low / high / max） |
 | **1M 上下文** | DeepSeek V4 完整的 1M token 窗口，压力高时自动压缩长会话 |
@@ -91,7 +91,7 @@ Linux 自行编译时需要 `libcurl4-openssl-dev` 与 `libsdl2-dev`。
 | **MCP server** | 在 `projv_files/mcp.json` 里指向一个外部进程，它的工具就能以 `mcp__server__tool` 被调用；进程只拉一次、跨回合复用，`F5` 开关 |
 | **成本可见** | 实时 token 数与 `config.toml` 里价格表的费用估算 |
 
-细节 -> [用户指南](docs/zh/user-guide/README.md) · [技能](docs/zh/user-guide/06-squads.md) · [pytool](docs/zh/user-guide/07-pytool.md) · [MCP](docs/zh/user-guide/10-mcp.md)
+细节 -> [用户指南](docs/zh/user-guide/README.md) · [编排](docs/zh/user-guide/06-squads.md) · [pytool](docs/zh/user-guide/07-pytool.md) · [MCP](docs/zh/user-guide/10-mcp.md)
 
 ---
 
@@ -99,7 +99,7 @@ Linux 自行编译时需要 `libcurl4-openssl-dev` 与 `libsdl2-dev`。
 
 - 文件工具只能在 工作区 与 `projv_files/` 内活动；`sessions/`、`logs/` 对模型只读。
 - 会删除或覆盖的 shell 命令先问一次；格式化与分区类命令直接拒绝。
-- **没有 OS 沙箱**：`exec_shell`、技能、MCP 服务器都以你的身份运行。细节与 Docker 方案见
+- **没有 OS 沙箱**：`exec_shell`、编排、MCP 服务器都以你的身份运行。细节与 Docker 方案见
   [安全边界](docs/zh/dev-guide/security-model.md)。
 
 ## 接下来去哪儿
@@ -107,8 +107,8 @@ Linux 自行编译时需要 `libcurl4-openssl-dev` 与 `libsdl2-dev`。
 | 你想 | 去这里 |
 |------|-------|
 | 日常使用 | [用户指南](docs/zh/user-guide/README.md) |
-| 跑 / 写技能 | [技能](docs/zh/user-guide/06-squads.md) |
-| 定义自己的流程 | [编写 skill](docs/zh/user-guide/09-squads-authoring.md) |
+| 跑 / 写编排 | [编排](docs/zh/user-guide/06-squads.md) |
+| 定义自己的流程 | [编写 squad](docs/zh/user-guide/09-squads-authoring.md) |
 | 改代码 | [开发指南](docs/zh/dev-guide/README.md) · [模块地图](docs/zh/dev-guide/module-map.md) · [recipes](docs/zh/dev-guide/recipes.md) |
 | 参与贡献 | [CONTRIBUTING_zh](CONTRIBUTING_zh.md) |
 

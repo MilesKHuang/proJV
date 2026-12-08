@@ -2,7 +2,7 @@
 
 proJV is a terminal AI agent written in native C++ (TUI, DeepSeek). Install it,
 talk to it, and it can read and write files, run commands, search the web, and
-run multi-agent skills.
+run multi-agent squads.
 
 ## Read in this order
 

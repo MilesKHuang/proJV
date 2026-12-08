@@ -1,6 +1,6 @@
-# bigbang -- three-role debate on any topic (example skill)
+# bigbang -- three-role debate on any topic (example squad)
 
-A self-contained multi-agent skill for the proJV skill engine. Three roles
+A self-contained multi-agent squad for the proJV squad engine. Three roles
 (Sheldon = structural reviewer, Penny = delivery reviewer, Leonard = lead)
 propose, integrate, vote, and converge into one plan document.
 
@@ -25,8 +25,8 @@ Date | Used for | Brought by) and a risk table (Risk | Trigger | Severity |
 Immediate Fix | Long-term Fix) where every trigger is a sourced number or a
 marked range.
 
-Skills are just folders. This repo ships the folder; you install it by copying
-it into your runtime skills directory.
+squads are just folders. This repo ships the folder; you install it by copying
+it into your runtime squads directory.
 
 ## Install
 

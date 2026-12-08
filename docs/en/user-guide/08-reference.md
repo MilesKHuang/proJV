@@ -44,7 +44,7 @@ line.
 | `/restore N` | Roll the workspace back to before turn N; needs `/restore N confirm` |
 | `/workspace` | Print the current workspace |
 | `/skill list` | List installed skills |
-| `/<skill> <topic>` | Run an installed skill, e.g. `/monica D:\proj` |
+| `/<squad> <topic>` | Run an installed squad, e.g. `/monica D:\proj` |
 | `/wish <what you want>` | Wish mode: pick the open decisions yourself and keep working until the TODO list is empty. `/wish` alone shows progress, `/wish cancel` stops it and keeps the TODO list. Bounded at 50 passes, and the model is told which pass it is on, so "out of turns" is not a reason it can give |
 | `/end_task <id>` / `/end_task all` | Stop a background task (process tree included) |
 | `/approval` | Show the approval mode and the commands remembered forever; `/approval clear` forgets them |
@@ -74,7 +74,7 @@ covers the topic you are typing.
 | `wish_decide` | Wish mode only: record a decision taken on your behalf |
 | `wish_block` | Wish mode only: give up and say what is missing |
 | `task_output` | Read a background task's output (same tail-first shaping as `exec_shell`) |
-| `run_squad` | Start an installed skill from inside a turn |
+| `run_squad` | Start an installed squad from inside a turn |
 | `view_image` | Look at images on disk; they arrive in the next turn as a user message (Flash models only) |
 
 `diagram_tool` is not built in: it is the example pytool in
@@ -128,9 +128,9 @@ can never write a value the loader would reject.
 | Symptom | Cause |
 |---------|-------|
 | `outside the workspace` | the path is not under the launch directory (the workspace) |
-| tools "not allowed" in a skill | the skill's `tools` list does not include them |
+| tools "not allowed" in a squad | the squad's `tools` list does not include them |
 | `cannot dispatch to a driver agent` | dispatch is one layer deep by design |
-| `[skill] config: unknown key 'x'` | typo in `config.json`; the value was ignored |
+| `[squad] config: unknown key 'x'` | typo in `config.json`; the value was ignored |
 | `format_file` says not found | install `clang-format` or set `clang_format_path`. Visual Studio ships one: `...\VC\Tools\Llvm\x64\bin\clang-format.exe` |
 | `TLS certificate verification failed` | proJV verifies the server certificate and has **no switch to turn that off**. Behind a proxy or gateway that re-signs TLS, install that proxy's root CA in the OS trust store (Windows: Trusted Root Certification Authorities; Linux: `/usr/local/share/ca-certificates` + `update-ca-certificates`). Also check the system clock: a wrong date fails the same way. |
 | A dialog appeared before a shell command | That command deletes or overwrites real data (`rm`/`del`, `mv`/`cp` onto an existing file, `git clean`/`reset --hard`/`commit`/`push`, inline `python -c` / `node -e` code that removes or writes files). Under `approval_mode = balanced` redirection (`> log.txt`) and read-only one-liners (`py -3 -c "import sqlite3; ..."`) do not ask. "Execute once" runs it now; "Always" runs it now **and** remembers that exact command in `config.toml`; "No" drops the whole batch and tells the model. Under `strict` there is no "Always" at all. |

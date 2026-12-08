@@ -7,14 +7,14 @@ cases in code.
 
 ## Install / uninstall
 
-The app loads skills from:
+The app loads squads from:
 
     {exeDir}/projv_files/squads/
 
-So installing a skill is just **copying its folder there**:
+So installing a squad is just **copying its folder there**:
 
-    skills\bigbang  ->  projv_files\skills\bigbang
-    skills\monica   ->  projv_files\skills\monica
+    squads\bigbang  ->  projv_files\squads\bigbang
+    squads\monica   ->  projv_files\squads\monica
 
 Uninstall = delete the folder. That is the whole story.
 
@@ -33,15 +33,15 @@ and any release that ships `projv_files/` carries them automatically.
 
 ## Write your own
 
-A skill is a folder, not code: `config.json` + one `.md` prompt per agent +
+A squad is a folder, not code: `config.json` + one `.md` prompt per agent +
 `tools/*.json`. The complete authoring reference - every config key, the
 template variables and the traps, the driver rule, the two modes, two worked
 examples and a pre-flight checklist - is
 [docs/en/user-guide/09-squads-authoring.md](../docs/en/user-guide/09-squads-authoring.md)
 (mirror: [docs/zh/user-guide/09-squads-authoring.md](../docs/zh/user-guide/09-squads-authoring.md)).
-It is written so an agent can produce a working skill without reading the C++.
+It is written so an agent can produce a working squad without reading the C++.
 
-## Skills in this folder
+## squads in this folder
 
 | Folder | What it does |
 |--------|--------------|

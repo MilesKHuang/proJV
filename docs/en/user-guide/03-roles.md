@@ -64,15 +64,15 @@ tools available: read_file, grep_files
   it out: one list in the prompt was already out of date, so the inventory now
   lives in the per-turn capability map instead.
 - **What the role may touch.** Every role runs with the same filesystem rights:
-  read+write in the workspace and in `projv_files` (prompts, skills, theme, pytool,
+  read+write in the workspace and in `projv_files` (prompts, squads, theme, pytool,
   `mcp.json`), read-only in `projv_files/sessions` and `projv_files/logs`, refused
-  everywhere else. A role can therefore create its own successor: "add a skill" or
+  everywhere else. A role can therefore create its own successor: "add a squad" or
   "add this MCP server" are ordinary file writes, not special commands.
 - **Behaviour**: what to read first, the shape of the answer, what not to touch.
 
 A role's prompt is message **P0** of the conversation. The environment block
 (P1) and the project block (P2) follow it, and the capability map (P3) is rebuilt
-before every turn -- which is why adding a skill or an MCP server does not need a
+before every turn -- which is why adding a squad or an MCP server does not need a
 new role file.
 
 ## When an edit takes effect

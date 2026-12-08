@@ -34,7 +34,7 @@ things the agent must never touch.
   truncation would read as "that is the whole file".
 - The workspace tree above it is capped at 600 characters for the same reason: it
   is a hint, and `list_dir` is one call away.
-- Skills do not receive it: their role prompts are already mandatory reading, and
+- squads do not receive it: their role prompts are already mandatory reading, and
   ten concurrent workers would each pay for another copy.
 
 ## TODO panel
@@ -107,7 +107,7 @@ Narrower terminals get the single-column unified diff (`+` added, `-` removed,
 |---------|---------|
 | spinner + "Thinking..." | request in flight |
 | collapsed reasoning line | press `F8` for the full thinking chain |
-| `[Role]` bubbles | multi-agent skill output |
+| `[Role]` bubbles | multi-agent squad output |
 | `── Diff ──` block | what the last file write changed |
 | agent sidebar | per-role status, message count and live activity |
 
@@ -227,4 +227,4 @@ projv_files/daily/
 
 ---
 
-Next -> [06 skills](06-squads.md) | Want to change it -> [storage / config](../dev-guide/module-map.md)
+Next -> [06 squads](06-squads.md) | Want to change it -> [storage / config](../dev-guide/module-map.md)

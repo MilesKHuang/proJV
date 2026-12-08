@@ -142,8 +142,8 @@ uvx mcp-server-time < /dev/null  （Linux）
   只注册一半工具会让模型去猜名字。
 - **不支持 resources / prompts 方法。** 只有 tools。
 - **不支持多轮 input 请求。** server 返回 `input_required` 时会变成一条明确的工具错误。
-- **技能用不到 MCP 工具。** 技能的子 agent 是并发的，会共用同一个 server 的 stdin；
-  技能 `tools` 里写 `mcp__*` 会在装载时被跳过。
+- **编排用不到 MCP 工具。** 编排的子 agent 是并发的，会共用同一个 server 的 stdin；
+  编排 `tools` 里写 `mcp__*` 会在装载时被跳过。
 
 ## 8. 排错
 

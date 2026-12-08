@@ -11,7 +11,7 @@ confirm by hand.
    description, parameters) and register an executor with `registry.registerTool`.
 2. `src/tui/app_tui.cpp` `setupTools()`: call your `register*Tool(...)`.
 3. `CMakeLists.txt` `COMMON_SOURCES`: add the `.cpp`.
-4. If skills should use it, add the name to a skill's `tools` array.
+4. If squads should use it, add the name to a squad's `tools` array.
 5. Test: `registry.execute("your_tool", args.dump())` in `tests/unit/`, using a
    temp directory as the workspace. No TUI needed.
 
@@ -30,7 +30,7 @@ never throw; keep the description honest about limits.
 
 ---
 
-## 3. Add or change a skill
+## 3. Add or change a squad
 
 1. Edit `skills/<name>/config.json`: `agents`, `round_steps`, `on_converge`,
    `tools`, `max_rounds`, `max_parallel`, `thinking`, `stop_when`.
@@ -41,14 +41,14 @@ never throw; keep the description honest about limits.
 5. Confirm: `/skill list`, then `/<name> <topic>`.
 
 Remember: only agents listed in `round_steps` / `on_converge` may dispatch;
-`tools` is shared by every agent in the skill.
+`tools` is shared by every agent in the squad.
 
 ---
 
 ## 4. Add a `/` command
 
 1. `src/core/agent/agent.cpp` `handleCommand()` (or `src/tui/app_tui.cpp` for
-   UI-only commands) - add the branch before the skill trigger.
+   UI-only commands) - add the branch before the squad trigger.
 2. Update `QUICK_HELP` in `agent.cpp` so `/help` lists it.
 3. Test: assert the return value and the message appended to the session.
 4. Document it in `docs/*/user-guide/08-reference.md`.
@@ -88,7 +88,7 @@ Remember: only agents listed in `round_steps` / `on_converge` may dispatch;
 
 ---
 
-## 8. Change the skill engine
+## 8. Change the squad engine
 
 1. DSL types: `src/core/agent/squad_config.h`; parsing and validation:
    `SquadRunner::loadFromJson` (`squad_runner.cpp`).

@@ -114,7 +114,7 @@ TEST_CASE("formatToolMsg: tool_result summary (read_file)") {
     CHECK(text == "read_file (2 lines, 17 bytes)  -> line1");
 }
 
-TEST_CASE("deriveBubbles: registered skill role is detected and stripped") {
+TEST_CASE("deriveBubbles: registered squad role is detected and stripped") {
     std::set<std::string> roles = {"Supervisor", "DeadCode Auditor"};
 
     auto b = deriveBubbles(Message::Assistant("**[Supervisor]** round 1 summary"), roles);

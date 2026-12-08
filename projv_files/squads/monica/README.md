@@ -1,6 +1,6 @@
-# monica -- a proJV skill (installable, self-contained)
+# monica -- a proJV squad (installable, self-contained)
 
-MONICA is a supervisor-driven, multi-agent project tidy-up skill for proJV. It
+MONICA is a supervisor-driven, multi-agent project tidy-up squad for proJV. It
 is built for real projects: 50-200 files, not two.
 
 ## What it does
@@ -31,7 +31,7 @@ serial resource). They use `format_file`, which runs `clang-format` when the
 machine has it and falls back to a built-in whitespace pass when it does not.
 
 ## Install
-Copy (or symlink) this directory into the app's skills folder:
+Copy (or symlink) this directory into the app's squads folder:
 
     <projv_files>/skills/monica/
 

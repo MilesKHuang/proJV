@@ -17,12 +17,12 @@ DeepSeekClient（src/client/deepseek.*）  —— libcurl、SSE、重试
    |  StreamCallbacks：text / thinking / tool_call
    v
 Agent 回合循环  —— 审批？-> ToolRegistry::execute -> 工具结果
-   |                     （或：进入技能阶段，见下）
+   |                     （或：进入编排阶段，见下）
    v
 ChatView / 气泡（src/tui/*）  <-- onEvent / onProgress
 ```
 
-技能是一个独立阶段：工具阶段结束后，`SessionRuntime::runSkillBlocking` 创建 `SquadRunner`，
+编排是一个独立阶段：工具阶段结束后，`SessionRuntime::runSkillBlocking` 创建 `SquadRunner`，
 它持有一组 `SubAgent`。每个 `SubAgent` 跑自己的 LLM 循环；runner 解释
 `config.json`（轮次、动作、槽位、投票），把 `[角色]` 消息发进同一个聊天区。
 
@@ -50,7 +50,7 @@ src/
 │   ├── tool/      工具注册表、路径矩阵（ToolPaths）、diff 捕获槽
 │   ├── context/   session、上下文装配、项目上下文、prompts、图片、
 │   │              token 估算、todo 状态
-│   ├── agent/     Agent、SubAgent、技能引擎、wish、删除守卫
+│   ├── agent/     Agent、SubAgent、编排引擎、wish、删除守卫
 │   ├── store/     config.toml、SQLite 存储、快照
 │   ├── runtime/   SessionRuntime、后台任务、daily 例程、事件流
 │   └── mcp/       MCP 客户端（stdio JSON-RPC）：分帧、子进程控制、配置
@@ -89,18 +89,18 @@ external/       内置依赖：FTXUI、imgui（docking）、SQLiteCpp、curl、
 
 ## 真正要紧的代码约定
 
-- **线程模型。** FTXUI 只在 TUI 线程。耗时活儿（API、工具、技能）在 worker 线程。
+- **线程模型。** FTXUI 只在 TUI 线程。耗时活儿（API、工具、编排）在 worker 线程。
   UI 回调（`onEvent`、`onProgress`）只在 join 之后、在 runner 线程调用，worker 线程
   绝不直接调。
 - **取消。** `Esc` -> `Agent::cancel()` -> `ToolRegistry::cancelAll()` ->
-  `IProcessRunner::Cancel()`；技能另有一条 cancel probe
+  `IProcessRunner::Cancel()`；编排另有一条 cancel probe
   （`SquadRunner::setCancelProbe`），因为 TUI 摸不到 runner 对象。
 - **只有一个进程 runner。** `Run()` 全程持锁是刻意的，不要改成进程池；需要并发的
   场景用内部工具。见 `src/platform/process/iprocess_runner.h` 的注释。
-- **错误格式。** 工具返回字符串；错误以 `Error:` 开头（技能内部是 `[error]`），
+- **错误格式。** 工具返回字符串；错误以 `Error:` 开头（编排内部是 `[error]`），
   这些文本是给模型读的。
 - **测试缝。** `SubAgent` 支持脚本化 responder（`setResponder` /
-  `setResponderMulti` / `setResponderText`），所以技能测试不联网。
+  `setResponderMulti` / `setResponderText`），所以编排测试不联网。
 - **编码。** 源码 UTF-8；MSVC 需要 `/utf-8`（已按 target 设置）。
 
 ---
@@ -113,6 +113,6 @@ external/       内置依赖：FTXUI、imgui（docking）、SQLiteCpp、curl、
 还有一个类要删 -> [Agent 统一](agent-unification.md)：把 `SubAgent` 并进 `Agent` 的实测
 计划，包括其中那部分实测下来并不需要做的工作。
 
-那个窗口 -> [studio](studio-gui.md)：同一引擎的 Dear ImGui 前端，以及让它与 TUI 保持一致的那份视图模型。编写 skill -> [skill 编写指南](../user-guide/09-squads-authoring.md)：不看源码也能搭出 sub-agent 编排（配置全表、模板陷阱、两种模式、两个可复制例子、起飞前清单）
+那个窗口 -> [studio](studio-gui.md)：同一引擎的 Dear ImGui 前端，以及让它与 TUI 保持一致的那份视图模型。编写 squad -> [squad 编写指南](../user-guide/09-squads-authoring.md)：不看源码也能搭出 sub-agent 编排（配置全表、模板陷阱、两种模式、两个可复制例子、起飞前清单）
 
 安全边界 -> [安全边界](security-model.md)：哪些路径有检查、哪些没有、为什么不做沙箱

@@ -66,7 +66,7 @@ it is wrong in both windows, which is the point.
 | activity strip, 39-cell units, wrapping | same units and width; wraps at the window width |
 | chat: bordered blocks, markdown, reasoning card, diff block | same rows, drawn with ImGui; markdown via the same `markdown_text` parser |
 | right dock 36 cells: TODO + background tasks | same split, same width |
-| status line + spinner + `[skill]` | same, spinner is the same four quadrant glyphs |
+| status line + spinner + `[squad]` | same, spinner is the same four quadrant glyphs |
 | `/` menu above the input | same rows, same 10-row window |
 | input line | one WRAPPING multi-line field: Enter sends, Shift+Enter (or Ctrl+Enter) starts a new line, and the box grows one row at a time up to seven |
 | `Queued: N message(s)` | same line, same colour |
@@ -316,7 +316,7 @@ The prompt and the service bar are the session's own furniture, so they live in
 the transcript's column: the side panels keep their full height, and the footer
 starts at the prompt's left edge instead of the window's. The status line moved
 out of the stack above the prompt into the column beside it (state on top, the
-turn's own clock or the skill pill under it), which is what bought the prompt its
+turn's own clock or the squad pill under it), which is what bought the prompt its
 second row: `composerRowCount` never returns less than two.
 
 Following the end of the transcript is a LATCH the reader owns (`App::followEnabled`):
@@ -442,7 +442,7 @@ resyncs instead of bursting. The SDL half paces itself the same way.
   Shift+Enter as the newline, a pasted block can no longer send anything. Tabs still
   become spaces, and the paste cap is the TUI's.
 - **Layout is cached per row**, so a long conversation is not re-parsed every frame
-  (that quadratic cost was what made the window stop responding during a skill run).
+  (that quadratic cost was what made the window stop responding during a squad run).
 - **No `imgui.ini`.** The layout is fixed, so there is no state file to drift.
 
 ## Testing the window without a human

@@ -1,10 +1,10 @@
-# Authoring a skill (shipped copy)
+# Authoring a squad (shipped copy)
 
 This file is the runtime copy of the authoring guide. It ships inside
 `projv_files/squads/_authoring/` so the agent can read it with `read_file` when a
-user asks for a new skill, without a network round trip.
+user asks for a new squad, without a network round trip.
 
-It is NOT a skill: this folder has no `config.json`, so `listSquads()` ignores it
+It is NOT a squad: this folder has no `config.json`, so `listSquads()` ignores it
 and it can never be triggered with `run_squad`.
 
 The links in the text below are repo-relative (`../../zh/...`, `../dev-guide/...`).
@@ -13,11 +13,11 @@ tree; the same content is on the project's documentation site.
 
 ---
 
-# 09 - Authoring a skill: the sub-agent orchestra, without reading the source
+# 09 - Authoring a squad: the sub-agent orchestra, without reading the source
 
 > [中文](../../zh/user-guide/09-squads-authoring.md) | **English**
 
-> Audience: a person or an agent that must produce a **working** skill folder.
+> Audience: a person or an agent that must produce a **working** squad folder.
 > Everything you need is on this page. No C++ knowledge required.
 > Deep dive: [module map](../dev-guide/module-map.md) (where the engine lives),
 > [recipes](../dev-guide/recipes.md).
@@ -26,10 +26,10 @@ tree; the same content is on the project's documentation site.
 
 ## 0. The 60-second model
 
-1. A **skill is a folder**, not code: `config.json` + one `.md` prompt per agent + `tools/*.json`. Drop it in `projv_files/squads/` and it runs. Nothing is compiled.
+1. A **squad is a folder**, not code: `config.json` + one `.md` prompt per agent + `tools/*.json`. Drop it in `projv_files/squads/` and it runs. Nothing is compiled.
 2. The engine is an interpreter. It runs **rounds**; each round runs **steps**; each step runs **actions**; each action = one agent + one verb tool + one message.
-3. Two orchestration modes: **script** (the engine owns the cast and the order) or **live** (one *driver* agent decides who works next). Pick one; you cannot mix them in the same skill.
-4. Two hard rules decide whether your skill produces anything: **the engine only emits chat events** (the agent must write files itself), and **template typos fail silently** (an unknown `{{key}}` renders as an empty string).
+3. Two orchestration modes: **script** (the engine owns the cast and the order) or **live** (one *driver* agent decides who works next). Pick one; you cannot mix them in the same squad.
+4. Two hard rules decide whether your squad produces anything: **the engine only emits chat events** (the agent must write files itself), and **template typos fail silently** (an unknown `{{key}}` renders as an empty string).
 5. Install = copy the folder. Invoke = `/skill <name> <topic>`, or `/<name> <topic>`, or the main agent's `run_squad` tool.
 
 ---
@@ -37,7 +37,7 @@ tree; the same content is on the project's documentation site.
 ## 1. Folder layout and install
 
 ```
-myskill/
+mysquad/
 ├── config.json          # the program: agents, steps, stop rules
 ├── lead.md              # one system prompt per agent id
 ├── critic.md
@@ -47,8 +47,8 @@ myskill/
 
 | Thing | Rule |
 |---|---|
-| Folder name | becomes the skill name and the slash command. ASCII, lowercase, no spaces, <=30 chars |
-| Prompt files | named by `agents[].prompt`, relative to the skill folder |
+| Folder name | becomes the squad name and the slash command. ASCII, lowercase, no spaces, <=30 chars |
+| Prompt files | named by `agents[].prompt`, relative to the squad folder |
 | Verb tools | every `*.json` in `tools/`; the file name is free, the `name` field is what matters |
 | Install | copy into `<exeDir>/projv_files/squads/<folder>` (Windows: next to `proJV_tui.exe`) |
 | Discover | `/skill` or `/skill list` |
@@ -78,7 +78,7 @@ Capability tools (`read_file`, `exec_shell`, ...) come from the app registry and
 
 | Key | Type | Default | Allowed / range | Meaning |
 |---|---|---|---|---|
-| `name` | string | - (**required**) | matches the folder name | skill name = slash command |
+| `name` | string | - (**required**) | matches the folder name | squad name = slash command |
 | `description` | string | `""` | free text | one line, shown by `/skill list` |
 | `tools` | string[] | `[]` | registry tool names | capability whitelist shared by all agents |
 | `agents` | object[] | - (**required**) | see below | the cast |
@@ -91,7 +91,7 @@ Capability tools (`read_file`, `exec_shell`, ...) come from the app registry and
 | `submit_reserve` | int | `0` | `0 .. max_tool_iters-1` | keep the last N iterations for the submission tool |
 | `max_parallel` | int | `16` | `1 .. 64` | concurrent dispatched groups in one turn |
 | `tool_mode` | string | `"verb"` | `verb` \| `auto` | `verb` pins the action tool; `auto` lets the model choose |
-| `thinking` | string | `"on"` | `on` \| `off` | thinking mode for the whole skill |
+| `thinking` | string | `"on"` | `on` \| `off` | thinking mode for the whole squad |
 | `stop_when` | object | - | `{slot, equals}` | stop the round loop when `slots[slot] == equals` |
 | `round_steps` | step[] | `[]` | see §4 | the program |
 | `on_converge` | step[] | `[]` | see §4 | runs once after the loop ends |
@@ -102,12 +102,12 @@ Capability tools (`read_file`, `exec_shell`, ...) come from the app registry and
 |---|---|---|---|
 | `id` | string | - (**required**) | referenced by actions; lowercase with `_` |
 | `display_name` | string | `id` | shown as `[Name]` in the chat and in the sidebar |
-| `prompt` | string | `""` | file name inside the skill folder |
-| `thinking` | string | `""` | `""` = inherit the skill level; `on` \| `off` overrides |
+| `prompt` | string | `""` | file name inside the squad folder |
+| `thinking` | string | `""` | `""` = inherit the squad level; `on` \| `off` overrides |
 
 **What the loader rejects outright** (the run stops with a message): an unknown value in `tool_mode`, `converge`, `thinking`, `when`, `shape` or `emit`; `max_rounds < 1`; `max_tool_iters < 1`; `submit_reserve >= max_tool_iters`; `max_parallel` outside 1..64; an action referencing an undeclared agent; an agent without `id`; missing `name`.
 
-**What it only warns about** (visible in the chat as `[skill] config: unknown key 'x'`, with a did-you-mean suggestion): any key the loader does not know. Treat a warning as a typo in your file, not as noise.
+**What it only warns about** (visible in the chat as `[squad] config: unknown key 'x'`, with a did-you-mean suggestion): any key the loader does not know. Treat a warning as a typo in your file, not as noise.
 
 ---
 
@@ -153,7 +153,7 @@ Available inside `message` and `progress`:
 
 | Variable | Value |
 |---|---|
-| `{{topic}}` | the topic the skill was started with |
+| `{{topic}}` | the topic the squad was started with |
 | `{{round}}` / `{{max_rounds}}` | current round / the cap |
 | `{{round_context}}` | last round's vote summary |
 | `{{residual_concerns}}` | one line per dissenting concern |
@@ -191,7 +191,7 @@ if not cancelled: run on_converge (with round = the last round reached)
    boolean parameter set to true. One call then carries both the report and the completion
    signal. (The older `{"slot": ..., "equals": ...}` exact-string form still parses, but it
    forces the driver to emit a magic word instead of the report, and that is exactly the
-   contradiction this skill format exists to avoid.)
+   contradiction this squad format exists to avoid.)
 2. `loop_detect`: the named slot is non-empty and identical to the previous round's value (never on round 1).
 3. `converge: all_agree`: at least one vote exists and every vote has `agree: true`.
 
@@ -227,9 +227,9 @@ if not cancelled: run on_converge (with round = the last round reached)
 
 ---
 
-## 9. Deliverable discipline - the failure that bites every skill
+## 9. Deliverable discipline - the failure that bites every squad
 
-The engine emits chat events. **It never writes files for you.** A skill whose final step only "reports" produces a nice transcript and nothing on disk.
+The engine emits chat events. **It never writes files for you.** A squad whose final step only "reports" produces a nice transcript and nothing on disk.
 
 In the closing action, tell the agent explicitly:
 
@@ -382,10 +382,10 @@ The lead's prompt must say, in as many words: **if you finish by narrating inste
 | Step | How | Pass condition |
 |---|---|---|
 | Loads | `/skill list` shows it, then start it on a trivial topic | no `[skill]` error line in the chat |
-| No typos | watch the first seconds of the run | no `[skill] config: unknown key` warnings |
+| No typos | watch the first seconds of the run | no `[squad] config: unknown key` warnings |
 | Prompts exist | every `agents[].prompt` file is in the folder | the run does not start with an empty prompt |
 | Verbs exist | every `tool` used in an action is a `tools/*.json` `name` | the agent can call it on turn one |
-| Behaviour | `tests/unit/test_skill_<name>.cpp` using `setResponder` / `setResponderMulti` / `setResponderText` - no network, no API key | asserts the order of actions, the vote counting and the stop rule |
+| Behaviour | `tests/unit/test_squad_<name>.cpp` using `setResponder` / `setResponderMulti` / `setResponderText` - no network, no API key | asserts the order of actions, the vote counting and the stop rule |
 | Registration | add the test file to `TEST_SOURCES` in `tests/CMakeLists.txt` (**not a glob**) | `ctest` runs it |
 | Cost | `projv_files/logs/skill_metrics.log`: one tab-separated line per turn (agent, verb, iterations, result bytes, `report` / `NO_REPORT`) | iterations stay well below `max_tool_iters`; no `NO_REPORT` |
 
@@ -427,7 +427,7 @@ The lead's prompt must say, in as many words: **if you finish by narrating inste
 ## 16. Known limits (2026-10)
 
 1. **The engine only emits.** Nothing is persisted unless the agent writes it.
-2. **No approval gate inside skills.** The main agent's delete-approval dialog does not cover a sub-agent's `exec_shell`; constrain it in the prompt (build/test only, inside the project, no push, no deletes).
+2. **No approval gate inside squads.** The main agent's delete-approval dialog does not cover a sub-agent's `exec_shell`; constrain it in the prompt (build/test only, inside the project, no push, no deletes).
 3. **A failed action looks like a dissent.** An exception or an empty reply becomes `[high]` in a vote, so a transient API error can block convergence. Read `skill_metrics.log` when a run stops converging.
 4. **Template typos are silent** (§5).
 5. **Dispatch is one layer deep**; drivers cannot be dispatched to.

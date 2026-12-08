@@ -59,14 +59,14 @@ tools available: read_file, grep_files
   给模型，调用名单外的工具会被直接拒绝。不写这一行等于**放行全部工具**，所以只读
   角色必须写。默认的 `assistant.md` 故意不写：提示词里再抄一份工具名单已经过期过
   一次，现在这份清单由每轮重建的能力地图负责。
-- **能碰哪些文件**。所有角色权限相同：workspace 和 `projv_files`（prompts、skills、
+- **能碰哪些文件**。所有角色权限相同：workspace 和 `projv_files`（prompts、squads、
   theme、pytool、`mcp.json`）可读可写，`projv_files/sessions`、`projv_files/logs`
-  只读，其余一律拒绝。所以角色可以给自己加能力：「加一个 skill」「加这个 MCP
+  只读，其余一律拒绝。所以角色可以给自己加能力：「加一个 squad」「加这个 MCP
   server」都是普通写文件，不是特殊命令。
 - **行为**：先读什么、答案长什么样、不许动什么。
 
 角色提示词是这次会话的第 **P0** 条消息。后面依次是环境块（P1）和项目块（P2），而
-能力地图（P3）每轮都会重建 —— 所以加 skill、加 MCP server 都不需要新建角色文件。
+能力地图（P3）每轮都会重建 —— 所以加 squad、加 MCP server 都不需要新建角色文件。
 
 ## 改完什么时候生效
 

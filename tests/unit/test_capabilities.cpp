@@ -51,7 +51,7 @@ void registerBuiltins(ToolRegistry& reg, bool reversed = false) {
     }
 }
 
-void writeSkill(const fs::path& dir, const std::string& name, const std::string& description,
+void writeSquad(const fs::path& dir, const std::string& name, const std::string& description,
                 int agents, int rounds) {
     std::error_code ec;
     fs::create_directories(dir / name, ec);
@@ -164,9 +164,9 @@ TEST_CASE("capabilities: byte-identical across turns and registration order") {
 
 TEST_CASE("capabilities: skills carry a real description, then degrade") {
     const fs::path dir = freshDir("skills");
-    writeSkill(dir, "alpha", "tidy the repository", 11, 10);
-    writeSkill(dir, "beta", "debate a plan", 3, 8);
-    writeSkill(dir, "gamma", "research a field", 9, 8);
+    writeSquad(dir, "alpha", "tidy the repository", 11, 10);
+    writeSquad(dir, "beta", "debate a plan", 3, 8);
+    writeSquad(dir, "gamma", "research a field", 9, 8);
 
     ToolRegistry reg;
     registerFileTools(reg, ToolPaths());
@@ -180,7 +180,7 @@ TEST_CASE("capabilities: skills carry a real description, then degrade") {
 
     // Seven squads: names only, and the block says why.
     for (const char* n : {"d1", "d2", "d3", "d4"})
-        writeSkill(dir, n, "a very long description that would otherwise take over", 2, 4);
+        writeSquad(dir, n, "a very long description that would otherwise take over", 2, 4);
     ctx::CapabilityInputs many;
     many.tools = reg.getToolDefinitions();
     many.squads = {"alpha", "beta", "gamma", "d1", "d2", "d3", "d4"};

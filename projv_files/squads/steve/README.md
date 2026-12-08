@@ -21,7 +21,7 @@ no agent here holds `request_agent`. The engine is the orchestrator:
 ## Why there is no driver here
 
 The engine's rule is "an agent that appears in the action script is a driver,
-and a driver cannot be dispatched to". A skill that wants both runtime dispatch
+and a driver cannot be dispatched to". A squad that wants both runtime dispatch
 *and* engine-counted votes hits that rule head-on. Steve's cast is fixed and
 must be complete, so the right answer is to let the engine orchestrate: steps
 run in order, so PM always sees finished designs - stronger than hoping a driver
