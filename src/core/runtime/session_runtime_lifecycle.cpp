@@ -98,9 +98,19 @@ bool SessionRuntime::submit(const std::string& text) {
         }
 
         if (trig.kind == squad_trigger::Result::Kind::SkillList) {
+            // One line per skill: a real description can run to several hundred
+            // characters (EasyEDA's is), and a chat notice is one message, not a
+            // document. Cut on a word boundary so the line stays readable.
+            auto brief = [](std::string s, size_t maxChars) {
+                if (s.size() <= maxChars) return s;
+                s.resize(maxChars);
+                const size_t space = s.find_last_of(' ');
+                if (space != std::string::npos && space > maxChars / 2) s.resize(space);
+                return s + "...";
+            };
             std::string msg = "[skill] installed:";
             for (const auto& d : skillDocs_)
-                msg += "\n- " + d.name + " -- " + d.description;
+                msg += "\n- " + d.name + " -- " + brief(d.description, 110);
             if (skillDocs_.empty()) msg += "\n(none -- drop a SKILL.md into projv_files/skills/)";
             else msg += "\n\nUsage: /skill <name> [text]";
             notice(msg);
