@@ -1,7 +1,7 @@
 // log_files: the by-day log name and the 7-day retention rule.
 //
 // The rule that matters is the negative one: only files that match
-// proJV-YYYY-MM-DD.log may ever be deleted. crash dumps, skill_metrics.log and
+// proJV-YYYY-MM-DD.log may ever be deleted. crash dumps, squad_metrics.log and
 // the old proJV.log share the directory.
 #include "doctest.h"
 
@@ -76,7 +76,7 @@ TEST_CASE("log_files: prune never touches non-matching files") {
     const std::string old = dayString(30);
     touch(dir / ("proJV-" + old + ".log")); // matches: deleted
     touch(dir / "proJV.log");               // old fixed name
-    touch(dir / "skill_metrics.log");
+    touch(dir / "squad_metrics.log");
     touch(dir / ("crash-" + old + ".dmp"));
     touch(dir / ("proJV-" + old + ".log.bak"));
     touch(dir / ("archive-proJV-" + old + ".log"));
@@ -84,7 +84,7 @@ TEST_CASE("log_files: prune never touches non-matching files") {
 
     CHECK(log_files::pruneOldLogs(dir.string(), 7) == 1);
     CHECK(fs::exists(dir / "proJV.log"));
-    CHECK(fs::exists(dir / "skill_metrics.log"));
+    CHECK(fs::exists(dir / "squad_metrics.log"));
     CHECK(fs::exists(dir / ("crash-" + old + ".dmp")));
     CHECK(fs::exists(dir / ("proJV-" + old + ".log.bak")));
     CHECK(fs::exists(dir / ("archive-proJV-" + old + ".log")));

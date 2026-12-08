@@ -162,8 +162,8 @@ TEST_CASE("capabilities: byte-identical across turns and registration order") {
     CHECK(ctx::describe(first).find("tokens") != std::string::npos);
 }
 
-TEST_CASE("capabilities: skills carry a real description, then degrade") {
-    const fs::path dir = freshDir("skills");
+TEST_CASE("capabilities: squads carry a real description, then degrade") {
+    const fs::path dir = freshDir("squads");
     writeSquad(dir, "alpha", "tidy the repository", 11, 10);
     writeSquad(dir, "beta", "debate a plan", 3, 8);
     writeSquad(dir, "gamma", "research a field", 9, 8);
@@ -277,7 +277,7 @@ TEST_CASE("capabilities: an extreme but plausible setup stays under 8 KB") {
     in.tools = reg.getToolDefinitions();
     in.squadsDir = "."; // descriptions read as empty; the count still renders
     for (int s = 0; s < 8; ++s)
-        in.squads.push_back("skill" + std::to_string(s));
+        in.squads.push_back("squad" + std::to_string(s));
     for (int s = 0; s < 10; ++s) {
         ctx::McpServerInfo st;
         st.name = "server" + std::to_string(s);
