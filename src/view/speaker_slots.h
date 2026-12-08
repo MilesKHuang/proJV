@@ -1,6 +1,6 @@
 // proJV -- speaker palette slots (design 08.5, D5).
 //
-// A skill role's accent colour is not hard-coded per name: every role name maps
+// A squad role's accent colour is not hard-coded per name: every role name maps
 // to a stable slot in a small palette of THEME fields, so accents stay in
 // harmony with the active theme and follow a theme switch for free. This file is
 // the pure half -- the slot arithmetic plus the field table. It has no FTXUI and

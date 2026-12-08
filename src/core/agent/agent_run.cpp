@@ -31,7 +31,7 @@ void Agent::run() {
     if (snapSeq < 0 && !snapErr.empty())
         debugLogInfof("[Agent] snapshots off: %s", snapErr.c_str());
 
-    // One-shot nudge for this turn (e.g. "the skill finished, report it").
+    // One-shot nudge for this turn (e.g. "the squad finished, report it").
     // Persisted as a System message: invisible in the chat bubble list, present
     // in the context for every request of this turn (retries included).
     if (!turnNudge_.empty()) {
@@ -393,7 +393,7 @@ void Agent::run() {
             // A tool may ask to end the turn here (run_squad). Tool results are
             // already written, so the assistant(tool_calls) -> tool pairing is
             // intact; stopping before the next request keeps the model out of
-            // the skill phase entirely.
+            // the squad phase entirely.
             if (toolRegistry.consumeTurnEndRequest()) {
                 debugLog("[Agent] turn end requested by a tool -- stopping after this round");
                 pendingToolCalls_.clear();

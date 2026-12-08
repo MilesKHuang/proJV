@@ -1,5 +1,5 @@
-// Tests for the skill trigger chain (doc 02):
-//   - "/<skill> <topic>" resolution rules (squad_trigger::parse)
+// Tests for the squad trigger chain (doc 02):
+//   - "/<squad> <topic>" resolution rules (squad_trigger::parse)
 //   - SquadRunner::setCancelProbe: an external cancel source stops the run
 //   - the run_squad invariant: no events -> the agent still gets lastDoc()
 #include "doctest.h"
@@ -182,7 +182,7 @@ TEST_CASE("run_squad invariant: no onEvent still yields the final document") {
     std::vector<std::string> events;
     SquadRunner::Callbacks cbs;
     // onEvent deliberately empty -- this is exactly what the run_squad tool
-    // executor does so skill chatter never enters the main session.
+    // executor does so squad chatter never enters the main session.
     cbs.onEvent = [&events](const std::string& role, const std::string& kind,
                             const std::string& text) {
         events.push_back(role + "|" + kind + "|" + text);

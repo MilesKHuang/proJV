@@ -1,7 +1,7 @@
 // proJV -- the "/" command list shown above the input box (M2.5).
 //
 // Two pure functions and one table. No FTXUI, no sorting by hash order, no state:
-// given the same skills directory this always produces the same bytes, which is
+// given the same squads directory this always produces the same bytes, which is
 // what the unit test pins down.
 //
 // The table itself lives in core/help_text.h, because the chat /help message and
@@ -23,9 +23,9 @@ using Command = help_text::CmdHint;
 // filter: the ones a user needs most first.
 std::vector<Command> builtins();
 
-// builtins() + one entry per installed skill ("/<folder> <topic>").
-// A skill's description comes from its config.json; a broken or missing config
-// yields an empty description rather than dropping the skill.
+// builtins() + one entry per installed squad ("/<folder> <topic>").
+// A squad's description comes from its config.json; a broken or missing config
+// yields an empty description rather than dropping the squad.
 std::vector<Command> all(const std::vector<std::string>& installedSquads,
                          const std::string& squadsDir);
 

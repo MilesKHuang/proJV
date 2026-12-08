@@ -287,7 +287,7 @@ void SessionRuntime::startAsync() {
     });
 }
 
-// ---- skill phase --------------------------------------------------------
+// ---- squad phase --------------------------------------------------------
 
 // ---- front-end actions --------------------------------------------------
 
@@ -396,7 +396,7 @@ std::vector<SquadRunner::AgentSnapshot> SessionRuntime::squadAgentStatuses() con
     return squadRunner_->agentStatuses();
 }
 
-// The main session rendered as reference material for skill agents.
+// The main session rendered as reference material for squad agents.
 std::string SessionRuntime::buildSharedContext() {
     if (!agent_) return std::string();
     // A digest, not the transcript. The full conversation used to be pasted into

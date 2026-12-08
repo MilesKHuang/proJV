@@ -1,7 +1,7 @@
 // proJV -- follow-up turn requests raised by a tool.
 //
 // Two tools end the model's turn and ask the runtime for a turn of their own:
-//   run_squad    -> a skill phase, then a nudge turn so the model can report it;
+//   run_squad    -> a squad phase, then a nudge turn so the model can report it;
 //   view_image   -> a synthetic user message carrying the images, then a turn.
 //
 // A background task is deliberately NOT one of them. It can finish long after the
@@ -11,9 +11,9 @@
 //
 // It used to be a single slot: the second request of a tool round was silently
 // dropped, and every caller had to explain the refusal to the model. A queue costs
-// nothing and removes that whole class of "the skill never ran" bug. Image still
+// nothing and removes that whole class of "the squad never ran" bug. Image still
 // jumps the queue -- "I cannot continue until I see this picture" must not wait
-// behind a five-minute skill.
+// behind a five-minute squad.
 #pragma once
 #include <deque>
 

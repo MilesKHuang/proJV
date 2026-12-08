@@ -58,7 +58,7 @@ class Agent {
     void run();
 
     // One-shot System message injected at the start of the NEXT turn. Used after
-    // a skill phase to tell the model "the skill finished, report it now".
+    // a squad phase to tell the model "the squad finished, report it now".
     // Persisted as a System message (invisible in the chat), so it survives the
     // HTTP retry path and is visible in later turns too.
     void setTurnNudge(const std::string& nudge) { turnNudge_ = nudge; }
@@ -198,13 +198,13 @@ class Agent {
     // and the tests both go through this, so the rule has exactly one home.
     bool policyNeedsApproval(const std::string& command) const;
 
-    // A bounded digest of this conversation for a skill's shared context.
-    // Skills used to receive the WHOLE transcript: in a long session that is hundreds
+    // A bounded digest of this conversation for a squad's shared context.
+    // Squads used to receive the WHOLE transcript: in a long session that is hundreds
     // of thousands of tokens, and every sub-agent carried all of it. This reuses the
     // compactor's shape (same prompt, same "overview + todo + transcript slice" input),
     // is read-only -- it never applies the compaction -- and falls back to the local
     // digest (user request + TODO + overview + last turns) whenever the model call
-    // fails, so a skill never fails because summarising did.
+    // fails, so a squad never fails because summarising did.
     std::string summarizeConversationForSharing();
     // Reasoning effort (official enum: none/low/high/max). Anything unusable
     // falls back to the official default "high".
@@ -220,7 +220,7 @@ class Agent {
     // Keeps all other messages intact -- used for role switching without clearing context.
     void replaceSystemPrompt(const std::string& newPrompt);
 
-    // P3, the capability map. Built by the TUI (it owns skill and MCP metadata),
+    // P3, the capability map. Built by the TUI (it owns squad and MCP metadata),
     // stored here as opaque text: the Agent never parses it, rewrites it or
     // regenerates it, it only inserts it before the per-turn block. One turn
     // means one string, so the two buildChatRequest() calls of a turn (normal +

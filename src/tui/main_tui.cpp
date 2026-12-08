@@ -232,14 +232,14 @@ ftxui::Element renderUnit(const std::string& name, ftxui::Color identityColor,
     return ftxui::hbox(std::move(row)) | ftxui::size(ftxui::WIDTH, ftxui::EQUAL, unitCols);
 }
 
-// Activity strip under the title bar: every live skill agent, wrapped by FTXUI
+// Activity strip under the title bar: every live squad agent, wrapped by FTXUI
 // when the terminal is narrow (flexbox re-measures on every layout, so a resize
 // reflows without any code here). No sorting, no folding: the order is whatever
-// SquadRunner::agentStatuses() returns, which is stable while a skill runs.
+// SquadRunner::agentStatuses() returns, which is stable while a squad runs.
 ftxui::Element renderAgentStrip(const std::vector<SquadRunner::AgentSnapshot>& agents,
                                 int spinnerFrame) {
     // The empty state is one dim line, not an empty list: the chat area below
-    // keeps its top edge when a skill starts instead of jumping four rows.
+    // keeps its top edge when a squad starts instead of jumping four rows.
     if (agents.empty()) return ftxui::text("(no active agents)") | ftxui::dim;
     ftxui::Elements units;
     units.reserve(agents.size());
@@ -253,7 +253,7 @@ ftxui::Element renderAgentStrip(const std::vector<SquadRunner::AgentSnapshot>& a
 }
 
 // Dock bottom: one line per running background task. Separate from the strip so
-// a running build and a running skill never look like the same thing.
+// a running build and a running squad never look like the same thing.
 ftxui::Element renderBackgroundTasks(const std::vector<bg_task::Snapshot>& tasks,
                                      int spinnerFrame) {
     ftxui::Elements els;
@@ -711,7 +711,7 @@ int main(int argc, char** argv) {
     bool show_help = false;
     bool show_quit = false;
 
-    // "/" completion menu state (M2.5). slash_all is computed once: the skills
+    // "/" completion menu state (M2.5). slash_all is computed once: the squads
     // folder only changes with a restart-worthy action, and listSquads() is a
     // directory listing.
     bool show_slash = false;
@@ -729,7 +729,7 @@ int main(int argc, char** argv) {
 
     // Animated "working" spinner: advances only while the agent is busy.
     int spinnerFrame = 0;
-    // Agent turns AND skill runs both share the busy flag, so the
+    // Agent turns AND squad runs both share the busy flag, so the
     // spinner keeps animating during a debate (phase stays Idle then).
     auto busy = [&] { return app.isBusy(); };
     auto spinner_ticker = std::make_shared<SpinnerTicker>(
@@ -1437,7 +1437,7 @@ int main(int argc, char** argv) {
     // happen before Loop().
     screen.TrackMouse(false);
     screen.ForceHandleCtrlC(false);
-    // Startup spawns child processes (python detection, skill setup, MCP
+    // Startup spawns child processes (python detection, squad setup, MCP
     // handshakes) and one of them resets the console input mode. Re-assert it now
     // that startup is done, so the mode the loop runs under is the one
     // initTerminal() chose.

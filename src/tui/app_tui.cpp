@@ -97,8 +97,8 @@ bool TuiApp::initialize(IProcessRunner* procRunner) {
 // ---- view state ---------------------------------------------------------
 
 void TuiApp::harvestSpeakers() {
-    // The active skill's role display names are the registry of known speakers.
-    // Harvested each frame (cheap, mutex-guarded) so it tracks skills as they
+    // The active squad's role display names are the registry of known speakers.
+    // Harvested each frame (cheap, mutex-guarded) so it tracks squads as they
     // start; entries persist for the rest of the app run.
     for (const auto& a : squadAgentStatuses()) {
         if (!a.displayName.empty()) knownSpeakers_.insert(a.displayName);

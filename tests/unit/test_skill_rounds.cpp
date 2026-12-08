@@ -4,7 +4,7 @@
 // (tool calls, no prose), so mergeAction had an empty string and emitted nothing.
 // The chat showed one "DONE" and the final report -- ten rounds looked like one, and
 // nothing told the user work was happening. The round count is the only progress
-// signal a long skill gives.
+// signal a long squad gives.
 #include "doctest/doctest.h"
 #include "core/store/config.h"
 #include "core/agent/squad_runner.h"

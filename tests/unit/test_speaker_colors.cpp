@@ -24,7 +24,7 @@ TEST_CASE("speaker_colors: slot is always in range") {
 }
 
 TEST_CASE("speaker_colors: a role set spreads across more than one slot") {
-    // Not a strict guarantee per name, but a realistic skill's roles should not
+    // Not a strict guarantee per name, but a realistic squad's roles should not
     // all collapse onto one color (which would defeat the whole point).
     std::set<std::size_t> slots;
     for (const std::string& n : {"Supervisor", "Formatter", "Translator", "DeadCode Auditor"})

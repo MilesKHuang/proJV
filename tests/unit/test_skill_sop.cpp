@@ -1,4 +1,4 @@
-// SOP pipeline skills (avenger / steve / musk): the three configs must load
+// SOP pipeline squads (avenger / steve / musk): the three configs must load
 // with zero warnings, and the two orchestration styles must actually behave.
 // steve is a *script* - seven roles, nobody holds request_agent, the engine
 // counts the votes and all_agree is the gate. avenger / musk are *dispatched* -

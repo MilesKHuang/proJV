@@ -7,7 +7,7 @@ namespace tui {
 //  - Windows: switch codepage to UTF-8, enable VT processing, enable VT input and
 //    leave the mouse to the hosting terminal. Idempotent: main_tui calls it once
 //    at startup and again before the loop, because starting child processes
-//    (python detection, skill setup, MCP handshakes) can reset the input mode.
+//    (python detection, squad setup, MCP handshakes) can reset the input mode.
 //  - Linux: no-op (UTF-8 locale assumed).
 // Must be called before constructing ftxui::ScreenInteractive.
 void initTerminal();

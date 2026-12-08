@@ -1,9 +1,9 @@
-// proJV -- the shared-context digest handed to skill agents.
+// proJV -- the shared-context digest handed to squad agents.
 //
 // The bug this replaces: buildSharedContext() pasted the WHOLE conversation into
 // every sub-agent's prompt. In a 270k-token session, monica's 11 agents each carried
 // all 270k, which is why a run took minutes before the first round even started.
-// Now the skill gets one bounded digest: the model-written per-turn blocks
+// Now the squad gets one bounded digest: the model-written per-turn blocks
 // ([USER REQUEST ON-GOING], [TODO], [OVERVIEW]) plus the newest 12 KB of the
 // conversation, and -- when that is still large -- a compactor-style summary of it.
 //

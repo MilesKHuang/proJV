@@ -30,7 +30,7 @@ struct Bubble {
     // that ever reached a front-end.
     std::string body;
     // Carried over from the Message for the front-end that draws a tool row's
-    // clock and groups a skill run. The TUI reads neither.
+    // clock and groups a squad run. The TUI reads neither.
     int64_t durationMs = 0;
     std::string skillRunId;
     // The framework injected this user message (view_image round), not the user.
@@ -43,7 +43,7 @@ std::pair<std::string, std::string> formatToolMsg(const Message& msg);
 // Derive one or more bubbles from a single Message. Pure function, 1:1 with
 // the legacy App::deriveBubblesFromMessage.
 //
-// `knownRoles` is the registry of active skill role names. An assistant message
+// `knownRoles` is the registry of active squad role names. An assistant message
 // whose first token is "**[<name>]** ..." or "**[<name> vote]** ..." is tagged
 // as a speaker ONLY when <name> is registered, so ordinary bold markdown
 // ("**[Note]** ...") is never misread as a role. Empty registry => no speaker

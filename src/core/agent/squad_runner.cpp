@@ -20,7 +20,7 @@ namespace fs = std::filesystem;
 
 // ---- squad metrics -------------------------------------------------------
 // One tab-separated line per turn, appended to projv_files/logs/squad_metrics.log.
-// This exists because a skill's own tool calls live in the SubAgent sessions and
+// This exists because a squad's own tool calls live in the SubAgent sessions and
 // never reach the database or the (release-stripped) loguru output -- which made
 // it impossible to answer "how many calls did worker_3 actually spend?" after a
 // run. Cheap, always on, thread-safe; parse it with awk or pandas.
@@ -234,11 +234,11 @@ bool SquadRunner::checkCancel() {
 
 // ---- seeding / discovery -------------------------------------------------
 void SquadRunner::ensureDefaultSquads(const std::string& squadsDir) {
-    // Directory only. Skills are user files: nothing is compiled in and seeded
-    // any more (the old built-in skill_maker was never used, and a skill written
+    // Directory only. Squads are user files: nothing is compiled in and seeded
+    // any more (the old built-in skill_maker was never used, and a squad written
     // by an agent is a file the user can read and edit). The authoring guide is
     // shipped as projv_files/squads/_authoring/squad-authoring.md -- it has no
-    // config.json, so listSquads() does not treat it as a runnable skill.
+    // config.json, so listSquads() does not treat it as a runnable squad.
     std::error_code ec;
     fs::create_directories(squadsDir, ec);
 }
@@ -303,7 +303,7 @@ void SquadRunner::loadAgents() {
                 drivers.insert(ac.agent);
     drivers_ = drivers;
 
-    // MCP tools are main-agent only, and THIS is the gate. A skill spawns its
+    // MCP tools are main-agent only, and THIS is the gate. A squad spawns its
     // subagents concurrently (max_parallel), so two of them calling one MCP
     // server would write the same stdin at the same time. The name reaches a
     // subagent through two doors -- the schema list and the whitelist passed to
@@ -339,7 +339,7 @@ void SquadRunner::loadAgents() {
         sa->setRoleSystemPrompt(sharedContext_);
         sa->setModel(cfg_.model);
         sa->setRequestParams(cfg_.maxTokens, cfg_.temperature);
-        // Role-level thinking overrides the skill-level setting.
+        // Role-level thinking overrides the squad-level setting.
         const bool thinkingOn = SquadConfig::thinkingEnabled(config_.thinking, ag.thinking);
         sa->setRoleThinking(thinkingOn);
         sa->setRoleMaxParallel(config_.maxParallel);
@@ -353,7 +353,7 @@ void SquadRunner::loadAgents() {
             auto tit = textResponders_.find(ag.id);
             if (tit != textResponders_.end()) sa->setRoleResponderText(tit->second);
         }
-        // Every verb tool is available to every agent (skill-local, no conflict
+        // Every verb tool is available to every agent (squad-local, no conflict
         // with capability tools). This lets request_agent workers -- which have
         // no explicit action in the program -- still have a verb to answer with.
         // Schema list = the same filtered set as the whitelist above, so what the
@@ -401,7 +401,7 @@ void SquadRunner::loadAgents() {
 // "DONE", "done.", "OK" -- the model acknowledging the stop instruction instead of
 // writing the report. Anything shorter than this cannot be a usable deliverable.
 // A stop-word, not a length test: a short but real verdict ("ship it") must never be
-// mistaken for an empty deliverable, and every skill that ends with a one-line answer
+// mistaken for an empty deliverable, and every squad that ends with a one-line answer
 // would have been retried otherwise.
 bool isTrivialDeliverableImpl(const std::string& s) {
     return squad_text::isTrivialDeliverable(s);

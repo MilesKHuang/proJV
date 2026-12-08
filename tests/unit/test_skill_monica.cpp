@@ -235,7 +235,7 @@ TEST_CASE("skill: a real report in the final step is not retried") {
 
 TEST_CASE("skill: a stale cancel flag is reported, not silently swallowed") {
     // The real failure: ESC / F3 / F5 / /clear latch ToolRegistry's cancel flag, and
-    // a user-invoked skill never calls Agent::newTurn() to clear it. Every step was
+    // a user-invoked squad never calls Agent::newTurn() to clear it. Every step was
     // skipped and run() returned with zero events -- the user saw nothing at all.
     ensureSysUtil();
     const std::string root = PROJV_EXAMPLE_SQUADS_DIR;

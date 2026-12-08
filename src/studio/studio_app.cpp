@@ -190,7 +190,7 @@ bool App::initialize() {
         return true;
     }
 
-    // Skills and models for the menus that exist before the first session does.
+    // Squads and models for the menus that exist before the first session does.
     slashAll_ = slash_menu::all(dailyRt_->installedSquads(), dailyRt_->squadsDir());
     refreshModels();
     finishStartup_ = true;
@@ -1674,7 +1674,7 @@ void App::loadDemoChat() {
     result("format_file", "path outside the workspace: src/core/view_model.cpp", "", true);
     call(6, "format_file", "path", "find . -name view_model.cpp");
     result("format_file", "formatted src/core/view_model.cpp (3 lines changed)", "", false);
-    // One skill run: three roles, two rounds, one dissent. The run id is what a
+    // One squad run: three roles, two rounds, one dissent. The run id is what a
     // real SquadRunner stamps on every message it writes, and the names have to be
     // in knownSpeakers or the bubble model (rightly) refuses to read "**[X]**" as
     // a role rather than as bold markdown.

@@ -7,10 +7,10 @@
 //   [P0] role           persisted   projv_files/prompts/<active>.md (Agent owns it)
 //   [P1] environment    persisted   buildEnvironment()  -- workspace, roots, toolchains
 //   [P2] project        persisted   buildProjectBlock() -- tree + AGENTS.md, one message
-//   [P3] capabilities   per turn    buildCapabilities() -- tools, skills, MCP
+//   [P3] capabilities   per turn    buildCapabilities() -- tools, squads, MCP
 //   [D ] dynamic        per turn    user request / todo / overview (Agent)
 //
-// Why P3 is not persisted: MCP servers register at a turn boundary and skills can
+// Why P3 is not persisted: MCP servers register at a turn boundary and squads can
 // be added at any time, so a stored copy is guaranteed to go stale. It is rebuilt
 // every turn, but identical input produces identical bytes -- the KV prefix cache
 // keeps hitting until the tool table actually changes.

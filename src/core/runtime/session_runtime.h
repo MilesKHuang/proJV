@@ -1,11 +1,11 @@
 // proJV -- SessionRuntime: the whole orchestration, with no view attached (08).
 //
-// Before this class, the turn loop, the slash-command dispatch, the skill phase,
+// Before this class, the turn loop, the slash-command dispatch, the squad phase,
 // the MCP tool-table sync and the session bookkeeping all lived in TuiApp, so
 // "run one turn" was only reachable through a terminal. Everything that is not
 // drawing now lives here:
 //
-//     submit(text)  -> dispatch one user line (commands, @images, skill trigger)
+//     submit(text)  -> dispatch one user line (commands, @images, squad trigger)
 //     run()         -> do the work, blocking, on the calling thread
 //     cancel()      -> Esc / Ctrl+C / shutdown
 //     onEvent       -> the only way out (events.h)
@@ -299,7 +299,7 @@ class SessionRuntime {
     std::atomic<bool> busy_{false};
     std::atomic<bool> terminalStatusEnabled_{true};
 
-    // Skill requested by the run_squad tool during the current turn.
+    // Squad requested by the run_squad tool during the current turn.
     struct PendingSquad {
         std::string name;
         std::string topic;

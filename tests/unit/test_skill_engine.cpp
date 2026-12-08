@@ -38,7 +38,7 @@ AppConfig testConfig() {
     return c;
 }
 
-// Writes a temp skill (config + tools/emit.json) and returns the skills root.
+// Writes a temp squad (config + tools/emit.json) and returns the squads root.
 std::string makeSkill(const std::string& name, const std::string& cfg) {
     std::error_code ec;
     std::string root = getProjvDir() + "/_enginetest";
@@ -191,7 +191,7 @@ TEST_CASE("engine: a response with multiple tool_calls executes ALL of them") {
 
 TEST_CASE("engine: mcp__ tools never reach a skill subagent") {
     ensureSysUtil();
-    // A skill lists an MCP tool that DOES exist in the main registry. The
+    // A squad lists an MCP tool that DOES exist in the main registry. The
     // subagents run concurrently (max_parallel), so handing them one MCP server
     // would mean two of them writing the same stdin. The loader drops the name;
     // this asserts the drop, not just the log line.

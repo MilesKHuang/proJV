@@ -9,7 +9,7 @@
 //      caret) with drag, double-click-word and Ctrl+C.
 //   2. Every frame re-parsed and re-wrapped every message. On a long conversation
 //      that is quadratic and makes the window stop responding -- the "Esc does
-//      nothing while a skill runs" report. Layout is cached per (block, width,
+//      nothing while a squad runs" report. Layout is cached per (block, width,
 //      content hash) and rebuilt only when the text or the width changes.
 //
 // Hit-testing reads the offsets the layout MEASURED (see VisualLine::charX), not a

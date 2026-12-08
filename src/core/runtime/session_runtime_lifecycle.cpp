@@ -1,4 +1,4 @@
-// The orbit around a turn: submit, doWork, and the blocking skill block.
+// The orbit around a turn: submit, doWork, and the blocking squad block.
 #include "core/runtime/session_runtime.h"
 #include "core/store/config.h"
 #include "core/context/context_assembler.h"
@@ -73,7 +73,7 @@ bool SessionRuntime::submit(const std::string& text) {
     // an ordinary message, so /usr/bin paths, "//" comments and natural language
     // are never intercepted. "/skill list" stays the safe listing entry point.
     // This branch runs BEFORE the vision "@path" parsing below, so
-    // "/monica D:\dir @C:\a.png" hands the whole line to the skill engine.
+    // "/monica D:\dir @C:\a.png" hands the whole line to the squad engine.
     {
         const auto installed = SquadRunner::listSquads(squadsDir_);
         std::vector<std::string> skillNames;
@@ -283,8 +283,8 @@ bool SessionRuntime::submit(const std::string& text) {
         return false;
     }
 
-    // "@<path>" image markers (vision). Runs after the skill branch, so a
-    // "/monica ... @C:\a.png" line was already handed to the skill engine.
+    // "@<path>" image markers (vision). Runs after the squad branch, so a
+    // "/monica ... @C:\a.png" line was already handed to the squad engine.
     std::string turnText = trimmed;
     std::vector<ImageAttachment> images;
     {
@@ -314,7 +314,7 @@ bool SessionRuntime::submit(const std::string& text) {
 void SessionRuntime::doWork() {
     if (!agent_) return;
 
-    // A user-triggered skill is its own phase: no model turn first, exactly like
+    // A user-triggered squad is its own phase: no model turn first, exactly like
     // the "/<squad> <topic>" line always meant.
     std::optional<PendingSquadRun> skillRun;
     if (pendingSquadRun_) {
@@ -322,9 +322,9 @@ void SessionRuntime::doWork() {
         pendingSquadRun_.reset();
     }
     if (skillRun) {
-        // A user-invoked skill starts un-cancelled. Agent::cancel() (ESC, F3, F4,
+        // A user-invoked squad starts un-cancelled. Agent::cancel() (ESC, F3, F4,
         // /clear) latches ToolRegistry's cancel flag and only newTurn() ever cleared
-        // it -- a skill phase never calls newTurn(), so without this the first cancel
+        // it -- a squad phase never calls newTurn(), so without this the first cancel
         // probe hit kills the whole run before round 1 with no output at all. The
         // guard lived in TuiApp::startSquad before the move; both trigger paths (the
         // run_squad tool and a typed "/<squad> <topic>") now meet here, so it lives
@@ -483,10 +483,10 @@ void SessionRuntime::runTurnLoop() {
         if (!sk.name.empty()) {
             const bool skillOk = runSquadBlocking(sk.name, sk.topic, std::string());
 
-            // ESC during the skill run: do not resume the conversation.
+            // ESC during the squad run: do not resume the conversation.
             if (tools_.isCancelled()) break;
 
-            // One-shot System message for the follow-up turn. A skill's output is
+            // One-shot System message for the follow-up turn. A squad's output is
             // raw material, not a verdict: pipelines like avenger -> steve -> musk
             // need the main agent to review the produced document and say what is
             // weak before moving on, so the wrap-up is NOT capped to a few lines.
@@ -599,7 +599,7 @@ bool SessionRuntime::runSquadBlocking(const std::string& name, const std::string
         std::lock_guard<std::mutex> lk(squadMutex_);
         squadStatus_ = "Preparing squad...";
     }
-    // The main loop is Idle during a skill phase, so the state has to be
+    // The main loop is Idle during a squad phase, so the state has to be
     // reported from here or the host would show "idle" while a debate runs.
     if (terminalStatusEnabled_) terminal_status::working("squad: " + name);
     if (onStreamingTick) onStreamingTick();
@@ -648,7 +648,7 @@ bool SessionRuntime::runSquadBlocking(const std::string& name, const std::string
         squadRunner_ = std::move(runner);
     }
 
-    // A skill that dies silently is the worst failure mode there is: the dock shows
+    // A squad that dies silently is the worst failure mode there is: the dock shows
     // it for a moment, nothing reaches the chat, and the Release log (WARNING+) has
     // no trace. Both halves are recorded here -- the exception text when it throws,
     // and "produced nothing" when it returns without a single event.

@@ -172,7 +172,7 @@ namespace ctx {
 
 namespace {
 
-// Skill metadata comes from config.json; the name alone tells the model nothing
+// Squad metadata comes from config.json; the name alone tells the model nothing
 // about whether the workflow is worth its minutes.
 struct SquadMeta {
     std::string description;
@@ -232,7 +232,7 @@ std::string buildCapabilities(const CapabilityInputs& in) {
     std::map<std::string, std::vector<std::string>> byGroup;
     // Pytools describe themselves, so a large pytool set is the one group that can
     // grow without a bound: 400 tools x a 60-char sentence is 30 KB. Above the
-    // same threshold the skills section uses, descriptions are dropped.
+    // same threshold the squads section uses, descriptions are dropped.
     size_t unknownCount = 0;
     for (const auto& name : names) {
         if (!findBuiltin(name)) ++unknownCount;
@@ -356,9 +356,9 @@ std::string buildCapabilities(const CapabilityInputs& in) {
 
     std::string text = out.str();
     // No global byte ceiling. The old 4000-char cut ran tail-first over a block
-    // whose order is File..Other, so Skills and MCP -- the parts the user actually
+    // whose order is File..Other, so Squads and MCP -- the parts the user actually
     // configured -- were always the first to disappear. Every section now has its
-    // own bound (<=3 skill descriptions, 10 MCP tool names), and describe() still
+    // own bound (<=3 squad descriptions, 10 MCP tool names), and describe() still
     // reports the size for the status line.
     return text;
 }

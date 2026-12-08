@@ -330,7 +330,7 @@ std::vector<ChatRow> deriveChat(const Source& src) {
     const std::string cReasoningBody = fieldName(&ThemeColors::reasoningBodyText);
     const std::string cWarning = fieldName(&ThemeColors::todoInProgress);
 
-    // One speaker block, shared by the flat branch and by a skill-run container's
+    // One speaker block, shared by the flat branch and by a squad-run container's
     // children: two copies of "which role, vote, colour" would drift apart.
     const auto fillSpeaker = [&](ChatRow& row, const bubble_model::Bubble& b) {
         row.kind = "speaker";
@@ -349,7 +349,7 @@ std::vector<ChatRow> deriveChat(const Source& src) {
             row.markdown = true;
         }
     };
-    // Which skill run a container belongs to, counted in transcript order: the
+    // Which squad run a container belongs to, counted in transcript order: the
     // header says "run #2" without anything extra being persisted.
     std::vector<std::string> runOrder;
 
@@ -369,7 +369,7 @@ std::vector<ChatRow> deriveChat(const Source& src) {
                       ? src.bubbleKeys[static_cast<size_t>(i)]
                       : std::string();
 
-        // A skill run's role messages: consecutive ones from the same run and the
+        // A squad run's role messages: consecutive ones from the same run and the
         // same role become ONE collapsible block. The grouping key is the id the
         // run stamped on every message it wrote, so a replayed session groups
         // exactly as the live one did -- and the id is not an index, so streaming

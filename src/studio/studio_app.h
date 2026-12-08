@@ -449,7 +449,7 @@ class App {
     // throughput figure can be exercised without a model.
     std::string demoStreamText_;
     bool toolsCollapsed_ = true;
-    // Same rule for skill runs: a debate is the noisiest thing in a transcript.
+    // Same rule for squad runs: a debate is the noisiest thing in a transcript.
     bool squadsCollapsed_ = true;
     std::set<std::string> expandedKeys_; // rows the user opened by hand
     bool dock_ = true;

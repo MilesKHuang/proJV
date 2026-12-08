@@ -178,7 +178,7 @@ TEST_CASE("capabilities: skills carry a real description, then degrade") {
     CHECK(has(three, "- alpha -- tidy the repository | 11 agents, 10 rounds"));
     CHECK(has(three, "_authoring/squad-authoring.md"));
 
-    // Seven skills: names only, and the block says why.
+    // Seven squads: names only, and the block says why.
     for (const char* n : {"d1", "d2", "d3", "d4"})
         writeSkill(dir, n, "a very long description that would otherwise take over", 2, 4);
     ctx::CapabilityInputs many;
@@ -222,7 +222,7 @@ TEST_CASE("capabilities: MCP servers are listed with purpose and tool names") {
 
 TEST_CASE("capabilities: no global truncation, every group survives") {
     // The old rule cut the block at 4000 chars from the tail, which is where
-    // Skills and MCP sit -- so a well-configured project lost exactly the parts it
+    // Squads and MCP sit -- so a well-configured project lost exactly the parts it
     // had configured. Every section is bounded on its own now.
     ToolRegistry reg;
     for (int i = 0; i < 400; ++i) {
@@ -269,7 +269,7 @@ TEST_CASE("capabilities: MCP tool names are capped at ten per server") {
 TEST_CASE("capabilities: an extreme but plausible setup stays under 8 KB") {
     // Soft ceiling: not enforced in code, asserted here so a future unbounded
     // section is caught before it eats the conversation. Scenario: every builtin,
-    // 8 skills, 10 MCP servers with 20 tools each -- the shape the old 4000-char
+    // 8 squads, 10 MCP servers with 20 tools each -- the shape the old 4000-char
     // cut was silently mangling.
     ToolRegistry reg;
     registerBuiltins(reg);

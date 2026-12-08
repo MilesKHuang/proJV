@@ -1,6 +1,6 @@
-// proJV -- the skill deliverable contract.
+// proJV -- the squad deliverable contract.
 //
-// Three things must agree for a skill to hand over a report: the verb tool
+// Three things must agree for a squad to hand over a report: the verb tool
 // declares a boolean "finish" parameter, the config stops on that flag instead of
 // on a magic word, and the role prompt tells the agent to use it. A mismatch is
 // silent at runtime (the run simply never stops, or stops without a report), so
@@ -101,7 +101,7 @@ TEST_SUITE("skill deliverable") {
     }
 
     TEST_CASE("the legacy slot/equals form still parses") {
-        // Skills that do not use the flag must keep working unchanged.
+        // Squads that do not use the flag must keep working unchanged.
         const std::string path = "test_skill_deliverable_legacy.json";
         {
             std::ofstream f(path, std::ios::binary | std::ios::trunc);

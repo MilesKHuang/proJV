@@ -261,7 +261,7 @@ void SessionRuntime::saveFullConfig(const AppConfig& next) {
     if (previousPython != config_.pythonPath) resetPytoolCache();
     // Tool-table writes must not race the agent thread: ToolRegistry's maps are a
     // bare unordered_map and the Agent iterates them in buildChatRequest() ->
-    // getFilteredToolDefinitions(). While a turn (or a skill -- it sets the same
+    // getFilteredToolDefinitions(). While a turn (or a squad -- it sets the same
     // busy flag) is running, both the rebuild and the Agent setters are deferred
     // to the next turn boundary (runTurnLoop). This is the pre-existing F2 race
     // the MCP design surfaced; it is fixed here rather than worked around.

@@ -435,7 +435,7 @@ bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, in
         if (ImGui::BeginChild("##bubble", ImVec2(width, 0.0f), flags,
                               ImGuiWindowFlags_NoScrollWithMouse)) {
             if (row.kind == "squadrun") {
-                // A skill run's role block. The header stays in BOTH states: it is
+                // A squad run's role block. The header stays in BOTH states: it is
                 // the fold's own hit target, and a header that disappears when the
                 // block opens leaves no way back.
                 drawFoldedTool(m, row);
@@ -951,7 +951,7 @@ void drawStatusLine(App& app, const Frame& f) {
     layout::Rect box = f.statusLine;
     if (box.w < 16.0f) return;
     // The column beside the prompt holds two lines: the state on top, the turn's
-    // own figures (or the skill pill) under it. Both are right-aligned to the
+    // own figures (or the squad pill) under it. Both are right-aligned to the
     // prompt's right edge, so a long "Running: read_file (2/5)" grows leftwards
     // into free space instead of pushing the box around.
     // One line (the state) unless there is something for the second one to say, in

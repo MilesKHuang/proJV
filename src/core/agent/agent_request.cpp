@@ -211,7 +211,7 @@ Agent::CompactionResult Agent::compactSession(bool force) {
 
 std::string Agent::summarizeConversationForSharing() {
     // 1. The three per-turn blocks are summaries the model already wrote. They are the
-    //    anchor for a skill -- "what am I supposed to be doing" -- so they are kept
+    //    anchor for a squad -- "what am I supposed to be doing" -- so they are kept
     //    alongside the model summary below, never replaced by it.
     std::string blocks;
     {
@@ -247,7 +247,7 @@ std::string Agent::summarizeConversationForSharing() {
     if (local.size() < 6000) return local;
 
     // 3. Ask the model, with the compactor's own prompt. Read-only: nothing is
-    //    applied to the session, so a skill run can never rewrite the conversation.
+    //    applied to the session, so a squad run can never rewrite the conversation.
     ChatRequest req;
     req.model = model_;
     req.messages.push_back(Message::System(loadPromptFile("compactor.md")));
@@ -272,7 +272,7 @@ std::string Agent::summarizeConversationForSharing() {
     debugLogf("[Agent] shared context: %zu bytes of transcript -> %zu byte summary", local.size(),
               s.size());
     // Summary first, then the anchor blocks: a summary that quietly drops the user's
-    // request must not be the only thing a skill sees.
+    // request must not be the only thing a squad sees.
     return s + "\n\n" + blocks;
 }
 
@@ -291,7 +291,7 @@ ChatRequest Agent::buildChatRequest() const {
                                        std::move(messages), getFilteredToolDefinitions());
     req.reasoningEffort = configReasoningEffort;
     // The matched market skills (design 13, 7.2). This copy is what leaves the
-    // process: the transcript and the database never see it, so a skill that matched
+    // process: the transcript and the database never see it, so a squad that matched
     // once does not follow the conversation around, and a turn with no match adds
     // exactly nothing.
     if (!turnSkillBlock_.empty()) {

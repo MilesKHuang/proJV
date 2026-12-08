@@ -170,7 +170,7 @@ std::vector<Bubble> deriveBubbles(const Message& msg, const std::set<std::string
             cb.content += "[Image] " + name;
         }
     }
-    // Skill role projections are plain assistant messages tagged with a role
+    // Squad role projections are plain assistant messages tagged with a role
     // prefix: "**[<name>]** ..." or "**[<name> vote]** ...". A prefix is treated
     // as a speaker ONLY when <name> is in the registry (knownRoles), so ordinary
     // bold markdown like "**[Note]**" is never misread. No name is hard-coded.

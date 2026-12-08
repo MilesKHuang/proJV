@@ -150,7 +150,7 @@ TEST_CASE("view_image: follow-up turns queue instead of colliding") {
     CHECK_FALSE(st.busy());
     CHECK(st.claim(turn_requests::Kind::Skill));
     CHECK(st.peek() == turn_requests::Kind::Skill);
-    // The queue accepts a second request and keeps the order (skill, then image).
+    // The queue accepts a second request and keeps the order (squad, then image).
     CHECK(st.claim(turn_requests::Kind::Image));
     CHECK(st.peek() == turn_requests::Kind::Image); // image jumps the queue
     CHECK(st.size() == 2);

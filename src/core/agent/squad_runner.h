@@ -51,7 +51,7 @@ class SquadRunner {
                 std::string squadsDir = "");
     ~SquadRunner();
 
-    // Blocking: runs the whole skill on the calling thread.
+    // Blocking: runs the whole squad on the calling thread.
     void run(const std::string& skillName, const std::string& topic);
     void cancel();
 

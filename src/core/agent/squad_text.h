@@ -1,4 +1,4 @@
-// proJV -- deliverable text rules, shared by the skill engine and SubAgent.
+// proJV -- deliverable text rules, shared by the squad engine and SubAgent.
 //
 // One place decides "is this text a report, or just an acknowledgement?". Both
 // SquadRunner (which validates the final deliverable) and SubAgent (which may
@@ -15,7 +15,7 @@ namespace squad_text {
 
 // "DONE", "done.", "OK" -- the model acknowledging a stop instruction instead of
 // writing a report. A stop-word test, NOT a length test: a short but real verdict
-// ("ship it") must never be mistaken for an empty deliverable, or every skill
+// ("ship it") must never be mistaken for an empty deliverable, or every squad
 // that ends with a one-line answer would be retried forever.
 inline bool isTrivialDeliverable(const std::string& s) {
     std::string t;

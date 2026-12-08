@@ -109,7 +109,7 @@ struct ChatRow {
     std::string durationText; // "12.4s" of tool time, "" when unknown
 
     // -- nesting (design 08.6, batch 2) --------------------------------------
-    // A skill run's messages from ONE role fold into a container (`kind ==
+    // A squad run's messages from ONE role fold into a container (`kind ==
     // "squadrun"`): `summary` is its header line, `children` the role blocks it
     // holds. One level deep on purpose -- a container of containers would need a
     // second fold state and buys nothing.
@@ -302,7 +302,7 @@ struct Source {
     // by hand. Same shape as reasoningExpanded: state a front-end owns, handed in
     // at derivation time, so build() stays a pure function of Source.
     bool toolsCollapsed = false;
-    // The same switch for skill runs: a debate is the noisiest thing in a chat.
+    // The same switch for squad runs: a debate is the noisiest thing in a chat.
     bool squadsCollapsed = false;
     std::vector<std::string> expandedKeys;
     bool reasoningExpanded = false;

@@ -47,7 +47,7 @@ class IProcessRunner {
     //       meaningful while one process owns that runner;
     //     - a hung command must never be able to wedge a second caller of the
     //       same runner.
-    //   Anything that needs real concurrency (skill workers, file tools) must
+    //   Anything that needs real concurrency (squad workers, file tools) must
     //   use the in-process tools, never the runner. Do not turn this into a
     //   pool, and do not drop the lock.
     //

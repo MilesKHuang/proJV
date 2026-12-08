@@ -1,6 +1,6 @@
 // proJV TUI -- unified speaker accent colors.
 //
-// A skill role's color is NOT hard-coded per name. Every role name maps to a
+// A squad role's color is NOT hard-coded per name. Every role name maps to a
 // stable slot in a small palette drawn from the ACTIVE THEME, so accents stay
 // harmonious with the theme background and follow theme switches for free.
 // This is the single source of truth for role coloring: chat_view (bubbles)

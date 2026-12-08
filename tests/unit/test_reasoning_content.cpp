@@ -6,7 +6,7 @@
 //   HTTP 400: The `reasoning_content` in the thinking mode must be passed back
 //             to the API.
 // Verified against the live API: the field may be an empty string, and it is
-// ignored when the request carries no tools. Skill narration, /help output and
+// ignored when the request carries no tools. Squad narration, /help output and
 // the stored API-error notices all created assistant messages without a chain of
 // thought, so the field must be emitted unconditionally for that role.
 #include "doctest.h"

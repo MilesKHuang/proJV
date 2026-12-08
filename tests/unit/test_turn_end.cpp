@@ -1,4 +1,4 @@
-// Tests for the run_squad turn split (the "end the turn, run the skill, resume"
+// Tests for the run_squad turn split (the "end the turn, run the squad, resume"
 // design).
 //
 // Contract being locked down:

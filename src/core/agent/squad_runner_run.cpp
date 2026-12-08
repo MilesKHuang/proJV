@@ -28,7 +28,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
     // A stale cancel flag is the one failure that used to be completely silent: the
     // probe hit, every step was skipped, and run() returned without a single event.
     // Agent::cancel() -> ToolRegistry::cancelAll() sets it on ESC, F3, F4 and /clear,
-    // and only Agent::newTurn() cleared it -- a skill never calls newTurn().
+    // and only Agent::newTurn() cleared it -- a squad never calls newTurn().
     if (checkCancel()) {
         if (cbs_.onEvent)
             cbs_.onEvent("system", "system",
@@ -65,7 +65,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
         // Every round leaves one line in the chat, always. A round where the model
         // dispatched without prose used to leave NOTHING: monica ran ten rounds and
         // the chat showed a single "DONE", so the round count -- the only progress
-        // signal a long skill gives -- was invisible. With narration the line is a
+        // signal a long squad gives -- was invisible. With narration the line is a
         // header; without it, it is the only evidence the round happened.
         // A round that already carried the finish flag must not leave a "dispatch"
         // line behind it: the report needs to be the last thing before "finished".
@@ -152,7 +152,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
     }
     if (cbs_.onProgress)
         cbs_.onProgress(converged_ ? "Done (converged)" : "Done (round cap reached)");
-    // A skill that ends must SAY it ended. The per-round marker is emitted after
+    // A squad that ends must SAY it ended. The per-round marker is emitted after
     // that round's content, so on the finishing round it is the last line the user
     // sees -- and it reads like a dispatch, not like "done". The dock cannot carry
     // this: the runtime clears squadStatus_ the moment the run returns.

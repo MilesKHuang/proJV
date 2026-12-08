@@ -1,4 +1,4 @@
-// SKILL_ENGINE -- skill DSL types (see SKILL_ENGINE.md v1.1).
+// SKILL_ENGINE -- squad DSL types (see SKILL_ENGINE.md v1.1).
 #pragma once
 #include <map>
 #include <string>
@@ -54,7 +54,7 @@ struct SquadConfig {
     int maxToolIters = 3;     // tool-call iterations per turn (default preserves old behavior)
     // Keep the last N iterations free for the submission tool: when a turn gets
     // close to its budget, the agent is told to stop exploring and call the verb.
-    // 0 (default) == off, which is byte-for-byte today's behaviour. Skills that
+    // 0 (default) == off, which is byte-for-byte today's behaviour. Squads that
     // hand out big batches (monica) turn it on; short ones (bigbang, 3 iters)
     // must leave it off or the first iteration is already "nearly exhausted".
     int submitReserve = 0;
@@ -82,7 +82,7 @@ struct SquadConfig {
     // Returns false and sets `err` on read/parse error.
     static bool loadFromJson(const std::string& path, SquadConfig& out, std::string& err);
 
-    // Role-level thinking overrides the skill level; empty means "inherit".
+    // Role-level thinking overrides the squad level; empty means "inherit".
     // Anything other than "off" is on (on is the API default).
     static bool thinkingEnabled(const std::string& squadLevel, const std::string& agentLevel);
 };
