@@ -1,6 +1,4 @@
 // view_model_json.cpp -- the serialization half of the view model
-// (design 11, P4: derivation and serialization are two responsibilities).
-// Moved verbatim from view_model.cpp, namespace and all.
 #include "view/view_model.h"
 #include "json.hpp"
 #include "view/speaker_slots.h"

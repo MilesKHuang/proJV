@@ -1,5 +1,4 @@
-// agent_side.cpp -- split out of agent (design 11, P4).
-// Moved verbatim; the include block is repeated.
+// A turn's edges: approval, wish, and the role status the dock reads.
 #include "core/agent/agent.h"
 #include "core/context/prompts.h"
 #include "core/runtime/help_text.h"

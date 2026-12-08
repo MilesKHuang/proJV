@@ -1,5 +1,4 @@
-// session_runtime_lifecycle.cpp -- split out of session_runtime (design 11, P4).
-// Moved verbatim; the include block is repeated.
+// The orbit around a turn: submit, doWork, and the blocking skill block.
 #include "core/runtime/session_runtime.h"
 #include "core/store/config.h"
 #include "core/context/context_assembler.h"

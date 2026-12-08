@@ -1,5 +1,4 @@
-// session_runtime_session.cpp -- split out of session_runtime (design 11, P4).
-// Moved verbatim; the include block is repeated.
+// Session lifecycle and configuration: new chat, switching, prompts, model list.
 #include "core/runtime/session_runtime.h"
 #include "core/tool/pytool_cache.h"
 #include "core/store/config.h"

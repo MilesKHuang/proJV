@@ -1,5 +1,4 @@
-// session_runtime_tools.cpp -- split out of session_runtime (design 11, P4).
-// Moved verbatim; the include block is repeated.
+// The assembly point: every tool is registered here, and this is the only core file that includes tools/.
 #include "core/runtime/session_runtime.h"
 #include "core/agent/readonly_agent.h"
 #include "core/store/config.h"

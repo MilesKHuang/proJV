@@ -1,5 +1,4 @@
-// Shared by the translation units squad_runner was split into: a definition
-// used from more than one of them cannot stay file-local.
+// Declarations shared by the loader and the runner halves of SquadRunner.
 #pragma once
 
 #include "core/agent/squad_runner.h"
@@ -92,7 +91,6 @@ static void warnUnknownKeys(const nlohmann::json& j, const std::vector<std::stri
         warnings.push_back(msg);
     }
 }
-
 
 // Defined in squad_runner.cpp (they are tiny wrappers over squad_text); external
 // linkage, so a declaration is all the runner half needs.

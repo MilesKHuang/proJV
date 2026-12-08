@@ -1,5 +1,4 @@
-// agent_run.cpp -- split out of agent (design 11, P4).
-// Moved verbatim; the include block is repeated.
+// The turn loop: one model exchange per iteration, the tool calls it asks for, and the stop conditions.
 #include "core/agent/agent.h"
 #include "core/context/prompts.h"
 #include "core/runtime/help_text.h"

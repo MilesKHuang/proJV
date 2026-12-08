@@ -33,6 +33,14 @@ foreach ($exe in "proJV_tui.exe", "proJV_studio.exe") {
 }
 $pf = Join-Path $bin "projv_files"
 New-Item -ItemType Directory -Force -Path $pf | Out-Null
+# Every run starts from the same state. sessions/, daily/, snapshots/ and logs/ are
+# created by the binary and survive between runs otherwise, and the studio's demo
+# state then depends on what the previous run left behind -- which showed up as a
+# one-message drift in the view model, not as a code change.
+foreach ($volatile in "sessions", "daily", "snapshots", "logs") {
+    $stale = Join-Path $pf $volatile
+    if (Test-Path $stale) { Remove-Item $stale -Recurse -Force }
+}
 foreach ($sub in "prompts", "squads", "skills", "theme", "pytool") {
     $src = Join-Path $release "projv_files\$sub"
     if (Test-Path $src) {

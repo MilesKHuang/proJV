@@ -1,5 +1,4 @@
-// agent_request.cpp -- split out of agent (design 11, P4).
-// Moved verbatim; the include block is repeated.
+// What goes into a request: the prefix, the compaction rules and the send gate.
 #include "core/agent/agent.h"
 #include "core/context/prompts.h"
 #include "core/runtime/help_text.h"
