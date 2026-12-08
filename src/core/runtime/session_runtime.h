@@ -117,7 +117,7 @@ class SessionRuntime {
     // Same as run(), on a worker thread; onTurnComplete fires when it returns.
     void startAsync();
 
-    // Start an installed skill as its own phase ("/<skill> <topic>").
+    // Start an installed squad as its own phase ("/<squad> <topic>").
     void startSkill(const std::string& name, const std::string& topic,
                     const std::string& rawInput = std::string());
 
@@ -251,7 +251,7 @@ class SessionRuntime {
         std::vector<ImageAttachment> images;
     };
     std::optional<PendingTurn> pendingTurn_;
-    // A user-triggered skill ("/<skill> <topic>"): submit() only records it and
+    // A user-triggered squad ("/<squad> <topic>"): submit() only records it and
     // doWork() runs it, so the headless path and the TUI share one code path.
     struct PendingSkillRun {
         std::string name;

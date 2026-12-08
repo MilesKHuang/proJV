@@ -102,7 +102,7 @@ void SessionRuntime::setupTools() {
 
     // run_squad: start an installed skill. The skill does NOT run inside this
     // executor -- it runs as its own phase right after the current turn ends (see
-    // runTurnLoop), through the very same function the "/<skill> <topic>" trigger
+    // runTurnLoop), through the very same function the "/<squad> <topic>" trigger
     // uses. Consequences:
     //   - narration/document are normal assistant messages: bubbles, the agent
     //     dock, the DB and session replay all behave like a user-triggered run;
@@ -175,7 +175,7 @@ void SessionRuntime::setupTools() {
             // End the turn after this tool round; runTurnLoop picks the skill up
             // and resumes the conversation when it is done.
             tools_.requestTurnEnd();
-            return "[skill] '" + folder +
+            return "[squad] '" + folder +
                    "' started. It runs as its own phase now; its "
                    "narration and final document will be above your next turn. Ending this "
                    "turn loses nothing.";

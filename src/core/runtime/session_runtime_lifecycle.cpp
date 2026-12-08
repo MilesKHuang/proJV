@@ -73,7 +73,7 @@ bool SessionRuntime::submit(const std::string& text) {
         return true; // run() sees compactRequested_ and compresses
     }
 
-    // /<skill> <topic>: direct skill trigger (rules live in core/squad_trigger,
+    // /<squad> <topic>: direct squad trigger (rules live in core/squad_trigger,
     // unit-tested). An unknown token resolves to Kind::None and falls through as
     // an ordinary message, so /usr/bin paths, "//" comments and natural language
     // are never intercepted. "/skill list" stays the safe listing entry point.
@@ -86,13 +86,13 @@ bool SessionRuntime::submit(const std::string& text) {
         const auto trig = squad_trigger::parse(trimmed, installed, skillNames);
 
         if (trig.kind == squad_trigger::Result::Kind::List) {
-            std::string msg = "[skill] available:";
+            std::string msg = "[squad] installed:";
             for (const auto& n : installed)
                 msg += "\n- " + n;
             if (installed.empty())
                 msg += "\n(none)";
             else
-                msg += "\n\nUsage: /<skill> <topic>";
+                msg += "\n\nUsage: /<name> <topic>";
             notice(msg);
             return false;
         }
@@ -137,13 +137,13 @@ bool SessionRuntime::submit(const std::string& text) {
 
         if (trig.kind == squad_trigger::Result::Kind::Trigger) {
             if (trig.topic.empty()) {
-                notice("[skill] usage: /" + trig.name + " <topic>");
+                notice("[squad] usage: /" + trig.name + " <topic>");
                 return false;
             }
-            // Skills carry no image input yet: say so instead of silently
+            // Squads carry no image input yet: say so instead of silently
             // dropping the attachments.
             if (trimmed.find('@') != std::string::npos)
-                notice("[image] images ignored: skills do not carry image input yet.");
+                notice("[image] images ignored: squads do not carry image input yet.");
             pendingSkillRun_ = PendingSkillRun{trig.name, trig.topic, trimmed};
             return true;
         }
@@ -300,7 +300,7 @@ void SessionRuntime::doWork() {
     if (!agent_) return;
 
     // A user-triggered skill is its own phase: no model turn first, exactly like
-    // the "/<skill> <topic>" line always meant.
+    // the "/<squad> <topic>" line always meant.
     std::optional<PendingSkillRun> skillRun;
     if (pendingSkillRun_) {
         skillRun = std::move(pendingSkillRun_);
@@ -312,7 +312,7 @@ void SessionRuntime::doWork() {
         // it -- a skill phase never calls newTurn(), so without this the first cancel
         // probe hit kills the whole run before round 1 with no output at all. The
         // guard lived in TuiApp::startSkill before the move; both trigger paths (the
-        // run_squad tool and a typed "/<skill> <topic>") now meet here, so it lives
+        // run_squad tool and a typed "/<squad> <topic>") now meet here, so it lives
         // here.
         tools_.resetCancel();
         events::Event start(events::Kind::TurnStart, nextSeq());
@@ -646,16 +646,16 @@ bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string
         crash = "unknown exception";
     }
     if (!crash.empty()) {
-        debugLogErrf("[skill] %s crashed: %s (topic: %.120s)", name.c_str(), crash.c_str(),
+        debugLogErrf("[squad] %s crashed: %s (topic: %.120s)", name.c_str(), crash.c_str(),
                      topic.c_str());
-        const std::string msg = "[skill] " + name + " crashed before it could report anything:\n" +
+        const std::string msg = "[squad] " + name + " crashed before it could report anything:\n" +
                                 crash + "\n(topic: " + topic +
                                 ")\nThe session is intact; fix the cause and re-run.";
         if (agent_) agent_->addPersistedMessage(Message::System(msg));
     } else if (events == 0) {
-        debugLogWarnf("[skill] %s produced no event (topic: %.120s)", name.c_str(), topic.c_str());
+        debugLogWarnf("[squad] %s produced no event (topic: %.120s)", name.c_str(), topic.c_str());
         const std::string msg =
-            "[skill] " + name + " finished without producing a single message (topic: " + topic +
+            "[squad] " + name + " finished without producing a single message (topic: " + topic +
             ").\nCommon causes: the topic is not something the skill can act on, the agent "
             "budget ran out before the first round, or the API rejected the first request. "
             "Check projv_files/logs/proJV-<date>.log and try a narrower topic.";
@@ -674,7 +674,7 @@ bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string
 
 void SessionRuntime::startSkill(const std::string& name, const std::string& topic,
                                 const std::string& rawInput) {
-    // Identical to the user typing "/<skill> <topic>": one code path, so the
+    // Identical to the user typing "/<squad> <topic>": one code path, so the
     // history row, the bubbles and the dock behave the same either way.
     const std::string line = rawInput.empty() ? ("/" + name + " " + topic) : rawInput;
     if (submit(line)) startAsync();
