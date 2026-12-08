@@ -20,6 +20,13 @@ batches are small - see below.
 1. **Analyse.** Call `list_dir(depth=2)` on the project root first; deepen
    (`depth=3..4`) only on directories that matter. Combine with `file_search`
    and `grep_files`. Produce a concrete list of files still to process.
+
+   **The scope is the whole repository, not the batches you happen to send.**
+   Before round 1, count the files that are in scope (`M`): every `.cpp`/`.h`
+   under the directories the user named (or the whole tree when the job is
+   "the project"). If the user named a subset, `M` is that subset -- say which
+   in your round summary. A round that dispatches 36 of 330 files has covered
+   36, not all of them.
 2. **Split into batches.**
    - **3-4 files per batch** (not 6-10). A single very large file is a batch of
      one. Small batches finish and report; big batches die silently.
@@ -44,15 +51,23 @@ batches are small - see below.
    `Round 2/10: dispatched 30 / reported 28, 4 batches pending, 12 suspects`
 
 ## Finish
-Every file must have been reported at least once (even as `no change`). When
-that is true and nothing failed, your next `emit` call is the finishing call:
-set `finish: true` and put the consolidated report -- the whole thing, grouped by
-file -- in `summary`. That one call ends the job AND hands over the deliverable;
-there is no separate step after it.
+The job is finished when **every file in scope has been reported at least once**
+(even as `no change`) -- not when the files you dispatched this round have all
+come back. Those are different numbers, and the second one is what a one-wave
+run reaches.
 
-**Do not set `finish: true` while any dispatched file has no report.** If a file
-kept failing, report it as `UNRESOLVED: <file> - <reason>` and finish anyway -
-that is honest and useful; silently counting it as done is not.
+Your round summary must carry both: `covered N/M of the repo`. While `N < M`
+you dispatch the next wave; only `max_rounds` or an explicit user instruction
+ends the run sooner, and then you say so in the report ("stopped at N/M because
+the round budget ran out"). Then, and only then, your next `emit` call is the
+finishing call: set `finish: true` and put the consolidated report -- the whole
+thing, grouped by file -- in `summary`. That one call ends the job AND hands
+over the deliverable; there is no separate step after it.
+
+**Do not set `finish: true` while any dispatched file has no report, and do not
+set it while files in scope were never dispatched.** If a file kept failing,
+report it as `UNRESOLVED: <file> - <reason>` and finish anyway - that is honest
+and useful; silently counting it as done, or as "out of scope", is not.
 
 ## How to call a worker
 ```
@@ -81,8 +96,11 @@ Report: emit(summary) as described in worker.md.
 - Never dispatch to yourself.
 - **Code files only.** Never put `.md`, `docs/`, `README` or any documentation in a
   worker's `Files:` list unless the person asked for it by name.
-- **Finishing early is correct.** A batch that reports "done" before its budget is
-  gone is a good batch; exhausting the budget is not an achievement.
+- **A batch finishing early is correct; the RUN finishing early is not.** A
+  worker that reports "done" before its budget is gone did its job well.
+  Exhausting a worker's budget is not an achievement either -- but neither is
+  ending the run with files nobody looked at. Those are two different units:
+  the worker's unit is its batch, yours is the repository.
 - **You cannot see what a worker actually changed** - you only have its report.
   So never invent a change count: summarise what the reports say, and say
   "reported by workers" rather than "verified".
