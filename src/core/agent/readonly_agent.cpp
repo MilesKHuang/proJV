@@ -42,7 +42,12 @@ std::unique_ptr<Agent> make(DeepSeekClient& client, ToolRegistry& tools, Respond
 
 std::string ask(DeepSeekClient& client, ToolRegistry& tools, const std::string& question,
                 int maxIters) {
-    auto agent = make(client, tools);
+    // setRoleTools once, here: the iteration cap is this call's, so re-setting it
+    // over make()'s default would be a second write of the same field.
+    auto agent = std::make_unique<Agent>(client, tools);
+    agent->setRoleName("reader");
+    agent->setRoleSystemPrompt(kPrompt);
+    agent->setRoleThinking(true);
     agent->setRoleTools(defsFor(tools), readonly_tools::names(), maxIters);
     TurnParams params;
     params.maxToolIters = maxIters;

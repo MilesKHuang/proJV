@@ -22,29 +22,6 @@
 
 namespace {
 
-// "path#L120-L480" -> path, 120, 480: the rule SubAgent used.
-void parseSpec(const std::string& spec, std::string& path, int& startLine, int& endLine) {
-    path = spec;
-    startLine = 0;
-    endLine = 0;
-    const size_t hash = spec.find('#');
-    if (hash == std::string::npos) return;
-    path = spec.substr(0, hash);
-    const std::string range = spec.substr(hash + 1);
-    const size_t l = range.find('L');
-    if (l == std::string::npos) return;
-    const size_t dash = range.find('-', l);
-    auto toInt = [](const std::string& s) {
-        try {
-            return std::stoi(s);
-        } catch (...) {
-            return 0;
-        }
-    };
-    startLine = toInt(range.substr(l + 1, dash == std::string::npos ? std::string::npos
-                                                                   : dash - l - 1));
-    if (dash != std::string::npos) endLine = toInt(range.substr(dash + 2));
-}
 
 // At most n dispatch groups at once: the gate SubAgent used for request_agent.
 class Slots {

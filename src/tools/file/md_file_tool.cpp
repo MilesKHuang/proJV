@@ -22,7 +22,11 @@ static constexpr size_t MAX_MD_CONTENT_SIZE = 8 * 1024;
 static std::string validateMdSuffix(const std::string& path) {
     if (path.size() < 3) return "Error: Path too short, must end with .md";
     std::string lower = path;
-    std::transform(lower.end() - 3, lower.end(), lower.end() - 3, ::tolower);
+    // ::tolower takes an int that must be representable as unsigned char;
+    // a negative char (any UTF-8 byte) is undefined behaviour.
+    std::transform(lower.end() - 3, lower.end(), lower.end() - 3, [](char c) {
+        return static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    });
     if (lower.compare(lower.size() - 3, 3, ".md") != 0) {
         return "Error: md_file only supports .md files. Path must end with .md.";
     }

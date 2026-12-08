@@ -2,7 +2,6 @@
 #include "doctest.h"
 
 #include "view/status.h"
-#include "view/status.h"
 
 #include <string>
 

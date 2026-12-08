@@ -14,10 +14,6 @@
 #include <string>
 #include <vector>
 
-#include "platform/app/paths.h"
-#include "common/debug_log.h"
-#include "common/json_utils.h"
-#include "core/tool/registry.h"
 
 #include <algorithm>
 #include <filesystem>
