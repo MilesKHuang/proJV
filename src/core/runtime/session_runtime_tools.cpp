@@ -118,9 +118,9 @@ void SessionRuntime::setupTools() {
             "runs as its own phase AFTER your current turn ends: its role narration and "
             "final document will appear in this conversation, and you will get a follow-up "
             "turn to report the result. EXPENSIVE and SLOW (minutes, many model calls) -- "
-            "use it only when the task needs a multi-role workflow the skill is designed "
-            "for. Different skills may be chained in one turn (at most 4 per turn); never "
-            "re-run the same skill to 'check' its result -- read the produced files instead.";
+            "use it only when the task needs a multi-role workflow the squad is designed "
+            "for. Different squads may be chained in one turn (at most 4 per turn); never "
+            "re-run the same squad to 'check' its result -- read the produced files instead.";
         def.parameters = {{"name", "string",
                            "Installed squad name (use the exact folder name; see /squad list).",
                            true},
@@ -133,7 +133,7 @@ void SessionRuntime::setupTools() {
             if (topic.empty()) return "Error: Missing 'topic' argument";
             if (!modelSupportsTools(config_.model))
                 return "Error: model '" + config_.model +
-                       "' does not support tool calls; cannot run a skill";
+                       "' does not support tool calls; cannot run a squad";
 
             // Resolve case-insensitively through the same rule set the user
             // trigger uses (tolerate a leading "/" from the model).
@@ -148,8 +148,8 @@ void SessionRuntime::setupTools() {
                 std::string avail;
                 for (const auto& n : SquadRunner::listSquads(squadsDir_))
                     avail += "\n- " + n;
-                return "Error: unknown skill '" + name +
-                       "'. Installed skills:" + (avail.empty() ? "\n(none)" : avail);
+                return "Error: unknown squad '" + name +
+                       "'. Installed squads:" + (avail.empty() ? "\n(none)" : avail);
             }
 
             {
@@ -157,19 +157,19 @@ void SessionRuntime::setupTools() {
                 turnRequest_.claim(turn_requests::Kind::Skill);
                 if (lastSkillThisTurn_ == folder) {
                     turnRequest_.drop(turn_requests::Kind::Skill);
-                    return "Error: skill '" + folder +
+                    return "Error: squad '" + folder +
                            "' already ran in this turn. Its output "
                            "is above -- read the produced files and report it instead of "
                            "re-running the workflow.";
                 }
                 if (skillCallsThisTurn_ >= 4) {
                     turnRequest_.drop(turn_requests::Kind::Skill);
-                    return "Error: at most 4 skills per turn. Ask the user how to continue.";
+                    return "Error: at most 4 squads per turn. Ask the user how to continue.";
                 }
                 pendingSkill_ = PendingSkill{folder, topic};
                 lastSkillThisTurn_ = folder;
                 ++skillCallsThisTurn_;
-                skillStatus_ = "skill " + folder + " queued ...";
+                skillStatus_ = "squad " + folder + " queued ...";
             }
             if (onStreamingTick) onStreamingTick();
 

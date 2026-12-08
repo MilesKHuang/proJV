@@ -208,7 +208,7 @@ TEST_CASE("config: warnings are emitted as system events when the skill runs") {
 
     bool sawWarning = false;
     for (const auto& e : events)
-        if (e.rfind("system|system|[skill] config: unknown key 'toolMode'", 0) == 0)
+        if (e.rfind("system|system|[squad] config: unknown key 'toolMode'", 0) == 0)
             sawWarning = true;
     CHECK(sawWarning);
 }

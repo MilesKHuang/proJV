@@ -1105,7 +1105,7 @@ int main(int argc, char** argv) {
                 if (!ds.empty()) {
                     statusEl = hbox({
                         statusEl,
-                        text("  [skill] " + ds) |
+                        text("  [squad] " + ds) |
                             color(theme_map::hexToColor(T.phaseAwaitApproval)),
                     });
                 }

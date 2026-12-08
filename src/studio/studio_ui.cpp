@@ -983,7 +983,7 @@ void drawStatusLine(App& app, const Frame& f) {
                    fld(s.statusColor), tiers, 2, false, 0.0f);
 
     if (!s.skillStatus.empty()) {
-        const std::string pill = "[skill] " + s.skillStatus;
+        const std::string pill = "[squad] " + s.skillStatus;
         const float w = std::min(bottom.w, ui::measure(m, pill, Type::Caption, false) +
                                                2.0f * tokens::spacePx(m, Space::Sm));
         const float h = std::min(bottom.h, tokens::linePx(m, Type::Caption) +

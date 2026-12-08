@@ -32,7 +32,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
     if (checkCancel()) {
         if (cbs_.onEvent)
             cbs_.onEvent("system", "system",
-                         "[skill] cancelled before the first round: the tool registry still had "
+                         "[squad] cancelled before the first round: the tool registry still had "
                          "its cancel flag set when the skill started.");
         // Same progress contract as the mid-run cancel path below.
         if (cbs_.onProgress) cbs_.onProgress("Cancelled");
@@ -40,19 +40,19 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
     }
     if (!modelSupportsTools(cfg_.model)) {
         std::string msg =
-            "[skill] model '" + cfg_.model + "' does not support tool calls; cannot run.";
+            "[squad] model '" + cfg_.model + "' does not support tool calls; cannot run.";
         if (cbs_.onEvent) cbs_.onEvent("system", "system", msg);
         return;
     }
 
     std::string err;
     if (!SquadConfig::loadFromJson(squadsDir_ + "/" + skillName + "/config.json", config_, err)) {
-        if (cbs_.onEvent) cbs_.onEvent("system", "system", "[skill] " + err);
+        if (cbs_.onEvent) cbs_.onEvent("system", "system", "[squad] " + err);
         return;
     }
     // Non-fatal config findings (unknown / legacy keys). Visible, not fatal.
     for (const auto& w : config_.warnings)
-        if (cbs_.onEvent) cbs_.onEvent("system", "system", "[skill] config: " + w);
+        if (cbs_.onEvent) cbs_.onEvent("system", "system", "[squad] config: " + w);
     loadAgents();
 
     for (int round = 1; round <= config_.maxRounds; ++round) {
@@ -77,7 +77,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
             if (label.empty())
                 label = "Round " + std::to_string(round) + "/" + std::to_string(config_.maxRounds);
             cbs_.onEvent("system", "system",
-                         "[skill] " + label +
+                         "[squad] " + label +
                              (contentEvents_ == before ? " -- no narration from the model" : ""));
         }
         if (checkCancel()) break;
@@ -105,7 +105,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
         if (cbs_.onProgress) cbs_.onProgress("Cancelled");
         if (cbs_.onEvent)
             cbs_.onEvent("system", "system",
-                         "[skill] cancelled after " + std::to_string(lastRounds_) + " round(s).");
+                         "[squad] cancelled after " + std::to_string(lastRounds_) + " round(s).");
         return;
     }
     // The final step is the deliverable. It is normal for the model to answer "DONE"
@@ -124,7 +124,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
             const std::string prev = slots_.count("report") ? slots_["report"] : lastDoc_;
             if (cbs_.onEvent)
                 cbs_.onEvent("system", "system",
-                             "[skill] the final step replied '" + firstLine(prev) +
+                             "[squad] the final step replied '" + firstLine(prev) +
                                  "' instead of a report -- retrying once.");
             // An identical retry cannot succeed: the model sees the same prompt and
             // answers the same way. Tell it what was wrong with the last answer.
@@ -145,7 +145,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
         const std::string deliverable = slots_.count("report") ? slots_["report"] : lastDoc_;
         if (isTrivialDeliverable(deliverable) && cbs_.onEvent)
             cbs_.onEvent("system", "system",
-                         "[skill] no deliverable was produced: the last step still answered '" +
+                         "[squad] no deliverable was produced: the last step still answered '" +
                              firstLine(deliverable) +
                              "'. Its output is above; re-run with a narrower topic or fix the "
                              "skill's on_converge prompt.");
@@ -163,7 +163,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
         const bool delivered = !squad_text::isTrivialDeliverable(report);
         if (cbs_.onEvent)
             cbs_.onEvent("system", "system",
-                         "[skill] finished after " + std::to_string(lastRounds_) + " round(s): " +
+                         "[squad] finished after " + std::to_string(lastRounds_) + " round(s): " +
                              (delivered
                                   ? "report delivered (" + std::to_string(report.size()) + " chars)"
                                   : std::string("no report was produced")));

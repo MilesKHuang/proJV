@@ -492,7 +492,7 @@ void SessionRuntime::runTurnLoop() {
             // weak before moving on, so the wrap-up is NOT capped to a few lines.
             agent_->setTurnNudge(
                 skillOk
-                    ? "[skill done] '" + sk.name +
+                    ? "[squad done] '" + sk.name +
                           "' finished -- its narration and final document are the messages above.\n"
                           "- Never call run_squad again for this same skill to 'check' its "
                           "result; read the produced files instead.\n"
@@ -501,7 +501,7 @@ void SessionRuntime::runTurnLoop() {
                           "- Then report normally -- as thorough as the task deserves: result, "
                           "where it is on disk, the real gaps, and the next step. A pipeline "
                           "stage that has not run yet should be named here.\n"
-                    : "[skill stopped] '" + sk.name +
+                    : "[squad stopped] '" + sk.name +
                           "' did not finish -- cancelled or failed.\n"
                           "- Do not retry unless the user asks.\n"
                           "- Say what happened, what was already produced, and the next step.\n");
@@ -597,11 +597,11 @@ bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string
                                       .count());
     {
         std::lock_guard<std::mutex> lk(skillMutex_);
-        skillStatus_ = "Preparing skill...";
+        skillStatus_ = "Preparing squad...";
     }
     // The main loop is Idle during a skill phase, so the state has to be
     // reported from here or the host would show "idle" while a debate runs.
-    if (terminalStatusEnabled_) terminal_status::working("skill: " + name);
+    if (terminalStatusEnabled_) terminal_status::working("squad: " + name);
     if (onStreamingTick) onStreamingTick();
 
     SquadRunner::Callbacks cbs;
@@ -682,7 +682,7 @@ bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string
         skillRunner_.reset();
         skillStatus_.clear();
     }
-    if (terminalStatusEnabled_) terminal_status::done("skill: " + name + " finished");
+    if (terminalStatusEnabled_) terminal_status::done("squad: " + name + " finished");
     if (onTurnComplete) onTurnComplete();
     return !tools_.isCancelled();
 }

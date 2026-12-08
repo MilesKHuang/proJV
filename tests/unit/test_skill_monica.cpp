@@ -159,7 +159,7 @@ TEST_CASE("monica: one supervisor reply dispatches to several workers, then DONE
     // final message reads like a dispatch that never happened.
     bool finished = false;
     for (auto& e : events)
-        if (e.find("[skill] finished after 1 round") != std::string::npos) finished = true;
+        if (e.find("[squad] finished after 1 round") != std::string::npos) finished = true;
     CHECK(finished);
 }
 
