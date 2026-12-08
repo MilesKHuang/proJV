@@ -57,6 +57,8 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
 
     for (int round = 1; round <= config_.maxRounds; ++round) {
         if (checkCancel()) break;
+        roundActions_ = 0;
+        roundErrors_ = 0;
         lastRounds_ = round;
         const size_t before = contentEvents_;
         executeSteps(config_.roundSteps, round);
@@ -79,6 +81,18 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
                              (contentEvents_ == before ? " -- no narration from the model" : ""));
         }
         if (checkCancel()) break;
+        // A round where every action returned `[error]` is a wall, not a bad round:
+        // ten more identical attempts only make the log longer. 401/402/403 and a
+        // dead endpoint all land here.
+        if (roundActions_ > 0 && roundErrors_ == roundActions_) {
+            stopRequested_ = true;
+            if (cbs_.onEvent)
+                cbs_.onEvent("system", "system",
+                             "[squad] stopped after round " + std::to_string(round) +
+                                 ": every action failed, so repeating it cannot help. "
+                                 "The first error is above -- fix that, then run it again.");
+            break;
+        }
         if (stopRule(round)) {
             converged_ = true;
             break;
@@ -179,7 +193,11 @@ void SquadRunner::executeSteps(const std::vector<SquadStep>& steps, int round) {
                     try {
                         if (Agent* ag = agentById(a.agent)) {
                             { TurnParams rp; rp.submitTool = a.tool; rp.forceSubmit = force;
-                            results[i] = ag->runRoleTurn(fill(a.message, round, a.vars), rp).text; }
+                            results[i] = ag->runRoleTurn(fill(a.message, round, a.vars), rp).text;
+                            ++roundActions_;
+                            if (!results[i].empty() &&
+                                results[i].rfind("[error]", 0) == 0)
+                                ++roundErrors_; }
                             finished[i] = ag->roleLastFinishFlag() ? 1 : 0;
                             appendSkillMetric(a.agent, a.tool, ag->roleLastIterations(),
                                               results[i].size(), ag->roleLastWasReport());
@@ -199,7 +217,11 @@ void SquadRunner::executeSteps(const std::vector<SquadStep>& steps, int round) {
                 try {
                     if (Agent* ag = agentById(a.agent)) {
                         { TurnParams rp; rp.submitTool = a.tool; rp.forceSubmit = force;
-                            results[i] = ag->runRoleTurn(fill(a.message, round, a.vars), rp).text; }
+                            results[i] = ag->runRoleTurn(fill(a.message, round, a.vars), rp).text;
+                            ++roundActions_;
+                            if (!results[i].empty() &&
+                                results[i].rfind("[error]", 0) == 0)
+                                ++roundErrors_; }
                         finished[i] = ag->roleLastFinishFlag() ? 1 : 0;
                         appendSkillMetric(a.agent, a.tool, ag->roleLastIterations(), results[i].size(),
                                           ag->roleLastWasReport());

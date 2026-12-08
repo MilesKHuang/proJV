@@ -327,7 +327,11 @@ void SquadRunner::loadAgents() {
         std::string prompt((std::istreambuf_iterator<char>(f)), {});
 
         // The host owns the client and hands Agent a reference (design 12, 6.1).
+        // setConfig is what carries the API key, the model and the base URL into it --
+        // SubAgent::configure() used to do this, and forgetting it here made every
+        // role call the API with an empty key (HTTP 401).
         auto client = std::make_unique<DeepSeekClient>();
+        client->setConfig(cfg_);
         auto sa = std::make_unique<Agent>(*client, tools_ ? *tools_ : noTools_);
         sa->setRoleName(ag.displayName);
         // The role prompt and the shared context are both System messages in the

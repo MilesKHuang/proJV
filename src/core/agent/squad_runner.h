@@ -143,6 +143,11 @@ class SquadRunner {
 
     bool converged_ = false;
     int lastRounds_ = 0;
+    // Per round: how many actions ran and how many came back `[error]`. A round
+    // where every action failed is a wall, not a bad round (design 12, 2b: a 401
+    // must not be retried ten times and then reported as a delivery).
+    int roundActions_ = 0;
+    int roundErrors_ = 0;
     std::string lastDoc_;
     // A verb call carried the finish flag ("finish": true). Set in mergeAction,
     // read by stopRule().
