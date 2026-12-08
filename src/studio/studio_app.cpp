@@ -739,6 +739,13 @@ void App::fillModalSource(view_model::Source& s) {
         }
         {
             view_model::ConfigField f;
+            f.label = "readonly_dispatch -- let the main agent ask a read-only helper";
+            f.kind = "check";
+            f.checked = form_.readonlyDispatch;
+            s.config.fields.push_back(std::move(f));
+        }
+        {
+            view_model::ConfigField f;
             f.label = "desktop_notify -- notify when a turn ends while unfocused";
             f.kind = "check";
             f.checked = form_.notify;
@@ -1004,6 +1011,7 @@ void App::openConfigModal() {
     form_.theme = form_.cfg.themeName;
     form_.modeIndex = static_cast<int>(form_.cfg.approvalMode);
     form_.osc = form_.cfg.oscStatus;
+    form_.readonlyDispatch = form_.cfg.readonlyDispatch;
     form_.notify = form_.cfg.desktopNotify;
     form_.autostart = form_.cfg.desktopAutostart;
     std::string curEffort = normalizeReasoningEffort(form_.cfg.reasoningEffort);
@@ -1047,6 +1055,8 @@ void App::saveConfigFromForm() {
     next.themeName = form_.theme;
     next.approvalMode = static_cast<ApprovalMode>(std::clamp(form_.modeIndex, 0, 2));
     next.oscStatus = form_.osc;
+    next.readonlyDispatch = form_.readonlyDispatch;
+    next.readonlyDispatch = form_.readonlyDispatch;
     next.desktopNotify = form_.notify;
     if (form_.autostart != form_.cfg.desktopAutostart) {
         // Write (or REMOVE) the login entry the moment the user saves, so turning

@@ -80,6 +80,11 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
     });
     Component oscBox =
         Checkbox("osc_status -- report state to the terminal (OSC 7501)", &cfg->oscStatus);
+    // design 12, 3c: the one switch that gives the main agent a read-only helper.
+    // It sits next to osc_status because both are "what this session may do", not
+    // "how the model is called".
+    Component readonlyBox = Checkbox(
+        "readonly_dispatch -- let the main agent ask a read-only helper", &cfg->readonlyDispatch);
 
     auto intOr = [](const std::string& s, int fallback) {
         try {
@@ -138,6 +143,7 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
         modeBox,
         clearGrantsBtn,
         oscBox,
+        readonlyBox,
         Container::Horizontal({saveBtn, cancelBtn}),
     });
 
@@ -172,6 +178,7 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
                        row("Snapshot days", snapDaysInput),
                        row("Theme", themeInput),
                        oscBox->Render(),
+                       readonlyBox->Render(),
                        separator(),
                        text("Command approval") | bold,
                        modeBox->Render(),

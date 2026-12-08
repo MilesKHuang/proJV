@@ -200,12 +200,17 @@ void bodyConfig(App& app, const Metrics& m, const Palette& p) {
                 // would have flipped the terminal one.)
                 bool checked = f.checked;
                 if (ui::checkbox(m, f.label, &checked)) {
-                    if (f.label.rfind("desktop_notify", 0) == 0)
+                    // Dispatched on the label prefix, and every check row must be
+                    // listed here: an unknown one used to fall through to `osc` and
+                    // silently flip the terminal switch instead of itself.
+                    if (f.label.rfind("osc_status", 0) == 0)
+                        form.osc = checked;
+                    else if (f.label.rfind("desktop_notify", 0) == 0)
                         form.notify = checked;
                     else if (f.label.rfind("desktop_autostart", 0) == 0)
                         form.autostart = checked;
-                    else
-                        form.osc = checked;
+                    else if (f.label.rfind("readonly_dispatch", 0) == 0)
+                        form.readonlyDispatch = checked;
                 }
             } else {
                 std::string* buf = app.configBufferAt(i);

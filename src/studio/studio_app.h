@@ -83,6 +83,9 @@ struct ConfigForm {
     int effortIndex = 2;
     int modeIndex = 1;
     bool osc = true;
+    // design 12, 3c: the main agent may hand a question to a read-only helper.
+    // Off by default, and the only place to turn it on is here or config.toml.
+    bool readonlyDispatch = false;
     // Desktop switches (design 09, P3). Both default on: the window is meant to
     // keep working while you look elsewhere.
     bool notify = true;
