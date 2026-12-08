@@ -63,6 +63,13 @@ class Agent {
     // HTTP retry path and is visible in later turns too.
     void setTurnNudge(const std::string& nudge) { turnNudge_ = nudge; }
 
+    // A system block that rides along with THIS turn's request and is never written
+    // to the conversation (design 13, section 7.2). A market skill's body goes here:
+    // persisting it would put a whole document into the transcript, where it would be
+    // re-sent on every later turn and never leave -- the opposite of "a miss costs
+    // nothing". Unlike setTurnNudge, nothing here survives the turn.
+    void setTurnSkillBlock(const std::string& block) { turnSkillBlock_ = block; }
+
     void approveTool(int action);
     // --- role mode (design 12, stage 2b) ---------------------------------
     // A role is this same class with a private conversation, a local tool table and
@@ -461,6 +468,7 @@ class Agent {
     mutable std::mutex wishMutex_;
 
     std::string turnNudge_;
+    std::string turnSkillBlock_;   // this turn only; cleared when the turn ends
     std::string model_ = "deepseek-v4-flash";
     std::string workspacePath_;
     std::string systemPrompt_;

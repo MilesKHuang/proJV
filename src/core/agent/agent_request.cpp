@@ -290,6 +290,15 @@ ChatRequest Agent::buildChatRequest() const {
     ChatRequest req = buildBaseRequest(model_, configMaxTokens, configTemperature,
                                        std::move(messages), getFilteredToolDefinitions());
     req.reasoningEffort = configReasoningEffort;
+    // The matched market skills (design 13, 7.2). This copy is what leaves the
+    // process: the transcript and the database never see it, so a skill that matched
+    // once does not follow the conversation around, and a turn with no match adds
+    // exactly nothing.
+    if (!turnSkillBlock_.empty()) {
+        const size_t at = req.messages.empty() || req.messages.front().role != "system" ? 0 : 1;
+        req.messages.insert(req.messages.begin() + static_cast<std::ptrdiff_t>(at),
+                            Message::System(turnSkillBlock_));
+    }
     // The title rule lives in requestWantsTitle() so it can be tested without a
     // turn: "the session has no title yet" AND "nothing has been answered here".
     req.title = requestWantsTitle(titleWanted_, req.messages);

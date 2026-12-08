@@ -23,17 +23,12 @@ namespace fs = std::filesystem;
 bool SessionRuntime::submit(const std::string& text) {
     if (!agent_ || text.empty()) return false;
 
-    // Market-style skills (design 13, stage D): a SKILL.md whose description shares a
-    // significant word with the request is injected as one system message for this
-    // turn. On a miss nothing is added at all -- proven by the request-shape baseline,
-    // which compares the tools and the message roles of every request.
-    {
-        const std::string block = skill_index::blockFor(skillDocs_, text);
-        if (!block.empty()) {
-            debugLogf("[Skill] injecting %zu byte(s) for this turn", block.size());
-            agent_->setTurnNudge(block);
-        }
-    }
+    // Skills are injected only when the user asks for one (/skill <name> [text]).
+    // The description match that used to run here decided on its own and injected
+    // silently, so the same act had two behaviours and one of them was invisible.
+    // A turn with no match clears the block, so nothing outlives the turn that
+    // asked for it.
+
 
     // Busy: queue the message instead of dropping it (drained when the turn ends).
     if (busy_.load()) {
@@ -128,12 +123,16 @@ bool SessionRuntime::submit(const std::string& text) {
                 notice("[skill] no such skill: " + trig.name + " (try /skill)");
                 return false;
             }
-            agent_->setTurnNudge(skill_index::blockForDocs({*chosen}));
-            const std::string rest = trig.topic;
-            if (rest.empty()) {
-                notice("[skill] injected: " + chosen->name);
-                return false;
-            }
+            // One path, one behaviour: the body is injected for the coming turn and
+            // the name is recorded, whatever the user typed. With text the turn
+            // carries it; without text the turn carries a line saying so, because
+            // "injected" and "did nothing" must never be the same answer.
+            agent_->setTurnSkillBlock(skill_index::blockForDocs({*chosen}));
+            std::string rest = trig.topic;
+            if (rest.empty())
+                rest = "(no message: the user loaded this skill and typed nothing. Say in one "
+                       "line what it is for, then ask what they want done.)";
+            notice("[skill] active: " + chosen->name);
             pendingQueue_.push_back(rest);
             return false;
         }
