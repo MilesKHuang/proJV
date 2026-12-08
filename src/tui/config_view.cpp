@@ -189,6 +189,7 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
                        text("max_tokens 1024-65536; effort none/low/high/max; context 0 = auto; "
                             "strict offers no ALWAYS") |
                            dim,
+                       text("model_prices and approval_grants: edit config.toml") | dim,
                    }) | yframe |
                        vscroll_indicator | flex,
                    separator(),

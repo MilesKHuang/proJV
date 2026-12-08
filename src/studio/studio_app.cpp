@@ -702,7 +702,7 @@ void App::fillModalSource(view_model::Source& s) {
         s.config.visible = true;
         s.config.title = "Configuration (F2)";
         s.config.hint =
-            "Esc or F2 closes | max_tokens 1024-65536; effort none/low/high/max; context 0 = auto";
+            "Esc or F2 closes | max_tokens 1024-65536; effort none/low/high/max; context 0 = auto | model_prices and approval_grants: edit config.toml";
         const auto push = [&](const char* label, const std::string& value, const char* kind) {
             view_model::ConfigField f;
             f.label = label;
@@ -1013,7 +1013,9 @@ void App::openConfigModal() {
     form_.osc = form_.cfg.oscStatus;
     form_.readonlyDispatch = form_.cfg.readonlyDispatch;
     form_.notify = form_.cfg.desktopNotify;
-    form_.autostart = form_.cfg.desktopAutostart;
+    // The login entry is the truth, not the config file: a user who removed it by
+    // hand must see the box go off, and saving then corrects config.toml.
+    form_.autostart = autostartEnabled();
     std::string curEffort = normalizeReasoningEffort(form_.cfg.reasoningEffort);
     if (curEffort.empty()) curEffort = kReasoningEffortOfficialDefault();
     const auto& values = kEffortValues();
