@@ -84,7 +84,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
         // A round where every action returned `[error]` is a wall, not a bad round:
         // ten more identical attempts only make the log longer. 401/402/403 and a
         // dead endpoint all land here.
-        if (roundActions_ > 0 && roundErrors_ == roundActions_) {
+        if (roundIsWalled(roundActions_, roundErrors_)) {
             stopRequested_ = true;
             if (cbs_.onEvent)
                 cbs_.onEvent("system", "system",

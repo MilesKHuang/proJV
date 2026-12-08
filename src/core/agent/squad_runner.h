@@ -27,8 +27,18 @@ using SubAgentMultiResponder =
 using SubAgentTextResponder =
     std::function<std::string(const std::string&, const std::vector<Message>&)>;
 
-class SquadRunner {
-  public:
+// True when a round is a wall rather than a bad round: at least one action ran, and
+// every single one of them came back with an error. A squad stops there -- an HTTP
+// 401, a dead endpoint or a spending limit is not something ten more rounds can fix,
+// and retrying it only turns one clear failure into a wall of identical ones.
+//
+// The `actions > 0` half matters: an empty round (a converge step with nothing to do)
+// is not a failure and must never stop the run.
+inline bool roundIsWalled(int actions, int errors) {
+    return actions > 0 && errors == actions;
+}
+
+class SquadRunner {  public:
     struct Callbacks {
         // kind: "message" | "vote" | "document" | "system"
         std::function<void(const std::string& role, const std::string& kind,
