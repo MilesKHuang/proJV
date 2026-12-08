@@ -101,7 +101,7 @@ void SessionRuntime::setupTools() {
     registerSearchTool(tools_, client_);
     registerFetchTool(tools_, client_);
 
-    // run_squad: start an installed skill. The skill does NOT run inside this
+    // run_squad: start an installed squad. The squad does NOT run inside this
     // executor -- it runs as its own phase right after the current turn ends (see
     // runTurnLoop), through the very same function the "/<squad> <topic>" trigger
     // uses. Consequences:
@@ -114,7 +114,7 @@ void SessionRuntime::setupTools() {
         ToolDefinition def;
         def.name = "run_squad";
         def.description =
-            "Start an installed multi-agent skill (a fixed multi-role workflow). The skill "
+            "Start an installed multi-agent squad (a fixed multi-role workflow). The squad "
             "runs as its own phase AFTER your current turn ends: its role narration and "
             "final document will appear in this conversation, and you will get a follow-up "
             "turn to report the result. EXPENSIVE and SLOW (minutes, many model calls) -- "
@@ -122,7 +122,7 @@ void SessionRuntime::setupTools() {
             "for. Different skills may be chained in one turn (at most 4 per turn); never "
             "re-run the same skill to 'check' its result -- read the produced files instead.";
         def.parameters = {{"name", "string",
-                           "Installed skill name (use the exact folder name; see /skill list).",
+                           "Installed squad name (use the exact folder name; see /squad list).",
                            true},
                           {"topic", "string",
                            "What the skill should work on -- the user's task, in full.", true}};
