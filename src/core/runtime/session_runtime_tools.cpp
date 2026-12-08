@@ -153,23 +153,23 @@ void SessionRuntime::setupTools() {
             }
 
             {
-                std::lock_guard<std::mutex> lk(skillMutex_);
+                std::lock_guard<std::mutex> lk(squadMutex_);
                 turnRequest_.claim(turn_requests::Kind::Skill);
-                if (lastSkillThisTurn_ == folder) {
+                if (lastSquadThisTurn_ == folder) {
                     turnRequest_.drop(turn_requests::Kind::Skill);
                     return "Error: squad '" + folder +
                            "' already ran in this turn. Its output "
                            "is above -- read the produced files and report it instead of "
                            "re-running the workflow.";
                 }
-                if (skillCallsThisTurn_ >= 4) {
+                if (squadCallsThisTurn_ >= 4) {
                     turnRequest_.drop(turn_requests::Kind::Skill);
                     return "Error: at most 4 squads per turn. Ask the user how to continue.";
                 }
-                pendingSkill_ = PendingSkill{folder, topic};
-                lastSkillThisTurn_ = folder;
-                ++skillCallsThisTurn_;
-                skillStatus_ = "squad " + folder + " queued ...";
+                pendingSquad_ = PendingSquad{folder, topic};
+                lastSquadThisTurn_ = folder;
+                ++squadCallsThisTurn_;
+                squadStatus_ = "squad " + folder + " queued ...";
             }
             if (onStreamingTick) onStreamingTick();
 
@@ -227,7 +227,7 @@ void SessionRuntime::setupTools() {
 
             const size_t count = images.size();
             {
-                std::lock_guard<std::mutex> lk(skillMutex_);
+                std::lock_guard<std::mutex> lk(squadMutex_);
                 // Image jumps the queue: the model cannot continue without it.
                 turnRequest_.claim(turn_requests::Kind::Image);
                 pendingImages_ = PendingImages{std::move(images)};

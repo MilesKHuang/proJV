@@ -16,7 +16,7 @@
 #include "platform/app/paths.h"
 namespace fs = std::filesystem;
 
-void appendSkillMetric(const std::string& agent, const std::string& verb, int iters,
+void appendSquadMetric(const std::string& agent, const std::string& verb, int iters,
                        size_t resultLen, bool wasReport);
 
 // The file-local helpers, verbatim from the single-file version. Each TU gets

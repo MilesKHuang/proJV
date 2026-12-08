@@ -155,7 +155,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
     // A skill that ends must SAY it ended. The per-round marker is emitted after
     // that round's content, so on the finishing round it is the last line the user
     // sees -- and it reads like a dispatch, not like "done". The dock cannot carry
-    // this: the runtime clears skillStatus_ the moment the run returns.
+    // this: the runtime clears squadStatus_ the moment the run returns.
     {
         const std::string report = !finishDeliverable_.empty()
                                        ? finishDeliverable_
@@ -203,7 +203,7 @@ void SquadRunner::executeSteps(const std::vector<SquadStep>& steps, int round) {
                                     ++roundErrors_;
                             }
                             finished[i] = ag->roleLastFinishFlag() ? 1 : 0;
-                            appendSkillMetric(a.agent, a.tool, ag->roleLastIterations(),
+                            appendSquadMetric(a.agent, a.tool, ag->roleLastIterations(),
                                               results[i].size(), ag->roleLastWasReport());
                         }
                     } catch (const std::exception& e) {
@@ -230,7 +230,7 @@ void SquadRunner::executeSteps(const std::vector<SquadStep>& steps, int round) {
                                 ++roundErrors_;
                         }
                         finished[i] = ag->roleLastFinishFlag() ? 1 : 0;
-                        appendSkillMetric(a.agent, a.tool, ag->roleLastIterations(),
+                        appendSquadMetric(a.agent, a.tool, ag->roleLastIterations(),
                                           results[i].size(), ag->roleLastWasReport());
                     }
                 } catch (const std::exception& e) {
@@ -503,6 +503,6 @@ std::string SquadRunner::handleRequestAgent(const std::string& id, const std::st
     rp.submitTool = verb;
     rp.forceSubmit = false;
     const std::string result = ag->runRoleTurn(msg, rp).text;
-    appendSkillMetric(id, verb, ag->roleLastIterations(), result.size(), ag->roleLastWasReport());
+    appendSquadMetric(id, verb, ag->roleLastIterations(), result.size(), ag->roleLastWasReport());
     return result;
 }

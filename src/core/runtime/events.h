@@ -44,7 +44,7 @@ enum class Kind : int {
     Phase,
     Usage,
     AgentState,
-    SkillEvent,
+    SquadEvent,
     Task,
     Todo,
     TurnEnd,

@@ -1046,7 +1046,7 @@ int main(int argc, char** argv) {
         // Activity strip: agents used to be a right-dock block with two lines
         // each. A full-width wrapped row reads better and frees the dock for the
         // TODO list and the background tasks.
-        els.push_back(renderAgentStrip(app.skillAgentStatuses(), spinnerFrame));
+        els.push_back(renderAgentStrip(app.squadAgentStatuses(), spinnerFrame));
         els.push_back(separator());
 
         // Chat area (row-granular scrolling via focusPosition).
@@ -1101,7 +1101,7 @@ int main(int argc, char** argv) {
                 });
             }
             {
-                std::string ds = app.getSkillStatus();
+                std::string ds = app.getSquadStatus();
                 if (!ds.empty()) {
                     statusEl = hbox({
                         statusEl,

@@ -194,7 +194,7 @@ SquadMeta readSquadMeta(const std::string& squadsDir, const std::string& name) {
     return m;
 }
 
-std::string skillCast(const SquadMeta& m) {
+std::string squadCast(const SquadMeta& m) {
     if (!m.ok) return std::string();
     std::string out;
     if (m.agents > 0) out += std::to_string(m.agents) + (m.agents == 1 ? " agent" : " agents");
@@ -306,7 +306,7 @@ std::string buildCapabilities(const CapabilityInputs& in) {
             else if (brief)
                 desc = firstSentence(m.description, 60);
             if (!desc.empty()) line += " -- " + desc;
-            const std::string cast = skillCast(m);
+            const std::string cast = squadCast(m);
             if (!cast.empty()) line += " | " + cast;
             out << line << "\n";
         }

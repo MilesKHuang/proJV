@@ -99,10 +99,10 @@ class TuiApp {
     bool isBusy() const { return runtime_ && runtime_->isBusy(); }
     void cancelTurn();
 
-    void startSkill(const std::string& name, const std::string& topic,
+    void startSquad(const std::string& name, const std::string& topic,
                     const std::string& rawInput = std::string());
-    std::string getSkillStatus() const;
-    std::vector<SquadRunner::AgentSnapshot> skillAgentStatuses() const;
+    std::string getSquadStatus() const;
+    std::vector<SquadRunner::AgentSnapshot> squadAgentStatuses() const;
     size_t pendingCount() const;
     std::vector<std::string> installedSquads() const;
     std::string squadsDir() const;

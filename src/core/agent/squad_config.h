@@ -15,7 +15,7 @@ struct VoteResult {
 };
 #endif
 
-struct SkillAgent {
+struct SquadAgent {
     std::string id;
     std::string displayName;
     std::string promptFile; // path relative to the skill directory
@@ -44,7 +44,7 @@ struct SquadConfig {
     std::string name;
     std::string description;
     std::vector<std::string> tools; // capability-tool whitelist
-    std::vector<SkillAgent> agents;
+    std::vector<SquadAgent> agents;
     int maxRounds = 8;
     std::string converge = "none"; // "all_agree" | "none"
     std::string loopDetect;        // text slot; "" = off
@@ -84,5 +84,5 @@ struct SquadConfig {
 
     // Role-level thinking overrides the skill level; empty means "inherit".
     // Anything other than "off" is on (on is the API default).
-    static bool thinkingEnabled(const std::string& skillLevel, const std::string& agentLevel);
+    static bool thinkingEnabled(const std::string& squadLevel, const std::string& agentLevel);
 };

@@ -100,7 +100,7 @@ void TuiApp::harvestSpeakers() {
     // The active skill's role display names are the registry of known speakers.
     // Harvested each frame (cheap, mutex-guarded) so it tracks skills as they
     // start; entries persist for the rest of the app run.
-    for (const auto& a : skillAgentStatuses()) {
+    for (const auto& a : squadAgentStatuses()) {
         if (!a.displayName.empty()) knownSpeakers_.insert(a.displayName);
     }
 }
@@ -250,17 +250,17 @@ void TuiApp::cancelTurn() {
     if (runtime_) runtime_->cancel();
 }
 
-void TuiApp::startSkill(const std::string& name, const std::string& topic,
+void TuiApp::startSquad(const std::string& name, const std::string& topic,
                         const std::string& rawInput) {
-    if (runtime_) runtime_->startSkill(name, topic, rawInput);
+    if (runtime_) runtime_->startSquad(name, topic, rawInput);
 }
 
-std::string TuiApp::getSkillStatus() const {
-    return runtime_ ? runtime_->skillStatus() : std::string();
+std::string TuiApp::getSquadStatus() const {
+    return runtime_ ? runtime_->squadStatus() : std::string();
 }
 
-std::vector<SquadRunner::AgentSnapshot> TuiApp::skillAgentStatuses() const {
-    return runtime_ ? runtime_->skillAgentStatuses() : std::vector<SquadRunner::AgentSnapshot>{};
+std::vector<SquadRunner::AgentSnapshot> TuiApp::squadAgentStatuses() const {
+    return runtime_ ? runtime_->squadAgentStatuses() : std::vector<SquadRunner::AgentSnapshot>{};
 }
 
 size_t TuiApp::pendingCount() const {

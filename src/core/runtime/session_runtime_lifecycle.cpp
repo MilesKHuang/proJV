@@ -159,7 +159,7 @@ bool SessionRuntime::submit(const std::string& text) {
             // dropping the attachments.
             if (trimmed.find('@') != std::string::npos)
                 notice("[image] images ignored: squads do not carry image input yet.");
-            pendingSkillRun_ = PendingSkillRun{trig.name, trig.topic, trimmed};
+            pendingSquadRun_ = PendingSquadRun{trig.name, trig.topic, trimmed};
             return true;
         }
     }
@@ -316,17 +316,17 @@ void SessionRuntime::doWork() {
 
     // A user-triggered skill is its own phase: no model turn first, exactly like
     // the "/<squad> <topic>" line always meant.
-    std::optional<PendingSkillRun> skillRun;
-    if (pendingSkillRun_) {
-        skillRun = std::move(pendingSkillRun_);
-        pendingSkillRun_.reset();
+    std::optional<PendingSquadRun> skillRun;
+    if (pendingSquadRun_) {
+        skillRun = std::move(pendingSquadRun_);
+        pendingSquadRun_.reset();
     }
     if (skillRun) {
         // A user-invoked skill starts un-cancelled. Agent::cancel() (ESC, F3, F4,
         // /clear) latches ToolRegistry's cancel flag and only newTurn() ever cleared
         // it -- a skill phase never calls newTurn(), so without this the first cancel
         // probe hit kills the whole run before round 1 with no output at all. The
-        // guard lived in TuiApp::startSkill before the move; both trigger paths (the
+        // guard lived in TuiApp::startSquad before the move; both trigger paths (the
         // run_squad tool and a typed "/<squad> <topic>") now meet here, so it lives
         // here.
         tools_.resetCancel();
@@ -335,7 +335,7 @@ void SessionRuntime::doWork() {
         start.model = config_.model;
         start.session = storage_.sessionId();
         emit(start);
-        const bool ok = runSkillBlocking(skillRun->name, skillRun->topic, skillRun->rawInput);
+        const bool ok = runSquadBlocking(skillRun->name, skillRun->topic, skillRun->rawInput);
         events::Event end(events::Kind::TurnEnd, nextSeq());
         end.reason = ok ? "skill_done" : "skill_cancelled";
         emit(end);
@@ -372,10 +372,10 @@ void SessionRuntime::doWork() {
 }
 
 void SessionRuntime::runTurnLoop() {
-    skillCallsThisTurn_ = 0;
+    squadCallsThisTurn_ = 0;
     {
-        std::lock_guard<std::mutex> lk(skillMutex_);
-        lastSkillThisTurn_.clear();
+        std::lock_guard<std::mutex> lk(squadMutex_);
+        lastSquadThisTurn_.clear();
         turnRequest_.release();
     }
 
@@ -451,7 +451,7 @@ void SessionRuntime::runTurnLoop() {
         // Image first: turn_requests pushes it to the front of the queue.
         std::optional<PendingImages> images;
         {
-            std::lock_guard<std::mutex> lk(skillMutex_);
+            std::lock_guard<std::mutex> lk(squadMutex_);
             if (pendingImages_) {
                 images = std::move(pendingImages_);
                 pendingImages_.reset();
@@ -470,18 +470,18 @@ void SessionRuntime::runTurnLoop() {
             continue; // next iteration calls newTurn() + run()
         }
 
-        PendingSkill sk;
+        PendingSquad sk;
         {
-            std::lock_guard<std::mutex> lk(skillMutex_);
-            if (pendingSkill_) {
-                sk = std::move(*pendingSkill_);
-                pendingSkill_.reset();
+            std::lock_guard<std::mutex> lk(squadMutex_);
+            if (pendingSquad_) {
+                sk = std::move(*pendingSquad_);
+                pendingSquad_.reset();
                 turnRequest_.drop(turn_requests::Kind::Skill);
             }
         }
 
         if (!sk.name.empty()) {
-            const bool skillOk = runSkillBlocking(sk.name, sk.topic, std::string());
+            const bool skillOk = runSquadBlocking(sk.name, sk.topic, std::string());
 
             // ESC during the skill run: do not resume the conversation.
             if (tools_.isCancelled()) break;
@@ -568,16 +568,16 @@ void SessionRuntime::runTurnLoop() {
     }
 
     {
-        std::lock_guard<std::mutex> lk(skillMutex_);
-        pendingSkill_.reset();
+        std::lock_guard<std::mutex> lk(squadMutex_);
+        pendingSquad_.reset();
         pendingImages_.reset();
         turnRequest_.release();
-        lastSkillThisTurn_.clear();
+        lastSquadThisTurn_.clear();
     }
-    skillCallsThisTurn_ = 0;
+    squadCallsThisTurn_ = 0;
 }
 
-bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string& topic,
+bool SessionRuntime::runSquadBlocking(const std::string& name, const std::string& topic,
                                       const std::string& rawInput) {
     if (!agent_) return false;
     if (agent_->ensureStorage) agent_->ensureStorage();
@@ -596,8 +596,8 @@ bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string
                                       std::chrono::system_clock::now().time_since_epoch())
                                       .count());
     {
-        std::lock_guard<std::mutex> lk(skillMutex_);
-        skillStatus_ = "Preparing squad...";
+        std::lock_guard<std::mutex> lk(squadMutex_);
+        squadStatus_ = "Preparing squad...";
     }
     // The main loop is Idle during a skill phase, so the state has to be
     // reported from here or the host would show "idle" while a debate runs.
@@ -622,7 +622,7 @@ bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string
             agent_->addPersistedMessage(m);
         }
 
-        events::Event e(events::Kind::SkillEvent, nextSeq());
+        events::Event e(events::Kind::SquadEvent, nextSeq());
         e.role = role;
         e.sub = kind;
         e.text = text;
@@ -630,8 +630,8 @@ bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string
     };
     cbs.onProgress = [this](const std::string& st) {
         {
-            std::lock_guard<std::mutex> lk(skillMutex_);
-            skillStatus_ = st;
+            std::lock_guard<std::mutex> lk(squadMutex_);
+            squadStatus_ = st;
         }
         if (onStreamingTick) onStreamingTick();
     };
@@ -642,10 +642,10 @@ bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string
 
     SquadRunner* r = runner.get();
     {
-        // Publish under the lock so the dock (skillAgentStatuses) and ESC (cancel)
+        // Publish under the lock so the dock (squadAgentStatuses) and ESC (cancel)
         // can reach this runner while it runs.
-        std::lock_guard<std::mutex> lk(skillMutex_);
-        skillRunner_ = std::move(runner);
+        std::lock_guard<std::mutex> lk(squadMutex_);
+        squadRunner_ = std::move(runner);
     }
 
     // A skill that dies silently is the worst failure mode there is: the dock shows
@@ -678,16 +678,16 @@ bool SessionRuntime::runSkillBlocking(const std::string& name, const std::string
     }
 
     {
-        std::lock_guard<std::mutex> lk(skillMutex_);
-        skillRunner_.reset();
-        skillStatus_.clear();
+        std::lock_guard<std::mutex> lk(squadMutex_);
+        squadRunner_.reset();
+        squadStatus_.clear();
     }
     if (terminalStatusEnabled_) terminal_status::done("squad: " + name + " finished");
     if (onTurnComplete) onTurnComplete();
     return !tools_.isCancelled();
 }
 
-void SessionRuntime::startSkill(const std::string& name, const std::string& topic,
+void SessionRuntime::startSquad(const std::string& name, const std::string& topic,
                                 const std::string& rawInput) {
     // Identical to the user typing "/<squad> <topic>": one code path, so the
     // history row, the bubbles and the dock behave the same either way.

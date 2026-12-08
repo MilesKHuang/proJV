@@ -567,7 +567,7 @@ float App::sourceCost() const {
 
 void App::harvestSpeakers(Pane& pane) {
     if (!pane.rt || pane.state.load() != Pane::State::Ready) return;
-    for (const auto& a : pane.rt->skillAgentStatuses()) {
+    for (const auto& a : pane.rt->squadAgentStatuses()) {
         if (!a.displayName.empty()) pane.knownSpeakers.insert(a.displayName);
     }
 }
@@ -595,7 +595,7 @@ void App::fillSource() {
         s.promptFiles = static_cast<int>(files.size());
         if (idx >= 0 && idx < static_cast<int>(files.size()))
             s.roleName = stripMd(files[static_cast<size_t>(idx)]);
-        s.skillStatus = runtime_->skillStatus();
+        s.skillStatus = runtime_->squadStatus();
         s.queued = static_cast<int>(runtime_->pendingCount());
     }
     if (runtime_ && runtime_->agent()) {
@@ -653,7 +653,7 @@ void App::fillSource() {
 
     // Agent strip: the same cells the TUI lays out, from the same snapshot.
     if (runtime_) {
-        for (const auto& a : runtime_->skillAgentStatuses()) {
+        for (const auto& a : runtime_->squadAgentStatuses()) {
             view_model::AgentRow row;
             row.name = a.displayName;
             row.tag = "[" + view_model::truncateToCols(a.displayName, 10) + "]";

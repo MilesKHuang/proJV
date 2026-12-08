@@ -294,16 +294,16 @@ void SessionRuntime::startAsync() {
 void SessionRuntime::cancel() {
     std::shared_ptr<SquadRunner> runner;
     {
-        std::lock_guard<std::mutex> lk(skillMutex_);
+        std::lock_guard<std::mutex> lk(squadMutex_);
         pendingQueue_.clear();
-        pendingSkill_.reset(); // drop a queued-but-not-started skill
+        pendingSquad_.reset(); // drop a queued-but-not-started skill
         pendingImages_.reset();
-        pendingSkillRun_.reset();
+        pendingSquadRun_.reset();
         turnRequest_.release();
         // Take a reference, cancel OUTSIDE the lock: cancel() reaches into every
-        // sub-agent's HTTP call, and holding skillMutex_ while doing that is how an
+        // sub-agent's HTTP call, and holding squadMutex_ while doing that is how an
         // ESC on the UI thread ended up waiting behind a status publish.
-        runner = skillRunner_;
+        runner = squadRunner_;
     }
     if (runner) runner->cancel();
     pendingTurn_.reset();
@@ -311,7 +311,7 @@ void SessionRuntime::cancel() {
 }
 
 size_t SessionRuntime::pendingCount() const {
-    std::lock_guard<std::mutex> lk(skillMutex_);
+    std::lock_guard<std::mutex> lk(squadMutex_);
     return pendingQueue_.size();
 }
 
@@ -319,7 +319,7 @@ void SessionRuntime::drainPendingQueue() {
     if (busy_.load()) return;
     std::string next;
     {
-        std::lock_guard<std::mutex> lk(skillMutex_);
+        std::lock_guard<std::mutex> lk(squadMutex_);
         if (pendingQueue_.empty()) return;
         next = pendingQueue_.front();
         pendingQueue_.erase(pendingQueue_.begin());
@@ -385,15 +385,15 @@ std::vector<std::string> SessionRuntime::installedSquads() const {
     return SquadRunner::listSquads(squadsDir_);
 }
 
-std::string SessionRuntime::skillStatus() const {
-    std::lock_guard<std::mutex> lk(skillMutex_);
-    return skillStatus_;
+std::string SessionRuntime::squadStatus() const {
+    std::lock_guard<std::mutex> lk(squadMutex_);
+    return squadStatus_;
 }
 
-std::vector<SquadRunner::AgentSnapshot> SessionRuntime::skillAgentStatuses() const {
-    std::lock_guard<std::mutex> lk(skillMutex_);
-    if (!skillRunner_) return {};
-    return skillRunner_->agentStatuses();
+std::vector<SquadRunner::AgentSnapshot> SessionRuntime::squadAgentStatuses() const {
+    std::lock_guard<std::mutex> lk(squadMutex_);
+    if (!squadRunner_) return {};
+    return squadRunner_->agentStatuses();
 }
 
 // The main session rendered as reference material for skill agents.
@@ -518,8 +518,8 @@ bool SessionRuntime::stopAgentThread() {
 void SessionRuntime::shutdown() {
     std::shared_ptr<SquadRunner> runner;
     {
-        std::lock_guard<std::mutex> lk(skillMutex_);
-        runner = skillRunner_;
+        std::lock_guard<std::mutex> lk(squadMutex_);
+        runner = squadRunner_;
     }
     if (runner) runner->cancel();
     if (agent_) agent_->cancel();
@@ -548,8 +548,8 @@ void SessionRuntime::shutdown() {
 void SessionRuntime::emergencyShutdown() {
     std::shared_ptr<SquadRunner> runner;
     {
-        std::lock_guard<std::mutex> lk(skillMutex_);
-        runner = skillRunner_;
+        std::lock_guard<std::mutex> lk(squadMutex_);
+        runner = squadRunner_;
     }
     if (runner) runner->cancel();
     if (agent_) agent_->cancel();

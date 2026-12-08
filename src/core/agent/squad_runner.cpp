@@ -24,7 +24,7 @@ namespace fs = std::filesystem;
 // never reach the database or the (release-stripped) loguru output -- which made
 // it impossible to answer "how many calls did worker_3 actually spend?" after a
 // run. Cheap, always on, thread-safe; parse it with awk or pandas.
-void appendSkillMetric(const std::string& agent, const std::string& verb, int iters,
+void appendSquadMetric(const std::string& agent, const std::string& verb, int iters,
                        size_t resultLen, bool wasReport) {
     static std::mutex mtx;
     std::lock_guard<std::mutex> lk(mtx);
@@ -104,7 +104,7 @@ bool SquadConfig::loadFromJson(const std::string& path, SquadConfig& out, std::s
                 if (t.is_string()) out.tools.push_back(t.get<std::string>());
         if (j.contains("agents") && j["agents"].is_array())
             for (const auto& a : j["agents"]) {
-                SkillAgent ag;
+                SquadAgent ag;
                 ag.id = a.value("id", std::string(""));
                 ag.displayName = a.value("display_name", ag.id);
                 ag.promptFile = a.value("prompt", std::string(""));
@@ -195,8 +195,8 @@ bool SquadConfig::loadFromJson(const std::string& path, SquadConfig& out, std::s
     return true;
 }
 
-bool SquadConfig::thinkingEnabled(const std::string& skillLevel, const std::string& agentLevel) {
-    const std::string& v = agentLevel.empty() ? skillLevel : agentLevel;
+bool SquadConfig::thinkingEnabled(const std::string& squadLevel, const std::string& agentLevel) {
+    const std::string& v = agentLevel.empty() ? squadLevel : agentLevel;
     return v != "off";
 }
 
@@ -310,15 +310,15 @@ void SquadRunner::loadAgents() {
     // configure() -- so it is dropped once here, at the source, rather than in
     // each door separately. (Filtering only the schema list is not enough: the
     // whitelist is what dispatchSide() actually enforces.)
-    std::vector<std::string> skillTools;
-    skillTools.reserve(config_.tools.size());
+    std::vector<std::string> squadTools;
+    squadTools.reserve(config_.tools.size());
     for (const auto& t : config_.tools) {
         if (t.rfind("mcp__", 0) == 0) {
             debugLogWarnf("[SquadRunner] tool '%s' skipped: squads do not use MCP servers",
                           t.c_str());
             continue;
         }
-        skillTools.push_back(t);
+        squadTools.push_back(t);
     }
 
     for (const auto& ag : config_.agents) {
@@ -361,7 +361,7 @@ void SquadRunner::loadAgents() {
         std::vector<ToolDefinition> defs;
         for (const auto& kv : jsonDefs)
             defs.push_back(kv.second);
-        for (const auto& t : skillTools) {
+        for (const auto& t : squadTools) {
             if (regDefs.count(t)) defs.push_back(regDefs[t]);
         }
 
@@ -387,7 +387,7 @@ void SquadRunner::loadAgents() {
                 });
         }
 
-        sa->setRoleTools(std::move(defs), skillTools, config_.maxToolIters);
+        sa->setRoleTools(std::move(defs), squadTools, config_.maxToolIters);
         {
             std::lock_guard<std::mutex> lk(snapMutex_);
             displayNames_[ag.id] = ag.displayName;

@@ -118,7 +118,7 @@ class SessionRuntime {
     void startAsync();
 
     // Start an installed squad as its own phase ("/<squad> <topic>").
-    void startSkill(const std::string& name, const std::string& topic,
+    void startSquad(const std::string& name, const std::string& topic,
                     const std::string& rawInput = std::string());
 
     void cancel();
@@ -162,8 +162,8 @@ class SessionRuntime {
     const std::string& squadsDir() const { return squadsDir_; }
     std::vector<bg_task::Snapshot> taskSnapshots() const;
     std::vector<std::string> installedSquads() const;
-    std::string skillStatus() const;
-    std::vector<SquadRunner::AgentSnapshot> skillAgentStatuses() const;
+    std::string squadStatus() const;
+    std::vector<SquadRunner::AgentSnapshot> squadAgentStatuses() const;
     // Saved sessions, newest first. `title` is the database's (may be empty);
     // view_model::formatSessionRow decides what a picker shows, so the TUI and the
     // studio cannot drift on it.
@@ -224,7 +224,7 @@ class SessionRuntime {
     void reinitConversation(bool keepStorage);
     void runTurnLoop();
     void doWork();
-    bool runSkillBlocking(const std::string& name, const std::string& topic,
+    bool runSquadBlocking(const std::string& name, const std::string& topic,
                           const std::string& rawInput);
     void joinAgentThread();
     void joinModelsThread();
@@ -253,12 +253,12 @@ class SessionRuntime {
     std::optional<PendingTurn> pendingTurn_;
     // A user-triggered squad ("/<squad> <topic>"): submit() only records it and
     // doWork() runs it, so the headless path and the TUI share one code path.
-    struct PendingSkillRun {
+    struct PendingSquadRun {
         std::string name;
         std::string topic;
         std::string rawInput;
     };
-    std::optional<PendingSkillRun> pendingSkillRun_;
+    std::optional<PendingSquadRun> pendingSquadRun_;
     AppConfig config_;
     DeepSeekClient client_;
     ToolRegistry tools_;
@@ -300,22 +300,22 @@ class SessionRuntime {
     std::atomic<bool> terminalStatusEnabled_{true};
 
     // Skill requested by the run_squad tool during the current turn.
-    struct PendingSkill {
+    struct PendingSquad {
         std::string name;
         std::string topic;
     };
-    std::optional<PendingSkill> pendingSkill_;
+    std::optional<PendingSquad> pendingSquad_;
     struct PendingImages {
         std::vector<ImageAttachment> images;
     };
     std::optional<PendingImages> pendingImages_;
     turn_requests::State turnRequest_;
-    int skillCallsThisTurn_ = 0;
-    std::string lastSkillThisTurn_;
+    int squadCallsThisTurn_ = 0;
+    std::string lastSquadThisTurn_;
 
-    std::shared_ptr<SquadRunner> skillRunner_;
-    std::string skillStatus_;
-    mutable std::mutex skillMutex_;
+    std::shared_ptr<SquadRunner> squadRunner_;
+    std::string squadStatus_;
+    mutable std::mutex squadMutex_;
 
     std::vector<ModelInfo> availableModels_;
     mutable std::mutex modelsMutex_;
