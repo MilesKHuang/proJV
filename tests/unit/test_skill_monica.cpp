@@ -38,7 +38,7 @@ ToolCall emitCall(const std::string& s) {
 }
 AppConfig testConfig() {
     AppConfig c;
-    c.model = "deepseek-v4-flash";
+    c.model = "deepseek-flash";
     return c;
 }
 std::string readFile(const std::string& p) {

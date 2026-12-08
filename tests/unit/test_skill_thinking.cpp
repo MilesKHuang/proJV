@@ -40,7 +40,7 @@ ToolCall noCall() {
 }
 AppConfig testConfig() {
     AppConfig c;
-    c.model = "deepseek-v4-flash";
+    c.model = "deepseek-flash";
     return c;
 }
 
@@ -69,7 +69,7 @@ std::string writeSkill(const std::string& name, const std::string& json) {
 TEST_CASE("thinking: the request body only carries the field when it is off") {
     DeepSeekClient client;
     ChatRequest req;
-    req.model = "deepseek-v4-flash";
+    req.model = "deepseek-flash";
     req.messages.push_back(Message::User("hi"));
 
     req.thinking = true;
@@ -88,7 +88,7 @@ TEST_CASE("thinking: the request body only carries the field when it is off") {
 TEST_CASE("thinking: reasoning_effort follows the official enum") {
     DeepSeekClient client;
     ChatRequest req;
-    req.model = "deepseek-v4-flash";
+    req.model = "deepseek-flash";
     req.messages.push_back(Message::User("hi"));
 
     // Canonical values pass through, aliases are mapped the way the API maps them.

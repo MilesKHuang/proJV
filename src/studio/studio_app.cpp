@@ -1149,7 +1149,7 @@ void App::refreshModelRows() {
             if (runtime_->modelsLoading())
                 modelRows_.push_back("(loading models...)");
             else {
-                modelRows_.push_back("deepseek-v4-flash");
+                modelRows_.push_back("deepseek-flash");
                 modelRows_.push_back("deepseek-v4-pro");
             }
         }

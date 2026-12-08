@@ -34,7 +34,7 @@ ToolCall makeCall(const std::string& name, const nlohmann::json& args) {
 }
 AppConfig testConfig() {
     AppConfig c;
-    c.model = "deepseek-v4-flash";
+    c.model = "deepseek-flash";
     return c;
 }
 

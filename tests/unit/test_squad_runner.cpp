@@ -58,7 +58,7 @@ std::string lastUser(const std::vector<Message>& msgs) {
 
 AppConfig testConfig() {
     AppConfig c;
-    c.model = "deepseek-v4-flash";
+    c.model = "deepseek-flash";
     return c;
 }
 

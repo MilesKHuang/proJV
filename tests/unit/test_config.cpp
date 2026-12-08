@@ -27,7 +27,7 @@ fs::path writeToml(const std::string& leaf, const std::string& body) {
 
 TEST_CASE("config: approval_mode defaults to balanced when the key is absent") {
     const fs::path p =
-        writeToml("auto_default", "api_key = \"k\"\nmodel = \"deepseek-v4-flash\"\n");
+        writeToml("auto_default", "api_key = \"k\"\nmodel = \"deepseek-flash\"\n");
     AppConfig cfg;
     CHECK(loadTomlConfig(cfg, p.string()));
     CHECK(cfg.approvalMode == ApprovalMode::Balanced);

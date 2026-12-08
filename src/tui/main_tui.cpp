@@ -751,7 +751,7 @@ int main(int argc, char** argv) {
         } else if (app.modelsLoading()) {
             model_names->push_back("(loading models...)");
         } else {
-            model_names->push_back("deepseek-v4-flash");
+            model_names->push_back("deepseek-flash");
             model_names->push_back("deepseek-v4-pro");
         }
         *model_selected = 0;

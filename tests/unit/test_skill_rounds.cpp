@@ -26,7 +26,7 @@ void ensureSys() {
 AppConfig testCfg() {
     AppConfig c;
     c.apiKey = "test";
-    c.model = "deepseek-v4-flash";
+    c.model = "deepseek-flash";
     c.baseUrl = "http://127.0.0.1:1";
     c.maxTokens = 1024;
     return c;

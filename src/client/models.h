@@ -156,7 +156,7 @@ inline const std::string& kReasoningEffortDefault() {
 }
 
 struct ChatRequest {
-    std::string model = "deepseek-v4-flash";
+    std::string model = "deepseek-flash";
     std::vector<Message> messages;
     std::vector<ToolDefinition> tools;
     // Force the model to call a specific function tool (empty = API default).
@@ -227,7 +227,7 @@ inline bool modelSupportsTools(const std::string& modelId) {
 }
 
 // Whether a model accepts image content blocks. DeepSeek serves vision on the
-// Flash line (deepseek-v4-flash); the "vision" tag is accepted too so
+// Flash line (deepseek-flash); the "vision" tag is accepted too so
 // experimental names keep working.
 inline bool modelSupportsVision(const std::string& modelId) {
     if (modelId.find("flash") != std::string::npos) return true;
@@ -267,7 +267,7 @@ inline ApprovalMode parseApprovalMode(const std::string& s) {
 
 struct AppConfig {
     std::string apiKey;
-    std::string model = "deepseek-v4-flash";
+    std::string model = "deepseek-flash";
     std::string baseUrl = "https://api.deepseek.com";
     int maxTokens = kMaxOutputTokens;
     double temperature = 0.0;
@@ -349,7 +349,7 @@ inline size_t contextWindowForModel(const std::string& model) {
 
 // --- Model info (fetched from API + pricing) ----------------------
 struct ModelInfo {
-    std::string id;    // e.g. "deepseek-v4-flash"
+    std::string id;    // e.g. "deepseek-flash"
     std::string label; // display name (same as id when simplified)
 };
 

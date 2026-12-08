@@ -467,7 +467,7 @@ class Agent {
 
     std::string turnNudge_;
     std::string turnSkillBlock_; // this turn only; cleared when the turn ends
-    std::string model_ = "deepseek-v4-flash";
+    std::string model_ = "deepseek-flash";
     std::string workspacePath_;
     std::string systemPrompt_;
     std::string capabilitiesBlock_;

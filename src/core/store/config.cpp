@@ -31,7 +31,7 @@ bool loadTomlConfig(AppConfig& cfg, const std::string& path) {
             debugLog("[Config] workspace_path is retired (the workspace is the launch dir)");
 
         cfg.apiKey = tbl["api_key"].value_or<std::string>("");
-        cfg.model = tbl["model"].value_or<std::string>("deepseek-v4-flash");
+        cfg.model = tbl["model"].value_or<std::string>("deepseek-flash");
         cfg.baseUrl = tbl["base_url"].value_or<std::string>("https://api.deepseek.com");
         cfg.maxTokens = tbl["max_tokens"].value_or<int>(static_cast<int>(kMaxOutputTokens));
         if (cfg.maxTokens == 16384) {
@@ -178,7 +178,7 @@ bool saveApiKey(const std::string& key) {
     // Update values -- default to blanks so existing keys aren't wiped on pure API-key saves
     try {
         tbl.insert_or_assign("api_key", key);
-        if (!tbl.contains("model")) tbl.insert_or_assign("model", "deepseek-v4-flash");
+        if (!tbl.contains("model")) tbl.insert_or_assign("model", "deepseek-flash");
         if (!tbl.contains("base_url")) tbl.insert_or_assign("base_url", "https://api.deepseek.com");
         if (!tbl.contains("max_tokens")) tbl.insert_or_assign("max_tokens", 65536);
         if (!tbl.contains("temperature")) tbl.insert_or_assign("temperature", 0.0);

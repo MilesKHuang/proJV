@@ -64,13 +64,13 @@ TEST_CASE("status_line: awaiting approval") {
 
 TEST_CASE("status_bar: model/token/msgs/workspace") {
     status_bar::Data d;
-    d.model = "deepseek-v4-flash";
+    d.model = "deepseek-flash";
     d.promptTokens = 1500;
     d.completionTokens = 500;
     d.msgCount = 10;
     d.workspace = "";
     std::string s = status_bar::render(d);
-    CHECK(s.find("deepseek-v4-flash") != std::string::npos);
+    CHECK(s.find("deepseek-flash") != std::string::npos);
     CHECK(s.find("1.50K+500") != std::string::npos);
     CHECK(s.find("msgs: 10") != std::string::npos);
     CHECK(s.find("[ws: exe dir]") != std::string::npos);

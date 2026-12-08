@@ -172,6 +172,6 @@ TEST_CASE("view_image: follow-up turns queue instead of colliding") {
 }
 
 TEST_CASE("view_image: the capability check still gates the tool") {
-    CHECK(modelSupportsVision("deepseek-v4-flash"));
+    CHECK(modelSupportsVision("deepseek-flash"));
     CHECK_FALSE(modelSupportsVision("deepseek-v4-pro"));
 }

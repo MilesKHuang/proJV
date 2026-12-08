@@ -64,12 +64,12 @@ TEST_SUITE("events") {
     TEST_CASE("turn_start carries the schema version, the others do not") {
         events::Event start(events::Kind::TurnStart, 1);
         start.turn = "1";
-        start.model = "deepseek-v4-flash";
+        start.model = "deepseek-flash";
         start.session = "session_20260101_000000";
         const auto s = json::parse(events::toLine(start, false));
         CHECK(s["schema"].get<std::string>() == events::kSchema);
         CHECK(s["turn"].get<std::string>() == "1");
-        CHECK(s["model"].get<std::string>() == "deepseek-v4-flash");
+        CHECK(s["model"].get<std::string>() == "deepseek-flash");
 
         events::Event delta(events::Kind::TextDelta, 2);
         delta.text = "x";

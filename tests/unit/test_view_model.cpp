@@ -180,14 +180,14 @@ TEST_CASE("view_model: the status line is status_line's own output") {
 
 TEST_CASE("view_model: the status bar segments are status_bar's own output") {
     Source src;
-    src.model = "deepseek-v4-flash";
+    src.model = "deepseek-flash";
     src.promptTokens = 1200;
     src.completionTokens = 300;
     src.msgCount = 7;
     src.toolCount = 2;
     const Screen s = build(src);
     REQUIRE(s.statusBar.size() >= 5);
-    CHECK(s.statusBar[0].text == "deepseek-v4-flash");
+    CHECK(s.statusBar[0].text == "deepseek-flash");
     CHECK(s.statusBar[0].color == "statusModelName");
     CHECK(s.statusBar[1].text.find("1.20K") != std::string::npos);
     CHECK(s.statusBar[3].text.find("tools: 2") != std::string::npos);

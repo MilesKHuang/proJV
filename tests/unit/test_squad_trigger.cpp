@@ -25,7 +25,7 @@ void ensureSysUtil() {
 
 AppConfig testConfig() {
     AppConfig c;
-    c.model = "deepseek-v4-flash";
+    c.model = "deepseek-flash";
     return c;
 }
 
