@@ -426,7 +426,7 @@ resyncs instead of bursting. The SDL half paces itself the same way.
 - **Every blocking wait in the turn path is cancellable.** Waiting for a parallel
   tool slot used to be a `cv_.wait` that never looked at the cancel flag, so a worker
   parked there could not be woken; it now waits on "a slot is free **or** cancelled"
-  (`src/core/agent/sub_agent.cpp`). Same shape as the approval wait, which already did this.
+  (`src/core/agent/agent_role.cpp`). Same shape as the approval wait, which already did this.
 - **The prompt is one control, not a card with a field inside, and it is multi-line.**
   The input frame is the box: theme surface fill, one hairline border, token rounding
   and padding, and `ImGuiCol_NavCursor` pushed transparent. A card behind it plus

@@ -17,9 +17,12 @@
 
 覆盖: agent, skills, context, session, runtime, mcp, daily routine.
 
-46 files.
+51 files.
 
 - `unit/test_agent_request.cpp`
+- `unit/test_agent_role.cpp`
+- `unit/test_readonly_tools.cpp`
+- `unit/test_readonly_agent.cpp`
 - `unit/test_agents_md.cpp`
 - `unit/test_approval_policy.cpp`
 - `unit/test_absorb_tool.cpp`
@@ -45,6 +48,7 @@
 - `unit/test_session_runtime.cpp`
 - `unit/test_session_title.cpp`
 - `unit/test_shared_context.cpp`
+- `unit/test_skill_index.cpp`
 - `unit/test_skill_budget.cpp`
 - `unit/test_skill_deliverable.cpp`
 - `unit/test_skill_engine.cpp`
@@ -61,6 +65,7 @@
 - `unit/test_task_registry.cpp`
 - `unit/test_todo_tool.cpp`
 - `unit/test_token_estimate.cpp`
+- `unit/test_turn_params.cpp`
 - `unit/test_turn_end.cpp`
 - `unit/test_view_image.cpp`
 - `unit/test_worker_wait.cpp`
