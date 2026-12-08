@@ -61,6 +61,12 @@ out, the engine ends the turn and your report is lost.
   `git` or any external command; they are not available to you.
 - Change formatting, punctuation and comments only. Do not change program
   logic, identifiers, or the order of declarations.
+- **Never delete or add a line of code, and never insert an access specifier.**
+  A duplicate `#include`, a function nobody calls, a constant nobody reads: report
+  it and move on. Removing "just the duplicate" has already cost one repo a deleted
+  `using` continuation and a stray `public:` -- the compiler found it, the worker's
+  own report said "reformatted". If you are not changing whitespace or a character
+  in a comment, you are not allowed to touch the line at all.
 
 ## Report (mandatory)
 Finish the turn by calling the `emit` tool. Do not answer in prose only - a
