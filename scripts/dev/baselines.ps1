@@ -101,6 +101,14 @@ $stream = [regex]::Replace(($lines | Out-String), "session_\d{8}_\d{6}", "sessio
 $vmPath = Join-Path $outDir "view_model.json"
 & (Join-Path $bin "proJV_studio.exe") --demo-chat --dump-view-model $vmPath | Out-Null
 if (-not (Test-Path $vmPath)) { throw "the studio did not write $vmPath" }
+# The daily pane's prompt and output path carry TODAY: a date (2026-12-08) and an
+# ISO week (2026-W50). Both are a function of when the baseline ran, so a run on
+# Monday and a run on Tuesday would differ in every byte after it. Pin them, the
+# same way the session id is pinned in the event stream above.
+$vmText = [IO.File]::ReadAllText($vmPath)
+$vmText = [regex]::Replace($vmText, "\d{4}-\d{2}-\d{2}", "DATE")
+$vmText = [regex]::Replace($vmText, "\d{4}-W\d{2}", "WEEK")
+[IO.File]::WriteAllText($vmPath, $vmText, $utf8)
 
 # --- artifact 2b: the shape of the requests the model was given ----------
 # The bodies themselves carry the workspace path, the date and the repository state,
