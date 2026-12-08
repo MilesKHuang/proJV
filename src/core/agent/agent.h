@@ -113,7 +113,8 @@ class Agent {
     }
     void addRoleUserNudge(const std::string& text) { session.addMessage(Message::User(text)); }
 
-    // Host-side interception of a tool call (design 12, stage 1).    //
+    // Host-side interception of a tool call (design 12, stage 1).
+    //
     // Consulted inside executeToolInner() AFTER the allowlist check and BEFORE the
     // registry runs anything. Returning a non-empty string means "the host answered
     // this call"; an empty string means "not mine, run the tool". A role's

@@ -92,12 +92,15 @@ namespace {
 // The first JSON string value in `json` -- for a shell tool that is the
 // command, which is exactly what a host terminal should show next to
 // "waiting for approval". Falls back to the raw head of the arguments.
+// (firstJsonValue() itself now lives in agent_internal.h.)
 
 // Single line, control characters flattened, hard cap. Hosts show this in a
 // tab or a notification body, never in a multi-line box.
+// (oneLine() itself now lives in agent_internal.h.)
 // One message for both readers: the user sees what happened, and the model is
 // told in plain words that the files it edited are gone. Without that sentence
 // the next reply still talks about the reverted edits.
+// (snapshotReportText() itself now lives in agent_internal.h.)
 
 } // namespace
 
@@ -227,8 +230,6 @@ void Agent::newTurn() {
     currentContent_.clear();
     currentReasoning_.clear();
 }
-
-
 
 AgentStatus Agent::getStatus() const {
     std::lock_guard<std::mutex> lk(snapshotMutex_);

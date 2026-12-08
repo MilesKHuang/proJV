@@ -67,6 +67,7 @@ bool SquadConfig::loadFromJson(const std::string& path, SquadConfig& out, std::s
         out.toolMode = j.value("tool_mode", std::string("verb"));
         out.thinking = j.value("thinking", std::string("on"));
         out.maxParallel = j.value("max_parallel", 16);
+        out.maxFanout = j.value("max_fanout", 10);
         out.warnings.clear();
 
         // Known literals are validated: a typo here used to fall back to the
@@ -181,7 +182,8 @@ bool SquadConfig::loadFromJson(const std::string& path, SquadConfig& out, std::s
         warnUnknownKeys(j,
                         {"name", "description", "tools", "agents", "max_rounds", "converge",
                          "loop_detect", "dynamic_dispatch", "dispatch_tool", "max_tool_iters",
-                         "submit_reserve", "tool_mode", "thinking", "max_parallel", "stop_when",
+                         "submit_reserve", "tool_mode", "thinking", "max_parallel", "max_fanout",
+                          "stop_when",
                          "round_steps", "on_converge"},
                         "", out.warnings);
     } catch (const std::exception& e) {

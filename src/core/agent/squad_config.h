@@ -50,6 +50,10 @@ struct SquadConfig {
     std::string loopDetect;        // text slot; "" = off
     bool dynamicDispatch = false;
     int maxParallel = 16;     // concurrent request_agent groups (default 16)
+    // How many request_agent calls ONE reply may carry. Separate from
+    // maxParallel: a crew of ten wants ten dispatches per wave, but running all
+    // ten model calls at once is a different (and usually worse) choice.
+    int maxFanout = 10;
     std::string dispatchTool; // verb used for request_agent targets ("" = first tool)
     int maxToolIters = 3;     // tool-call iterations per turn (default preserves old behavior)
     // Keep the last N iterations free for the submission tool: when a turn gets

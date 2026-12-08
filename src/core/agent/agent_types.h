@@ -38,7 +38,8 @@ struct TurnParams {
     // turn was itself dispatched and may not dispatch further. A rule, not an
     // accident of which tools the caller happened to hand out.
     int depth = 0;
-    int maxChildren = 0;
+    int maxChildren = 0;   // how many groups may run at once
+    int maxFanout = 0;     // how many a single reply may carry (0 = 4)
     // False == the write tools are refused for this turn (design 12, section 4.3).
     bool mayWrite = true;
     // The files this turn may write (design 12, 4.3/4.4). The dispatcher declares

@@ -65,7 +65,7 @@ TEST_CASE("monica: config is the 1 supervisor + 10 worker shape") {
     auto cfg = nlohmann::json::parse(readFile(root + "/monica/config.json"));
     CHECK(cfg.value("dynamic_dispatch", false) == true);
     CHECK(cfg.value("tool_mode", std::string("")) == "auto");
-    CHECK(cfg.value("max_parallel", 0) == 16);
+    CHECK(cfg.value("max_parallel", 0) == 10);
     CHECK(cfg.value("max_rounds", 0) == 10);
     // Batches are 3-4 files, so a worker needs more than the old 60 calls.
     CHECK(cfg.value("max_tool_iters", 0) == 90);
