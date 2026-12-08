@@ -18,13 +18,10 @@
 class Agent;
 class DeepSeekClient;
 
-// Test seams, kept here now that SubAgent is gone: a role's answer can be scripted
-// without the API -- one tool call, several in one reply, or prose only.
-using SubAgentResponder = std::function<ToolCall(const std::string&, const std::vector<Message>&)>;
-using SubAgentMultiResponder =
-    std::function<std::vector<ToolCall>(const std::string&, const std::vector<Message>&)>;
-using SubAgentTextResponder =
-    std::function<std::string(const std::string&, const std::vector<Message>&)>;
+// Test seams: a role's answer can be scripted without the API -- one tool call,
+// several in one reply, or prose only. They live on the nested Responder aliases
+// below; these three were SubAgent's spelling of the same idea and nothing uses
+// them (removed after the SubAgent -> Agent move).
 
 // True when a round is a wall rather than a bad round: at least one action ran, and
 // every single one of them came back with an error. A squad stops there -- an HTTP

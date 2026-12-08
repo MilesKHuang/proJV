@@ -228,9 +228,7 @@ void Agent::newTurn() {
     currentReasoning_.clear();
 }
 
-bool Agent::isCancelling() const {
-    return cancelRequested_.load(std::memory_order_acquire);
-}
+
 
 AgentStatus Agent::getStatus() const {
     std::lock_guard<std::mutex> lk(snapshotMutex_);

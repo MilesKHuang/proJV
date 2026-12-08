@@ -107,7 +107,7 @@ bool SessionRuntime::initialize() {
     agent_->onStreamingTick = [this] {
         if (onStreamingTick) onStreamingTick();
     };
-    // The stream itself (design 08.7 §3): text_delta / thinking_delta were the
+    // The stream itself (design 08.7 section 3): text_delta / thinking_delta were the
     // kinds `run` printed and nothing produced, so the headless transcript had no
     // body. This is its only source -- the deltas never reach the database.
     agent_->onDelta = [this](const std::string& text, bool thinking) {

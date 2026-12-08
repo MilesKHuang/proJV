@@ -132,9 +132,6 @@ class Agent {
     std::optional<ToolCall> pendingApproval() const;
     void cancel();
     AgentStatus getStatus() const;
-    // True between Agent::cancel() and the next turn start. The status line reads
-    // it through AgentStatus::cancelling so both front-ends can show "Stopping...".
-    bool isCancelling() const;
     AgentPhase getPhase() const { return phase_.load(); }
     const Session& getSession() const { return session; }
     void clearSession();
@@ -468,7 +465,7 @@ class Agent {
     mutable std::mutex wishMutex_;
 
     std::string turnNudge_;
-    std::string turnSkillBlock_;   // this turn only; cleared when the turn ends
+    std::string turnSkillBlock_; // this turn only; cleared when the turn ends
     std::string model_ = "deepseek-v4-flash";
     std::string workspacePath_;
     std::string systemPrompt_;

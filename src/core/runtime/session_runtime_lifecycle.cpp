@@ -29,7 +29,6 @@ bool SessionRuntime::submit(const std::string& text) {
     // A turn with no match clears the block, so nothing outlives the turn that
     // asked for it.
 
-
     // Busy: queue the message instead of dropping it (drained when the turn ends).
     if (busy_.load()) {
         pendingQueue_.push_back(text);
@@ -136,7 +135,8 @@ bool SessionRuntime::submit(const std::string& text) {
             if (!known) usedSkills_.push_back(note);
 
             std::string block = "[Skills] active:";
-            for (const auto& s : usedSkills_) block += "\n- " + s;
+            for (const auto& s : usedSkills_)
+                block += "\n- " + s;
             block += "\nRe-read that file before relying on its details.";
             block += "\n\n" + skill_index::blockForDocs({*chosen});
 
