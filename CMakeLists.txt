@@ -286,7 +286,7 @@ if(PROJV_BUILD_E2E)
         ${SRC_DIR}/tui/app_tui.cpp
         ${SRC_DIR}/tui/chat_view.cpp
         ${SRC_DIR}/tui/diff_view.cpp
-        ${SRC_DIR}/view/speaker_colors.cpp
+        ${SRC_DIR}/tui/speaker_colors.cpp
         ${SRC_DIR}/tui/markdown_view.cpp
         ${SRC_DIR}/tui/todo_view.cpp
         ${SRC_DIR}/tui/config_view.cpp

@@ -121,7 +121,13 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
         cfg->snapshotsMaxWorkspaceGb = std::max(0, intOr(*snapGb, cfg->snapshotsMaxWorkspaceGb));
         cfg->snapshotsKeepDays = std::max(1, intOr(*snapDays, cfg->snapshotsKeepDays));
         cfg->approvalMode = static_cast<ApprovalMode>(std::clamp(*modeIndex, 0, 2));
+        // Saving binds the values to the file they came from: the dialog edits a
+        // copy of AppConfig and the theme is the one row whose effect is not a
+        // runtime field, so it is switched here instead of at the next launch.
+        const std::string themeBefore = ThemeManager::instance().current().name;
         app.saveFullConfig(*cfg);
+        if (!cfg->themeName.empty() && cfg->themeName != themeBefore)
+            ThemeManager::instance().switchTo(cfg->themeName);
         onClose();
     });
     Component cancelBtn = Button("Cancel", onClose);
@@ -162,6 +168,7 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
                          text("   Esc or F2 closes   Tab moves") | dim}),
                    separator(),
                    vbox({
+                       text("file: " + cfg->configPath) | dim,
                        row("API Key", apiKeyInput),
                        row("Base URL", baseUrlInput),
                        row("Model", modelInput),
@@ -179,6 +186,9 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
                        row("Theme", themeInput),
                        oscBox->Render(),
                        readonlyBox->Render(),
+                       text("desktop_notify / desktop_autostart: studio only -- the login entry "
+                            "belongs to the GUI, edit them in the studio's F2") |
+                           dim,
                        separator(),
                        text("Command approval") | bold,
                        modeBox->Render(),
@@ -186,10 +196,13 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
                                   " command(s)  ") |
                                  dim,
                              clearGrantsBtn->Render()}),
+                       text("model_prices: " + std::to_string(cfg->modelPrices.size()) +
+                            " entries in [model_prices] -- edit config.toml") |
+                           dim,
                        text("max_tokens 1024-65536; effort none/low/high/max; context 0 = auto; "
                             "strict offers no ALWAYS") |
                            dim,
-                       text("model_prices and approval_grants: edit config.toml") | dim,
+                       text("approval_grants: one button clears the whole list") | dim,
                    }) | yframe |
                        vscroll_indicator | flex,
                    separator(),

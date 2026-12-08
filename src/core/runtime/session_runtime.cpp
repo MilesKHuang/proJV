@@ -482,7 +482,9 @@ void SessionRuntime::applyConfigToAgent() {
     agent_->setApprovalMode(config_.approvalMode);
     agent_->setPersistentGrants(config_.approvalGrants);
     agent_->setModel(config_.model);
-    agent_->setContextWindow(0); // reset auto-detect on model switch
+    // 0 already means "auto-detect"; passing a literal 0 here reset an explicit
+    // context_window on every save, so the F2 field never survived a save.
+    agent_->setContextWindow(config_.contextWindow);
 }
 
 // ---- session lifecycle --------------------------------------------------

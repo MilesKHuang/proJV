@@ -85,13 +85,14 @@ covers the topic you are typing.
 | Key | Meaning |
 |-----|---------|
 | `api_key` | DeepSeek key |
-| `model` | `deepseek-v4-flash` (default) or `deepseek-v4-pro` |
+| `model` | `deepseek-flash` (default) or `deepseek-v4-pro` |
 | `base_url` | API endpoint, default `https://api.deepseek.com` |
 | `max_tokens` | reply budget (default 65536). Values outside [1024, 65536] are clamped at load with a warning; a retry after `finish_reason=length` never lowers it |
 | `temperature` | 0.0 by default (no effect in thinking mode, per the API docs) |
 | `reasoning_effort` | thinking depth: `none` / `low` / `high` / `max`, default `max`; `none` turns thinking off (the API default level is `high`) |
 | `context_window` | 0 = auto |
 | `theme` | active theme name |
+| `readonly_dispatch` | `false` by default. `true` registers the `dispatch_readonly` tool, so the main agent can hand a self-contained question to a read-only helper (it reads, lists and searches, and can never write or run anything). Off means the tool does not exist at all, so the capability map and the request prefix are exactly what they were |
 | `osc_status` | `true` (default): report `working` / `blocked` / `done` / `error` to the hosting terminal over OSC 7501; hosts that do not know it ignore it, and a redirected stdout gets no extra bytes. A normal exit leaves `clear` behind; an interrupted exit (window close) leaves `error` so the run stays visible. `PROJV_NO_OSC=1` forces it off |
 | `cpp_compiler_path` | optional, for build tasks |
 | `python_path` | interpreter for pytool; empty = `python` |
@@ -104,12 +105,19 @@ covers the topic you are typing.
 | `desktop_notify` | studio only, default `true`. A turn that ends while the window is **not** focused sends a desktop notification (Windows: flashing taskbar button + the system sound). In the foreground it only beeps |
 | `desktop_autostart` | studio only, default `true`. Start at login. Turning it off **removes** the login entry (`HKCU\...\Run` on Windows, `~/.config/autostart/projv-studio.desktop` on Linux) instead of leaving a stale one; a refusal is reported in F2 and never fatal |
 
-`F2` edits every key above except `[model_prices]`: API key, base URL, model,
-`max_tokens`, temperature, `reasoning_effort`, `context_window`, the three
-toolchain paths, the two snapshot keys, theme, `osc_status`, the two desktop
-switches, the approval mode and the remembered-command list (with a Clear
-button). Values are clamped to the same ranges the loader enforces, so the dialog
-can never write a value the loader would reject.
+`F2` edits exactly this file: the dialog names it at the top, and `Save` applies the
+values at once (no restart, the theme included). Every key above except
+`[model_prices]` has a row there; `approval_grants` has a Clear button and the price
+table is shown as a count. Both front-ends read the same file and the studio's `F2`
+also carries the two desktop switches (the login entry belongs to the GUI); the
+terminal's `F2` names them in one line instead of pretending to own them. Values are
+clamped to the same ranges the loader enforces, so the dialog can never write a value
+the loader would reject.
+
+Keys that no longer do anything (`auto_approve`, `workspace_path`, `tool_strict`,
+`web_tools`) are still read -- `auto_approve` is mapped, the rest are logged -- and
+all four are removed on the next save, so the file never keeps a switch that has no
+effect.
 
 ## Exit codes / limits
 

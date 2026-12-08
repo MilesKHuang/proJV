@@ -82,13 +82,14 @@
 | 键 | 含义 |
 |----|------|
 | `api_key` | DeepSeek Key |
-| `model` | `deepseek-v4-flash`（默认）或 `deepseek-v4-pro` |
+| `model` | `deepseek-flash`（默认）或 `deepseek-v4-pro` |
 | `base_url` | 接口地址，默认 `https://api.deepseek.com` |
 | `max_tokens` | 回复预算（默认 65536）。超出 [1024, 65536] 的值在加载时被钳制并告警；撞到 `finish_reason=length` 后的重试不会降低它 |
 | `temperature` | 默认 0.0（思考模式下官方不生效） |
 | `reasoning_effort` | 思考强度：`none` / `low` / `high` / `max`，默认 `max`；`none` 表示关闭思考（官方默认强度为 `high`） |
 | `context_window` | 0 = 自动 |
 | `theme` | 当前主题名 |
+| `readonly_dispatch` | 默认 `false`。设成 `true` 才注册 `dispatch_readonly` 工具：主 agent 可以把一个自足的问题交给只读助手（只能读、列目录、搜索，永远不能写、不能执行）。关掉时工具不存在，能力图和请求前缀与原来完全一致 |
 | `osc_status` | `true`（默认）：用 OSC 7501 把 `working` / `blocked` / `done` / `error` 上报给宿主终端；不认识的终端会直接忽略，输出被重定向时不多写一个字节。正常退出留 `clear`；中断退出（关窗口）留 `error`，让这次运行在宿主列表里仍然可见。`PROJV_NO_OSC=1` 强制关闭 |
 | `cpp_compiler_path` | 可选，编译类任务用 |
 | `python_path` | pytool 解释器；留空 = `python` |
@@ -101,7 +102,9 @@
 | `desktop_notify` | 仅 studio，默认 `true`。回合结束时若窗口**不在前台**，发一条桌面通知（Windows 上是任务栏闪烁＋系统提示音）；在前台只响那一声 |
 | `desktop_autostart` | 仅 studio，默认 `true`。开机自启。关掉时**移除**自启项（Windows 写 `HKCU\...\Run`，Linux 写 `~/.config/autostart/projv-studio.desktop`），不留脏项；写失败在 F2 里提示，绝不崩 |
 
-`F2` 能改上面除了 `[model_prices]` 之外的每一项：API key、base URL、model、`max_tokens`、temperature、`reasoning_effort`、`context_window`、三条工具链路径、两个快照键、主题、`osc_status`、两个桌面开关（`desktop_notify` / `desktop_autostart`）、审批档位，以及已记住的命令列表（带清空按钮）。填进去的值按载入时同一套范围钳制，所以对话框永远写不出载入会拒绝的值。
+`F2` 改的就是这个文件：对话框顶部会写出文件路径，按 `Save` 立即生效（不用重启，主题也算在内）。上面除了 `[model_prices]` 之外的每个键都有一行；`approval_grants` 是清空按钮，价格表显示为条数。两个前端读同一个文件，studio 的 `F2` 另有 `desktop_notify` / `desktop_autostart` 两个开关（自启项属于 GUI）；终端版 `F2` 用一行说明指向它们，而不是假装能改。填进去的值按载入时同一套范围钳制，所以对话框永远写不出载入会拒绝的值。
+
+已经不起作用的键（`auto_approve`、`workspace_path`、`tool_strict`、`web_tools`）仍然会被读——`auto_approve` 会映射到新键，其余只写日志——这四个键在下一次保存时被删除，文件里不会留一个没有效果的开关。
 
 ## 限制
 

@@ -203,7 +203,9 @@ void SessionRuntime::setModel(const std::string& model) {
     config_.model = model;
     if (agent_) {
         agent_->setModel(model);
-        agent_->setContextWindow(0); // reset auto-detect on model switch
+        // config_.contextWindow, not 0: 0 already means "auto-detect", while a
+        // literal 0 here threw away an explicit override on every model switch.
+        agent_->setContextWindow(config_.contextWindow);
     }
     saveConfig(config_);
 }
@@ -233,29 +235,28 @@ void SessionRuntime::saveApiKeyAndConnect(const std::string& apiKey) {
 void SessionRuntime::saveFullConfig(const AppConfig& next) {
     // One source of truth: the dialog edits a copy of AppConfig and hands it back,
     // so a key that exists in AppConfig cannot be silently dropped by the panel.
+    // applyEditableConfig() is the only copy point: it used to be sixteen assignments
+    // right here, and the four fields it forgot (readonly_dispatch, desktop_notify,
+    // desktop_autostart, model_prices) were saved-to-nothing -- the dialog looked
+    // like it worked and config.toml never changed.
     const std::string previousPython = config_.pythonPath;
-    config_.apiKey = next.apiKey;
-    config_.baseUrl = next.baseUrl;
-    config_.model = next.model;
-    config_.maxTokens = next.maxTokens;
-    config_.temperature = next.temperature;
-    config_.reasoningEffort = next.reasoningEffort;
-    config_.contextWindow = next.contextWindow;
-    config_.cppCompilerPath = next.cppCompilerPath;
-    config_.pythonPath = next.pythonPath;
-    config_.clangFormatPath = next.clangFormatPath;
-    config_.snapshotsMaxWorkspaceGb = next.snapshotsMaxWorkspaceGb;
-    config_.snapshotsKeepDays = next.snapshotsKeepDays;
-    config_.oscStatus = next.oscStatus;
-    config_.approvalMode = next.approvalMode;
-    config_.approvalGrants = next.approvalGrants;
-    config_.themeName = next.themeName;
+    const bool previousOsc = config_.oscStatus;
+    applyEditableConfig(config_, next);
     config_.loaded = true;
     config_.loadError.clear();
 
-    if (!saveConfig(config_)) config_.loadError = "Failed to save config file!";
+    // configPath travels with the config that was loaded, so a session started on
+    // another file (or a test's temp file) writes back to that file.
+    if (!saveConfig(config_, config_.configPath))
+        config_.loadError = "Failed to save config file!";
 
     client_.setConfig(config_);
+    // osc_status is a live switch here: the OSC sender is started once at launch,
+    // so a saved "off" that needed a restart is exactly the half-wiring this
+    // function exists to remove. terminalStatusEnabled_ is the front-end's veto
+    // (headless stream mode turns OSC off on purpose), not the user's choice.
+    if (previousOsc != config_.oscStatus && terminalStatusEnabled_)
+        terminal_status::init(config_.oscStatus);
     // The auto-detection cache is keyed on nothing; a changed python path must
     // invalidate it, or the new setting is ignored for the rest of the process.
     if (previousPython != config_.pythonPath) resetPytoolCache();

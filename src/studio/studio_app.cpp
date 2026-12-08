@@ -702,7 +702,8 @@ void App::fillModalSource(view_model::Source& s) {
         s.config.visible = true;
         s.config.title = "Configuration (F2)";
         s.config.hint =
-            "Esc or F2 closes | max_tokens 1024-65536; effort none/low/high/max; context 0 = auto | model_prices and approval_grants: edit config.toml";
+            "Esc or F2 closes | Save writes the file named above and applies it now | "
+            "max_tokens 1024-65536; effort none/low/high/max; context 0 = auto";
         const auto push = [&](const char* label, const std::string& value, const char* kind) {
             view_model::ConfigField f;
             f.label = label;
@@ -710,6 +711,9 @@ void App::fillModalSource(view_model::Source& s) {
             f.kind = kind;
             s.config.fields.push_back(std::move(f));
         };
+        // Which file this dialog writes, at the top: the dialog and config.toml
+        // drifted apart precisely because nothing on screen named the file.
+        push("config.toml", form_.cfg.configPath, "note");
         push("API Key", form_.apiKey, "password");
         push("Base URL", form_.baseUrl, "text");
         push("Model", form_.model, "text");
@@ -769,6 +773,9 @@ void App::fillModalSource(view_model::Source& s) {
             s.config.fields.push_back(std::move(f));
         }
         push("remembered", std::to_string(form_.cfg.approvalGrants.size()) + " command(s)", "note");
+        push("model_prices", std::to_string(form_.cfg.modelPrices.size()) +
+                                 " entries in [model_prices] -- edit config.toml",
+             "note");
         s.config.buttons = {"Save", "Cancel"};
         return;
     }
@@ -1058,8 +1065,8 @@ void App::saveConfigFromForm() {
     next.approvalMode = static_cast<ApprovalMode>(std::clamp(form_.modeIndex, 0, 2));
     next.oscStatus = form_.osc;
     next.readonlyDispatch = form_.readonlyDispatch;
-    next.readonlyDispatch = form_.readonlyDispatch;
     next.desktopNotify = form_.notify;
+    const std::string previousTheme = form_.cfg.themeName;
     if (form_.autostart != form_.cfg.desktopAutostart) {
         // Write (or REMOVE) the login entry the moment the user saves, so turning
         // it off never leaves a stale entry behind. A refusal is reported, not
@@ -1071,6 +1078,9 @@ void App::saveConfigFromForm() {
             next.desktopAutostart = form_.autostart;
     }
     runtime_->saveFullConfig(next);
+    // The theme is the one row whose effect is not a runtime field: switch it here,
+    // or saving F2 would look like it did nothing until the next launch.
+    if (form_.theme != previousTheme && !form_.theme.empty()) applyTheme(form_.theme);
     closeModal();
 }
 
@@ -1982,9 +1992,12 @@ bool App::takeBeep() {
 }
 
 bool App::takeNotify() {
+    // desktop_notify is the user's switch; the pending flag only says a turn ended
+    // while the window was not focused. Reading the config here is what makes the
+    // checkbox mean something -- it used to be written by F2 and read by nobody.
     const bool pending = notifyPending_;
     notifyPending_ = false;
-    return pending;
+    return pending && runtime_ && runtime_->config().desktopNotify;
 }
 
 void App::injectPromptText(const std::string& text) {

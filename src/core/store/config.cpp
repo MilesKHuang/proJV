@@ -29,6 +29,13 @@ bool loadTomlConfig(AppConfig& cfg, const std::string& path) {
 
         if (tbl.contains("workspace_path"))
             debugLog("[Config] workspace_path is retired (the workspace is the launch dir)");
+        // Retired without a replacement: nothing in the tree reads either key any
+        // more. Say so once instead of letting the file suggest a switch that
+        // does nothing; saveConfig() erases both.
+        if (tbl.contains("tool_strict"))
+            debugLog("[Config] tool_strict is retired (no code reads it); removed on the next save");
+        if (tbl.contains("web_tools"))
+            debugLog("[Config] web_tools is retired (no code reads it); removed on the next save");
 
         cfg.apiKey = tbl["api_key"].value_or<std::string>("");
         cfg.model = tbl["model"].value_or<std::string>("deepseek-flash");
@@ -97,6 +104,9 @@ bool loadTomlConfig(AppConfig& cfg, const std::string& path) {
         }
 
         // Parse [model_prices] section (optional)
+        // Cleared first: a second load into the same AppConfig must not append the
+        // same table twice (the tests reload, and so does a reload-in-place).
+        cfg.modelPrices.clear();
         if (auto* pricesTbl = tbl["model_prices"].as_table()) {
             for (auto& [key, val] : *pricesTbl) {
                 if (val.is_table()) {
@@ -222,8 +232,39 @@ bool saveApiKey(const std::string& key) {
     return ok;
 }
 
-bool saveConfig(const AppConfig& cfg) {
-    std::string configPath = getConfigPath();
+void applyEditableConfig(AppConfig& dst, const AppConfig& src) {
+    // The list of keys F2 may write, in one place. Everything here also has a row
+    // in one of the two F2 dialogs and a key in saveConfig(); test_config.cpp
+    // changes every one of them and checks that the value arrives, so adding a
+    // field to AppConfig without adding it here fails the suite instead of
+    // silently doing nothing in the dialog.
+    dst.apiKey = src.apiKey;
+    dst.model = src.model;
+    dst.baseUrl = src.baseUrl;
+    dst.maxTokens = src.maxTokens;
+    dst.temperature = src.temperature;
+    dst.reasoningEffort = src.reasoningEffort;
+    dst.contextWindow = src.contextWindow;
+    dst.cppCompilerPath = src.cppCompilerPath;
+    dst.pythonPath = src.pythonPath;
+    dst.clangFormatPath = src.clangFormatPath;
+    dst.themeName = src.themeName;
+    dst.oscStatus = src.oscStatus;
+    dst.readonlyDispatch = src.readonlyDispatch;
+    dst.desktopNotify = src.desktopNotify;
+    dst.desktopAutostart = src.desktopAutostart;
+    dst.snapshotsMaxWorkspaceGb = src.snapshotsMaxWorkspaceGb;
+    dst.snapshotsKeepDays = src.snapshotsKeepDays;
+    dst.approvalMode = src.approvalMode;
+    dst.approvalGrants = src.approvalGrants;
+    dst.modelPrices = src.modelPrices;
+    // configPath, loaded and loadError stay: they describe this session's view of
+    // the file, not a setting the user edits.
+}
+
+bool saveConfig(const AppConfig& cfg, const std::string& path) {
+    const std::string configPath =
+        !path.empty() ? path : (!cfg.configPath.empty() ? cfg.configPath : getConfigPath());
     toml::table tbl;
     try {
         tbl = static_cast<toml::table&&>(toml::parse_file(configPath)); // see note above
@@ -262,8 +303,10 @@ bool saveConfig(const AppConfig& cfg) {
             arr.push_back(g);
         tbl.insert_or_assign("approval_grants", std::move(arr));
     }
-    // Retired key: leaving it would look like it still does something.
+    // Retired keys: leaving them would look like they still do something.
     tbl.erase("auto_approve");
+    tbl.erase("tool_strict");
+    tbl.erase("web_tools");
     if (!cfg.themeName.empty()) tbl.insert_or_assign("theme", cfg.themeName);
 
     std::ofstream ofs(configPath);

@@ -9,6 +9,7 @@
 
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <string>
 
 namespace fs = std::filesystem;
@@ -142,6 +143,167 @@ TEST_CASE("config: max_tokens is clamped to the legal range on load") {
     }
 }
 
+TEST_CASE("config: every editable field survives save -> load") {
+    // The bug class this pins down: a field the dialog edits, saveConfig() writes,
+    // and loadTomlConfig() forgets -- or the other way round. One temp file, every
+    // field set to something that is NOT the default.
+    const fs::path p = fs::temp_directory_path() / "projv_cfg_roundtrip.toml";
+    std::error_code ec;
+    fs::remove(p, ec);
+
+    AppConfig in;
+    in.apiKey = "sk-roundtrip";
+    in.model = "deepseek-v4-pro";
+    in.baseUrl = "https://roundtrip.test";
+    in.maxTokens = 32000;
+    in.temperature = 0.6;
+    in.reasoningEffort = "low";
+    in.contextWindow = 131072;
+    in.cppCompilerPath = "C:/cl.exe";
+    in.pythonPath = "C:/py.exe";
+    in.clangFormatPath = "C:/cf.exe";
+    in.themeName = "Morandi";
+    in.oscStatus = false;
+    in.readonlyDispatch = true;
+    in.desktopNotify = false;
+    in.desktopAutostart = false;
+    in.snapshotsMaxWorkspaceGb = 9;
+    in.snapshotsKeepDays = 11;
+    in.approvalMode = ApprovalMode::Loose;
+    in.approvalGrants = {"rm -rf build", "git push"};
+    in.modelPrices = {ModelPriceEntry{"deepseek", 0.14, 0.28}};
+
+    REQUIRE(saveConfig(in, p.string()));
+    AppConfig out;
+    CHECK(loadTomlConfig(out, p.string()));
+    CHECK(out.apiKey == in.apiKey);
+    CHECK(out.model == in.model);
+    CHECK(out.baseUrl == in.baseUrl);
+    CHECK(out.maxTokens == in.maxTokens);
+    CHECK(out.temperature == doctest::Approx(in.temperature));
+    CHECK(out.reasoningEffort == in.reasoningEffort);
+    CHECK(out.contextWindow == in.contextWindow);
+    CHECK(out.cppCompilerPath == in.cppCompilerPath);
+    CHECK(out.pythonPath == in.pythonPath);
+    CHECK(out.clangFormatPath == in.clangFormatPath);
+    CHECK(out.themeName == in.themeName);
+    CHECK(out.oscStatus == in.oscStatus);
+    CHECK(out.readonlyDispatch == in.readonlyDispatch);
+    CHECK(out.desktopNotify == in.desktopNotify);
+    CHECK(out.desktopAutostart == in.desktopAutostart);
+    CHECK(out.snapshotsMaxWorkspaceGb == in.snapshotsMaxWorkspaceGb);
+    CHECK(out.snapshotsKeepDays == in.snapshotsKeepDays);
+    CHECK(out.approvalMode == in.approvalMode);
+    REQUIRE(out.approvalGrants.size() == 2u);
+    CHECK(out.approvalGrants[0] == "rm -rf build");
+    fs::remove(p, ec);
+}
+
+TEST_CASE("config: applyEditableConfig copies every dialog field and no session state") {
+    // SessionRuntime::saveFullConfig() used to be sixteen hand-written assignments,
+    // and the four it forgot were saved to nothing. This is the list now.
+    AppConfig src;
+    src.apiKey = "k-edited";
+    src.model = "m-edited";
+    src.baseUrl = "u-edited";
+    src.maxTokens = 2048;
+    src.temperature = 1.25;
+    src.reasoningEffort = "none";
+    src.contextWindow = 65536;
+    src.cppCompilerPath = "cpp-edited";
+    src.pythonPath = "py-edited";
+    src.clangFormatPath = "cf-edited";
+    src.themeName = "theme-edited";
+    src.oscStatus = false;
+    src.readonlyDispatch = true;
+    src.desktopNotify = false;
+    src.desktopAutostart = false;
+    src.snapshotsMaxWorkspaceGb = 4;
+    src.snapshotsKeepDays = 2;
+    src.approvalMode = ApprovalMode::Strict;
+    src.approvalGrants = {"g1"};
+    src.modelPrices = {ModelPriceEntry{"p", 1.0, 2.0}};
+
+    AppConfig dst;
+    dst.configPath = "keep-me.toml";
+    dst.loaded = false;
+    dst.loadError = "keep-me";
+    applyEditableConfig(dst, src);
+
+    CHECK(dst.apiKey == src.apiKey);
+    CHECK(dst.model == src.model);
+    CHECK(dst.baseUrl == src.baseUrl);
+    CHECK(dst.maxTokens == src.maxTokens);
+    CHECK(dst.temperature == doctest::Approx(src.temperature));
+    CHECK(dst.reasoningEffort == src.reasoningEffort);
+    CHECK(dst.contextWindow == src.contextWindow);
+    CHECK(dst.cppCompilerPath == src.cppCompilerPath);
+    CHECK(dst.pythonPath == src.pythonPath);
+    CHECK(dst.clangFormatPath == src.clangFormatPath);
+    CHECK(dst.themeName == src.themeName);
+    CHECK(dst.oscStatus == src.oscStatus);
+    CHECK(dst.readonlyDispatch == src.readonlyDispatch);
+    CHECK(dst.desktopNotify == src.desktopNotify);
+    CHECK(dst.desktopAutostart == src.desktopAutostart);
+    CHECK(dst.snapshotsMaxWorkspaceGb == src.snapshotsMaxWorkspaceGb);
+    CHECK(dst.snapshotsKeepDays == src.snapshotsKeepDays);
+    CHECK(dst.approvalMode == src.approvalMode);
+    CHECK(dst.approvalGrants == src.approvalGrants);
+    REQUIRE(dst.modelPrices.size() == 1u);
+    CHECK(dst.modelPrices[0].prefix == "p");
+
+    // Session state is not configuration: a save must not carry an old error over.
+    CHECK(dst.configPath == "keep-me.toml");
+    CHECK_FALSE(dst.loaded);
+    CHECK(dst.loadError == "keep-me");
+}
+
+TEST_CASE("config: retired keys are read, then erased on save") {
+    // tool_strict and web_tools sat in a real config.toml with nothing reading
+    // them. They are retired the same way auto_approve was: still tolerated on
+    // load, gone from the file after the next save.
+    const fs::path p = writeToml("retired", R"(api_key = "k"
+tool_strict = true
+web_tools = "client"
+auto_approve = false
+)");
+    AppConfig cfg;
+    CHECK(loadTomlConfig(cfg, p.string()));
+    CHECK(cfg.approvalMode == ApprovalMode::Strict); // auto_approve still maps
+    REQUIRE(saveConfig(cfg, p.string()));
+
+    std::ifstream in(p);
+    const std::string body((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(body.find("tool_strict") == std::string::npos);
+    CHECK(body.find("web_tools") == std::string::npos);
+    CHECK(body.find("auto_approve") == std::string::npos);
+    CHECK(body.find("approval_mode") != std::string::npos);
+    std::error_code ec;
+    fs::remove(p, ec);
+}
+
+TEST_CASE("config: a [model_prices] table survives a save that does not edit it") {
+    // The dialog cannot edit prices, so saveConfig() must not drop the table it
+    // never set. It re-parses the file and only overwrites the keys it owns.
+    const fs::path p = writeToml("prices_keep", R"(api_key = "k"
+[model_prices]
+deepseek-flash = { input = 0.14, output = 0.28 }
+)");
+    AppConfig cfg;
+    CHECK(loadTomlConfig(cfg, p.string()));
+    REQUIRE(cfg.modelPrices.size() == 1u);
+    REQUIRE(saveConfig(cfg, p.string()));
+
+    AppConfig again;
+    CHECK(loadTomlConfig(again, p.string()));
+    REQUIRE(again.modelPrices.size() == 1u);
+    CHECK(again.modelPrices[0].prefix == "deepseek-flash");
+    CHECK(again.modelPrices[0].inputPrice == doctest::Approx(0.14));
+    CHECK(again.modelPrices[0].outputPrice == doctest::Approx(0.28));
+    std::error_code ec;
+    fs::remove(p, ec);
+}
+
 TEST_CASE("config: the keys the F2 panel edits all load") {
     const fs::path p = writeToml("panel", R"(api_key = "k"
 model = "deepseek-v4-pro"
@@ -156,6 +318,9 @@ clang_format_path = "C:/cf.exe"
 snapshots_max_workspace_gb = 5
 snapshots_keep_days = 3
 osc_status = false
+readonly_dispatch = true
+desktop_notify = false
+desktop_autostart = false
 approval_mode = "strict"
 approval_grants = ["rm -rf build"]
 theme = "nord"
@@ -175,6 +340,9 @@ theme = "nord"
     CHECK(cfg.snapshotsMaxWorkspaceGb == 5);
     CHECK(cfg.snapshotsKeepDays == 3);
     CHECK_FALSE(cfg.oscStatus);
+    CHECK(cfg.readonlyDispatch);
+    CHECK_FALSE(cfg.desktopNotify);
+    CHECK_FALSE(cfg.desktopAutostart);
     CHECK(cfg.approvalMode == ApprovalMode::Strict);
     CHECK(cfg.themeName == "nord");
     std::error_code ec;
