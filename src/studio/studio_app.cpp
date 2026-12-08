@@ -1693,7 +1693,7 @@ void App::loadDemoChat() {
     pane.knownSpeakers.insert("Analyst");
     pane.knownSpeakers.insert("Critic");
     pane.knownSpeakers.insert("Writer");
-    const std::string run = "skill-1761226800000";
+    const std::string run = "squad-1761226800000";
     auto roleMsg = [&](const std::string& role, const std::string& kind, const std::string& text) {
         Message m =
             Message::Assistant("**[" + role + (kind == "vote" ? " vote" : "") + "]** " + text);

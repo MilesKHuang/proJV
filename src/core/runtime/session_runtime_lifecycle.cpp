@@ -592,7 +592,7 @@ bool SessionRuntime::runSquadBlocking(const std::string& name, const std::string
     // than an in-process counter -- a counter restarts at zero and would collide
     // with the ids already sitting in the database.
     const std::string skillRunId =
-        "skill-" + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(
+        "squad-" + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(
                                       std::chrono::system_clock::now().time_since_epoch())
                                       .count());
     {
