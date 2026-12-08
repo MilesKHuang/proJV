@@ -50,9 +50,9 @@ std::vector<Command> builtins() {
 std::vector<Command> all(const std::vector<std::string>& installedSquads,
                          const std::string& squadsDir) {
     std::vector<Command> out = builtins();
-    std::vector<std::string> skills = installedSquads;
-    std::sort(skills.begin(), skills.end());
-    for (const auto& name : skills) {
+    std::vector<std::string> squads = installedSquads;
+    std::sort(squads.begin(), squads.end());
+    for (const auto& name : squads) {
         SquadConfig cfg;
         std::string err;
         std::string desc;

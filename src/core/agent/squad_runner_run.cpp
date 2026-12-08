@@ -17,7 +17,7 @@
 namespace fs = std::filesystem;
 #include "core/agent/squad_runner_internal.h"
 
-void SquadRunner::run(const std::string& skillName, const std::string& topic) {
+void SquadRunner::run(const std::string& squadName, const std::string& topic) {
     topic_ = topic;
     // A runner must behave the same on its first and only run: a leftover finish
     // flag from an earlier run would stop this one in round 1.
@@ -33,7 +33,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
         if (cbs_.onEvent)
             cbs_.onEvent("system", "system",
                          "[squad] cancelled before the first round: the tool registry still had "
-                         "its cancel flag set when the skill started.");
+                         "its cancel flag set when the squad started.");
         // Same progress contract as the mid-run cancel path below.
         if (cbs_.onProgress) cbs_.onProgress("Cancelled");
         return;
@@ -46,7 +46,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
     }
 
     std::string err;
-    if (!SquadConfig::loadFromJson(squadsDir_ + "/" + skillName + "/config.json", config_, err)) {
+    if (!SquadConfig::loadFromJson(squadsDir_ + "/" + squadName + "/config.json", config_, err)) {
         if (cbs_.onEvent) cbs_.onEvent("system", "system", "[squad] " + err);
         return;
     }
@@ -120,7 +120,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
     if (!config_.onConverge.empty() && finishDeliverable_.empty()) {
         executeSteps(config_.onConverge, lastRounds_);
         if (isTrivialDeliverable(slots_.count("report") ? slots_["report"] : lastDoc_)) {
-            debugLogWarnf("[Skill] on_converge produced no deliverable; retrying once");
+            debugLogWarnf("[Squad] on_converge produced no deliverable; retrying once");
             const std::string prev = slots_.count("report") ? slots_["report"] : lastDoc_;
             if (cbs_.onEvent)
                 cbs_.onEvent("system", "system",
@@ -148,7 +148,7 @@ void SquadRunner::run(const std::string& skillName, const std::string& topic) {
                          "[squad] no deliverable was produced: the last step still answered '" +
                              firstLine(deliverable) +
                              "'. Its output is above; re-run with a narrower topic or fix the "
-                             "skill's on_converge prompt.");
+                             "squad's on_converge prompt.");
     }
     if (cbs_.onProgress)
         cbs_.onProgress(converged_ ? "Done (converged)" : "Done (round cap reached)");

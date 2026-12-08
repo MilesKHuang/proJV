@@ -52,7 +52,7 @@ class SquadRunner {
     ~SquadRunner();
 
     // Blocking: runs the whole squad on the calling thread.
-    void run(const std::string& skillName, const std::string& topic);
+    void run(const std::string& squadName, const std::string& topic);
     void cancel();
 
     // External cancel probe. When the runner is owned by a tool executor

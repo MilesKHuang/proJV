@@ -76,10 +76,10 @@ bool SessionRuntime::submit(const std::string& text) {
     // "/monica D:\dir @C:\a.png" hands the whole line to the squad engine.
     {
         const auto installed = SquadRunner::listSquads(squadsDir_);
-        std::vector<std::string> skillNames;
+        std::vector<std::string> squadNames;
         for (const auto& d : skillDocs_)
-            skillNames.push_back(d.name);
-        const auto trig = squad_trigger::parse(trimmed, installed, skillNames);
+            squadNames.push_back(d.name);
+        const auto trig = squad_trigger::parse(trimmed, installed, squadNames);
 
         if (trig.kind == squad_trigger::Result::Kind::List) {
             std::string msg = "[squad] installed:";
@@ -316,12 +316,12 @@ void SessionRuntime::doWork() {
 
     // A user-triggered squad is its own phase: no model turn first, exactly like
     // the "/<squad> <topic>" line always meant.
-    std::optional<PendingSquadRun> skillRun;
+    std::optional<PendingSquadRun> squadRun;
     if (pendingSquadRun_) {
-        skillRun = std::move(pendingSquadRun_);
+        squadRun = std::move(pendingSquadRun_);
         pendingSquadRun_.reset();
     }
-    if (skillRun) {
+    if (squadRun) {
         // A user-invoked squad starts un-cancelled. Agent::cancel() (ESC, F3, F4,
         // /clear) latches ToolRegistry's cancel flag and only newTurn() ever cleared
         // it -- a squad phase never calls newTurn(), so without this the first cancel
@@ -331,11 +331,11 @@ void SessionRuntime::doWork() {
         // here.
         tools_.resetCancel();
         events::Event start(events::Kind::TurnStart, nextSeq());
-        start.turn = "skill:" + skillRun->name;
+        start.turn = "squad:" + squadRun->name;
         start.model = config_.model;
         start.session = storage_.sessionId();
         emit(start);
-        const bool ok = runSquadBlocking(skillRun->name, skillRun->topic, skillRun->rawInput);
+        const bool ok = runSquadBlocking(squadRun->name, squadRun->topic, squadRun->rawInput);
         events::Event end(events::Kind::TurnEnd, nextSeq());
         end.reason = ok ? "skill_done" : "skill_cancelled";
         emit(end);
@@ -476,12 +476,12 @@ void SessionRuntime::runTurnLoop() {
             if (pendingSquad_) {
                 sk = std::move(*pendingSquad_);
                 pendingSquad_.reset();
-                turnRequest_.drop(turn_requests::Kind::Skill);
+                turnRequest_.drop(turn_requests::Kind::Squad);
             }
         }
 
         if (!sk.name.empty()) {
-            const bool skillOk = runSquadBlocking(sk.name, sk.topic, std::string());
+            const bool squadOk = runSquadBlocking(sk.name, sk.topic, std::string());
 
             // ESC during the squad run: do not resume the conversation.
             if (tools_.isCancelled()) break;
@@ -491,10 +491,10 @@ void SessionRuntime::runTurnLoop() {
             // need the main agent to review the produced document and say what is
             // weak before moving on, so the wrap-up is NOT capped to a few lines.
             agent_->setTurnNudge(
-                skillOk
+                squadOk
                     ? "[squad done] '" + sk.name +
                           "' finished -- its narration and final document are the messages above.\n"
-                          "- Never call run_squad again for this same skill to 'check' its "
+                          "- Never call run_squad again for this same squad to 'check' its "
                           "result; read the produced files instead.\n"
                           "- Review what came out against what the user asked: what it decided, "
                           "what is weak or unproven, whether the document is complete.\n"
@@ -671,7 +671,7 @@ bool SessionRuntime::runSquadBlocking(const std::string& name, const std::string
         debugLogWarnf("[squad] %s produced no event (topic: %.120s)", name.c_str(), topic.c_str());
         const std::string msg =
             "[squad] " + name + " finished without producing a single message (topic: " + topic +
-            ").\nCommon causes: the topic is not something the skill can act on, the agent "
+            ").\nCommon causes: the topic is not something the squad can act on, the agent "
             "budget ran out before the first round, or the API rejected the first request. "
             "Check projv_files/logs/proJV-<date>.log and try a narrower topic.";
         if (agent_) agent_->addPersistedMessage(Message::System(msg));

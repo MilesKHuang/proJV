@@ -226,7 +226,7 @@ void SquadRunner::cancel() {
 // promoted to a full cancel() so nested loops and sub-agent HTTP calls stop.
 bool SquadRunner::checkCancel() {
     if (!cancelRequested_.load() && cancelProbe_ && cancelProbe_()) {
-        debugLog("[Skill] external cancel probe hit -- stopping the run");
+        debugLog("[Squad] external cancel probe hit -- stopping the run");
         cancel();
     }
     return cancelRequested_.load();

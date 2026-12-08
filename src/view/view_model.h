@@ -75,7 +75,7 @@ struct ChatRow {
     std::string label;       // "-- You --", "-- proJV --", ... ("" = no label)
     std::string labelColor;  // ThemeColors field
     std::string borderColor; // ThemeColors field
-    std::string speaker;     // skill role name, "" when not a role
+    std::string speaker;     // squad role name, "" when not a role
     std::string text;        // primary body
     std::string textColor;   // ThemeColors field for `text`
     bool markdown = false;   // `text` is markdown (assistant/speaker body)

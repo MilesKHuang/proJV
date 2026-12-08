@@ -74,7 +74,7 @@ void SessionRuntime::setupTools() {
     if (capabilities_.absorbReport)
         registerAbsorbTool(tools_, (fs::path(getProjvDir()) / "daily" / "reports").string());
     // update_memory: the one cross-session memory file. Registered here (not in
-    // the TUI) so every front-end and every skill sub-agent that gets this
+    // the TUI) so every front-end and every squad sub-agent that gets this
     // registry sees the same tool table.
     memory::registerMemoryTool(tools_, paths_);
 
@@ -125,7 +125,7 @@ void SessionRuntime::setupTools() {
                            "Installed squad name (use the exact folder name; see /squad list).",
                            true},
                           {"topic", "string",
-                           "What the skill should work on -- the user's task, in full.", true}};
+                           "What the squad should work on -- the user's task, in full.", true}};
         tools_.registerTool(def, [this](const std::string& args) -> std::string {
             std::string name = extractStringArg(args, "name");
             std::string topic = extractStringArg(args, "topic");
@@ -154,16 +154,16 @@ void SessionRuntime::setupTools() {
 
             {
                 std::lock_guard<std::mutex> lk(squadMutex_);
-                turnRequest_.claim(turn_requests::Kind::Skill);
+                turnRequest_.claim(turn_requests::Kind::Squad);
                 if (lastSquadThisTurn_ == folder) {
-                    turnRequest_.drop(turn_requests::Kind::Skill);
+                    turnRequest_.drop(turn_requests::Kind::Squad);
                     return "Error: squad '" + folder +
                            "' already ran in this turn. Its output "
                            "is above -- read the produced files and report it instead of "
                            "re-running the workflow.";
                 }
                 if (squadCallsThisTurn_ >= 4) {
-                    turnRequest_.drop(turn_requests::Kind::Skill);
+                    turnRequest_.drop(turn_requests::Kind::Squad);
                     return "Error: at most 4 squads per turn. Ask the user how to continue.";
                 }
                 pendingSquad_ = PendingSquad{folder, topic};
@@ -173,7 +173,7 @@ void SessionRuntime::setupTools() {
             }
             if (onStreamingTick) onStreamingTick();
 
-            // End the turn after this tool round; runTurnLoop picks the skill up
+            // End the turn after this tool round; runTurnLoop picks the squad up
             // and resumes the conversation when it is done.
             tools_.requestTurnEnd();
             return "[squad] '" + folder +

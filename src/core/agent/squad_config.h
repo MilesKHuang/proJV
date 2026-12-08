@@ -18,8 +18,8 @@ struct VoteResult {
 struct SquadAgent {
     std::string id;
     std::string displayName;
-    std::string promptFile; // path relative to the skill directory
-    std::string thinking;   // "" = inherit the skill-level setting, else "on" | "off"
+    std::string promptFile; // path relative to the squad directory
+    std::string thinking;   // "" = inherit the squad-level setting, else "on" | "off"
 };
 
 struct SquadAction {

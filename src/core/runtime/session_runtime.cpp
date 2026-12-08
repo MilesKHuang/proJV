@@ -296,7 +296,7 @@ void SessionRuntime::cancel() {
     {
         std::lock_guard<std::mutex> lk(squadMutex_);
         pendingQueue_.clear();
-        pendingSquad_.reset(); // drop a queued-but-not-started skill
+        pendingSquad_.reset(); // drop a queued-but-not-started squad
         pendingImages_.reset();
         pendingSquadRun_.reset();
         turnRequest_.release();
@@ -444,7 +444,7 @@ void SessionRuntime::refreshCapabilitiesBlock() {
     ctx::CapabilityInputs in;
     in.tools = tools_.getToolDefinitions();
     in.allowed = agent_->getAllowedTools();
-    in.skills = SquadRunner::listSquads(squadsDir_);
+    in.squads = SquadRunner::listSquads(squadsDir_);
     in.squadsDir = squadsDir_;
     if (mcpManager_) {
         for (const auto& purpose : mcpManager_->serverPurposes())

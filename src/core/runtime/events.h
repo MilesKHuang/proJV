@@ -82,8 +82,8 @@ struct Event {
     // identity
     std::string id;   // tool call id / approval id / task id
     std::string name; // tool name / server name / agent id
-    std::string role; // skill role display name
-    std::string sub;  // skill_event kind: message | vote | document | system
+    std::string role; // squad role display name
+    std::string sub;  // squad run kind (the event is still named skill_event): message | vote | document | system
 
     // payload
     std::string text;     // delta text / narration / notice / error message

@@ -172,7 +172,7 @@ TEST_CASE("capabilities: skills carry a real description, then degrade") {
     registerFileTools(reg, ToolPaths());
     ctx::CapabilityInputs in;
     in.tools = reg.getToolDefinitions();
-    in.skills = {"alpha", "beta", "gamma"};
+    in.squads = {"alpha", "beta", "gamma"};
     in.squadsDir = dir.string();
     const std::string three = ctx::buildCapabilities(in);
     CHECK(has(three, "- alpha -- tidy the repository | 11 agents, 10 rounds"));
@@ -183,7 +183,7 @@ TEST_CASE("capabilities: skills carry a real description, then degrade") {
         writeSkill(dir, n, "a very long description that would otherwise take over", 2, 4);
     ctx::CapabilityInputs many;
     many.tools = reg.getToolDefinitions();
-    many.skills = {"alpha", "beta", "gamma", "d1", "d2", "d3", "d4"};
+    many.squads = {"alpha", "beta", "gamma", "d1", "d2", "d3", "d4"};
     many.squadsDir = dir.string();
     const std::string seven = ctx::buildCapabilities(many);
     CHECK(has(seven, "7 installed"));
@@ -232,7 +232,7 @@ TEST_CASE("capabilities: no global truncation, every group survives") {
     }
     ctx::CapabilityInputs in;
     in.tools = reg.getToolDefinitions();
-    in.skills = {"alpha", "beta", "gamma"};
+    in.squads = {"alpha", "beta", "gamma"};
     in.mcp = {{"big",
                "a server with many tools",
                {"t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12"}}};
@@ -277,7 +277,7 @@ TEST_CASE("capabilities: an extreme but plausible setup stays under 8 KB") {
     in.tools = reg.getToolDefinitions();
     in.squadsDir = "."; // descriptions read as empty; the count still renders
     for (int s = 0; s < 8; ++s)
-        in.skills.push_back("skill" + std::to_string(s));
+        in.squads.push_back("skill" + std::to_string(s));
     for (int s = 0; s < 10; ++s) {
         ctx::McpServerInfo st;
         st.name = "server" + std::to_string(s);

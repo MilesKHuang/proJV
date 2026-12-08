@@ -19,7 +19,7 @@
 
 namespace turn_requests {
 
-enum class Kind { None, Skill, Image };
+enum class Kind { None, Squad, Image };
 
 struct State {
     std::deque<Kind> pending;

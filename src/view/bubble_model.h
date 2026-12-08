@@ -21,7 +21,7 @@ struct Bubble {
     std::string content;
     std::string reasoningText; // reasoning_content (thinking mode)
     bool hasReasoning = false;
-    std::string speaker; // skill role: "Sheldon" | "Penny" | "Leonard" (else empty)
+    std::string speaker; // squad role: "Sheldon" | "Penny" | "Leonard" (else empty)
     bool isVote = false; // true for a "**[Role vote]**" line
     // The body a compact `content` stands for: a tool result's full text, which
     // `content` reduces to "name (N bytes) -> first line". Display only, and the

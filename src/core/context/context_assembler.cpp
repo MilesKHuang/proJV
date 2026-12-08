@@ -284,17 +284,17 @@ std::string buildCapabilities(const CapabilityInputs& in) {
             << " tools registered from outside the binary. Their schemas are in the tool "
                "definitions of this request.)\n";
 
-    std::vector<std::string> skills = in.skills;
-    std::sort(skills.begin(), skills.end());
-    if (skills.empty()) {
+    std::vector<std::string> squads = in.squads;
+    std::sort(squads.begin(), squads.end());
+    if (squads.empty()) {
         out << "Squads  none installed. A squad is a folder under projv_files/squads/ with a "
                "config.json; the user can ask for one to be written.\n";
     } else {
-        out << "Squads  " << skills.size()
+        out << "Squads  " << squads.size()
             << " installed. Each runs as its own phase, not inside this turn.\n";
-        const bool full = skills.size() <= 3;
-        const bool brief = skills.size() <= 6;
-        for (const auto& s : skills) {
+        const bool full = squads.size() <= 3;
+        const bool brief = squads.size() <= 6;
+        for (const auto& s : squads) {
             const SquadMeta m = readSquadMeta(in.squadsDir, s);
             std::string line = "        - " + s;
             // Degrade by count: <=3 up to 200 chars, 4-6 one clipped line, >6 names
@@ -311,7 +311,7 @@ std::string buildCapabilities(const CapabilityInputs& in) {
             out << line << "\n";
         }
         if (!brief)
-            out << "        (descriptions omitted: " << skills.size()
+            out << "        (descriptions omitted: " << squads.size()
                 << " squads installed. Read projv_files/squads/<name>/config.json.)\n";
     }
     if (!in.squadsDir.empty())

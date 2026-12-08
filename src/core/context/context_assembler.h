@@ -36,8 +36,8 @@ struct McpServerInfo {
 struct CapabilityInputs {
     std::vector<ToolDefinition> tools; // full registry snapshot
     std::vector<std::string> allowed;  // role allowlist; empty means "everything"
-    std::vector<std::string> skills;   // installed skill folders (SquadRunner::listSquads)
-    std::string squadsDir;             // where config.json describes each skill
+    std::vector<std::string> squads;   // installed squad folders (SquadRunner::listSquads)
+    std::string squadsDir;             // where config.json describes each squad
     std::vector<McpServerInfo> mcp;    // Ready + registered servers only
 };
 
