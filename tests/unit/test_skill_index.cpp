@@ -99,3 +99,27 @@ TEST_CASE("skill index: blockFor injects on a hit and stays empty on a miss") {
     // Only the matched skill is injected.
     CHECK(hit.find("release-notes") == std::string::npos);
 }
+
+TEST_CASE("skill index: a UTF-8 BOM in front of the frontmatter does not hide the skill") {
+    // A SKILL.md downloaded from a repository often starts with EF BB BF. The parser
+    // required the text to start with "---", so the whole file looked like it had no
+    // frontmatter and the skill was skipped without a word -- found on a real skill
+    // (EasyEDA) that simply never appeared in /skill.
+    const std::string bom = "\xEF\xBB\xBF";
+    const std::string text = bom +
+                             "---\n"
+                             "name: easyeda-eprj3\n"
+                             "description: Create and verify EasyEDA Pro projects.\n"
+                             "---\n"
+                             "\n"
+                             "Body.\n";
+    bool ok = false;
+    const skill_index::Doc d = skill_index::parse(text, "folder", "/x/SKILL.md", &ok);
+    CHECK(ok);
+    CHECK(d.name == "easyeda-eprj3");
+    CHECK(d.description.find("EasyEDA") != std::string::npos);
+    CHECK(d.body.find("Body.") != std::string::npos);
+    // And the match works on what was parsed.
+    const auto hits = skill_index::match({d}, "open my easyeda project");
+    CHECK(hits.size() == 1);
+}

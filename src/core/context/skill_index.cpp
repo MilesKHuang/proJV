@@ -59,15 +59,24 @@ Doc parse(const std::string& text, const std::string& nameFallback, const std::s
     d.name = nameFallback;
     if (ok) *ok = false;
 
-    const std::string lead = trimmed(text.substr(0, std::min<size_t>(text.size(), 8)));
+    // A SKILL.md downloaded from a repository often starts with a UTF-8 BOM, and a
+    // BOM in front of "---" made the whole file look like it had no frontmatter --
+    // the skill was skipped in silence, which is the worst way to lose one.
+    std::string body0 = text;
+    if (body0.size() >= 3 && static_cast<unsigned char>(body0[0]) == 0xEF &&
+        static_cast<unsigned char>(body0[1]) == 0xBB &&
+        static_cast<unsigned char>(body0[2]) == 0xBF)
+        body0.erase(0, 3);
+
+    const std::string lead = trimmed(body0.substr(0, std::min<size_t>(body0.size(), 8)));
     if (lead.rfind("---", 0) != 0) return d;
 
-    const size_t open = text.find('\n');
+    const size_t open = body0.find('\n');
     if (open == std::string::npos) return d;
-    const size_t close = text.find("\n---", open);
+    const size_t close = body0.find("\n---", open);
     if (close == std::string::npos) return d;
 
-    std::istringstream head(text.substr(open + 1, close - open - 1));
+    std::istringstream head(body0.substr(open + 1, close - open - 1));
     std::string line;
     while (std::getline(head, line)) {
         const size_t colon = line.find(':');
@@ -77,8 +86,8 @@ Doc parse(const std::string& text, const std::string& nameFallback, const std::s
         if (key == "name" && !value.empty()) d.name = value;
         if (key == "description") d.description = value;
     }
-    const size_t bodyAt = text.find('\n', close + 1);
-    d.body = bodyAt == std::string::npos ? std::string() : text.substr(bodyAt + 1);
+    const size_t bodyAt = body0.find('\n', close + 1);
+    d.body = bodyAt == std::string::npos ? std::string() : body0.substr(bodyAt + 1);
     if (ok) *ok = !d.description.empty();
     return d;
 }
