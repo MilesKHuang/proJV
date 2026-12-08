@@ -22,7 +22,6 @@
 
 namespace {
 
-
 // At most n dispatch groups at once: the gate SubAgent used for request_agent.
 class Slots {
   public:
@@ -86,8 +85,7 @@ TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& para
     const std::string verb = params.submitTool;
     const int maxIters = params.maxToolIters > 0 ? params.maxToolIters : roleMaxIters_;
     const int reserve = params.submitReserve > 0 ? params.submitReserve : roleSubmitReserve_;
-    const std::string finishFlag =
-        params.finishFlag.empty() ? roleFinishFlag_ : params.finishFlag;
+    const std::string finishFlag = params.finishFlag.empty() ? roleFinishFlag_ : params.finishFlag;
 
     session.addMessage(Message::User(message));
     std::string narration;
@@ -110,9 +108,8 @@ TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& para
             if (!c.valid) return {};
             return {c};
         }
-        ChatRequest req =
-            buildBaseRequest(model_, configMaxTokens, configTemperature, std::move(msgs),
-                             roleToolDefs_);
+        ChatRequest req = buildBaseRequest(model_, configMaxTokens, configTemperature,
+                                           std::move(msgs), roleToolDefs_);
         req.toolChoice = force ? verb : std::string("auto");
         req.thinking = force ? false : roleThinking_;
 
@@ -227,8 +224,8 @@ TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& para
             bool finishSet = false;
             if (!finishFlag.empty()) {
                 try {
-                    finishSet = nlohmann::json::parse(calls[verbIdx].arguments)
-                                    .value(finishFlag, false);
+                    finishSet =
+                        nlohmann::json::parse(calls[verbIdx].arguments).value(finishFlag, false);
                 } catch (...) {
                 }
             }
@@ -251,8 +248,8 @@ TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& para
             }
             std::string target;
             try {
-                target = nlohmann::json::parse(calls[i].arguments)
-                             .value("agent_id", std::string(""));
+                target =
+                    nlohmann::json::parse(calls[i].arguments).value("agent_id", std::string(""));
             } catch (...) {
             }
             if (target.empty())
@@ -290,7 +287,8 @@ TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& para
             }
         }
         if (!groups.empty()) {
-            Slots slots(params.maxChildren > 0 ? params.maxChildren : roleMaxParallel_);            std::vector<std::thread> workers;
+            Slots slots(params.maxChildren > 0 ? params.maxChildren : roleMaxParallel_);
+            std::vector<std::thread> workers;
             std::mutex writeMutex;
             for (const auto& kv : groups) {
                 slots.take();
@@ -315,9 +313,9 @@ TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& para
         }
         for (int i = 0; i < static_cast<int>(calls.size()); ++i) {
             if (i == verbIdx) continue;
-            session.addMessage(Message::Tool(calls[i].id, calls[i].name,
-                                             sideResults[i].empty() ? std::string("OK")
-                                                                    : sideResults[i]));
+            session.addMessage(
+                Message::Tool(calls[i].id, calls[i].name,
+                              sideResults[i].empty() ? std::string("OK") : sideResults[i]));
         }
 
         if (verbIdx >= 0) {

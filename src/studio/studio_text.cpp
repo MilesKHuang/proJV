@@ -532,7 +532,7 @@ void TextSurface::drawTable(const TableData& t) {
         if (total <= 0.0f) total = static_cast<float>(cols);
         for (int c = 0; c < cols; ++c) {
             // The weight is the column's natural width in character cells, so a 2-glyph
-            // "项" column stays narrow and the long text column takes the rest. ImGui's
+            // CJK column stays narrow and the long text column takes the rest. ImGui's
             // own stretch then shares out whatever the bubble gives the table.
             const float w = c < static_cast<int>(t.weights.size())
                                 ? std::max(1.0f, t.weights[static_cast<size_t>(c)])

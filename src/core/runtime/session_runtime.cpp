@@ -88,8 +88,7 @@ bool SessionRuntime::initialize() {
     // Scanned once: a folder without SKILL.md is simply not a skill, so the two
     // species cannot be confused, and a miss costs no I/O on any later turn.
     skillDocs_ = skill_index::scan(getProjvDir() + "/skills");
-    if (!skillDocs_.empty())
-        debugLogf("[Skill] %zu market skill(s) indexed", skillDocs_.size());
+    if (!skillDocs_.empty()) debugLogf("[Skill] %zu market skill(s) indexed", skillDocs_.size());
     // projv_files/memory.md: seed the three headings on a fresh install, never
     // overwrite. Every session does this, so the file exists before the first
     // turn can read it; the content is empty until update_memory writes an item.

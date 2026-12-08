@@ -49,10 +49,10 @@ struct TurnParams {
 
 // Why a turn ended. The main agent ignores this; a role and the dispatcher read it.
 enum class TurnEnd {
-    Stopped,              // the model stopped calling tools
-    IterationsExhausted,  // maxToolIters reached
-    Cancelled,            // the user asked to stop
-    Failed,               // a request failed and recovery gave up
+    Stopped,             // the model stopped calling tools
+    IterationsExhausted, // maxToolIters reached
+    Cancelled,           // the user asked to stop
+    Failed,              // a request failed and recovery gave up
 };
 
 // What a turn produced. The main agent never reads `text`: its answer is already in

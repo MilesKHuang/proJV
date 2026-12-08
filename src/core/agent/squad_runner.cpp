@@ -18,7 +18,6 @@
 
 namespace fs = std::filesystem;
 
-
 // ---- skill metrics -------------------------------------------------------
 // One tab-separated line per turn, appended to projv_files/logs/skill_metrics.log.
 // This exists because a skill's own tool calls live in the SubAgent sessions and
@@ -26,7 +25,7 @@ namespace fs = std::filesystem;
 // it impossible to answer "how many calls did worker_3 actually spend?" after a
 // run. Cheap, always on, thread-safe; parse it with awk or pandas.
 void appendSkillMetric(const std::string& agent, const std::string& verb, int iters,
-                              size_t resultLen, bool wasReport) {
+                       size_t resultLen, bool wasReport) {
     static std::mutex mtx;
     std::lock_guard<std::mutex> lk(mtx);
     std::error_code ec;
@@ -360,7 +359,8 @@ void SquadRunner::loadAgents() {
         // Schema list = the same filtered set as the whitelist above, so what the
         // model is shown and what it may call can never disagree.
         std::vector<ToolDefinition> defs;
-        for (const auto& kv : jsonDefs) defs.push_back(kv.second);
+        for (const auto& kv : jsonDefs)
+            defs.push_back(kv.second);
         for (const auto& t : skillTools) {
             if (regDefs.count(t)) defs.push_back(regDefs[t]);
         }
@@ -410,20 +410,10 @@ std::string firstLineImpl(const std::string& s) {
     return squad_text::firstLine(s);
 }
 
-
 // ---- step execution ------------------------------------------------------
-
 
 // ---- stop rule / when ----------------------------------------------------
 
-
 // ---- templates -----------------------------------------------------------
 
-
 // ---- summary helpers (byte-aligned with old roundtable.cpp) --------------
-
-
-
-
-
-

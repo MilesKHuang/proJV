@@ -1,4 +1,5 @@
-// The assembly point: every tool is registered here, and this is the only core file that includes tools/.
+// The assembly point: every tool is registered here, and this is the only core file that includes
+// tools/.
 #include "core/runtime/session_runtime.h"
 #include "core/agent/readonly_agent.h"
 #include "core/store/config.h"

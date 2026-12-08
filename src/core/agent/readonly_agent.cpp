@@ -51,7 +51,7 @@ std::string ask(DeepSeekClient& client, ToolRegistry& tools, const std::string& 
     agent->setRoleTools(defsFor(tools), readonly_tools::names(), maxIters);
     TurnParams params;
     params.maxToolIters = maxIters;
-    params.depth = 1;      // a dispatched helper may not dispatch further
+    params.depth = 1; // a dispatched helper may not dispatch further
     params.mayWrite = false;
     return agent->runRoleTurn(question, params).text;
 }

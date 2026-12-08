@@ -45,16 +45,16 @@ TEST_CASE("skill index: no frontmatter, or no description, is not a skill") {
 
 TEST_CASE("skill index: the folder name is the fallback name") {
     bool ok = false;
-    const skill_index::Doc d = skill_index::parse(
-        "---\ndescription: something useful\n---\nbody\n", "folder-name", "", &ok);
+    const skill_index::Doc d = skill_index::parse("---\ndescription: something useful\n---\nbody\n",
+                                                  "folder-name", "", &ok);
     CHECK(ok);
     CHECK(d.name == "folder-name");
 }
 
 TEST_CASE("skill index: a matching word injects, a narrow request injects nothing") {
     bool ok = false;
-    const std::vector<skill_index::Doc> docs = {
-        skill_index::parse(kPdf, "pdf", "/a", &ok), skill_index::parse(kRelease, "rel", "/b", &ok)};
+    const std::vector<skill_index::Doc> docs = {skill_index::parse(kPdf, "pdf", "/a", &ok),
+                                                skill_index::parse(kRelease, "rel", "/b", &ok)};
     REQUIRE(docs.size() == 2);
 
     const auto hits = skill_index::match(docs, "please read this PDF for me");
@@ -70,8 +70,7 @@ TEST_CASE("skill index: a matching word injects, a narrow request injects nothin
 
 TEST_CASE("skill index: matching ignores case on both sides") {
     bool ok = false;
-    const std::vector<skill_index::Doc> docs = {
-        skill_index::parse(kRelease, "rel", "/b", &ok)};
+    const std::vector<skill_index::Doc> docs = {skill_index::parse(kRelease, "rel", "/b", &ok)};
     const auto hits = skill_index::match(docs, "CHANGELOG please");
     REQUIRE(hits.size() == 1);
     CHECK(hits[0].name == "release-notes");
@@ -84,9 +83,8 @@ TEST_CASE("skill index: a missing directory is not an error") {
 
 TEST_CASE("skill index: blockFor injects on a hit and stays empty on a miss") {
     bool ok = false;
-    const std::vector<skill_index::Doc> docs = {
-        skill_index::parse(kPdf, "pdf", "/a", &ok),
-        skill_index::parse(kRelease, "rel", "/b", &ok)};
+    const std::vector<skill_index::Doc> docs = {skill_index::parse(kPdf, "pdf", "/a", &ok),
+                                                skill_index::parse(kRelease, "rel", "/b", &ok)};
 
     // A miss must be an empty string, not a header with nothing under it: the caller
     // uses empty as "add nothing to the request".
@@ -106,13 +104,12 @@ TEST_CASE("skill index: a UTF-8 BOM in front of the frontmatter does not hide th
     // frontmatter and the skill was skipped without a word -- found on a real skill
     // (EasyEDA) that simply never appeared in /skill.
     const std::string bom = "\xEF\xBB\xBF";
-    const std::string text = bom +
-                             "---\n"
-                             "name: easyeda-eprj3\n"
-                             "description: Create and verify EasyEDA Pro projects.\n"
-                             "---\n"
-                             "\n"
-                             "Body.\n";
+    const std::string text = bom + "---\n"
+                                   "name: easyeda-eprj3\n"
+                                   "description: Create and verify EasyEDA Pro projects.\n"
+                                   "---\n"
+                                   "\n"
+                                   "Body.\n";
     bool ok = false;
     const skill_index::Doc d = skill_index::parse(text, "folder", "/x/SKILL.md", &ok);
     CHECK(ok);

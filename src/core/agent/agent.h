@@ -76,8 +76,8 @@ class Agent {
     void setRoleTools(std::vector<ToolDefinition> defs, std::vector<std::string> whitelist,
                       int maxIters);
     void setRoleThinking(bool on) { roleThinking_ = on; }
-    void setRoleResponder(
-        std::function<ToolCall(const std::string&, const std::vector<Message>&)> cb) {
+    void
+    setRoleResponder(std::function<ToolCall(const std::string&, const std::vector<Message>&)> cb) {
         roleResponder_ = std::move(cb);
     }
     void setRoleResponderMulti(
@@ -341,7 +341,7 @@ class Agent {
     ToolResult executeTool(const ToolCall& call);
     ToolResult executeToolInner(const ToolCall& call);
 
-    // The one send-time gate (see design 08.7 §2): called with the request that
+    // The one send-time gate (see design 08.7 section 2): called with the request that
     // is about to go out, on every path -- the loop, the retry, the overflow
     // recovery. It owns two thresholds, both relative to availableInput:
     //   90% -> inject the checkpoint protocol once and keep going;
@@ -398,7 +398,7 @@ class Agent {
     std::string roleFinishFlag_;
     int roleMaxParallel_ = 16;
     bool roleThinking_ = true;
-    std::mutex roleTurnMutex_;              // one turn per role, like SubAgent's
+    std::mutex roleTurnMutex_; // one turn per role, like SubAgent's
     std::atomic<bool> roleBusy_{false};
     int roleLastIters_ = 0;
     bool roleLastMarker_ = false;

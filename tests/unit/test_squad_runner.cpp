@@ -222,7 +222,7 @@ TEST_CASE("squad: a round where every action failed is a wall, an empty round is
     // The rule that stops a squad after one round of 401s instead of ten. Both halves
     // matter, and the second one is the easy mistake: a converge step with nothing to
     // do produces no actions and no errors, and must never stop the run.
-    CHECK(roundIsWalled(3, 3));    // every action failed -> stop
+    CHECK(roundIsWalled(3, 3));       // every action failed -> stop
     CHECK_FALSE(roundIsWalled(3, 2)); // one succeeded -> keep going
     CHECK_FALSE(roundIsWalled(0, 0)); // nothing ran -> not a wall
     CHECK_FALSE(roundIsWalled(1, 0)); // clean round

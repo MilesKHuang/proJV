@@ -23,8 +23,7 @@ class ToolRegistry;
 namespace readonly_agent {
 
 // The response seam, so the helper can be tested without a model. Empty == real API.
-using Responder =
-    std::function<ToolCall(const std::string&, const std::vector<Message>&)>;
+using Responder = std::function<ToolCall(const std::string&, const std::vector<Message>&)>;
 
 // Build the configured helper. The caller owns it; `client` and `tools` must outlive
 // it (Agent holds references, which is what keeps the client per role at the host --

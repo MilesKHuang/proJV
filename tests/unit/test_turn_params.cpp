@@ -9,11 +9,11 @@ TEST_CASE("turn params: the defaults are the main agent") {
     CHECK(p.submitTool.empty());
     CHECK_FALSE(p.forceSubmit);
     CHECK(p.finishFlag.empty());
-    CHECK(p.maxToolIters == 0);   // no cap
-    CHECK(p.submitReserve == 0);  // nothing reserved
-    CHECK(p.depth == 0);          // may not dispatch
+    CHECK(p.maxToolIters == 0);  // no cap
+    CHECK(p.submitReserve == 0); // nothing reserved
+    CHECK(p.depth == 0);         // may not dispatch
     CHECK(p.maxChildren == 0);
-    CHECK(p.mayWrite);            // the main agent may write
+    CHECK(p.mayWrite); // the main agent may write
 }
 
 TEST_CASE("turn params: a role is the same struct with different values") {

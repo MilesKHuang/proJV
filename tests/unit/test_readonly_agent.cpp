@@ -33,17 +33,16 @@ TEST_CASE("readonly agent: a dispatched helper may not dispatch further") {
     DeepSeekClient client;
     ToolRegistry tools;
     bool sawRefusal = false;
-    auto agent = readonly_agent::make(client, tools,
-                                      [&sawRefusal](const std::string&,
-                                                    const std::vector<Message>&) {
-                                          sawRefusal = true;
-                                          ToolCall c;
-                                          c.id = "c1";
-                                          c.name = "request_agent";
-                                          c.arguments = "{\"agent_id\":\"x\",\"message\":\"go\"}";
-                                          c.valid = true;
-                                          return c;
-                                      });
+    auto agent = readonly_agent::make(
+        client, tools, [&sawRefusal](const std::string&, const std::vector<Message>&) {
+            sawRefusal = true;
+            ToolCall c;
+            c.id = "c1";
+            c.name = "request_agent";
+            c.arguments = "{\"agent_id\":\"x\",\"message\":\"go\"}";
+            c.valid = true;
+            return c;
+        });
     TurnParams params;
     params.depth = 1;
     params.mayWrite = false;

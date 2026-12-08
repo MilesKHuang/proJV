@@ -189,8 +189,7 @@ bool saveApiKey(const std::string& key) {
         if (!tbl.contains("reasoning_effort"))
             tbl.insert_or_assign("reasoning_effort", kReasoningEffortDefault());
         if (!tbl.contains("osc_status")) tbl.insert_or_assign("osc_status", true);
-        if (!tbl.contains("readonly_dispatch"))
-            tbl.insert_or_assign("readonly_dispatch", false);
+        if (!tbl.contains("readonly_dispatch")) tbl.insert_or_assign("readonly_dispatch", false);
         if (!tbl.contains("desktop_notify")) tbl.insert_or_assign("desktop_notify", true);
         if (!tbl.contains("desktop_autostart")) tbl.insert_or_assign("desktop_autostart", true);
         if (!tbl.contains("snapshots_max_workspace_gb"))

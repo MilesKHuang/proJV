@@ -20,17 +20,18 @@ std::string trimmed(const std::string& s) {
 }
 
 std::string lowered(std::string s) {
-    for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (char& c : s)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return s;
 }
 
 // Words of at least four letters, lowercased. Short words carry no signal and are
 // what makes a keyword match look random.
 std::vector<std::string> keywords(const std::string& text) {
-    static const char* kStop[] = {"the", "and", "for", "with", "that", "this", "from",
-                                  "into", "when", "them", "then", "they", "have", "your",
-                                  "what", "will", "would", "should", "about", "use", "used",
-                                  "using", "asks", "user", "users"};
+    static const char* kStop[] = {"the",   "and",  "for",   "with",   "that",  "this", "from",
+                                  "into",  "when", "them",  "then",   "they",  "have", "your",
+                                  "what",  "will", "would", "should", "about", "use",  "used",
+                                  "using", "asks", "user",  "users"};
     std::vector<std::string> out;
     std::string word;
     for (const char c : text) {
@@ -38,8 +39,8 @@ std::vector<std::string> keywords(const std::string& text) {
             word.push_back(static_cast<char>(std::tolower(static_cast<unsigned char>(c))));
             continue;
         }
-        if (word.size() >= 4 && std::find(std::begin(kStop), std::end(kStop), word) ==
-                                    std::end(kStop))
+        if (word.size() >= 4 &&
+            std::find(std::begin(kStop), std::end(kStop), word) == std::end(kStop))
             out.push_back(word);
         word.clear();
     }

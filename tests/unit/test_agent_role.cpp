@@ -82,7 +82,7 @@ TEST_CASE("role turn: running out of iterations says so, it does not stay silent
     agent.setRoleName("scout");
     agent.setRoleTools({}, {}, 2);
     agent.setRoleResponder([](const std::string&, const std::vector<Message>&) {
-        return makeCall("look", {{"q", "x"}});  // never the submit tool
+        return makeCall("look", {{"q", "x"}}); // never the submit tool
     });
 
     TurnParams params;
@@ -177,7 +177,7 @@ TEST_CASE("role turn: a dispatched turn may not dispatch again (depth 1)") {
     agent.setRoleName("worker");
     agent.setRoleTools({}, {}, 2);
     agent.setToolInterceptor([](const std::string&, const std::string&) -> std::string {
-        return "dispatched";  // would be reached only at depth 0
+        return "dispatched"; // would be reached only at depth 0
     });
     agent.setRoleResponder([](const std::string&, const std::vector<Message>&) {
         ToolCall c;
@@ -192,7 +192,7 @@ TEST_CASE("role turn: a dispatched turn may not dispatch again (depth 1)") {
     params.submitTool = "emit";
     params.maxToolIters = 1;
     params.maxChildren = 4;
-    params.depth = 1;  // this turn was itself dispatched
+    params.depth = 1; // this turn was itself dispatched
 
     agent.runRoleTurn("dispatch again", params);
     const std::vector<Message> msgs = agent.getSession().getContextMessages();

@@ -16,7 +16,8 @@
 #include "platform/app/paths.h"
 namespace fs = std::filesystem;
 
-void appendSkillMetric(const std::string& agent, const std::string& verb, int iters, size_t resultLen, bool wasReport);
+void appendSkillMetric(const std::string& agent, const std::string& verb, int iters,
+                       size_t resultLen, bool wasReport);
 
 // The file-local helpers, verbatim from the single-file version. Each TU gets
 // its own copy: `static` is what they were, and the declarations above match.
@@ -37,7 +38,7 @@ static std::string toLower(std::string s) {
 
 // True when `v` is one of the allowed literals. Reports the legal set on miss.
 static bool checkEnum(const std::string& key, const std::string& v,
-               std::initializer_list<const char*> allowed, std::string& err) {
+                      std::initializer_list<const char*> allowed, std::string& err) {
     for (const char* a : allowed)
         if (v == a) return true;
     std::string list;
@@ -67,7 +68,7 @@ static size_t editDistance(const std::string& a, const std::string& b) {
 
 // Unknown keys are noisy bugs, not fatal ones: report them, keep running.
 static void warnUnknownKeys(const nlohmann::json& j, const std::vector<std::string>& known,
-                     const std::string& prefix, std::vector<std::string>& warnings) {
+                            const std::string& prefix, std::vector<std::string>& warnings) {
     if (!j.is_object()) return;
     for (auto it = j.begin(); it != j.end(); ++it) {
         const std::string key = it.key();

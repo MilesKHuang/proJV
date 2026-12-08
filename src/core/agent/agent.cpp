@@ -25,7 +25,7 @@
 // and what to do next; it may never order it to stop. The old texts ("Keep
 // responses very concise", "Give your final answer now. Do not use more tools")
 // were read as "wrap up", and on a long task wrapping up is the one thing the
-// user does not want (design 08.7 §1).
+// user does not want (design 08.7 section 1).
 // /help is generated from the shared command table (core/help_text.h): the "/"
 // menu, the F1 panel and this message must not be able to disagree. The old
 // QUICK_HELP string was a second copy and had already lost /approval and

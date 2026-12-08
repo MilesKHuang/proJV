@@ -26,8 +26,8 @@ std::string trimCopy(const std::string& s) {
 bool isReservedCommand(const std::string& lowerToken) {
     // `squad` and `skill` are both reserved: a squad may not be named either, or
     // `/squad` (the list) would be shadowed by a squad called "squad".
-    static const char* kReserved[] = {"clear", "help", "workspace", "compress", "squad",
-                                      "squads", "skill", "skills"};
+    static const char* kReserved[] = {"clear", "help",   "workspace", "compress",
+                                      "squad", "squads", "skill",     "skills"};
     for (const char* k : kReserved)
         if (lowerToken == k) return true;
     return false;

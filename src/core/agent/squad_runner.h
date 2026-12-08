@@ -20,8 +20,7 @@ class DeepSeekClient;
 
 // Test seams, kept here now that SubAgent is gone: a role's answer can be scripted
 // without the API -- one tool call, several in one reply, or prose only.
-using SubAgentResponder =
-    std::function<ToolCall(const std::string&, const std::vector<Message>&)>;
+using SubAgentResponder = std::function<ToolCall(const std::string&, const std::vector<Message>&)>;
 using SubAgentMultiResponder =
     std::function<std::vector<ToolCall>(const std::string&, const std::vector<Message>&)>;
 using SubAgentTextResponder =
@@ -38,7 +37,8 @@ inline bool roundIsWalled(int actions, int errors) {
     return actions > 0 && errors == actions;
 }
 
-class SquadRunner {  public:
+class SquadRunner {
+  public:
     struct Callbacks {
         // kind: "message" | "vote" | "document" | "system"
         std::function<void(const std::string& role, const std::string& kind,

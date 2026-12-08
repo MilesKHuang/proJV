@@ -192,12 +192,16 @@ void SquadRunner::executeSteps(const std::vector<SquadStep>& steps, int round) {
                     const SquadAction& a = st.actions[i];
                     try {
                         if (Agent* ag = agentById(a.agent)) {
-                            { TurnParams rp; rp.submitTool = a.tool; rp.forceSubmit = force;
-                            results[i] = ag->runRoleTurn(fill(a.message, round, a.vars), rp).text;
-                            ++roundActions_;
-                            if (!results[i].empty() &&
-                                results[i].rfind("[error]", 0) == 0)
-                                ++roundErrors_; }
+                            {
+                                TurnParams rp;
+                                rp.submitTool = a.tool;
+                                rp.forceSubmit = force;
+                                results[i] =
+                                    ag->runRoleTurn(fill(a.message, round, a.vars), rp).text;
+                                ++roundActions_;
+                                if (!results[i].empty() && results[i].rfind("[error]", 0) == 0)
+                                    ++roundErrors_;
+                            }
                             finished[i] = ag->roleLastFinishFlag() ? 1 : 0;
                             appendSkillMetric(a.agent, a.tool, ag->roleLastIterations(),
                                               results[i].size(), ag->roleLastWasReport());
@@ -216,15 +220,18 @@ void SquadRunner::executeSteps(const std::vector<SquadStep>& steps, int round) {
                 const SquadAction& a = st.actions[i];
                 try {
                     if (Agent* ag = agentById(a.agent)) {
-                        { TurnParams rp; rp.submitTool = a.tool; rp.forceSubmit = force;
+                        {
+                            TurnParams rp;
+                            rp.submitTool = a.tool;
+                            rp.forceSubmit = force;
                             results[i] = ag->runRoleTurn(fill(a.message, round, a.vars), rp).text;
                             ++roundActions_;
-                            if (!results[i].empty() &&
-                                results[i].rfind("[error]", 0) == 0)
-                                ++roundErrors_; }
+                            if (!results[i].empty() && results[i].rfind("[error]", 0) == 0)
+                                ++roundErrors_;
+                        }
                         finished[i] = ag->roleLastFinishFlag() ? 1 : 0;
-                        appendSkillMetric(a.agent, a.tool, ag->roleLastIterations(), results[i].size(),
-                                          ag->roleLastWasReport());
+                        appendSkillMetric(a.agent, a.tool, ag->roleLastIterations(),
+                                          results[i].size(), ag->roleLastWasReport());
                     }
                 } catch (const std::exception& e) {
                     results[i] = std::string("[error] ") + e.what();
@@ -499,4 +506,3 @@ std::string SquadRunner::handleRequestAgent(const std::string& id, const std::st
     appendSkillMetric(id, verb, ag->roleLastIterations(), result.size(), ag->roleLastWasReport());
     return result;
 }
-

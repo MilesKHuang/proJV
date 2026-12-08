@@ -82,7 +82,8 @@ bool SessionRuntime::submit(const std::string& text) {
     {
         const auto installed = SquadRunner::listSquads(squadsDir_);
         std::vector<std::string> skillNames;
-        for (const auto& d : skillDocs_) skillNames.push_back(d.name);
+        for (const auto& d : skillDocs_)
+            skillNames.push_back(d.name);
         const auto trig = squad_trigger::parse(trimmed, installed, skillNames);
 
         if (trig.kind == squad_trigger::Result::Kind::List) {
@@ -111,8 +112,10 @@ bool SessionRuntime::submit(const std::string& text) {
             std::string msg = "[skill] installed:";
             for (const auto& d : skillDocs_)
                 msg += "\n- " + d.name + " -- " + brief(d.description, 110);
-            if (skillDocs_.empty()) msg += "\n(none -- drop a SKILL.md into projv_files/skills/)";
-            else msg += "\n\nUsage: /skill <name> [text]";
+            if (skillDocs_.empty())
+                msg += "\n(none -- drop a SKILL.md into projv_files/skills/)";
+            else
+                msg += "\n\nUsage: /skill <name> [text]";
             notice(msg);
             return false;
         }

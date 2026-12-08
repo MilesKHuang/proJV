@@ -4,8 +4,8 @@
 
 TEST_CASE("readonly tools: exactly the six that write nothing") {
     CHECK(readonly_tools::names().size() == 6);
-    for (const char* n : {"read_file", "list_dir", "file_search", "grep_files", "web_search",
-                          "fetch_url"})
+    for (const char* n :
+         {"read_file", "list_dir", "file_search", "grep_files", "web_search", "fetch_url"})
         CHECK_MESSAGE(readonly_tools::has(n), n);
 }
 

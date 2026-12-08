@@ -13,10 +13,10 @@
 namespace skill_index {
 
 struct Doc {
-    std::string name;         // frontmatter `name`, else the folder name
-    std::string description;  // frontmatter `description` (what matching reads)
-    std::string body;         // everything after the frontmatter
-    std::string path;         // the SKILL.md path, for diagnostics
+    std::string name;        // frontmatter `name`, else the folder name
+    std::string description; // frontmatter `description` (what matching reads)
+    std::string body;        // everything after the frontmatter
+    std::string path;        // the SKILL.md path, for diagnostics
 };
 
 // Parse one SKILL.md. A file with no `---` block, or none with a description, is

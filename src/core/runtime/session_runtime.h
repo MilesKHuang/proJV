@@ -85,9 +85,9 @@ class SessionRuntime {
     // resident change?" used to be a grep question, and a fourth effect would have
     // been invisible.
     struct Capabilities {
-        bool dailyRoot = false;     // projv_files/daily is a writable root
-        bool snapshots = true;      // /undo on
-        bool absorbReport = false;  // the report-removing tool exists
+        bool dailyRoot = false;    // projv_files/daily is a writable root
+        bool snapshots = true;     // /undo on
+        bool absorbReport = false; // the report-removing tool exists
     };
     void setResident(bool on) {
         capabilities_ = on ? Capabilities{true, false, true} : Capabilities{};
@@ -277,13 +277,13 @@ class SessionRuntime {
     std::vector<int> taskReport_;
     TaskRegistry taskRegistry_;
 
-        std::string squadsDir_;
+    std::string squadsDir_;
     // Market-style skills: projv_files/skills/*/SKILL.md, scanned once at startup.
     // Empty on a fresh install, and then every turn costs exactly what it did before.
     std::vector<skill_index::Doc> skillDocs_;
-    std::string sessionsDir_;    // where the DBs go (override, else sessions/)
+    std::string sessionsDir_;         // where the DBs go (override, else sessions/)
     std::string sessionsDirOverride_; // setSessionsDir(); "" = projv_files/sessions
-    Capabilities capabilities_;      // setResident() sets all three at once
+    Capabilities capabilities_;       // setResident() sets all three at once
     std::vector<std::string> promptFiles_;
     int activePromptIndex_ = 0;
 
