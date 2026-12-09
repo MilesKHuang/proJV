@@ -87,6 +87,9 @@ struct ConfigForm {
     // Off by default, and the only place to turn it on is here or config.toml.
     bool subagentFanout = true;
     int subagentMaxParallel = 16;
+    // The number's text buffer, like every other numeric row: the user types, and
+    // the save path clamps on the way into AppConfig.
+    std::string subagentMax;
     // Desktop switches (design 09, P3). Both default on: the window is meant to
     // keep working while you look elsewhere.
     bool notify = true;
@@ -312,7 +315,10 @@ class App {
     void openModal(const std::string& name);
     void closeModal() { modal_ = "none"; }
     ConfigForm& configForm() { return form_; }
-    std::string* configBufferAt(int index);
+    // The form buffer behind a config row, keyed by the row's LABEL. Numbers shift
+    // the day a row is inserted above one of them -- which is exactly how the
+    // studio's F2 came to edit the wrong field.
+    std::string* configBufferFor(const std::string& label);
     void saveConfigFromForm();
     void clearGrants();
     std::string& themeHex() { return themeHex_; }

@@ -213,7 +213,7 @@ void bodyConfig(App& app, const Metrics& m, const Palette& p) {
                         form.subagentFanout = checked;
                 }
             } else {
-                std::string* buf = app.configBufferAt(i);
+                std::string* buf = app.configBufferFor(f.label);
                 if (buf) {
                     const bool entered =
                         ui::field(m, "##v", buf, nullptr, f.kind == "password", controlBox.w);

@@ -43,6 +43,7 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
         *effortIndex = 2; // unreachable after the normalise above; "high" is the safe landing
     auto snapGb = std::make_shared<std::string>(std::to_string(cfg->snapshotsMaxWorkspaceGb));
     auto snapDays = std::make_shared<std::string>(std::to_string(cfg->snapshotsKeepDays));
+    auto maxPar = std::make_shared<std::string>(std::to_string(cfg->subagentMaxParallel));
 
     InputOption singleLine;
     singleLine.multiline = false;
@@ -63,6 +64,7 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
     Component clangInput = Input(&cfg->clangFormatPath, singleLine);
     Component snapGbInput = Input(snapGb.get(), singleLine);
     Component snapDaysInput = Input(snapDays.get(), singleLine);
+    Component maxParInput = Input(maxPar.get(), singleLine);
     Component themeInput = Input(&cfg->themeName, singleLine);
 
     // approval_mode: one dial, three stops. Radiobox keeps exactly one selected.
@@ -103,8 +105,8 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
     };
 
     Component saveBtn = Button("Save", [&app, onClose, cfg, maxTokens, temperature, effortIndex,
-                                        effortNames, contextWindow, snapGb, snapDays, intOr,
-                                        doubleOr, modeIndex, modeNames] {
+                                        effortNames, contextWindow, snapGb, snapDays, maxPar,
+                                        intOr, doubleOr, modeIndex, modeNames] {
         // Saving midway through a turn rewrites config and tool state under the
         // worker: refuse, keep the dialog open on the user's edits, say why.
         if (app.isBusy()) {
@@ -121,6 +123,7 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
         cfg->contextWindow = cw < 0 ? 0 : static_cast<size_t>(cw);
         cfg->snapshotsMaxWorkspaceGb = std::max(0, intOr(*snapGb, cfg->snapshotsMaxWorkspaceGb));
         cfg->snapshotsKeepDays = std::max(1, intOr(*snapDays, cfg->snapshotsKeepDays));
+        cfg->subagentMaxParallel = std::max(1, intOr(*maxPar, cfg->subagentMaxParallel));
         cfg->approvalMode = static_cast<ApprovalMode>(std::clamp(*modeIndex, 0, 2));
         // Saving binds the values to the file they came from: the dialog edits a
         // copy of AppConfig and the theme is the one row whose effect is not a
@@ -146,6 +149,7 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
         clangInput,
         snapGbInput,
         snapDaysInput,
+        maxParInput,
         themeInput,
         modeBox,
         clearGrantsBtn,
@@ -184,6 +188,7 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
                        separator(),
                        row("Snapshot GB", snapGbInput),
                        row("Snapshot days", snapDaysInput),
+                       row("Subagent N", maxParInput),
                        row("Theme", themeInput),
                        oscBox->Render(),
                        fanoutBox->Render(),

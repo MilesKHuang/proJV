@@ -734,6 +734,8 @@ void App::fillModalSource(view_model::Source& s) {
         push("Snapshot GB", form_.snapGb, "number");
         push("Snapshot days", form_.snapDays, "number");
         push("Theme", form_.theme, "text");
+        push("subagent_max_parallel -- global ceiling for fan-out and squads", form_.subagentMax,
+             "number");
         {
             view_model::ConfigField f;
             f.label = "osc_status -- report state to the terminal (OSC 7501)";
@@ -1019,8 +1021,8 @@ void App::openConfigModal() {
     form_.modeIndex = static_cast<int>(form_.cfg.approvalMode);
     form_.osc = form_.cfg.oscStatus;
     form_.subagentFanout = form_.cfg.subagentFanout;
-    // No row for the number yet: it is carried through so a save cannot lose it.
     form_.subagentMaxParallel = form_.cfg.subagentMaxParallel;
+    form_.subagentMax = std::to_string(form_.cfg.subagentMaxParallel);
     form_.notify = form_.cfg.desktopNotify;
     // The login entry is the truth, not the config file: a user who removed it by
     // hand must see the box go off, and saving then corrects config.toml.
@@ -1067,7 +1069,7 @@ void App::saveConfigFromForm() {
     next.approvalMode = static_cast<ApprovalMode>(std::clamp(form_.modeIndex, 0, 2));
     next.oscStatus = form_.osc;
     next.subagentFanout = form_.subagentFanout;
-    next.subagentMaxParallel = form_.subagentMaxParallel;
+    next.subagentMaxParallel = std::max(1, intOr(form_.subagentMax, next.subagentMaxParallel));
     next.desktopNotify = form_.notify;
     const std::string previousTheme = form_.cfg.themeName;
     if (form_.autostart != form_.cfg.desktopAutostart) {
@@ -1533,35 +1535,31 @@ bool App::handleKey(GKey key) {
 
 // ---- config form buffers -------------------------------------------------
 
-std::string* App::configBufferAt(int index) {
-    switch (index) {
-    case 0:
-        return &form_.apiKey;
-    case 1:
-        return &form_.baseUrl;
-    case 2:
-        return &form_.model;
-    case 3:
-        return &form_.maxTokens;
-    case 4:
-        return &form_.temperature;
-    case 6:
-        return &form_.contextWindow;
-    case 7:
-        return &form_.cppCompiler;
-    case 8:
-        return &form_.python;
-    case 9:
-        return &form_.clangFormat;
-    case 10:
-        return &form_.snapGb;
-    case 11:
-        return &form_.snapDays;
-    case 12:
-        return &form_.theme;
-    default:
-        return nullptr;
-    }
+std::string* App::configBufferFor(const std::string& label) {
+    // By label, not by row index: the note row at the top of the dialog shifted every
+    // numeric mapping by one, so for a while the "API Key" row edited the base URL.
+    // A label is what the user sees and what the row dispatch below keys on.
+    static const struct {
+        const char* label;
+        std::string ConfigForm::*field;
+    } kTextRows[] = {
+        {"API Key", &ConfigForm::apiKey},
+        {"Base URL", &ConfigForm::baseUrl},
+        {"Model", &ConfigForm::model},
+        {"Max Tokens", &ConfigForm::maxTokens},
+        {"Temperature", &ConfigForm::temperature},
+        {"Context Window", &ConfigForm::contextWindow},
+        {"C++ Compiler", &ConfigForm::cppCompiler},
+        {"Python", &ConfigForm::python},
+        {"clang-format", &ConfigForm::clangFormat},
+        {"Snapshot GB", &ConfigForm::snapGb},
+        {"Snapshot days", &ConfigForm::snapDays},
+        {"Theme", &ConfigForm::theme},
+        {"subagent_max_parallel -- global ceiling for fan-out and squads", &ConfigForm::subagentMax},
+    };
+    for (const auto& row : kTextRows)
+        if (label == row.label) return &(form_.*row.field);
+    return nullptr;
 }
 
 // ---- panes: projection, receipts, injection, sampling --------------------
