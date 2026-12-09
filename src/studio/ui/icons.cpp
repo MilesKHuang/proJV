@@ -18,14 +18,25 @@ namespace ui {
 namespace {
 
 // The unit-square painter: every drawing below is a list of these calls.
+//
+// `k` and (cx, cy) are what make the set LOOK like a set: each drawing is authored in
+// whatever coordinates read clearest, then the ink's bounding box is scaled to 0.88 of
+// the square and its centre moved to the square's centre. Without that step a ring
+// fills its square and a crown floats in the middle of one, and the row reads as icons
+// of three different weights.
 struct Pen {
     ImDrawList* dl = nullptr;
     float x = 0.0f;
     float y = 0.0f;
     float side = 1.0f;
     float t = 1.0f;
+    float k = 1.0f;
+    float cx = 0.5f;
+    float cy = 0.5f;
 
-    ImVec2 at(float ux, float uy) const { return ImVec2(x + ux * side, y + uy * side); }
+    ImVec2 at(float ux, float uy) const {
+        return ImVec2(x + (0.5f + (ux - cx) * k) * side, y + (0.5f + (uy - cy) * k) * side);
+    }
     void line(float ax, float ay, float bx, float by, ImU32 c) const {
         dl->AddLine(at(ax, ay), at(bx, by), c, t);
     }
@@ -44,35 +55,97 @@ struct Pen {
         dl->AddRect(at(ax, ay), at(bx, by), c, 0.0f, 0, t);
     }
     void roundRect(float ax, float ay, float bx, float by, float r, ImU32 c) const {
-        dl->AddRect(at(ax, ay), at(bx, by), c, r * side, 0, t);
+        dl->AddRect(at(ax, ay), at(bx, by), c, r * k * side, 0, t);
     }
-    void circle(float cx, float cy, float r, ImU32 c) const {
-        dl->AddCircle(at(cx, cy), r * side, c, 0, t);
+    void circle(float ux, float uy, float r, ImU32 c) const {
+        dl->AddCircle(at(ux, uy), r * k * side, c, 0, t);
     }
-    void arc(float cx, float cy, float r, float a0, float a1, ImU32 c) const {
-        dl->PathArcTo(at(cx, cy), r * side, a0, a1, 28);
+    void arc(float ux, float uy, float r, float a0, float a1, ImU32 c) const {
+        dl->PathArcTo(at(ux, uy), r * k * side, a0, a1, 32);
         dl->PathStroke(c, 0, t);
     }
     void curve(float ax, float ay, float bx, float by, float cx, float cy, float dx, float dy,
                ImU32 c) const {
         dl->AddBezierCubic(at(ax, ay), at(bx, by), at(cx, cy), at(dx, dy), c, t);
     }
-    void dot(float cx, float cy, float r, ImU32 c) const {
-        dl->AddCircleFilled(at(cx, cy), r * side, c, 12);
+    void dot(float ux, float uy, float r, ImU32 c) const {
+        dl->AddCircleFilled(at(ux, uy), r * k * side, c, 14);
     }
 };
 
+// The ink box of each drawing, in its own authored coordinates: two numbers per icon
+// are all that must be right, because the scaling and centring below do the rest.
+struct Ink {
+    float x0, y0, x1, y1;
+};
+
+Ink inkOf(actions::Icon id) {
+    switch (id) {
+    case actions::Icon::New:
+        return {0.14f, 0.10f, 0.88f, 0.88f};
+    case actions::Icon::Sessions:
+        return {0.10f, 0.18f, 0.86f, 0.82f};
+    case actions::Icon::Reasoning:
+        return {0.08f, 0.22f, 0.92f, 0.82f};
+    case actions::Icon::Dock:
+        return {0.10f, 0.16f, 0.90f, 0.84f};
+    case actions::Icon::Role:
+        return {0.18f, 0.14f, 0.82f, 0.86f};
+    case actions::Icon::Model:
+        return {0.24f, 0.10f, 0.76f, 0.90f};
+    case actions::Icon::Insert:
+        return {0.12f, 0.12f, 0.88f, 0.88f};
+    case actions::Icon::Wand:
+        return {0.16f, 0.10f, 0.94f, 0.84f};
+    case actions::Icon::Palette:
+        return {0.12f, 0.12f, 0.88f, 0.88f};
+    case actions::Icon::Mcp:
+        return {0.28f, 0.06f, 0.72f, 0.92f};
+    case actions::Icon::Config:
+        return {0.12f, 0.14f, 0.88f, 0.86f};
+    case actions::Icon::Help:
+        return {0.12f, 0.12f, 0.88f, 0.88f};
+    case actions::Icon::Crown:
+        return {0.10f, 0.20f, 0.90f, 0.84f};
+    case actions::Icon::Check:
+        return {0.16f, 0.24f, 0.84f, 0.76f};
+    case actions::Icon::Ring:
+    case actions::Icon::Spin:
+        return {0.16f, 0.16f, 0.84f, 0.84f};
+    case actions::Icon::Lamp:
+        return {0.24f, 0.24f, 0.76f, 0.76f};
+    case actions::Icon::None:
+        break;
+    }
+    return {0.0f, 0.0f, 1.0f, 1.0f};
+}
+
 } // namespace
+
+Rect iconSquare(const Metrics& m, const Rect& box) {
+    // One size for the whole set, and never more than three fifths of the parent: the
+    // margin is part of the icon's definition, not the caller's problem.
+    const float room = std::min(box.w, box.h) * 0.6f;
+    const float side = std::max(4.0f, std::min(m.iconSize, room));
+    return Rect{box.x + (box.w - side) * 0.5f, box.y + (box.h - side) * 0.5f, side, side};
+}
 
 void icon(const Metrics& m, const Rect& box, actions::Icon id, ImU32 color) {
     if (id == actions::Icon::None) return;
     if (box.w < 2.0f || box.h < 2.0f) return;
+    const Rect sq = iconSquare(m, box);
+    const Ink ink = inkOf(id);
+    const float w = std::max(1e-3f, ink.x1 - ink.x0);
+    const float h = std::max(1e-3f, ink.y1 - ink.y0);
     Pen g;
     g.dl = ImGui::GetWindowDrawList();
-    g.side = std::min(box.w, box.h);
-    g.x = box.x + (box.w - g.side) * 0.5f;
-    g.y = box.y + (box.h - g.side) * 0.5f;
+    g.side = sq.w;
+    g.x = sq.x;
+    g.y = sq.y;
     g.t = std::max(1.0f, m.hairline * 1.15f);
+    g.k = 0.88f / std::max(w, h);
+    g.cx = (ink.x0 + ink.x1) * 0.5f;
+    g.cy = (ink.y0 + ink.y1) * 0.5f;
     const ImU32 c = color;
     const float kPi = 3.14159265f;
 
@@ -207,20 +280,25 @@ void icon(const Metrics& m, const Rect& box, actions::Icon id, ImU32 color) {
     }
 }
 
-bool iconButton(const Metrics& m, const Rect& box, actions::Icon id, bool on, const char* tooltip,
-                bool lit) {
+bool fabButton(const Metrics& m, const Rect& box, actions::Icon id, bool on, const char* tooltip) {
     const Palette p = palette();
     ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
-    pushWidgetId(std::string("icon_") + std::to_string(static_cast<int>(id)), box);
+    pushWidgetId(std::string("fab_") + std::to_string(static_cast<int>(id)), box);
     const bool clicked = ImGui::InvisibleButton("##b", ImVec2(box.w, box.h));
     const bool hovered = ImGui::IsItemHovered();
-    // A delayed tooltip: one that appears the moment the pointer crosses an icon
-    // flashes a panel over the transcript on the way to somewhere else. ImGui's
-    // DelayNormal is ~0.5 s and never fires mid-click.
     const bool showTip = tooltip && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal);
     popWidgetId();
-    if (hovered) fillRound(box, p.hover, tokens::radiusPx(m, Radius::Sm));
-    const ImU32 col = (on || lit) ? p.accent : (hovered ? p.text : p.textDim);
+
+    // A circle, not a rounded square: the shape says "press me" on its own, and it is
+    // the same target at any window size. The fill is the input surface, so the button
+    // sits ON the card instead of cutting a hole in it; a switch that is on marks the
+    // rim as well as the glyph.
+    const ImVec2 centre(box.x + box.w * 0.5f, box.y + box.h * 0.5f);
+    const float r = std::min(box.w, box.h) * 0.5f - m.hairline;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    dl->AddCircleFilled(centre, r, hovered ? p.hover : p.inputBg, 32);
+    dl->AddCircle(centre, r, on ? p.accent : p.border, 32, m.hairline);
+    const ImU32 col = on ? p.accent : (hovered ? p.text : p.textDim);
     icon(m, box, id, col);
     if (showTip) ImGui::SetTooltip("%s", tooltip);
     return clicked;

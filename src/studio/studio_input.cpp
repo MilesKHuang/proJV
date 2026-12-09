@@ -153,8 +153,8 @@ void drawPrompt(App& app, const Frame& f) {
         // removes nothing.
         const float cell = h;
         if (x + cell <= bar.right()) {
-            if (ui::iconButton(m, layout::Rect{x, y, cell, cell}, actions::Icon::Insert,
-                               app.insertOpen(), "insert a squad or a skill")) {
+            if (ui::fabButton(m, layout::Rect{x, y, cell, cell}, actions::Icon::Insert,
+                              app.insertOpen(), "insert a squad or a skill")) {
                 barClicked = true;
                 app.toggleInsert();
                 ImGui::OpenPopup("##insert");
@@ -167,8 +167,8 @@ void drawPrompt(App& app, const Frame& f) {
             bool hasWish = false;
             for (const auto& pill : app.pills())
                 if (pill.kind == "wish") hasWish = true;
-            if (ui::iconButton(m, layout::Rect{x, y, cell, cell}, actions::Icon::Wand, hasWish,
-                               "/wish: type the objective, Enter starts it")) {
+            if (ui::fabButton(m, layout::Rect{x, y, cell, cell}, actions::Icon::Wand, hasWish,
+                              "/wish: type the objective, Enter starts it")) {
                 barClicked = true;
                 if (hasWish)
                     app.clearPill();
@@ -295,18 +295,52 @@ void drawPrompt(App& app, const Frame& f) {
     // it is open, Escape closes it, and the field takes the keyboard back on the
     // next frame (wantFocus above). Neither popup opens over the text rect: both are
     // anchored upward from the strip.
+    if (app.demoInsert() && !ImGui::IsPopupOpen("##insert")) {
+        app.toggleInsert();
+        ImGui::OpenPopup("##insert");
+    }
     ImGui::SetNextWindowPos(ImVec2(bar.x, bar.y), ImGuiCond_Appearing, ImVec2(0.0f, 1.0f));
+    // A popup that auto-sizes to its rows collapses when a row cannot measure itself,
+    // and a list whose width comes from the window it lives in is exactly that case
+    // (measured: the panel came up as a sliver with nothing readable in it). Both
+    // dimensions are stated here, and the rows scroll inside the panel.
+    // A stated width AND height, both from the row count: a popup that is auto-sized
+    // has no height to give the list, so the list's own scroll region measured zero
+    // and the panel came up as an empty bar with a title (measured twice). The height
+    // is the content's, capped, so the cap is what makes it scroll.
+    const float rowH = m.rowH + tokens::linePx(m, Type::Caption);
+    const float wantH = 56.0f * m.factor + static_cast<float>(app.insertRows().size()) * rowH;
+    ImGui::SetNextWindowSize(ImVec2(440.0f * m.factor, std::min(wantH, 420.0f * m.factor)),
+                             ImGuiCond_Always);
     if (ImGui::BeginPopup("##insert")) {
-        ui::text(m, "Insert", p.textDim, Type::Small);
+        ui::text(m, "Insert a squad or a skill", p.textDim, Type::Small);
+        ImGui::Dummy(ImVec2(1.0f, tokens::spacePx(m, Space::Xs)));
         const std::vector<App::InsertRow>& rows = app.insertRows();
-        if (rows.empty()) ui::hint(m, "(no squads or skills installed)");
-        for (size_t i = 0; i < rows.size(); ++i) {
-            const std::string label = (rows[i].kind == "skill" ? "[skill] " : "[squad] ") +
-                                      rows[i].name + "  " + rows[i].desc;
-            if (ui::listRow(m, label, false)) {
-                app.insertChoose(static_cast<int>(i));
-                ImGui::CloseCurrentPopup();
+        if (rows.empty()) {
+            ui::hint(m, "(no squads or skills installed)");
+        } else {
+            const ImVec2 at = ImGui::GetCursorScreenPos();
+            const float listH = std::max(m.rowH, ImGui::GetContentRegionAvail().y);
+            const float textW = ImGui::GetWindowWidth() - 3.0f * tokens::spacePx(m, Space::Sm);
+            const layout::Rect listBox{at.x, at.y, ImGui::GetContentRegionAvail().x, listH};
+            const bool open = ui::beginScroll("##insertlist", listBox, m, p.overlay);
+            if (open) {
+                for (size_t i = 0; i < rows.size(); ++i) {
+                    const std::string label =
+                        (rows[i].kind == "skill" ? "[skill] " : "[squad] ") + rows[i].name;
+                    if (ui::listRow(m, label, false)) {
+                        app.insertChoose(static_cast<int>(i));
+                        ImGui::CloseCurrentPopup();
+                    }
+                    // The one-line description under the name: a list of names alone is
+                    // a list you have to already know.
+                    if (!rows[i].desc.empty())
+                        ui::text(m,
+                                 "   " + ui::fitLine(m, rows[i].desc, textW, Type::Caption, false),
+                                 p.textDim, Type::Caption);
+                }
             }
+            ui::endScroll(false);
         }
         ImGui::EndPopup();
     }

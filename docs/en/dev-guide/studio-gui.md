@@ -97,6 +97,22 @@ Each of those eleven keys has exactly one place on screen, decided by its group 
 The table is pure data and ImGui-free, so `tests/unit/test_studio_design.cpp` pins
 the icons, the groups and the toggles without a window.
 
+### Three geometry rules for the icons (`src/studio/ui/icons.cpp`)
+
+1. **one size** -- every icon is drawn at `Metrics::iconSize`, never "as big as the
+   cell happens to be". Two sizes in one row read as two weights of importance,
+   which is not what they mean;
+2. **a margin** -- the icon's square is at most 60% of its parent and centred, so
+   the whitespace around it belongs to the icon, not to each caller's arithmetic;
+3. **optical centring** -- each drawing is scaled by its INK bounding box to 0.88 of
+   the square and the ink's centre is moved onto the square's centre. A page with a
+   plus in its corner is not symmetric, and the eye centres the ink, not the frame.
+
+The two clusters (beside the transcript, and the corner) and the composer's two
+buttons are ROUND: `ui::fabButton` paints a filled circle, brighter on hover, with
+the rim lit when the switch is on. A circle says "press me" on its own; a square
+hover cell only says it once the pointer is already there.
+
 Enter/Shift+Enter is the one place the studio adds a key the TUI cannot have: a
 terminal prompt is one line, a window prompt wraps. Shift+Enter and Ctrl+Enter
 insert a newline, Enter validates (`ImGuiInputTextFlags_CtrlEnterForNewLine`).

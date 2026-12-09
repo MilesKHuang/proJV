@@ -156,17 +156,41 @@ bool iconButton(const Metrics& m, const Rect& box, const std::string& glyph);
 
 // ---- line icons -----------------------------------------------------------
 // One stroke drawing per action, painted from primitives: never a letter, never a
-// bare geometric symbol standing in for a word (design 03, section 3). The box is
-// inset to its largest centred square, so an icon in a wide cell stays square, and
-// the stroke follows Metrics::hairline -- a 200% monitor gets the same picture
-// twice as big, not a blurred one.
+// bare geometric symbol standing in for a word (design 03, section 3).
+//
+// The geometry follows three rules, and the manager of this window cares about all
+// three:
+//   1. SIZE -- one side for every icon: `Metrics::iconSize`, never "whatever the
+//      cell happens to be". Two icons of different sizes in one row read as two
+//      different weights of importance, which is not what they mean;
+//   2. MARGIN -- the square is inset from its parent by a fifth of its own side, so
+//      the drawing never touches the button's edge, whatever the button's shape;
+//   3. CENTRING -- the square is centred in the parent, and the drawing is centred
+//      inside the square by its INK (see iconInk below), not by construction: a
+//      page with a plus in its corner is not symmetric, and the eye centres the
+//      ink, not the box.
+// The stroke follows Metrics::hairline, so a 200% monitor gets the same picture
+// twice as big rather than a blurred one.
 void icon(const Metrics& m, const Rect& box, actions::Icon id, ImU32 color);
 
-// The same icon as a control: hover fill, a tooltip on a delay (one that pops
-// instantly follows the pointer around the window and covers what it describes),
-// accent when `on` -- the two toggles -- and muted otherwise.
-bool iconButton(const Metrics& m, const Rect& box, actions::Icon id, bool on, const char* tooltip,
-                bool lit = false);
+// The square `icon` draws in for a given parent box: side = iconSize, never larger
+// than 0.6 of the parent, centred. Exposed because a caller that paints a
+// background behind an icon must use the same square (the hit area may be bigger).
+Rect iconSquare(const Metrics& m, const Rect& box);
+
+// The same icon as an ACTION BUTTON, Android floating-button style: a filled circle
+// that sits in the row rather than a square cell with a rounded hover. Two clusters
+// use it -- the rail beside the transcript and the four system icons -- and both
+// wanted the same thing: a target you can hit without aiming, in the shape the eye
+// reads as "press me" (design 03, section 3).
+//
+// `on` lights the icon (the two switches); the tooltip is delayed, because one that
+// pops instantly follows the pointer around and covers what it describes.
+bool fabButton(const Metrics& m, const Rect& box, actions::Icon id, bool on, const char* tooltip);
+
+// A square ghost button holding one text glyph -- kept for the left column's "..",
+// "+" and "R", which are labels rather than icons of the set above.
+bool iconButton(const Metrics& m, const Rect& box, const std::string& glyph);
 
 // A dot in the corner of an icon: a server that is down. The one state an icon
 // cannot show by being lit or muted.

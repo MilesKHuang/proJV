@@ -80,6 +80,7 @@ struct ShotArgs {
     int agentCount = 4;    // more than eight exercises the "...+K" fold
     bool todo = false;     // a TODO list with all four marks, to see the status icons
     bool composer = false; // a chip and text in the composer: the strip and the field
+    bool insert = false;         // the insert selector, open, for a layout shot
     bool palette = false;        // the visual system panel: theme cards over the editor
     bool paletteEditor = false;  // the same panel, on its colour-editing layer
 };
@@ -110,6 +111,8 @@ ShotArgs shotWanted(int argc, char** argv) {
             a.todo = true;
         } else if (std::strcmp(argv[i], "--demo-composer") == 0) {
             a.composer = true;
+        } else if (std::strcmp(argv[i], "--demo-insert") == 0) {
+            a.insert = true;
         } else if (std::strcmp(argv[i], "--demo-palette") == 0) {
             a.palette = true;
         } else if (std::strcmp(argv[i], "--demo-palette-editor") == 0) {
@@ -377,11 +380,18 @@ int runStudio(int argc, char** argv) {
     // the same treatment the fold got: a fixed demo state, set only from the CLI.
     if (shot.agents) app.demoAgents(shot.agentCount);
     if (shot.todo) app.demoTodo();
+    if (shot.insert) app.setDemoInsert(true);
     if (shot.composer) {
         app.commitInput("look at the failing test in agent_loop.cpp");
         app.setPill("squad", "monica", "[monica]");
     }
-    if (shot.palette) app.openModal("theme");
+    if (shot.palette) {
+        app.openModal("theme");
+        // A real pick, not a painted ring: the acceptance for the card grid is that
+        // clicking one moves the ring AND switches the theme.
+        app.palettePick(1);
+        app.setPaletteEdit(false);
+    }
     if (shot.paletteEditor) app.openModal("theme_editor");
 
     if (dumpOnly) {

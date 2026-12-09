@@ -1355,6 +1355,10 @@ void App::themeSave() {
 
 void App::palettePick(int index) {
     if (index < 0 || index >= static_cast<int>(themeRows_.size())) return;
+    // The ring around a card is drawn from `listSelected_`, so a click that applies a
+    // theme must move the selection too -- otherwise the panel rings the theme you
+    // left while showing the colours of the one you chose.
+    listSelected_ = index;
     applyTheme(themeRows_[static_cast<size_t>(index)]);
     // Picking a theme is step one of editing it: drop into its colours, with the hex
     // re-read from the theme that is now active.

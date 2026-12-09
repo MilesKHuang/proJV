@@ -235,6 +235,10 @@ class App {
     void setPill(const std::string& kind, const std::string& target, const std::string& label);
     void clearPill() { pills_.clear(); }
     bool insertOpen() const { return insertOpen_; }
+    // --demo-insert: open the selector without a pointer, so its layout can be
+    // photographed. Never set outside a --screenshot run.
+    bool demoInsert() const { return demoInsert_; }
+    void setDemoInsert(bool on) { demoInsert_ = on; }
     void toggleInsert();
     // One row of the insert selector: a squad or a skill, with the one line that
     // tells them apart. Built when the selector opens, never per frame: reading
@@ -493,6 +497,7 @@ class App {
     std::vector<view_model::Pill> pills_;
     std::vector<InsertRow> insertRows_;
     bool insertOpen_ = false;
+    bool demoInsert_ = false;
     int promptRows_ = 1;
     bool promptReload_ = false;
     int spinnerFrame_ = 0;

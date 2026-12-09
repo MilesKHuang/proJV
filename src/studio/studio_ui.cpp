@@ -871,12 +871,6 @@ namespace {
 
 actions::State headerState(const App& app) { return actionState(app); }
 
-// A square icon button's box: the corner row's height, square, at the given x.
-layout::Rect iconCell(const Metrics& m, float x, float y, float h) {
-    const float side = std::max(h, m.iconSize + 2.0f * tokens::spacePx(m, Space::Xs));
-    return layout::Rect{x, y, side, side};
-}
-
 // The four system icons, right-aligned: Theme (the visual system, former Theme +
 // Colors) / MCP / Config / Help. Low frequency, global, always in the same place
 // (design 03, section 3.2).
@@ -884,13 +878,17 @@ void drawSystemIcons(App& app, const Metrics& m, const layout::Rect& row, float 
     const Palette p = ui::palette();
     const actions::State st = headerState(app);
     const std::vector<const actions::Item*> items = actions::inGroup(actions::Group::System);
-    float x = row.right();
+    const float gap = tokens::spacePx(m, Space::Xs);
+    // The circle is the target: one side for all four, right-aligned with the same
+    // gutter the rest of the window uses (not flush against the edge).
+    const float side = std::min(h, m.controlH + 2.0f * tokens::spacePx(m, Space::Xs));
+    float x = row.right() - tokens::spacePx(m, Space::Xs);
     for (auto it = items.rbegin(); it != items.rend(); ++it) {
         const actions::Item& item = **it;
-        const layout::Rect box = iconCell(m, x - h, row.y + (h - h) * 0.5f, h);
+        const layout::Rect box{x - side, row.y + (h - side) * 0.5f, side, side};
         const std::string tip = actions::tooltip(item.id, st);
-        x -= h;
-        if (ui::iconButton(m, box, item.icon, false, tip.c_str())) app.handleKey(keyFor(item.id));
+        x -= side + gap;
+        if (ui::fabButton(m, box, item.icon, false, tip.c_str())) app.handleKey(keyFor(item.id));
         if (item.id == actions::Id::Mcp && st.mcpDown > 0) ui::iconCornerDot(m, box, p.danger);
     }
 }
@@ -947,17 +945,20 @@ void drawChatRail(App& app, const Frame& f) {
     const Palette p = ui::palette();
     const actions::State st = headerState(app);
     const std::vector<const actions::Item*> items = actions::inGroup(actions::Group::Content);
-    const float side = f.chatRail.w;
-    float y = f.chatRail.y + std::max(0.0f, (f.chatRail.h - static_cast<float>(items.size()) * side -
-                                             tokens::spacePx(m, Space::Xs) *
-                                                 static_cast<float>(items.size() - 1)) *
-                                                0.5f);
+    // Four circles of one side, centred in the rail and spaced by a real step: the
+    // rail is a column of targets, not a strip of cells.
+    const float gap = tokens::spacePx(m, Space::Sm);
+    const float side = std::min(f.chatRail.w, m.controlH + 2.0f * tokens::spacePx(m, Space::Xs));
+    const float x = f.chatRail.x + (f.chatRail.w - side) * 0.5f;
+    const float n = static_cast<float>(items.size());
+    const float stack = n * side + std::max(0.0f, n - 1.0f) * gap;
+    float y = f.chatRail.y + std::max(0.0f, (f.chatRail.h - stack) * 0.5f);
     for (const actions::Item* item : items) {
-        const layout::Rect box{f.chatRail.x, y, side, side};
+        const layout::Rect box{x, y, side, side};
         const std::string tip = actions::tooltip(item->id, st);
         const bool on = actions::isOn(item->id, st);
-        if (ui::iconButton(m, box, item->icon, on, tip.c_str())) app.handleKey(keyFor(item->id));
-        y += side + tokens::spacePx(m, Space::Xs);
+        if (ui::fabButton(m, box, item->icon, on, tip.c_str())) app.handleKey(keyFor(item->id));
+        y += side + gap;
     }
     (void)p;
 }
