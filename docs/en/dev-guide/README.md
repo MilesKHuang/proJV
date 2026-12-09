@@ -22,9 +22,10 @@ ChatView / bubbles (src/tui/*)  <-- onEvent / onProgress
 ```
 
 A squad is its own phase: after the tool phase ends, `SessionRuntime::runSkillBlocking`
-constructs a `SquadRunner`, which owns a pool of `SubAgent`s. Each `SubAgent`
-runs its own LLM loop; the runner interprets `config.json` (rounds, actions,
-slots, votes) and emits `[Role]` messages into the same chat.
+constructs a `SquadRunner`, which owns a pool of role `Agent`s. Each one runs the
+same turn loop the main agent runs, with the report-turn strategy values; the runner
+interprets `config.json` (rounds, actions, slots, votes) and emits `[Role]` messages
+into the same chat.
 
 ## Build and test
 
@@ -51,7 +52,7 @@ src/
 │   ├── tool/      tool registry, path matrix (ToolPaths), diff capture slot
 │   ├── context/   session, context assembler, project context, prompts, images,
 │   │              token estimate, todo state
-│   ├── agent/     Agent, SubAgent, the squad engine, wish, delete guard
+│   ├── agent/     Agent (main and role), the turn loop, the squad engine, wish, delete guard
 │   ├── store/     config.toml, SQLite storage, snapshots
 │   ├── runtime/   SessionRuntime, background tasks, daily routine, events
 │   └── mcp/       MCP client (stdio JSON-RPC): framing, child control, config
@@ -102,7 +103,7 @@ No vcpkg / conan / npm / pip.
   tools. See the note in `src/platform/process/iprocess_runner.h`.
 - **Error format.** Tools return strings; errors start with `Error:` (or
   `[error]` inside squads) and are meant to be read by the model.
-- **Test seam.** `SubAgent` accepts scripted responders
+- **Test seam.** A role `Agent` accepts scripted responders
   (`setResponder` / `setResponderMulti` / `setResponderText`), so squad tests
   never touch the network.
 - **Encoding.** Sources are UTF-8; MSVC builds need `/utf-8` (already set per
@@ -116,9 +117,9 @@ Why the code is the way it is -> [decisions](decisions.md): the twelve rules tha
 something when you break them, plus the two recorded exceptions from the structure
 refactor.
 
-One class left to delete -> [agent unification](agent-unification.md): the measured plan
-for folding `SubAgent` into `Agent`, including the part of it that turns out not to be
-needed.
+How the merge was done -> [agent unification](agent-unification.md): the measured plan
+for folding the old role class into `Agent`, what each step cost, and the shape the turn
+loop has now.
 
 The window -> [studio](studio-gui.md): the same engine behind Dear ImGui, and the view model that keeps it identical to the TUI.
 

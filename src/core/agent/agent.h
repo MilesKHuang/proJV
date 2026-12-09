@@ -73,11 +73,10 @@ class Agent {
     void setTurnSkillBlock(const std::string& block) { turnSkillBlock_ = block; }
 
     void approveTool(int action);
-    // --- role mode (design 12, stage 2b) ---------------------------------
+    // --- role mode (design 12, stage 2b; one class since design 01) -------
     // A role is this same class with a private conversation, a local tool table and
-    // a submit tool. Nothing here reads or writes the main turn's state, and nothing
-    // calls it yet: it exists so `SubAgent` can be deleted in the next commit rather
-    // than in this one.
+    // a submit tool. Nothing here reads or writes the main turn's state: a role turn
+    // is the same loop with different strategy values (TurnPolicy).
     void setRoleName(std::string name) { roleName_ = std::move(name); }
     // The role's identity inside its squad: the roster id ("worker_1") and the name
     // the user sees ("Penny"). Both ride on the status snapshot, which is the dock's
@@ -92,7 +91,7 @@ class Agent {
     // the published narration.
     AgentStatus roleStatus() const;
     // The role's system prompt goes in as the first message of this agent's own
-    // conversation -- the same thing SubAgent's constructor did.
+    // conversation -- the seed a role turn starts from.
     void setRoleSystemPrompt(const std::string& prompt);
     void setRoleTools(std::vector<ToolDefinition> defs, std::vector<std::string> whitelist,
                       int maxIters);

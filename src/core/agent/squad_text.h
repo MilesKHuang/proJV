@@ -1,7 +1,7 @@
-// proJV -- deliverable text rules, shared by the squad engine and SubAgent.
+// proJV -- deliverable text rules, shared by the squad engine and a role turn.
 //
 // One place decides "is this text a report, or just an acknowledgement?". Both
-// SquadRunner (which validates the final deliverable) and SubAgent (which may
+// SquadRunner (which validates the final deliverable) and a role turn (which may
 // swap a bare stop-word for the prose the model already wrote) must agree, or a
 // value that one side keeps would be retried by the other.
 #pragma once

@@ -20,9 +20,9 @@ struct Entry {
 
 // Record "this call changed this file". Nothing is recorded when the text is
 // equivalent after line normalisation, or when either side looks binary.
-// Deliberately thread_local, not a registry member: squad phases run SubAgent
-// workers on parallel threads that share one ToolRegistry and each call
-// tools_->execute(), so a member would let two workers overwrite each other.
+// Deliberately thread_local, not a registry member: squad phases run role workers
+// on parallel threads that share one ToolRegistry and each call tools_->execute(),
+// so a member would let two workers overwrite each other.
 // Never throws -- a capture failure must not change what the tool returns.
 void record(const std::string& path, const std::string& before, const std::string& after);
 

@@ -9,10 +9,10 @@
 #include <chrono>
 #include <thread>
 
-// runRoleTurn is the port of SubAgent::turn() onto Agent (design 12, stage 2b). It
-// has no caller yet, so this test is the only thing that proves the port works
-// before the runner switches types: if the swap goes red later, the port is not the
-// suspect.
+// runRoleTurn is the role consumer of the one turn loop (design 01, section 4.2):
+// the same nine steps the main agent runs, with approval Auto, publishing off and
+// the report protocol on. These cases pin the strategy values and the [no report] /
+// [error] contract a squad reads.
 namespace {
 
 ToolCall makeCall(const std::string& name, const nlohmann::json& args) {

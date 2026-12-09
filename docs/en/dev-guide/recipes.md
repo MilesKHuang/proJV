@@ -94,8 +94,9 @@ Remember: only agents listed in `round_steps` / `on_converge` may dispatch;
    `SquadRunner::loadFromJson` (`squad_runner.cpp`).
 2. Execution: `SquadRunner::executeSteps` (actions, parallel, cancel),
    `mergeAction` (slots/votes).
-3. One role's loop: `SubAgent::turn` (`sub_agent.cpp`) - tool dispatch, the
-   nudge, concurrency of `request_agent` groups.
+3. One role's turn: `Agent::runRoleTurn` (`agent_role.cpp`) hands the shared loop
+   (`agent_loop.cpp`) the report-turn policy. Tool dispatch, the nudge and the
+   concurrency of `request_agent` groups all live in that loop.
 4. Tests: `test_squad_runner.cpp` for the interpreter, `test_squad_parallel.cpp`
    for dispatch, `test_squad_thinking.cpp` for the wire format.
 5. Keep the invariants: UI callbacks only after a join; one turn per agent;

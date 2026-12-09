@@ -21,7 +21,7 @@ namespace fs = std::filesystem;
 
 // ---- squad metrics -------------------------------------------------------
 // One tab-separated line per turn, appended to projv_files/logs/squad_metrics.log.
-// This exists because a squad's own tool calls live in the SubAgent sessions and
+// This exists because a squad's own tool calls live in the role sessions and
 // never reach the database or the (release-stripped) loguru output -- which made
 // it impossible to answer "how many calls did worker_3 actually spend?" after a
 // run. Cheap, always on, thread-safe; parse it with awk or pandas.
@@ -215,7 +215,7 @@ SquadRunner::~SquadRunner() = default;
 
 void SquadRunner::cancel() {
     cancelRequested_.store(true);
-    // The lock is held on purpose. SubAgent::cancel() only raises flags (its own
+    // The lock is held on purpose. Agent::cancel() only raises flags (its own
     // atomic plus the HTTP client's, which libcurl's write/progress callback reads),
     // so it never waits on the network: the critical section stays short. Copying the
     // pointers out to cancel them lock-free would instead risk calling into an agent
@@ -329,9 +329,8 @@ void SquadRunner::loadAgents() {
         std::string prompt((std::istreambuf_iterator<char>(f)), {});
 
         // The host owns the client and hands Agent a reference (design 12, 6.1).
-        // setConfig is what carries the API key, the model and the base URL into it --
-        // SubAgent::configure() used to do this, and forgetting it here made every
-        // role call the API with an empty key (HTTP 401).
+        // setConfig is what carries the API key, the model and the base URL into it.
+        // Forgetting it here made every role call the API with an empty key (401).
         auto client = std::make_unique<DeepSeekClient>();
         client->setConfig(cfg_);
         auto sa = std::make_unique<Agent>(*client, tools_ ? *tools_ : noTools_);
@@ -344,7 +343,7 @@ void SquadRunner::loadAgents() {
                                             : agent_archetype::Kind::Worker);
         sa->setRoleIdentity(ag.id, ag.displayName);
         // The role prompt and the shared context are both System messages in the
-        // role's own conversation -- the two seeds SubAgent's ctor used to add.
+        // role's own conversation -- the two seeds a role turn starts from.
         sa->setRoleSystemPrompt(prompt);
         sa->setRoleSystemPrompt(sharedContext_);
         sa->setModel(cfg_.model);

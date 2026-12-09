@@ -84,7 +84,7 @@ std::vector<Op> lcsOps(const std::vector<std::string>& a, const std::vector<std:
 }
 
 // One slot per thread, shared by record/take/reset. A function-local thread_local
-// is what gives every SubAgent worker its own copy.
+// is what gives every role worker its own copy.
 Entry& slot() {
     thread_local Entry e;
     return e;

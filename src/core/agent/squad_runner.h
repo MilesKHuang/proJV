@@ -19,9 +19,8 @@ class Agent;
 class DeepSeekClient;
 
 // Test seams: a role's answer can be scripted without the API -- one tool call,
-// several in one reply, or prose only. They live on the nested Responder aliases
-// below; these three were SubAgent's spelling of the same idea and nothing uses
-// them (removed after the SubAgent -> Agent move).
+// several in one reply, or prose only. They live on the Responder aliases below and
+// are set per agent id (setResponder / setResponderMulti / setResponderText).
 
 // True when a round is a wall rather than a bad round: at least one action ran, and
 // every single one of them came back with an error. A squad stops there -- an HTTP
@@ -86,8 +85,8 @@ class SquadRunner {
     //
     // It IS the main agent's type now (design 01, 4.4): `AgentStatus` carries id,
     // displayName, activity and msgCount, and a role fills those sparsely. The old
-    // SquadRunner::AgentActivity / AgentSnapshot pair said the same thing in a
-    // second type -- which is how the dock and the status line could disagree.
+    // squad-only status pair said the same thing in a second type -- which is how the
+    // dock and the status line could disagree about the same agent.
     //
     // Mutex-protected copy of the agent pool; safe to call from the TUI thread.
     std::vector<AgentStatus> agentStatuses() const;

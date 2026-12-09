@@ -230,7 +230,7 @@ TEST_CASE("squad: a round where every action failed is a wall, an empty round is
 
 TEST_CASE("squad: a role's dock cell is the same AgentStatus the main agent publishes") {
     // Design 01, 4.4: one status type for the whole tree. The dock used to read
-    // SquadRunner::AgentSnapshot -- a second type saying the same thing, which is how
+    // a squad-only snapshot type -- a second type saying the same thing, which is how
     // the strip and the status line could disagree about the same agent.
     ensureSysUtil();
 

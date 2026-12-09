@@ -71,7 +71,7 @@ signature and forwards to the `Agent` behind it, **not one call site changes**.
 | `squad_runner.cpp` (`loadAgents`) | `make_unique<SubAgent>(displayName, prompt)` | `make_unique<Agent>(role mode)`: no storage, no snapshot store, no tool registration |
 | `squad_runner.h` | forward decl, `map<string, unique_ptr<SubAgent>>`, `agentById() -> SubAgent*` | the same, typed `Agent` |
 | `agent_run.cpp` (or a new `agent_role.cpp`) | `Agent` has only the main loop | `runTurn(text, verb, force) -> std::string`, carrying `SubAgent::turn()` over, including the `[no report]` / `[error]` result contract |
-| `agentStatuses()` | returns `SquadRunner::AgentSnapshot` (id, display name, narration, activity) | projected from `AgentStatus`, plus `id` / `displayName`; the studio and TUI consumers follow |
+| `agentStatuses()` | returned a squad-only snapshot type; today it returns `AgentStatus` for both consumers | projected from `AgentStatus`, plus `id` / `displayName`; the studio and TUI consumers follow |
 
 ### The step that is not additive
 
@@ -152,7 +152,7 @@ Measured, so the next pass does not have to search again:
 | `squad_runner_run.cpp:119` | `if (SubAgent* ag = agentById(act.agent))` | `Agent*` |
 | `squad_runner_run.cpp:180`, `:199` | same pattern | `Agent*` |
 | `squad_runner_run.cpp:431` | `SubAgent* SquadRunner::agentById(...)` | `Agent*` |
-| `squad_runner_run.cpp:437` | `agentStatuses()` builds `AgentSnapshot` from `->busy()` / `->lastNarration()` / `->messageCount()` / `->lastIters()` | `roleBusy()` / `roleNarration()` / `roleMessageCount()` / `roleLastIterations()` |
+| `squad_runner_run.cpp:437` | `agentStatuses()` builds a squad-only snapshot from `->busy()` / `->lastNarration()` / `->messageCount()` / `->lastIters()` | `roleBusy()` / `roleNarration()` / `roleMessageCount()` / `roleLastIterations()` |
 | `squad_runner_run.cpp:465` | `SubAgent* ag = agentById(id); ... ag->turn(msg, verb, force)` | `ag->runRoleTurn(msg, params).text` |
 
 `Agent::runRoleTurn` already has three unit tests (`tests/unit/test_agent_role.cpp`),

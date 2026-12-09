@@ -59,7 +59,7 @@
 | `squad_runner.cpp`（`loadAgents`） | `make_unique<SubAgent>(displayName, prompt)` | `make_unique<Agent>(角色模式)`：不接存储、不接快照库、不注册工具 |
 | `squad_runner.h` | 前向声明、`map<string, unique_ptr<SubAgent>>`、`agentById() -> SubAgent*` | 同样结构，类型换成 `Agent` |
 | `agent_run.cpp`（或新增 `agent_role.cpp`） | `Agent` 只有主循环 | `runTurn(text, verb, force) -> std::string`，把 `SubAgent::turn()` 搬过来，含 `[no report]` / `[error]` 的返回契约 |
-| `agentStatuses()` | 返回 `SquadRunner::AgentSnapshot`（id、显示名、旁白、activity） | 从 `AgentStatus` 投影，补 `id` / `displayName`；studio 与 TUI 的消费点跟着改 |
+| `agentStatuses()` | 返回 `a squad-only snapshot type`（id、显示名、旁白、activity） | 从 `AgentStatus` 投影，补 `id` / `displayName`；studio 与 TUI 的消费点跟着改 |
 
 ### 有一件事不是纯加法
 
@@ -134,7 +134,7 @@
 | `squad_runner_run.cpp:119` | `if (SubAgent* ag = agentById(act.agent))` | `Agent*` |
 | `squad_runner_run.cpp:180`、`:199` | 同上 | `Agent*` |
 | `squad_runner_run.cpp:431` | `SubAgent* SquadRunner::agentById(...)` | `Agent*` |
-| `squad_runner_run.cpp:437` | `agentStatuses()` 从 `->busy()` / `->lastNarration()` / `->messageCount()` / `->lastIters()` 拼 `AgentSnapshot` | `roleBusy()` / `roleNarration()` / `roleMessageCount()` / `roleLastIterations()` |
+| `squad_runner_run.cpp:437` | `agentStatuses()` 从 `->busy()` / `->lastNarration()` / `->messageCount()` / `->lastIters()` 拼 `squad-only snapshot type` | `roleBusy()` / `roleNarration()` / `roleMessageCount()` / `roleLastIterations()` |
 | `squad_runner_run.cpp:465` | `SubAgent* ag = agentById(id); ... ag->turn(msg, verb, force)` | `ag->runRoleTurn(msg, params).text` |
 
 `Agent::runRoleTurn` 已经有三个单测（`tests/unit/test_agent_role.cpp`），所以这次换类型如果

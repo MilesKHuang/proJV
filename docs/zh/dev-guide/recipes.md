@@ -90,8 +90,8 @@
 1. DSL 类型：`src/core/agent/squad_config.h`；解析与校验：
    `SquadRunner::loadFromJson`（`squad_runner.cpp`）。
 2. 执行：`SquadRunner::executeSteps`（动作、并行、取消）、`mergeAction`（槽位/投票）。
-3. 单个角色的循环：`SubAgent::turn`（`sub_agent.cpp`）—— 工具分发、漏调补救、
-   `request_agent` 分组并发。
+3. 单个角色的回合：`Agent::runRoleTurn`（`agent_role.cpp`）把报告回合的策略交给共用
+   循环（`agent_loop.cpp`）—— 工具分发、漏调补救、`request_agent` 分组并发都在那条循环里。
 4. 测试：`test_squad_runner.cpp` 测解释器，`test_squad_parallel.cpp` 测派活，
    `test_squad_thinking.cpp` 测请求体。
 5. 守住不变量：UI 回调只在 join 之后；一个 agent 同时只有一个 turn；

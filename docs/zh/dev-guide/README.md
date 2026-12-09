@@ -23,8 +23,8 @@ ChatView / 气泡（src/tui/*）  <-- onEvent / onProgress
 ```
 
 编排是一个独立阶段：工具阶段结束后，`SessionRuntime::runSkillBlocking` 创建 `SquadRunner`，
-它持有一组 `SubAgent`。每个 `SubAgent` 跑自己的 LLM 循环；runner 解释
-`config.json`（轮次、动作、槽位、投票），把 `[角色]` 消息发进同一个聊天区。
+它持有一组角色 `Agent`。每个 Agent 跑与主 agent 同一条回合循环，只是取报告回合的策略值；
+runner 解释 `config.json`（轮次、动作、槽位、投票），把 `[角色]` 消息发进同一个聊天区。
 
 ## 编译与测试
 
@@ -50,7 +50,7 @@ src/
 │   ├── tool/      工具注册表、路径矩阵（ToolPaths）、diff 捕获槽
 │   ├── context/   session、上下文装配、项目上下文、prompts、图片、
 │   │              token 估算、todo 状态
-│   ├── agent/     Agent、SubAgent、编排引擎、wish、删除守卫
+│   ├── agent/     Agent（主/角色）、回合循环、编排引擎、wish、删除守卫、声明表
 │   ├── store/     config.toml、SQLite 存储、快照
 │   ├── runtime/   SessionRuntime、后台任务、daily 例程、事件流
 │   └── mcp/       MCP 客户端（stdio JSON-RPC）：分帧、子进程控制、配置
@@ -99,7 +99,7 @@ external/       内置依赖：FTXUI、imgui（docking）、SQLiteCpp、curl、
   场景用内部工具。见 `src/platform/process/iprocess_runner.h` 的注释。
 - **错误格式。** 工具返回字符串；错误以 `Error:` 开头（编排内部是 `[error]`），
   这些文本是给模型读的。
-- **测试缝。** `SubAgent` 支持脚本化 responder（`setResponder` /
+- **测试缝。** 角色 `Agent` 支持脚本化 responder（`setResponder` /
   `setResponderMulti` / `setResponderText`），所以编排测试不联网。
 - **编码。** 源码 UTF-8；MSVC 需要 `/utf-8`（已按 target 设置）。
 
@@ -110,8 +110,8 @@ external/       内置依赖：FTXUI、imgui（docking）、SQLiteCpp、curl、
 代码为什么长这样 -> [设计决策](decisions.md)：十二条踩了就会出问题的规则，以及本次
 结构重构留下的两条例外。
 
-还有一个类要删 -> [Agent 统一](agent-unification.md)：把 `SubAgent` 并进 `Agent` 的实测
-计划，包括其中那部分实测下来并不需要做的工作。
+当初怎么合进去的 -> [Agent 统一](agent-unification.md)：把旧的"角色类"并进 `Agent` 的实测
+计划，每一步的代价，以及回合循环现在的样子。
 
 那个窗口 -> [studio](studio-gui.md)：同一引擎的 Dear ImGui 前端，以及让它与 TUI 保持一致的那份视图模型。编写 squad -> [squad 编写指南](../user-guide/09-squads-authoring.md)：不看源码也能搭出 sub-agent 编排（配置全表、模板陷阱、两种模式、两个可复制例子、起飞前清单）
 

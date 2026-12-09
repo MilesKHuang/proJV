@@ -43,7 +43,7 @@ model and by tests. Rewording them silently disables the behaviour they drive.
 ## 6. A forced `tool_choice` and thinking are mutually exclusive
 
 Asking the API for a specific tool while a reasoning model is thinking is rejected.
-`SubAgent` already degrades `tool_choice` on retry; keep that path.
+The role turn already degrades `tool_choice` on retry; keep that path.
 
 ## 7. An assistant turn that carried tools must return `reasoning_content`
 

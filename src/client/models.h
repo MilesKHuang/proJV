@@ -168,7 +168,7 @@ struct ChatRequest {
     double temperature = 0.0;
     // Thinking mode. true (default) == do not send the field, which is what the
     // API defaults to; false sends {"thinking":{"type":"disabled"}}. Thinking
-    // mode rejects a forced function tool_choice, so SubAgent disables it
+    // mode rejects a forced function tool_choice, so a forced role turn disables it
     // whenever a verb tool is forced.
     bool thinking = true;
     // OpenAI-compatible `reasoning_effort`: none / low / high / max. "none" is

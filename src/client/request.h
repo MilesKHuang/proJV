@@ -7,7 +7,7 @@
 // One way to fill the fields every chat/completions request fills the same way.
 //
 // Two callers assemble a request today: `Agent` (a main turn: prefix, injected
-// blocks, the title question) and `SubAgent` (a role: a tool_choice and a thinking
+// blocks, the title question) and a role turn (a tool_choice and a thinking
 // flag). Everything else about the request is identical, and when it was written
 // twice the two copies drifted -- a stream flag here, a temperature default there.
 //
