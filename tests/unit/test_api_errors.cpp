@@ -67,27 +67,6 @@ TEST_CASE("api_errors: the overflow body states the real window") {
     CHECK(windowFrom(kBadBody) == 0u);
 }
 
-TEST_CASE("api_errors: only a body error is repairable, an overflow is not") {
-    CHECK(isBodyTooLarge(kTooLarge));
-    CHECK_FALSE(isBodyTooLarge(kOverflow));
-    CHECK(isRepairableBadRequest(kBadBody));
-    CHECK_FALSE(isRepairableBadRequest(kOverflow));
-    CHECK_FALSE(isRepairableBadRequest(kInvalidToken)); // a 401 is not repairable here
-}
-
-TEST_CASE("api_errors: a size error is an overflow too, whatever the language") {
-    // DeepSeek answers an over-long prompt with 413 and the bytes for "request
-    // body too large" rather than a context message. The repair is the same (drop
-    // attachments, shrink, resend), so one classifier takes both shapes instead of
-    // two paths that can drift.
-    CHECK(isContextOverflow("HTTP 413: {\"error\":{\"message\":\"\xe8\xaf\xb7\xe6\xb1\x82"
-                            "\xe4\xbd\x93\xe8\xbf\x87\xe5\xa4\xa7\"}}"));
-    CHECK(isContextOverflow("HTTP 400: Request Too Large"));
-    CHECK(isContextOverflow("HTTP 413: Request Entity Too Large"));
-    CHECK(isContextOverflow("HTTP 413: payload too large"));
-    CHECK(isBodyTooLarge("HTTP 413: anything at all"));
-}
-
 TEST_CASE("api_errors: case and provider variants still match") {
     CHECK(isContextOverflow("HTTP 400: Context_Length_Exceeded"));
     CHECK(isContextOverflow("HTTP 400: this model's Maximum Context Length is 8 tokens"));

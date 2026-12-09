@@ -28,21 +28,6 @@ Doc parse(const std::string& text, const std::string& nameFallback, const std::s
 // empty list -- a fresh install ships no skills and must pay nothing for it.
 std::vector<Doc> scan(const std::string& dir);
 
-// The docs whose description shares a significant word with the request.
-//
-// Keyword matching, on purpose: zero model calls and deterministic. A word counts
-// when it is at least four characters and is not a stop word, so "fix the build"
-// does not drag in every skill that says "the". Too few matches is a description
-// that needs writing; too many is a description that needs narrowing -- both are
-// visible in the fixtures instead of being hidden inside a model call.
-std::vector<Doc> match(const std::vector<Doc>& docs, const std::string& request);
-
-// The system message to inject for this request, or an empty string when nothing
-// matches. Empty is the whole point: a miss must leave the request exactly as it
-// was, or every turn pays for skills nobody asked for. The header line names each
-// file so a reader of the transcript knows where the text came from.
-std::string blockFor(const std::vector<Doc>& docs, const std::string& request);
-
 // The same block for a list that was chosen by hand (`/skill <name>`), where no
 // matching happens. Empty list -> empty string, so the caller has one rule.
 std::string blockForDocs(const std::vector<Doc>& docs);

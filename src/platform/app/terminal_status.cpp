@@ -297,12 +297,6 @@ void blocked(const std::string& kind, const std::string& msg) {
     setState("blocked", kind, msg, -1);
 }
 
-void idle(const std::string& msg) {
-    auto& s = g();
-    std::lock_guard<std::mutex> lk(s.mutex);
-    setState("idle", "", msg, -1);
-}
-
 void done(const std::string& msg) {
     auto& s = g();
     std::lock_guard<std::mutex> lk(s.mutex);

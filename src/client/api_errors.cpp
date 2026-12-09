@@ -86,12 +86,4 @@ size_t windowFrom(const std::string& err) {
     return best;
 }
 
-bool isBodyTooLarge(const std::string& err) {
-    return statusOf(err) == 413;
-}
-
-bool isRepairableBadRequest(const std::string& err) {
-    return statusOf(err) == 400 && !isContextOverflow(err);
-}
-
 } // namespace api_errors

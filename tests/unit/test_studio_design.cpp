@@ -557,16 +557,6 @@ TEST_CASE("gauges: an unmeasurable value is a dash, never a zero") {
     CHECK(studio::gauges::memoryLabel(0.62) == "0.6%");
 }
 
-TEST_CASE("gauges: a bar's ceiling scales with what is there") {
-    CHECK(studio::gauges::fraction(50.0, 100.0) == doctest::Approx(0.5));
-    CHECK(studio::gauges::fraction(150.0, 100.0) == doctest::Approx(1.0));
-    CHECK(studio::gauges::fraction(5.0, 0.0) == doctest::Approx(0.0));
-    CHECK(studio::gauges::ceilingFor(4.0, 6.0) == doctest::Approx(6.0));
-    CHECK(studio::gauges::ceilingFor(9.0, 6.0) == doctest::Approx(9.0));
-    // Never zero: a ceiling of 0 would divide in the caller.
-    CHECK(studio::gauges::ceilingFor(0.0, 0.0) > 0.0);
-}
-
 // ---- the turn clock ------------------------------------------------------
 
 TEST_CASE("work_clock: elapsed time from injected timestamps") {

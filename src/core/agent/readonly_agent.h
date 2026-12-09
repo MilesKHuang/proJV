@@ -25,11 +25,6 @@ namespace readonly_agent {
 // The response seam, so the helper can be tested without a model. Empty == real API.
 using Responder = std::function<ToolCall(const std::string&, const std::vector<Message>&)>;
 
-// Build the configured helper. The caller owns it; `client` and `tools` must outlive
-// it (Agent holds references, which is what keeps the client per role at the host --
-// design 12, 6.1).
-std::unique_ptr<Agent> make(DeepSeekClient& client, ToolRegistry& tools, Responder responder = {});
-
 // One task of a fan-out batch: one question, one answer. Returns the helper's text,
 // including the `[no report]` / `[error]` prefixes a role already produces.
 //

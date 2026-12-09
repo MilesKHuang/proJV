@@ -21,12 +21,6 @@ bool hasName(const std::vector<slash_menu::Command>& v, const std::string& name)
                        [&](const slash_menu::Command& c) { return c.name == name; });
 }
 
-size_t indexOf(const std::vector<slash_menu::Command>& v, const std::string& name) {
-    for (size_t i = 0; i < v.size(); ++i)
-        if (v[i].name == name) return i;
-    return v.size();
-}
-
 fs::path freshDir(const std::string& leaf) {
     const auto dir = fs::temp_directory_path() / ("projv_slash_" + leaf);
     std::error_code ec;

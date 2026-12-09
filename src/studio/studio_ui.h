@@ -77,7 +77,4 @@ struct Frame {
     float headerAgentRowH = 0.0f;
 };
 
-// The frame drawn by the last drawFrame call (defaults before the first one).
-const Frame& lastFrame();
-
 } // namespace studio

@@ -194,10 +194,6 @@ std::string memoryPath() {
     return (fs::path(dir) / "memory.md").string();
 }
 
-std::string readMemoryFile() {
-    return readFile(memoryPath());
-}
-
 bool ensureMemoryFile() {
     const std::string path = memoryPath();
     if (path.empty()) return false;

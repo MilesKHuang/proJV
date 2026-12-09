@@ -1383,10 +1383,6 @@ void drawChromeHandles(App& app, const Frame& f) {
     }
 }
 
-const Frame& lastFrame() {
-    return g_frame;
-}
-
 void drawFrame(App& app) {
     // Re-applied every frame: a runtime theme switch recolours the text but would
     // leave every frame, button, header and scrollbar on the startup palette

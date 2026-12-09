@@ -113,22 +113,6 @@ std::vector<Doc> scan(const std::string& dir) {
     return out;
 }
 
-std::vector<Doc> match(const std::vector<Doc>& docs, const std::string& request) {
-    const std::vector<std::string> wanted = keywords(lowered(request));
-    std::vector<Doc> out;
-    if (wanted.empty()) return out;
-    for (const Doc& d : docs) {
-        const std::string desc = lowered(d.description);
-        for (const std::string& w : wanted) {
-            if (desc.find(w) != std::string::npos) {
-                out.push_back(d);
-                break;
-            }
-        }
-    }
-    return out;
-}
-
 std::string blockForDocs(const std::vector<Doc>& docs) {
     if (docs.empty()) return {};
     std::string out =
@@ -140,12 +124,6 @@ std::string blockForDocs(const std::vector<Doc>& docs) {
         if (!out.empty() && out.back() != '\n') out += '\n';
     }
     return out;
-}
-
-std::string blockFor(const std::vector<Doc>& docs, const std::string& request) {
-    const std::vector<Doc> hits = match(docs, request);
-    if (hits.empty()) return {};
-    return blockForDocs(hits);
 }
 
 } // namespace skill_index

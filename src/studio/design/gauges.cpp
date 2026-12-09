@@ -49,10 +49,5 @@ double fraction(double value, double ceiling) {
     return f > 1.0 ? 1.0 : f;
 }
 
-double ceilingFor(double value, double minimum) {
-    const double floorValue = minimum > 0.0 ? minimum : 1.0;
-    return value > floorValue ? value : floorValue;
-}
-
 } // namespace gauges
 } // namespace studio

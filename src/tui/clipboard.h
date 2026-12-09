@@ -16,8 +16,6 @@
 
 namespace clipboard {
 
-void setText(const std::string& text);
-
 // Read the clipboard as UTF-8. Returns false when the clipboard is empty, holds
 // no text, or the platform has no clipboard read path (Linux).
 bool getText(std::string& out);

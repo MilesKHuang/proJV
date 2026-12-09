@@ -42,7 +42,6 @@ bool has_marker(const std::string& text);
 
 // PATH helpers. `merge_path` appends only once and keeps the existing order.
 bool path_contains(const std::string& existing, const std::string& dir);
-std::string merge_path(const std::string& existing, const std::string& dir);
 
 // True when `child` is `parent` or lives inside it. Used to refuse --purge when
 // the running binary is inside the directory it is about to delete.

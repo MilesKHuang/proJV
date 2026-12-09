@@ -357,21 +357,6 @@ bool TaskRegistry::empty() const {
     return tasks_.empty();
 }
 
-size_t TaskRegistry::runningCount() const {
-    std::lock_guard<std::mutex> lk(mutex_);
-    size_t n = 0;
-    for (const auto& t : tasks_)
-        if (t->state == bg_task::State::Running) ++n;
-    return n;
-}
-
-std::vector<int> TaskRegistry::takeFinished() {
-    std::lock_guard<std::mutex> lk(mutex_);
-    std::vector<int> out = finished_;
-    finished_.clear();
-    return out;
-}
-
 void TaskRegistry::setOnFinished(std::function<void(int)> cb) {
     std::lock_guard<std::mutex> lk(mutex_);
     onFinished_ = std::move(cb);
@@ -424,7 +409,7 @@ void TaskRegistry::reaper() {
                 }
             }
         }
-        // Outside the lock: the hook is allowed to call takeFinished()/snapshots(),
+        // Outside the lock: the hook is allowed to call snapshots() itself,
         // and calling it here under the mutex would deadlock the very owner it
         // wakes. One call per id, in the order they were reaped.
         for (int id : done)

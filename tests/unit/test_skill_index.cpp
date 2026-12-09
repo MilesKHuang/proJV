@@ -51,51 +51,9 @@ TEST_CASE("skill index: the folder name is the fallback name") {
     CHECK(d.name == "folder-name");
 }
 
-TEST_CASE("skill index: a matching word injects, a narrow request injects nothing") {
-    bool ok = false;
-    const std::vector<skill_index::Doc> docs = {skill_index::parse(kPdf, "pdf", "/a", &ok),
-                                                skill_index::parse(kRelease, "rel", "/b", &ok)};
-    REQUIRE(docs.size() == 2);
-
-    const auto hits = skill_index::match(docs, "please read this PDF for me");
-    REQUIRE(hits.size() == 1);
-    CHECK(hits[0].name == "pdf-extract");
-
-    // "fix the build" shares no significant word with either description: the
-    // answer has to be zero, because a miss must cost nothing.
-    CHECK(skill_index::match(docs, "fix the build").empty());
-    // Short words and stop words alone cannot trigger a match.
-    CHECK(skill_index::match(docs, "the and for with").empty());
-}
-
-TEST_CASE("skill index: matching ignores case on both sides") {
-    bool ok = false;
-    const std::vector<skill_index::Doc> docs = {skill_index::parse(kRelease, "rel", "/b", &ok)};
-    const auto hits = skill_index::match(docs, "CHANGELOG please");
-    REQUIRE(hits.size() == 1);
-    CHECK(hits[0].name == "release-notes");
-}
-
 TEST_CASE("skill index: a missing directory is not an error") {
     CHECK(skill_index::scan("/definitely/not/here").empty());
     CHECK(skill_index::scan("").empty());
-}
-
-TEST_CASE("skill index: blockFor injects on a hit and stays empty on a miss") {
-    bool ok = false;
-    const std::vector<skill_index::Doc> docs = {skill_index::parse(kPdf, "pdf", "/a", &ok),
-                                                skill_index::parse(kRelease, "rel", "/b", &ok)};
-
-    // A miss must be an empty string, not a header with nothing under it: the caller
-    // uses empty as "add nothing to the request".
-    CHECK(skill_index::blockFor(docs, "fix the build").empty());
-
-    const std::string hit = skill_index::blockFor(docs, "convert this PDF please");
-    CHECK(!hit.empty());
-    CHECK(hit.find("skill: pdf-extract") != std::string::npos);
-    CHECK(hit.find("Use scripts/extract.py") != std::string::npos);
-    // Only the matched skill is injected.
-    CHECK(hit.find("release-notes") == std::string::npos);
 }
 
 TEST_CASE("skill index: a UTF-8 BOM in front of the frontmatter does not hide the skill") {
@@ -116,7 +74,4 @@ TEST_CASE("skill index: a UTF-8 BOM in front of the frontmatter does not hide th
     CHECK(d.name == "easyeda-eprj3");
     CHECK(d.description.find("EasyEDA") != std::string::npos);
     CHECK(d.body.find("Body.") != std::string::npos);
-    // And the match works on what was parsed.
-    const auto hits = skill_index::match({d}, "open my easyeda project");
-    CHECK(hits.size() == 1);
 }

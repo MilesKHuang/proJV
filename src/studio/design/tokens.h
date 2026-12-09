@@ -95,10 +95,5 @@ float linePx(const Metrics& m, Type t);
 float spacePx(const Metrics& m, Space s);
 float radiusPx(const Metrics& m, Radius r);
 
-// The size the font atlas is loaded at, and the size a tier is drawn at, share
-// one number: the atlas is baked at kAtlasPx and every tier is a multiple of it,
-// so ImGui 1.92+ rasterizes each tier once and stays crisp.
-constexpr float kAtlasPx = 18.0f;
-
 } // namespace tokens
 } // namespace studio

@@ -39,9 +39,6 @@ bool ensureMemoryFile();
 // install must send exactly the bytes it sent before this feature existed.
 std::string buildMemoryBlock();
 
-// The file as one string (empty when unreadable). For tests and for the tool.
-std::string readMemoryFile();
-
 // -- pure core (tested without touching the disk) ------------------------
 // Parse `text`, drop the oldest items until every cap holds, and render the
 // [MEMORY] block. Empty when nothing is stored.

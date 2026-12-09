@@ -36,9 +36,5 @@ std::string memoryLabel(const std::optional<double>& percent);
 // value / ceiling clamped to 0..1. A ceiling <= 0 gives 0, never a division.
 double fraction(double value, double ceiling);
 
-// The ceiling a bar should use: at least `minimum`, never below the value itself,
-// so the fill can never be drawn past the end of the track.
-double ceilingFor(double value, double minimum);
-
 } // namespace gauges
 } // namespace studio

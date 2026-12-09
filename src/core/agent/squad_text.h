@@ -43,25 +43,4 @@ inline std::string firstLine(const std::string& s) {
     return line.size() > 40 ? line.substr(0, 40) + "..." : line;
 }
 
-// True when every string value carried by a verb call's arguments is a stop-word,
-// i.e. the call reports nothing: emit(summary="DONE"). A call with no string value
-// at all counts as trivial too.
-inline bool payloadIsTrivial(const std::string& jsonArgs) {
-    nlohmann::json j;
-    try {
-        j = nlohmann::json::parse(jsonArgs);
-    } catch (...) {
-        return isTrivialDeliverable(jsonArgs);
-    }
-    if (!j.is_object()) return isTrivialDeliverable(jsonArgs);
-    bool sawText = false;
-    for (auto it = j.begin(); it != j.end(); ++it) {
-        if (!it.value().is_string()) continue;
-        sawText = true;
-        if (!isTrivialDeliverable(it.value().get<std::string>())) return false;
-    }
-    (void)sawText;
-    return true;
-}
-
 } // namespace squad_text

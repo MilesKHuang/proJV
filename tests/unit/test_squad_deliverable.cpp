@@ -50,15 +50,6 @@ TEST_SUITE("skill deliverable") {
         CHECK_FALSE(squad_text::isSubstantive("short"));
     }
 
-    TEST_CASE("a verb call is trivial when every string it carries is a stop-word") {
-        CHECK(squad_text::payloadIsTrivial(R"({"summary":"DONE"})"));
-        CHECK(squad_text::payloadIsTrivial(R"({"summary":"done."})"));
-        CHECK(squad_text::payloadIsTrivial("{}"));
-        CHECK_FALSE(squad_text::payloadIsTrivial(R"({"summary":"dispatched 34 / reported 34"})"));
-        // Non-JSON is judged as text, which is how a narration payload arrives.
-        CHECK(squad_text::payloadIsTrivial("DONE"));
-        CHECK_FALSE(squad_text::payloadIsTrivial("the report body"));
-    }
 
     TEST_CASE("every shipped dispatch skill stops on the finish flag, not on a word") {
         struct Skill {

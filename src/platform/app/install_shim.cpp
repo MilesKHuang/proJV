@@ -196,16 +196,6 @@ bool path_contains(const std::string& existing, const std::string& dir) {
     return false;
 }
 
-std::string merge_path(const std::string& existing, const std::string& dir) {
-    if (dir.empty() || path_contains(existing, dir)) return existing;
-    if (existing.empty()) return dir;
-#ifdef _WIN32
-    return existing + ";" + dir;
-#else
-    return existing + ":" + dir;
-#endif
-}
-
 bool is_inside(const std::string& child, const std::string& parent) {
     if (child.empty() || parent.empty()) return false;
     std::error_code ec;

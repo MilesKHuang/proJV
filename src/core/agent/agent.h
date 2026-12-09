@@ -121,7 +121,6 @@ class Agent {
         turnPolicy_ = p;
         turnPolicyDeclared_ = true;
     }
-    const TurnPolicy& turnPolicy() const { return turnPolicy_; }
     // The policy this turn runs with: the declaration if there is one, otherwise the
     // well-known row for the entry point (a role turn with no declaration is still a
     // role turn -- silently running it as the main agent would publish its stream and

@@ -30,17 +30,6 @@ const char* kPrompt =
 
 } // namespace
 
-std::unique_ptr<Agent> make(DeepSeekClient& client, ToolRegistry& tools, Responder responder) {
-    auto agent = std::make_unique<Agent>(client, tools);
-    agent->setRoleName("reader");
-    agent->setRoleSystemPrompt(kPrompt);
-    agent->setRoleThinking(true);
-    std::vector<std::string> whitelist = readonly_tools::names();
-    agent->setRoleTools(defsFor(tools), whitelist, 4);
-    if (responder) agent->setRoleResponder(std::move(responder));
-    return agent;
-}
-
 std::string ask(DeepSeekClient& client, ToolRegistry& tools, const std::string& question,
                 int maxIters) {
     // setRoleTools once, here: the iteration cap is this call's, so re-setting it

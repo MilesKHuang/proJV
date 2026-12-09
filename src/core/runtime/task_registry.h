@@ -89,16 +89,12 @@ class TaskRegistry {
 
     std::vector<bg_task::Snapshot> snapshots() const;
     bool empty() const;
-    size_t runningCount() const;
 
-    // Ids that finished since the last call, oldest first. The turn loop turns each
-    // one into a synthetic message so the model learns about it.
-    std::vector<int> takeFinished();
     // Called by the monitor thread for every task that just finished -- exited,
     // timed out, or stopped by /end_task (a kill has to report too, or the model
     // waits forever for an id that will never speak again). Installed once, by the
-    // owner, and run with NO registry lock held: the hook may call takeFinished()
-    // or snapshots(). Keep it short -- it shares the thread that reaps every task.
+    // owner, and run with NO registry lock held: the hook may call snapshots()
+    // itself. Keep it short -- it shares the thread that reaps every task.
     void setOnFinished(std::function<void(int)> cb);
     // Called by the turn loop's owner: shutdown() kills everything, joins the
     // monitor threads, and removes the temp files.

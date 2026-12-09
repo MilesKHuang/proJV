@@ -62,7 +62,6 @@ bool available();
 // level (dedupe happens on the encoded sequence).
 void working(const std::string& msg = "", int progress = -1);
 void blocked(const std::string& kind, const std::string& msg);
-void idle(const std::string& msg = "");
 void done(const std::string& msg = "");
 void error(const std::string& msg);
 void clear();

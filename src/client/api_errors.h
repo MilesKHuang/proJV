@@ -33,12 +33,4 @@ bool isContextOverflow(const std::string& err);
 // ends that class of bug, and it needs no config.
 size_t windowFrom(const std::string& err);
 
-// 413: the gateway's body limit, not the model's window. A different repair --
-// drop the attachments, keep the text.
-bool isBodyTooLarge(const std::string& err);
-
-// 400 that is neither an overflow nor about images: our own bug (a malformed
-// body, an orphaned tool pair). One repair pass can fix it; compaction cannot.
-bool isRepairableBadRequest(const std::string& err);
-
 } // namespace api_errors
