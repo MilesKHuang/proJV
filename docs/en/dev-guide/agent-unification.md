@@ -6,6 +6,40 @@ storage, no send gate, no 413 recovery, no compaction, no approval, no diff reco
 This page is the plan for deleting it, written after measuring the code rather than
 after reading the design.
 
+## How the turn loop is put together now (design 01, L1)
+
+The stages below are history; this is the shape the code has today, and it is what a
+change to a turn must respect.
+
+- **One loop, two entry points.** `agent_loop.cpp` holds the nine steps (start of
+  turn, request, send gate, exchange, recovery, record, tools, stop, finish).
+  `Agent::run()` and `Agent::runRoleTurn()` are wrappers: they say "this is a main
+  turn" or "this is a report turn" and hand the loop a `TurnPolicy`. There is no
+  second loop and no role-only copy of a step.
+- **The strategy slots** (`agent_types.h`, `TurnPolicy`): the approval path
+  (`Dialog` / `Deny` / `Auto`), whether the stream is published, the plugin steps, and
+  the report protocol. `policyFor(reportTurn)` resolves them: a declared agent follows
+  its row, an undeclared one gets the entry point's own row.
+- **The floor is inline, never a hook**: the send gate (`ensureRequestFits`, 90%
+  checkpoint / 95% ceiling) and the 400/413 recovery. A role that runs for ninety
+  rounds has a context too.
+- **The declaration** (`agent_archetypes.h`): one row per kind of agent, and
+  `apply(agent, kind)` at assembly time. The security boundary lives there -- main and
+  daily fan out **read-only** children, only a squad's supervisor may dispatch writable
+  workers.
+- **The status path has no lock** (`agent.h`, section 4.2.2): the turn thread owns a
+  draft, publishes an immutable copy through `atomic<shared_ptr<const AgentStatus>>`
+  at most once per frame, and a reader's single atomic load cannot see a torn status.
+  `newTurn()` / `clearSession()` are the second writer: they publish a fresh Idle
+  snapshot and never touch the draft, which is safe only because they run at turn
+  boundaries.
+- **What must not be lost**, whatever the loop looks like next: the approval
+  rendezvous (`awaitApproval` waiting on `approvalMutex_`/`approvalCv_` while the UI
+  answers) stays in the `Dialog` branch; publishing may be switched off but
+  `currentContent_` must keep accumulating (a role's text IS its report); and a
+  host-answered tool (`request_agent`) is not a registry tool, so no whitelist may
+  refuse it.
+
 ## Where we are
 
 | Stage | State |

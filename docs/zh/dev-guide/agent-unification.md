@@ -4,6 +4,31 @@
 且缺七样东西（无项目前缀、无落库、无发送闸门、无 413 恢复、无压缩、无审批、无 diff 记录）。
 这一页是把 `SubAgent` 删掉的计划——写完代码量过之后写的，不是照抄设计。
 
+## 回合循环现在的样子（01 号文档，L1）
+
+下面的分段是历史；这一段是代码今天的样子，也是改动一个回合时必须守住的边界。
+
+- **一条循环、两个入口**：`agent_loop.cpp` 里是九步（开始回合、拼请求、发送前闸门、
+  一次交换、恢复、落库、工具、停止、收尾）。`Agent::run()` 与 `Agent::runRoleTurn()`
+  都只是包装层：它们声明"这是主回合"或"这是产出报告的回合"，把 `TurnPolicy` 交给同一个
+  循环。没有第二条循环，也没有只给角色用的某一步副本。
+- **策略位**（`agent_types.h` 的 `TurnPolicy`）：审批通路（`Dialog`/`Deny`/`Auto`）、
+  是否发布流式文本、插件步、报告协议。`policyFor(reportTurn)` 负责取值：被声明过的
+  agent 按自己那一行，没有声明的按入口自己的那一行。
+- **地板是内联的，不是钩子**：发送前闸门（`ensureRequestFits`，90% 检查点、95% 上限）
+  与 400/413 恢复。跑九十轮的角色也有上下文。
+- **声明表**（`agent_archetypes.h`）：每类 agent 一行，装配时 `apply(agent, kind)`。
+  安全边界就在这张表里——main/daily 扇出去的孩子**只读**，只有 squad 的 supervisor
+  能派可写 worker。
+- **状态路径零锁**（`agent.h`，4.2.2 节）：工作线程持有草稿，用
+  `atomic<shared_ptr<const AgentStatus>>` 每帧最多发布一次不可变副本，读者一次原子
+  load 不可能读到撕裂的值。`newTurn()` / `clearSession()` 是第二写者：它们只发布
+  一份新的 Idle 快照、不碰草稿——安全的前提是它们只在回合边界被调用。
+- **无论循环以后长成什么样都不能丢的东西**：审批 rendezvous（`awaitApproval` 等
+  `approvalMutex_`/`approvalCv_`、由 UI 唤醒）必须留在 `Dialog` 分支；发布可以关，
+  但 `currentContent_` 必须继续累加（角色的文本就是它的报告）；宿主自答的工具
+  （`request_agent`）不是 registry 工具，任何白名单都不该拒绝它。
+
 ## 现在的位置
 
 | 段 | 状态 |
