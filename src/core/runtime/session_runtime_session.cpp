@@ -136,6 +136,17 @@ void SessionRuntime::switchToDialog(const std::string& dbPath) {
     } catch (const std::exception& e) {
         debugLogf("[Runtime] loadFromStorage exception: %s", e.what());
     }
+    // The skills this session was told about, from the same state row (design 02,
+    // 3.2: this column belongs to the runtime). Agent restored the rest.
+    usedSkills_.clear();
+    try {
+        const auto j = nlohmann::json::parse(storage_.state().usedSkills);
+        if (j.is_array())
+            for (const auto& e : j)
+                if (e.is_string()) usedSkills_.push_back(e.get<std::string>());
+    } catch (const std::exception&) {
+        // No skills recorded, or a row from an older build: an empty list is right.
+    }
     if (onSessionReset) onSessionReset();
 }
 

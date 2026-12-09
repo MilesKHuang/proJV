@@ -129,7 +129,15 @@ bool SessionRuntime::submit(const std::string& text) {
             bool known = false;
             for (const auto& s : usedSkills_)
                 if (s == note) known = true;
-            if (!known) usedSkills_.push_back(note);
+            if (!known) {
+                usedSkills_.push_back(note);
+                // The state row is the truth (design 02, 3.2/3.4): a session that comes
+                // back must still know which skills were injected. Agent writes the
+                // compaction/TODO/wish columns, this writes used_skills.
+                nlohmann::json arr = nlohmann::json::array();
+                for (const auto& s : usedSkills_) arr.push_back(s);
+                if (storage_.isOpen()) storage_.setUsedSkills(arr.dump());
+            }
 
             std::string block = "[Skills] active:";
             for (const auto& s : usedSkills_)
