@@ -516,13 +516,25 @@ std::vector<ChatRow> deriveChat(const Source& src) {
                 row.label = label("Context");
                 row.labelColor = cWarning;
                 row.borderColor = cWarning;
-                // The body starts after the marker's first line: that line is the
-                // notice ("earlier turns summarized ..."), the rest is the summary.
-                const size_t nl = b.content.find("\n\n");
-                const std::string body =
-                    nl == std::string::npos ? std::string() : b.content.substr(nl + 2);
-                row.summary = firstLine(body.empty() ? b.content : body);
-                row.text = body;
+                // The summary is the fold's body: collapsed shows `summary`, expanding
+                // shows the child. Same mechanism as a squad run, so the front-end that
+                // already folds rows needs one branch, not a second one. `body` is set by
+                // deriveBubbles; a caller that hands the row a whole system text still
+                // splits on the blank line the notice ends with.
+                std::string body = b.body;
+                if (body.empty()) {
+                    const size_t nl = b.content.find("\n\n");
+                    body = nl == std::string::npos ? std::string() : b.content.substr(nl + 2);
+                }
+                const std::string shown = body.empty() ? b.content : body;
+                row.summary = firstLine(shown);
+                row.text = shown;
+                ChatRow child;
+                child.kind = "text";
+                child.text = body;
+                child.textColor = cText;
+                child.key = row.key.empty() ? std::string() : row.key + ":0";
+                row.children.push_back(std::move(child));
             } else {
                 row.kind = "system";
                 row.label = label("System");

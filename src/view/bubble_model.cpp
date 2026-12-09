@@ -71,9 +71,14 @@ std::vector<Bubble> deriveBubbles(const Message& msg, const std::set<std::string
     if (msg.role == "system") {
         // Show context compaction markers.
         if (msg.content.find("[Context compacted:") != std::string::npos) {
+            // Design 02, 3.5: the notice is ONE line and the summary is the body it
+            // stands for -- the shape a folded row opens. A front-end that has no fold
+            // draws `content`, which is the honest one-liner.
             Bubble cb;
             cb.role = "system";
-            cb.content = msg.content;
+            const size_t split = msg.content.find("\n\n");
+            cb.content = split == std::string::npos ? msg.content : msg.content.substr(0, split);
+            cb.body = split == std::string::npos ? std::string() : msg.content.substr(split + 2);
             out.push_back(cb);
         }
         // Only show system messages that look like workspace output.

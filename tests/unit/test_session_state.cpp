@@ -157,3 +157,34 @@ TEST_CASE("session state: the history ceiling is the gate's 95%, on the history 
     // A window we cannot reason about never blocks: same rule as the gate.
     CHECK_FALSE(Agent::historyOverSendCeiling(120000, 0));
 }
+
+TEST_CASE("session state: a tool round's TODO reaches the row before the next call") {
+    // Design 02, 3.4 ("DB is the only truth"): the tool mutates the in-memory TODO,
+    // and the row is written right after the round -- not at the end of the turn, and
+    // never only in memory.
+    const fs::path path = freshDb("todo_write");
+    Storage s;
+    REQUIRE(s.createDatabase(path.string()));
+
+    DeepSeekClient client;
+    ToolRegistry tools;
+    Agent agent(client, tools);
+    agent.setStorage(&s);
+
+    // update_todo is registered by the Agent's constructor against its own TodoData.
+    const std::string out = tools.execute(
+        "update_todo", R"({"action":"init","tasks":"- build the base\n- write the tests"})");
+    CHECK(out.find("Error:") != 0);
+    agent.persistStateRow();
+
+    const Storage::State st = s.state();
+    CHECK(st.todoPending.find("build the base") != std::string::npos);
+    CHECK(st.todoPending.find("write the tests") != std::string::npos);
+
+    // And a reload of that row gives the same checklist back.
+    Agent other(client, tools);
+    other.setStorage(&s);
+    other.loadFromStorage();
+    CHECK(other.copyTodoData().pendingTodo.find("write the tests") != std::string::npos);
+    s.closeDatabase();
+}

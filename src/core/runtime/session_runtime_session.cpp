@@ -54,6 +54,14 @@ void SessionRuntime::reinitConversation() {
     injectFixedBlocks();
     // A front-end redraws from the database; F3 starts a
     // new one, and either way the view is rebuilt from scratch.
+    // The block the model saw when those skills were injected, rebuilt from the row:
+    // a pointer per skill, never the bodies (a body would ride every request again).
+    if (!usedSkills_.empty()) {
+        std::string block = "[Skills] active:";
+        for (const auto& s : usedSkills_) block += "\n- " + s;
+        block += "\nRe-read that file before relying on its details.";
+        agent_->setTurnSkillBlock(block);
+    }
     if (onSessionReset) onSessionReset();
 }
 

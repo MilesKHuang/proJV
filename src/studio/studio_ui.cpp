@@ -434,7 +434,7 @@ bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, in
         // not work" report.
         if (ImGui::BeginChild("##bubble", ImVec2(width, 0.0f), flags,
                               ImGuiWindowFlags_NoScrollWithMouse)) {
-            if (row.kind == "squadrun") {
+            if (row.kind == "squadrun" || row.kind == "compaction") {
                 // A squad run's role block. The header stays in BOTH states: it is
                 // the fold's own hit target, and a header that disappears when the
                 // block opens leaves no way back.

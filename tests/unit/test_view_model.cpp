@@ -166,6 +166,10 @@ TEST_CASE("view_model: a compacted-context system line is a folded separator, no
     CHECK(chat[0].labelColor == "todoInProgress"); // the warning colour, as before
     CHECK(chat[0].summary == "the summary body");  // the line the fold shows
     CHECK(chat[0].text == "the summary body");     // and what expanding it reveals
+    // The fold has something to open: one child holding the summary. A row with no
+    // children is a card, not a fold -- which is what this was before.
+    REQUIRE(chat[0].children.size() == 1);
+    CHECK(chat[0].children[0].text == "the summary body");
     CHECK(chat[0].kind != "assistant");
 }
 
