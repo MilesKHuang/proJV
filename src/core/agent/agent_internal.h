@@ -11,6 +11,8 @@
 #include "core/store/snapshot.h"
 
 #include <cstddef>
+#include <condition_variable>
+#include <mutex>
 #include <string>
 #include <vector>
 
@@ -48,6 +50,30 @@ static constexpr const char* WISH_SYSTEM_PREFIX = "[WISH] ";
 // One frame at 60 Hz: a front-end cannot show more than that, and the publish is a
 // copy of every string in the status -- hundreds per second is pure allocation.
 static constexpr int64_t kStatusPublishIntervalMs = 16;
+
+// At most n things at once -- the dispatch groups of one tool round. Lives here
+// because the loop (agent_loop.cpp) and the fan-out tool both take a slot table.
+class Slots {
+  public:
+    explicit Slots(int n) : free_(n < 1 ? 1 : n) {}
+    void take() {
+        std::unique_lock<std::mutex> lk(m_);
+        cv_.wait(lk, [this] { return free_ > 0; });
+        --free_;
+    }
+    void give() {
+        {
+            std::lock_guard<std::mutex> lk(m_);
+            ++free_;
+        }
+        cv_.notify_one();
+    }
+
+  private:
+    std::mutex m_;
+    std::condition_variable cv_;
+    int free_;
+};
 
 // The four helpers below are defined inline here (they were file-local in the
 // single-file version, and two of them sat in an anonymous namespace), so every

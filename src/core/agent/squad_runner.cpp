@@ -377,6 +377,7 @@ void SquadRunner::loadAgents() {
                              {"message", "string", "your request to that agent", true}};
             defs.push_back(ra);
             sa->setToolInterceptor(
+                "request_agent",
                 [this](const std::string&, const std::string& args) -> std::string {
                     std::string id, msg;
                     try {

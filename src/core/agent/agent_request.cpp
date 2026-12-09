@@ -73,17 +73,28 @@ void Agent::injectCheckpoint() {
     debugLogf("[Context] checkpoint protocol injected");
 }
 
-bool Agent::ensureRequestFits(ChatRequest& req) {
+bool Agent::ensureRequestFits(ChatRequest& req, const std::function<ChatRequest()>& rebuild,
+                             bool checkpoints) {
     const size_t avail = contextBudget.availableInput;
     if (avail == 0) return true; // a window we cannot reason about: send, do not block
 
+    // The caller's own builder: a role's request is not the main agent's, so the
+    // gate must re-measure the request the caller will actually send.
+    auto rebuildRequest = [this, &req, &rebuild]() {
+        if (rebuild)
+            req = rebuild();
+        else
+            req = buildChatRequest();
+    };
+
     size_t est = estimateRequestTokens(req);
     // 90%: a checkpoint. It changes what the model writes down, not what we send.
-    if (est >= avail - avail / 10) {
+    // A worker gets no such instruction: `checkpoints` is the plugin switch.
+    if (checkpoints && est >= avail - avail / 10) {
         if (!checkpointSent_) {
             injectCheckpoint();
             checkpointSent_ = true;
-            req = buildChatRequest();
+            rebuildRequest();
             est = estimateRequestTokens(req);
         }
     } else if (checkpointSent_ && est < avail * 8 / 10) {
@@ -104,7 +115,7 @@ bool Agent::ensureRequestFits(ChatRequest& req) {
         session.pruneForContext(avail);
         repairSession();
         contextWarningSent_ = false;
-        req = buildChatRequest();
+        rebuildRequest();
         est = estimateRequestTokens(req);
     }
     if (est < sendMax) return true;

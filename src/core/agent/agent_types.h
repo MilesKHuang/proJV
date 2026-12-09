@@ -12,6 +12,10 @@
 // wire format uses.
 enum class AgentPhase { Idle, Streaming, ExecutingTools, AwaitApproval, Error };
 
+// Who answers "may this command run" for a turn (design 01, 4.2.1). Declared here,
+// next to the policy that carries it, so the two can never drift apart.
+enum class ApprovalPath { Dialog, Deny, Auto };
+
 // --- one turn, described instead of subclassed (design 12, section 3) ---------
 //
 // `verb`, `force`, `finishFlag` and `maxToolIters` are not an agent's identity,
@@ -54,6 +58,36 @@ enum class TurnEnd {
     IterationsExhausted, // maxToolIters reached
     Cancelled,           // the user asked to stop
     Failed,              // a request failed and recovery gave up
+};
+
+// --- the strategy slots (design 01, section 4.2.1) ---------------------------
+//
+// One loop, one state machine, and these are the only values a consumer changes.
+// They are data on purpose: a subclass per consumer would put the loop back in two
+// places the first time one of them needed a different step order.
+//
+// The floor is NOT here (send gate, 400/413 recovery): it is inline in the loop,
+// because "may this request go out" is not a per-consumer opinion.
+//
+// `TurnParams` stays what it is -- how THIS turn runs (submit tool, depth, write
+// scope). A policy is what KIND of turn it is.
+struct TurnPolicy {
+    // Who answers "may this command run":
+    //   Dialog -- ask the user and wait (main: the rendezvous with the dialog);
+    //   Deny   -- answer it ourselves with "no" (the resident pane, nobody can click);
+    //   Auto   -- no dialog and no policy: a role's whitelist is the whole model.
+    ApprovalPath approval = ApprovalPath::Dialog;
+    // Publish streaming text into the status snapshot (and tick the front-end).
+    // False switches the PUBLISHING only: `currentContent_` still accumulates,
+    // because a role needs the text as its report.
+    bool publishStream = true;
+    // The plugin steps: turn snapshot, one-shot nudge, /compress request, context
+    // warning, workspace-violation note, turn-end request, stuck-loop detection.
+    // False is a role turn: none of them has a meaning without a user watching.
+    bool plugins = true;
+    // This turn produces a report for its caller: a submit tool ends it, narration
+    // feeds the dock, an iteration cap and the [no report] / [error] markers apply.
+    bool reportProtocol = false;
 };
 
 // What a turn produced. The main agent never reads `text`: its answer is already in

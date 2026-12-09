@@ -117,16 +117,23 @@ class Agent {
 
     // Host-side interception of a tool call (design 12, stage 1).
     //
-    // Consulted inside executeToolInner() AFTER the allowlist check and BEFORE the
+    // Consulted inside executeToolInner() AFTER the whitelist check and BEFORE the
     // registry runs anything. Returning a non-empty string means "the host answered
     // this call"; an empty string means "not mine, run the tool". A role's
     // `request_agent` dispatch is the only user today, and nothing sets it on the
     // main agent -- so with no hook installed this path is exactly what it was.
     //
-    // It lives on Agent rather than on SubAgent because the two are one class in
-    // design 12; when SubAgent is deleted, the dispatch must keep working.
+    // The name-taking form is the one to prefer: `tool` is the one call this hook
+    // answers, so a host that owns request_agent cannot swallow the role's other
+    // tools now that both go through the same execution funnel.
     void setToolInterceptor(std::function<std::string(const std::string&, const std::string&)> cb) {
         toolInterceptor_ = std::move(cb);
+        interceptorTool_.clear();
+    }
+    void setToolInterceptor(std::string tool,
+                            std::function<std::string(const std::string&, const std::string&)> cb) {
+        toolInterceptor_ = std::move(cb);
+        interceptorTool_ = std::move(tool);
     }
     // The single exec_shell call currently waiting for the user, or nullopt.
     // The approval dialog must read this and nothing else: the session copy
@@ -340,8 +347,18 @@ class Agent {
     bool policyNeedsApproval(const delete_guard::Verdict& v, const std::string& command) const;
 
     void reloadAllowedTools() { allowedTools_ = parseAvailableTools(systemPrompt_); }
-    StreamCallbacks makeCallbacks();
+    StreamCallbacks makeCallbacks(bool publish = true);
     ChatRequest buildChatRequest() const;
+    // --- the one turn loop (design 01, section 4.2) ----------------------
+    // The nine steps live in agent_loop.cpp; run() and runRoleTurn() are the two
+    // consumers, and the only thing that differs between them is the TurnPolicy.
+    TurnResult runTurnLoop(const TurnParams& params, const TurnPolicy& policy);
+    // Step 2: the request this consumer sends (a role's has its own tool table,
+    // tool_choice and thinking flag; the main agent's has the whole prefix).
+    ChatRequest buildTurnRequest(const TurnParams& params, const TurnPolicy& policy) const;
+    // Step 4: one exchange, either through a test responder or the real stream.
+    // Fails only when the exchange failed; the caller owns step 5 (recovery).
+    bool exchangeOnce(const ChatRequest& req, const TurnParams& params, const TurnPolicy& policy);
     CompactionResult doCompaction(bool force = false);
     void checkContextWarning();
     ToolResult executeTool(const ToolCall& call);
@@ -355,7 +372,12 @@ class Agent {
     //          it is not sent at all. Returns false when the turn must not send.
     // The estimate is the request's own payload, so "what we check" and "what we
     // send" cannot drift apart again.
-    bool ensureRequestFits(ChatRequest& req);
+    //
+    // `rebuild` is the caller's own request builder (a role's request is not the main
+    // agent's), and `checkpoints` is the plugin switch: a worker gets no "write down
+    // the state" instruction. Both default to the main agent's behaviour.
+    bool ensureRequestFits(ChatRequest& req, const std::function<ChatRequest()>& rebuild = {},
+                           bool checkpoints = true);
     size_t estimateRequestTokens(const ChatRequest& req) const;
     // Compaction for a request the API has already rejected: the summary is a
     // bonus here, shrinking is the point, so the prune runs either way.
@@ -420,7 +442,9 @@ class Agent {
     std::atomic<int64_t> lastPublishMs_{-1000000};
     std::function<void(AgentPhase, const std::string&)> phaseCallback_;
     // The host's tool hook (see setToolInterceptor). Empty on the main agent.
+    // interceptorTool_ is the one tool name it answers ("" = every call).
     std::function<std::string(const std::string&, const std::string&)> toolInterceptor_;
+    std::string interceptorTool_;
 
     // --- role mode state (design 12, stage 2b), see runRoleTurn ------------
     std::string roleName_;
@@ -431,7 +455,12 @@ class Agent {
     std::string roleFinishFlag_;
     int roleMaxParallel_ = 16;
     bool roleThinking_ = true;
-    std::mutex roleTurnMutex_; // one turn per role, like SubAgent's
+    // True for the duration of runRoleTurn(): executeToolInner refuses anything
+    // outside roleWhitelist_ while it is set. It is a flag, not "the whitelist is
+    // non-empty", because a role legitimately has no tools and must then refuse
+    // every call rather than allow every call.
+    bool roleMode_ = false;
+    std::mutex roleTurnMutex_; // one turn per role, no matter who calls
     std::atomic<bool> roleBusy_{false};
     int roleLastIters_ = 0;
     bool roleLastMarker_ = false;

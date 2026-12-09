@@ -47,22 +47,22 @@ TEST_CASE("role turn: a scripted submit call comes back as the report") {
 }
 
 TEST_CASE("role turn: prose with no tool call is nudged once, then reported") {
+    // The model answered in prose and never called the submit tool. One nudge asks
+    // for the submit call; a second prose answer is taken as the report -- a caller
+    // reading "[no report]" on a model that did answer would be wrong.
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
     agent.setRoleName("critic");
     agent.setRoleTools({}, {}, 3);
 
-    int n = 0;
-    agent.setRoleResponder([&n](const std::string&, const std::vector<Message>&) {
-        ++n;
-        // First answer is prose only; the nudge has no responder answer, so the
-        // second call submits.
-        if (n == 1) return ToolCall{};
-        return makeCall("emit", {{"summary", "second try"}});
+    int rounds = 0;
+    agent.setRoleResponderMulti([&rounds](const std::string&, const std::vector<Message>&) {
+        ++rounds;
+        return std::vector<ToolCall>{}; // prose only, every round
     });
-    agent.setRoleResponderText([&n](const std::string&, const std::vector<Message>&) {
-        return n == 1 ? std::string("here is my prose answer") : std::string();
+    agent.setRoleResponderText([](const std::string&, const std::vector<Message>&) {
+        return std::string("here is my prose answer");
     });
 
     TurnParams params;
@@ -70,9 +70,9 @@ TEST_CASE("role turn: prose with no tool call is nudged once, then reported") {
     params.maxToolIters = 3;
 
     const TurnResult r = agent.runRoleTurn("say it", params);
-    CHECK(n >= 2);
+    CHECK(rounds == 2); // the nudge, then the report: not three rounds, not one
     CHECK(r.end == TurnEnd::Stopped);
-    CHECK(r.text.find("second try") != std::string::npos);
+    CHECK(r.text == std::string("here is my prose answer"));
 }
 
 TEST_CASE("role turn: running out of iterations says so, it does not stay silent") {
@@ -201,4 +201,61 @@ TEST_CASE("role turn: a dispatched turn may not dispatch again (depth 1)") {
         if (m.role == "tool" && m.content.find("may not dispatch further") != std::string::npos)
             refused = true;
     CHECK(refused);
+}
+
+TEST_CASE("role turn: the send gate applies to a role, and a refusal is the report") {
+    // Design 01, section 4.2: the gate is a floor inline in the one loop, not a
+    // plugin. A role that has been running for 90 rounds has a context too -- before
+    // the loop was shared there was no gate in the role path at all, so an over-long
+    // request went out and came back as a hard 400.
+    DeepSeekClient client;
+    ToolRegistry tools;
+    Agent agent(client, tools);
+    agent.setRoleName("worker");
+    agent.setRoleTools({}, {}, 2);
+    // A budget small enough that any request is over it. Nothing is sent, so this
+    // test needs no API key and no network: the gate decides before the exchange.
+    agent.contextBudget.availableInput = 1;
+
+    TurnParams params;
+    params.submitTool = "emit";
+    params.maxToolIters = 1;
+
+    const TurnResult r = agent.runRoleTurn("say it", params);
+    CHECK(r.end == TurnEnd::Failed);
+    CHECK(r.text.find("send limit") != std::string::npos);
+}
+
+TEST_CASE("role turn: a role publishes no status while its text still accumulates") {
+    // Design 01, 4.2.1: the streaming switch turns PUBLISHING off, never the
+    // accumulation. A role's text is its report, so it has to arrive whole even
+    // though no front-end was told a single token of it.
+    DeepSeekClient client;
+    ToolRegistry tools;
+    Agent agent(client, tools);
+    agent.newTurn(); // publish the Idle snapshot the role must leave alone
+    agent.setRoleName("critic");
+    agent.setRoleTools({}, {}, 2);
+
+    AgentState stateDuringTurn = AgentState::Thinking;
+    std::string textDuringTurn;
+    agent.setRoleResponderText([&](const std::string&, const std::vector<Message>&) {
+        const AgentStatus s = agent.getStatus();
+        stateDuringTurn = s.state;
+        textDuringTurn = s.streamingText;
+        return std::string("the whole report, in prose");
+    });
+    agent.setRoleResponder([](const std::string&, const std::vector<Message>&) {
+        return ToolCall{}; // prose only: the text below is the report
+    });
+
+    TurnParams params;
+    params.submitTool = "emit";
+    params.maxToolIters = 2;
+
+    const TurnResult r = agent.runRoleTurn("review it", params);
+    INFO("report: " << r.text);
+    CHECK(r.text == std::string("the whole report, in prose"));
+    CHECK(stateDuringTurn == AgentState::Idle); // publishing stayed off
+    CHECK(textDuringTurn.empty());              // and nothing leaked into the snapshot
 }

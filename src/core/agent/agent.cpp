@@ -342,13 +342,12 @@ ToolResult Agent::executeToolInner(const ToolCall& call) {
     // runs (the writing tools record into a thread_local slot). Reset before the
     // allowlist check as well, so the early returns stay clean.
     diff_capture::reset();
-    if (!isToolAllowed(call.name)) {
-        r.content = "Error: Tool '" + call.name + "' not allowed.";
-        r.isError = true;
-        return r;
-    }
-    // Host-side interception (design 12, stage 1). Empty means "not mine".
-    if (toolInterceptor_) {
+    // Host-side interception first (design 12, stage 1). Empty means "not mine"; a
+    // hook installed for one name only sees that call. It runs BEFORE the two
+    // allowlists because a host-answered tool (`request_agent`) is not a registry
+    // tool at all: the host is the implementation, so no whitelist can grant it and
+    // none may refuse it.
+    if (toolInterceptor_ && (interceptorTool_.empty() || interceptorTool_ == call.name)) {
         const std::string handled = toolInterceptor_(call.name, call.arguments);
         if (!handled.empty()) {
             r.content = handled;
@@ -356,6 +355,22 @@ ToolResult Agent::executeToolInner(const ToolCall& call) {
             return r;
         }
     }
+    // A role turn's whitelist is enforced HERE, in the one execution funnel, for the
+    // duration of that turn: the loop is shared now, so "which tools may this turn
+    // call" cannot live in a second copy of the tool step.
+    if (roleMode_ &&
+        std::find(roleWhitelist_.begin(), roleWhitelist_.end(), call.name) ==
+            roleWhitelist_.end()) {
+        r.content = "Error: tool '" + call.name + "' not allowed";
+        r.isError = true;
+        return r;
+    }
+    if (!isToolAllowed(call.name)) {
+        r.content = "Error: Tool '" + call.name + "' not allowed.";
+        r.isError = true;
+        return r;
+    }
+
     // Wall time of the call itself: the chat puts "12.4s" on the tool row, and the
     // model never sees it (to_json writes its keys explicitly).
     const auto startedAt = std::chrono::steady_clock::now();
