@@ -90,6 +90,8 @@ static constexpr const char* COMPACTOR_PROMPT_DEFAULT =
     "- Keep the summary under 500 words.\n"
     "- Preserve exact file paths, error messages, and line numbers.\n"
     "- Do NOT fabricate information not present in the input.\n"
+    "- Do NOT simply copy the last compacted message: read the transcript below and describe "
+    "the CURRENT working state.\n"
     "- A message header may carry a \"[+N images]\" marker. That means the user attached N images; "
     "keep the fact that those images were part of the conversation in your summary (never invent "
     "what they showed).\n"
@@ -168,6 +170,18 @@ static std::string upgradeCompactorText(std::string content) {
         return COMPACTOR_PROMPT_DEFAULT;
     }
     static const std::string kAnchor = "- Do NOT fabricate information not present in the input.";
+    // v0.8.9: a compaction used to copy the previous summary's shape -- including a
+    // "Next step" that described work already finished -- because copying is easier
+    // than reading the transcript. One sentence says not to. Anchored on the fabricate
+    // rule, which every shipped copy has carried.
+    static const std::string kCopyMarker = "Do NOT simply copy the last compacted message";
+    static const std::string kCopyLine =
+        "\n- Do NOT simply copy the last compacted message: read the transcript below and "
+        "describe the CURRENT working state.";
+    if (content.find(kCopyMarker) == std::string::npos) {
+        const size_t at = content.find(kAnchor);
+        if (at != std::string::npos) content.insert(at + kAnchor.size(), kCopyLine);
+    }
     static const std::string kMarker = "[+N images]";
     static const std::string kLine =
         "\n- A message header may carry a \"[+N images]\" marker: the user attached N "
