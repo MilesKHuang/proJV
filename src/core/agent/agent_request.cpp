@@ -65,6 +65,32 @@ void Agent::emergencyShrink() {
     checkpointSent_ = false;
 }
 
+bool Agent::historyOverSendCeiling(size_t historyTokens, size_t availableInput) {
+    if (availableInput == 0) return false; // a window we cannot reason about
+    const size_t sendMax = availableInput - availableInput / 20; // 95%, same as the gate
+    return historyTokens >= sendMax;
+}
+
+bool Agent::compactHistoryIfNeeded() {
+    // Only the history is measured here: getEstimatedContextTokens() counts the session
+    // and the tool schemas, never the derived blocks (they live in the request).
+    const size_t avail = contextBudget.availableInput;
+    if (!historyOverSendCeiling(getEstimatedContextTokens(), avail)) return false;
+    // Same remedy the gate uses, in the same order: summary, prune, repair.
+    const CompactionResult r = compactSession(true);
+    if (r == CompactionResult::Done) {
+        session.pruneForContext(avail);
+        repairSession();
+        contextWarningSent_ = false;
+        checkpointSent_ = false;
+    }
+    contextTokensDirty_ = true;
+    debugLogf("[Compact] history-first: %s (budget %zu)", r == CompactionResult::Done ? "compacted"
+                                                                                     : "kept",
+              avail);
+    return r == CompactionResult::Done;
+}
+
 size_t Agent::estimateRequestTokens(const ChatRequest& req) const {
     // Exactly what goes on the wire. The old compaction trigger counted content
     // and reasoning only, which under-read every request that carried tool-call

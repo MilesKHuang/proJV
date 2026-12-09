@@ -184,6 +184,16 @@ class Agent {
     void clearSession();
     void newTurn();
     void requestCompact() { compactRequested_.store(true); }
+    // Design 02, section 3.6 (compact before assembling): the derived blocks -- the
+    // capability map, the overview, the TODO, the wish -- are added to the REQUEST, not
+    // to the session, so measuring "the history plus its blocks" mixes two things and
+    // compacts the wrong one. This measures the history alone and compacts it first;
+    // the blocks are then built once, from the compacted state, and the send gate stays
+    // the backstop. Returns true when it compacted.
+    bool compactHistoryIfNeeded();
+    // The threshold that call and the send gate share: past 95% of the input budget the
+    // history itself is too big, so no amount of derived-block trimming can help.
+    static bool historyOverSendCeiling(size_t historyTokens, size_t availableInput);
     // Write the TODO and the running wish into the session state row. Called after a
     // tool round (update_todo / wish_decide live there) and on every wish transition:
     // the state row is the truth, so a restart re-reads it (design 02, section 3.4).

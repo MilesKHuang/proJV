@@ -538,6 +538,12 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                 "). Stop exploring and call the '" + verb + "' tool now with what you have."));
         }
 
+        // Step 2a (design 02, section 3.6): pressure is measured on the HISTORY before
+        // the derived blocks are added. Compacting after they are in the request mixes
+        // "the conversation is too long" with "the panel text is long", and the rebuild
+        // then has to happen twice. Compact first, assemble once, gate last -- and the
+        // request is built exactly once here, so --dump-request prints one body.
+        if (report || policy.plugins) compactHistoryIfNeeded();
         ChatRequest req = rebuild();
         // The send-time gate: one place decides whether this request may go out, and
         // it is the same place on every path (first send, retry, overflow recovery).

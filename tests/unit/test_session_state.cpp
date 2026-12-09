@@ -143,3 +143,17 @@ TEST_CASE("session state: starting and ending a wish writes the row at once") {
     CHECK(s.state().wishState.empty());
     s.closeDatabase();
 }
+
+TEST_CASE("session state: the history ceiling is the gate's 95%, on the history alone") {
+    // Design 02, section 3.6: compaction decides on what the SESSION holds, not on the
+    // request with its derived blocks. The threshold is the same 95% the send gate
+    // uses, so the two can never disagree about when the history is too big.
+    const size_t avail = 100000;
+    CHECK_FALSE(Agent::historyOverSendCeiling(0, avail));
+    CHECK_FALSE(Agent::historyOverSendCeiling(90000, avail)); // 90%: the checkpoint line
+    CHECK_FALSE(Agent::historyOverSendCeiling(94999, avail));
+    CHECK(Agent::historyOverSendCeiling(95000, avail)); // exactly the ceiling
+    CHECK(Agent::historyOverSendCeiling(120000, avail));
+    // A window we cannot reason about never blocks: same rule as the gate.
+    CHECK_FALSE(Agent::historyOverSendCeiling(120000, 0));
+}
