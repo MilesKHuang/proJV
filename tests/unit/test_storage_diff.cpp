@@ -213,3 +213,89 @@ TEST_CASE("storage: a database without the diff column is migrated on open") {
 
     s.closeDatabase();
 }
+
+TEST_CASE("storage: the session state row round-trips and the two writers never collide") {
+    // Design 02, section 3.2: compaction/TODO/wish belong to Agent, used_skills to
+    // SessionRuntime, and they share one row. Each setter writes only its own
+    // columns, so a TODO update cannot erase the compaction cursor.
+    const fs::path path = freshDbPath("state");
+    Storage s;
+    REQUIRE(s.createDatabase(path.string()));
+    REQUIRE(s.isOpen());
+
+    // The defaults are "this session was never compacted", not NULL.
+    Storage::State d = s.state();
+    CHECK(d.compactUptoId == 0);
+    CHECK(d.compactSummary.empty());
+    CHECK(d.todoPending.empty());
+
+    REQUIRE(s.setTitle("my title"));
+    REQUIRE(s.setCompactState(42, "what happened so far", "2026-12-09T20:00:00"));
+    REQUIRE(s.setTodoState("- one\n- two", "{\"items\":1}", "[\"decided\"]", "the ask"));
+    REQUIRE(s.setWishState("{\"active\":true}"));
+    REQUIRE(s.setUsedSkills("[\"pdf\"]"));
+
+    const Storage::State st = s.state();
+    CHECK(st.compactUptoId == 42);
+    CHECK(st.compactSummary == "what happened so far");
+    CHECK(st.compactAt == "2026-12-09T20:00:00");
+    CHECK(st.todoPending == "- one\n- two");
+    CHECK(st.todoOverview == "{\"items\":1}");
+    CHECK(st.todoDecisions == "[\"decided\"]");
+    CHECK(st.todoActivePrompt == "the ask");
+    CHECK(st.wishState == "{\"active\":true}");
+    CHECK(st.usedSkills == "[\"pdf\"]");
+
+    // Writer A's later update leaves writer B's columns alone.
+    REQUIRE(s.setTodoState("x", "", "", ""));
+    CHECK(s.state().compactUptoId == 42);
+    REQUIRE(s.setUsedSkills("[]"));
+    CHECK(s.state().todoPending == "x");
+
+    // A new chat clears the state and keeps the title (it names the file).
+    REQUIRE(s.clearState());
+    const Storage::State cleared = s.state();
+    CHECK(cleared.compactUptoId == 0);
+    CHECK(cleared.compactSummary.empty());
+    CHECK(cleared.todoPending.empty());
+    CHECK(cleared.wishState.empty());
+    CHECK(cleared.usedSkills.empty());
+    CHECK(s.title() == "my title");
+    s.closeDatabase();
+}
+
+TEST_CASE("storage: a database with only a title gains the state columns and keeps it") {
+    const fs::path path = freshDbPath("state_title_only");
+    {
+        SQLite::Database db(path.string(), SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE);
+        db.exec("CREATE TABLE session_meta ("
+                "id INTEGER PRIMARY KEY CHECK (id = 1), title TEXT DEFAULT '')");
+        db.exec("INSERT INTO session_meta (id, title) VALUES (1, 'old title')");
+    }
+    Storage s;
+    REQUIRE(s.openDatabase(path.string()));
+    REQUIRE(s.isOpen());
+
+    CHECK(s.title() == "old title");
+    CHECK(s.state().compactUptoId == 0); // never compacted, which is the truth
+    REQUIRE(s.setCompactState(9, "sum", "now"));
+    CHECK(s.state().compactUptoId == 9);
+    CHECK(s.title() == "old title"); // the migration did not touch it
+    s.closeDatabase();
+}
+
+TEST_CASE("storage: a database from before session_meta reads as never compacted") {
+    const fs::path path = freshDbPath("state_no_meta");
+    createLegacyDb(path); // messages only: no session_meta table at all
+    Storage s;
+    REQUIRE(s.openDatabase(path.string()));
+
+    const Storage::State st = s.state();
+    CHECK(st.compactUptoId == 0);
+    CHECK(st.compactSummary.empty());
+
+    // And the first write creates the row with every column it needs.
+    REQUIRE(s.setCompactState(7, "s", "t"));
+    CHECK(s.state().compactUptoId == 7);
+    s.closeDatabase();
+}

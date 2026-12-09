@@ -217,9 +217,36 @@ bool Storage::ensureTables() {
         writeDb_->exec(R"(
             CREATE TABLE IF NOT EXISTS session_meta (
                 id    INTEGER PRIMARY KEY CHECK (id = 1),
-                title TEXT DEFAULT ''
+                title TEXT DEFAULT '',
+                compact_upto_id    INTEGER DEFAULT 0,
+                compact_summary    TEXT DEFAULT '',
+                compact_at         TEXT DEFAULT '',
+                todo_pending       TEXT DEFAULT '',
+                todo_overview      TEXT DEFAULT '',
+                todo_decisions     TEXT DEFAULT '',
+                todo_active_prompt TEXT DEFAULT '',
+                wish_state         TEXT DEFAULT '',
+                used_skills        TEXT DEFAULT ''
             );
         )");
+        // Migration: the session state columns (design 02). A database written before
+        // them reads as "never compacted", which is exactly what it is.
+        for (const char* ddl :
+             {"ALTER TABLE session_meta ADD COLUMN compact_upto_id INTEGER DEFAULT 0",
+              "ALTER TABLE session_meta ADD COLUMN compact_summary TEXT DEFAULT ''",
+              "ALTER TABLE session_meta ADD COLUMN compact_at TEXT DEFAULT ''",
+              "ALTER TABLE session_meta ADD COLUMN todo_pending TEXT DEFAULT ''",
+              "ALTER TABLE session_meta ADD COLUMN todo_overview TEXT DEFAULT ''",
+              "ALTER TABLE session_meta ADD COLUMN todo_decisions TEXT DEFAULT ''",
+              "ALTER TABLE session_meta ADD COLUMN todo_active_prompt TEXT DEFAULT ''",
+              "ALTER TABLE session_meta ADD COLUMN wish_state TEXT DEFAULT ''",
+              "ALTER TABLE session_meta ADD COLUMN used_skills TEXT DEFAULT ''"}) {
+            try {
+                writeDb_->exec(ddl);
+            } catch (const SQLite::Exception&) {
+                // Column already exists -- safe to ignore
+            }
+        }
         return true;
     } catch (const SQLite::Exception& e) {
         debugLogf("[Storage] ensureTables exception: %s", e.what());
@@ -245,6 +272,137 @@ bool Storage::setTitle(const std::string& title) {
         debugLogWarnf("[Storage] setTitle failed: %s", e.what());
         return false;
     }
+}
+
+namespace {
+
+// One place that creates the state row and every column it needs, so an old session
+// gains them the first time it is written (the same rule setTitle() has always had).
+void ensureSessionMeta(SQLite::Database& db) {
+    db.exec("CREATE TABLE IF NOT EXISTS session_meta ("
+            "id INTEGER PRIMARY KEY CHECK (id = 1), title TEXT DEFAULT '', "
+            "compact_upto_id INTEGER DEFAULT 0, compact_summary TEXT DEFAULT '', "
+            "compact_at TEXT DEFAULT '', todo_pending TEXT DEFAULT '', "
+            "todo_overview TEXT DEFAULT '', todo_decisions TEXT DEFAULT '', "
+            "todo_active_prompt TEXT DEFAULT '', wish_state TEXT DEFAULT '', "
+            "used_skills TEXT DEFAULT '')");
+}
+
+} // namespace
+
+Storage::State Storage::state() const {
+    State s;
+    if (!readDb_) return s;
+    try {
+        SQLite::Statement hasTable(*readDb_,
+                                   "SELECT name FROM sqlite_master WHERE type = 'table' AND name = "
+                                   "'session_meta'");
+        if (!hasTable.executeStep()) return s; // written before titles existed
+        SQLite::Statement st(*readDb_,
+                             "SELECT COALESCE(compact_upto_id, 0), COALESCE(compact_summary, ''), "
+                             "COALESCE(compact_at, ''), COALESCE(todo_pending, ''), "
+                             "COALESCE(todo_overview, ''), COALESCE(todo_decisions, ''), "
+                             "COALESCE(todo_active_prompt, ''), COALESCE(wish_state, ''), "
+                             "COALESCE(used_skills, '') FROM session_meta WHERE id = 1");
+        if (!st.executeStep()) return s;
+        s.compactUptoId = st.getColumn(0).getInt64();
+        s.compactSummary = st.getColumn(1).getString();
+        s.compactAt = st.getColumn(2).getString();
+        s.todoPending = st.getColumn(3).getString();
+        s.todoOverview = st.getColumn(4).getString();
+        s.todoDecisions = st.getColumn(5).getString();
+        s.todoActivePrompt = st.getColumn(6).getString();
+        s.wishState = st.getColumn(7).getString();
+        s.usedSkills = st.getColumn(8).getString();
+    } catch (const SQLite::Exception& e) {
+        // A database from before the state columns: the defaults ARE the truth there.
+        debugLogWarnf("[Storage] state() failed: %s", e.what());
+    }
+    return s;
+}
+
+bool Storage::setCompactState(int64_t uptoId, std::string summary, std::string at) {
+    if (!writeDb_) return false;
+    try {
+        ensureSessionMeta(*writeDb_);
+        SQLite::Statement st(
+            *writeDb_,
+            "INSERT INTO session_meta (id, compact_upto_id, compact_summary, compact_at) "
+            "VALUES (1, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+            "compact_upto_id = excluded.compact_upto_id, "
+            "compact_summary = excluded.compact_summary, compact_at = excluded.compact_at");
+        st.bind(1, uptoId);
+        st.bind(2, summary);
+        st.bind(3, at);
+        st.exec();
+        return true;
+    } catch (const SQLite::Exception& e) {
+        debugLogWarnf("[Storage] setCompactState failed: %s", e.what());
+        return false;
+    }
+}
+
+bool Storage::setTodoState(std::string pending, std::string overview, std::string decisions,
+                           std::string activePrompt) {
+    if (!writeDb_) return false;
+    try {
+        ensureSessionMeta(*writeDb_);
+        SQLite::Statement st(
+            *writeDb_,
+            "INSERT INTO session_meta (id, todo_pending, todo_overview, todo_decisions, "
+            "todo_active_prompt) VALUES (1, ?, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET "
+            "todo_pending = excluded.todo_pending, todo_overview = excluded.todo_overview, "
+            "todo_decisions = excluded.todo_decisions, "
+            "todo_active_prompt = excluded.todo_active_prompt");
+        st.bind(1, pending);
+        st.bind(2, overview);
+        st.bind(3, decisions);
+        st.bind(4, activePrompt);
+        st.exec();
+        return true;
+    } catch (const SQLite::Exception& e) {
+        debugLogWarnf("[Storage] setTodoState failed: %s", e.what());
+        return false;
+    }
+}
+
+bool Storage::setWishState(std::string json) {
+    if (!writeDb_) return false;
+    try {
+        ensureSessionMeta(*writeDb_);
+        SQLite::Statement st(*writeDb_,
+                             "INSERT INTO session_meta (id, wish_state) VALUES (1, ?) "
+                             "ON CONFLICT(id) DO UPDATE SET wish_state = excluded.wish_state");
+        st.bind(1, json);
+        st.exec();
+        return true;
+    } catch (const SQLite::Exception& e) {
+        debugLogWarnf("[Storage] setWishState failed: %s", e.what());
+        return false;
+    }
+}
+
+bool Storage::setUsedSkills(std::string json) {
+    if (!writeDb_) return false;
+    try {
+        ensureSessionMeta(*writeDb_);
+        SQLite::Statement st(*writeDb_,
+                             "INSERT INTO session_meta (id, used_skills) VALUES (1, ?) "
+                             "ON CONFLICT(id) DO UPDATE SET used_skills = excluded.used_skills");
+        st.bind(1, json);
+        st.exec();
+        return true;
+    } catch (const SQLite::Exception& e) {
+        debugLogWarnf("[Storage] setUsedSkills failed: %s", e.what());
+        return false;
+    }
+}
+
+bool Storage::clearState() {
+    // The title stays: it names the file, not the conversation that just ended.
+    return setCompactState(0, std::string(), std::string()) &&
+           setTodoState(std::string(), std::string(), std::string(), std::string()) &&
+           setWishState(std::string()) && setUsedSkills(std::string());
 }
 
 std::string Storage::title() const {

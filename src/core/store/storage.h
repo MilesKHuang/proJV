@@ -54,6 +54,40 @@ class Storage {
     // "" when the table or the row is missing -- callers fall back to the file name.
     std::string title() const;
 
+    // -- The session state row (design 02, section 3.2) ------------------
+    // What a session cannot rebuild by re-reading its messages: how far the history
+    // has been compacted and what the summary says, the TODO panel, the running wish,
+    // and the skills injected so far. One row per session database (session_meta,
+    // id = 1), one column per fact.
+    //
+    // It has TWO writers and they touch different columns on purpose: Agent owns
+    // compaction/TODO/wish, SessionRuntime owns used_skills. A read-modify-write of
+    // the whole row would let one of them erase the other's change, so each setter
+    // writes only its own columns. The message table stays append-only: compaction
+    // never deletes a row, it moves this cursor.
+    struct State {
+        int64_t compactUptoId = 0; // largest summarized message id; 0 = never compacted
+        std::string compactSummary;
+        std::string compactAt;
+        std::string todoPending;
+        std::string todoOverview;
+        std::string todoDecisions;
+        std::string todoActivePrompt;
+        std::string wishState;
+        std::string usedSkills;
+    };
+    // Every field, or the defaults above when the row (or the columns) do not exist
+    // yet -- which is exactly "a session that was never compacted".
+    State state() const;
+    bool setCompactState(int64_t uptoId, std::string summary, std::string at);
+    bool setTodoState(std::string pending, std::string overview, std::string decisions,
+                      std::string activePrompt);
+    bool setWishState(std::string json);
+    bool setUsedSkills(std::string json);
+    // New chat: the state goes back to its defaults, the title is kept (it belongs to
+    // the file, not to the conversation that just ended).
+    bool clearState();
+
     // -- Message operations (core data) --------------------------
     // Insert a message and return its row id, or -1 on failure.
     // If the message has toolCalls, they are automatically written
