@@ -31,10 +31,29 @@ void Agent::setRoleTools(std::vector<ToolDefinition> defs, std::vector<std::stri
     roleWhitelist_ = std::move(whitelist);
     roleMaxIters_ = maxIters < 1 ? 1 : maxIters;
 }
-
 std::string Agent::roleNarration() const {
     std::lock_guard<std::mutex> lk(roleNarrMutex_);
     return roleNarration_;
+}
+
+AgentStatus Agent::roleStatus() const {
+    // One type, filled sparsely: the dock needs to know who this is, whether it is
+    // busy and what it is doing. The text is the narration the loop last published,
+    // not the published snapshot, because a role's status switches publishing off.
+    AgentStatus s = *loadStatus();
+    s.id = roleId_;
+    s.displayName = roleName_;
+    s.msgCount = static_cast<int>(session.messageCount());
+    const std::string narration = roleNarration();
+    s.statusMessage = narration;
+    if (roleBusy())
+        s.activity = AgentActivity::Working;
+    else if (narration.rfind("[error]", 0) == 0)
+        s.activity = AgentActivity::Error;
+    else
+        s.activity = AgentActivity::Idle;
+    s.state = s.activity == AgentActivity::Working ? AgentState::Thinking : AgentState::Idle;
+    return s;
 }
 
 TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& params) {
@@ -65,10 +84,7 @@ TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& para
 
     session.addMessage(Message::User(message));
 
-    TurnPolicy policy;
-    policy.approval = ApprovalPath::Auto;
-    policy.publishStream = false;
-    policy.plugins = false;
-    policy.reportProtocol = true;
-    return runTurnLoop(params, policy);
+    // The declaration decides how it behaves (approval, publishing, plugins); the
+    // entry point decides that it IS a report turn.
+    return runTurnLoop(params, policyFor(true));
 }

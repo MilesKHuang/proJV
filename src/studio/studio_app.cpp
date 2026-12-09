@@ -657,12 +657,12 @@ void App::fillSource() {
             view_model::AgentRow row;
             row.name = a.displayName;
             row.tag = "[" + view_model::truncateToCols(a.displayName, 10) + "]";
-            row.idle = a.activity == SquadRunner::AgentActivity::Idle;
+            row.idle = a.activity == AgentActivity::Idle;
             row.activity =
                 row.idle ? "idle"
-                         : (a.activity == SquadRunner::AgentActivity::Error ? "error" : "working");
+                         : (a.activity == AgentActivity::Error ? "error" : "working");
             row.slot = static_cast<int>(speaker_slots::paletteSlot(a.displayName));
-            std::string detail = view_model::lastNarrationLine(a.status);
+            std::string detail = view_model::lastNarrationLine(a.statusMessage);
             if (detail.empty()) detail = row.idle ? std::string() : (row.activity + "...");
             const int room = row.unitCols - static_cast<int>(row.tag.size()) - 2;
             if (room > 0) row.detail = view_model::truncateToCols(detail, room);

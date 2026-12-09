@@ -102,7 +102,7 @@ class TuiApp {
     void startSquad(const std::string& name, const std::string& topic,
                     const std::string& rawInput = std::string());
     std::string getSquadStatus() const;
-    std::vector<SquadRunner::AgentSnapshot> squadAgentStatuses() const;
+    std::vector<AgentStatus> squadAgentStatuses() const;
     size_t pendingCount() const;
     std::vector<std::string> installedSquads() const;
     std::string squadsDir() const;

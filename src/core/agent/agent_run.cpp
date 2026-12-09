@@ -27,12 +27,10 @@
 
 void Agent::run() {
     debugLog("[Agent] run: BEGIN");
-    // Everything a main turn differs by is right here, in one place: the user
-    // answers approvals, the stream is published, and the plugins run.
-    TurnPolicy policy;
-    policy.approval = ApprovalPath::Dialog;
-    policy.publishStream = true;
-    policy.plugins = true;
+    // Everything a main turn differs by comes from this agent's declaration
+    // (agent_archetypes.h): the user answers approvals, the stream is published, the
+    // plugins run. The entry point itself says "this is not a report turn".
+    TurnPolicy policy = policyFor(false);
     policy.reportProtocol = false;
     (void)runTurnLoop(TurnParams{}, policy);
     debugLog("[Agent] run: END");

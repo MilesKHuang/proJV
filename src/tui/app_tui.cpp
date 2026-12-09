@@ -259,8 +259,8 @@ std::string TuiApp::getSquadStatus() const {
     return runtime_ ? runtime_->squadStatus() : std::string();
 }
 
-std::vector<SquadRunner::AgentSnapshot> TuiApp::squadAgentStatuses() const {
-    return runtime_ ? runtime_->squadAgentStatuses() : std::vector<SquadRunner::AgentSnapshot>{};
+std::vector<AgentStatus> TuiApp::squadAgentStatuses() const {
+    return runtime_ ? runtime_->squadAgentStatuses() : std::vector<AgentStatus>{};
 }
 
 size_t TuiApp::pendingCount() const {

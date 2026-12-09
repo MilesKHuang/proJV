@@ -474,26 +474,18 @@ Agent* SquadRunner::agentById(const std::string& id) {
     return it == agents_.end() ? nullptr : it->second.get();
 }
 
-std::vector<SquadRunner::AgentSnapshot> SquadRunner::agentStatuses() const {
-    std::vector<AgentSnapshot> out;
+std::vector<AgentStatus> SquadRunner::agentStatuses() const {
+    std::vector<AgentStatus> out;
     std::lock_guard<std::mutex> lk(snapMutex_);
     out.reserve(agents_.size());
     for (const auto& kv : agents_) {
-        AgentSnapshot s;
+        // The role's own status, in the main agent's type: one dock cell per agent,
+        // one type for the whole tree.
+        AgentStatus s;
+        if (kv.second) s = kv.second->roleStatus();
         s.id = kv.first;
         auto dn = displayNames_.find(kv.first);
         s.displayName = dn != displayNames_.end() ? dn->second : kv.first;
-        if (kv.second) {
-            s.msgCount = kv.second->roleMessageCount();
-            s.busy = kv.second->roleBusy();
-            s.status = kv.second->roleNarration();
-            if (s.busy)
-                s.activity = AgentActivity::Working;
-            else if (s.status.rfind("[error]", 0) == 0)
-                s.activity = AgentActivity::Error;
-            else
-                s.activity = AgentActivity::Idle;
-        }
         out.push_back(std::move(s));
     }
     return out;

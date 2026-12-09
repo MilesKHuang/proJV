@@ -525,9 +525,7 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
         // The send-time gate: one place decides whether this request may go out, and
         // it is the same place on every path (first send, retry, overflow recovery).
         if (!ensureRequestFits(req, rebuild, policy.plugins)) {
-            if (policy.plugins) {
-                setPhase(AgentPhase::Idle);
-            } else {
+            if (report) {
                 // A report turn has no chat to explain itself in: the refusal IS the
                 // report, so the caller can see it instead of an empty slot.
                 const std::string out =
@@ -538,6 +536,8 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                 addPersistedMessage(Message::Assistant(out));
                 setNarration(out);
                 result.text = out;
+            } else {
+                setPhase(AgentPhase::Idle);
             }
             result.end = TurnEnd::Failed;
             done = true;
@@ -702,7 +702,14 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
         // The exchange produced something: record it (step 6).
         if (streamPromptTokens_ > 0 || streamCompletionTokens_ > 0)
             if (onTokenUsage) onTokenUsage(streamPromptTokens_, streamCompletionTokens_);
-        if (report && !currentContent_.empty()) setNarration(currentContent_);
+        if (report) {
+            // The dock shows what the agent is doing NOW: its prose, or the call it is
+            // about to make. Never the previous round's text.
+            if (!currentContent_.empty())
+                setNarration(currentContent_);
+            else if (!currentToolCalls_.empty())
+                setNarration("\u2192 " + currentToolCalls_.front().name);
+        }
 
         if (!currentToolCalls_.empty()) {
             Message asst = Message::Assistant(currentContent_);

@@ -108,13 +108,13 @@ ftxui::Element observeWidth(ftxui::Element child, std::function<void(int)> on_wi
     return std::make_shared<ObserveWidthNode>(ftxui::unpack(std::move(child)), std::move(on_width));
 }
 
-const char* panelActivityLabel(SquadRunner::AgentActivity a) {
+const char* panelActivityLabel(AgentActivity a) {
     switch (a) {
-    case SquadRunner::AgentActivity::Working:
+    case AgentActivity::Working:
         return "working";
-    case SquadRunner::AgentActivity::Error:
+    case AgentActivity::Error:
         return "error";
-    case SquadRunner::AgentActivity::Idle:
+    case AgentActivity::Idle:
     default:
         return "idle";
     }
@@ -200,12 +200,12 @@ constexpr int kDockUnitCols = 34;
 // Identity lives in the single-cell glyph (its own role colour), state lives
 // there too (red on error, absent when idle), and an idle row fades to grey.
 ftxui::Element renderUnit(const std::string& name, ftxui::Color identityColor,
-                          SquadRunner::AgentActivity activity, const std::string& narration,
+                          AgentActivity activity, const std::string& narration,
                           int unitCols, int spinnerFrame) {
     const auto& T = ThemeManager::instance().current();
-    const bool idle = activity == SquadRunner::AgentActivity::Idle;
+    const bool idle = activity == AgentActivity::Idle;
     const ftxui::Color nameColor = theme_map::hexToColor(idle ? T.textDisabled : T.text);
-    const ftxui::Color glyphColor = activity == SquadRunner::AgentActivity::Error
+    const ftxui::Color glyphColor = activity == AgentActivity::Error
                                         ? theme_map::hexToColor(T.statusError)
                                         : identityColor;
     const std::string tag = "[" + truncateToCols(name, 10) + "]";
@@ -236,7 +236,7 @@ ftxui::Element renderUnit(const std::string& name, ftxui::Color identityColor,
 // when the terminal is narrow (flexbox re-measures on every layout, so a resize
 // reflows without any code here). No sorting, no folding: the order is whatever
 // SquadRunner::agentStatuses() returns, which is stable while a squad runs.
-ftxui::Element renderAgentStrip(const std::vector<SquadRunner::AgentSnapshot>& agents,
+ftxui::Element renderAgentStrip(const std::vector<AgentStatus>& agents,
                                 int spinnerFrame) {
     // The empty state is one dim line, not an empty list: the chat area below
     // keeps its top edge when a squad starts instead of jumping four rows.
@@ -245,7 +245,7 @@ ftxui::Element renderAgentStrip(const std::vector<SquadRunner::AgentSnapshot>& a
     units.reserve(agents.size());
     for (const auto& a : agents)
         units.push_back(renderUnit(a.displayName, speaker_colors::forRole(a.displayName),
-                                   a.activity, a.status, kAgentUnitCols, spinnerFrame));
+                                   a.activity, a.statusMessage, kAgentUnitCols, spinnerFrame));
     // hflow() takes Elements only and cannot carry a gap, so flexbox() is used
     // directly. Wrap is the default value but stays explicit: the strip's whole
     // point is that it wraps.
@@ -264,7 +264,7 @@ ftxui::Element renderBackgroundTasks(const std::vector<bg_task::Snapshot>& tasks
         const ftxui::Color tagColor =
             theme_map::hexToColor(ThemeManager::instance().current().phaseExecutingTools);
         els.push_back(
-            renderUnit("bg#" + std::to_string(t.id), tagColor, SquadRunner::AgentActivity::Working,
+            renderUnit("bg#" + std::to_string(t.id), tagColor, AgentActivity::Working,
                        t.lastLine.empty() ? t.command : t.lastLine, kDockUnitCols, spinnerFrame));
     }
     if (els.empty()) els.push_back(ftxui::text("(no background task)") | ftxui::dim);

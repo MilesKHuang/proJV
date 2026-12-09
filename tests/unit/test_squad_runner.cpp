@@ -227,3 +227,61 @@ TEST_CASE("squad: a round where every action failed is a wall, an empty round is
     CHECK_FALSE(roundIsWalled(0, 0)); // nothing ran -> not a wall
     CHECK_FALSE(roundIsWalled(1, 0)); // clean round
 }
+
+TEST_CASE("squad: a role's dock cell is the same AgentStatus the main agent publishes") {
+    // Design 01, 4.4: one status type for the whole tree. The dock used to read
+    // SquadRunner::AgentSnapshot -- a second type saying the same thing, which is how
+    // the strip and the status line could disagree about the same agent.
+    ensureSysUtil();
+
+    SquadRunner* runner = nullptr;
+    std::vector<AgentStatus> during;
+    std::vector<AgentStatus> afterTurn;
+    SquadRunner::Callbacks cbs;
+    SquadRunner sr(testConfig(), nullptr, cbs, "", PROJV_EXAMPLE_SQUADS_DIR);
+    runner = &sr;
+    // After a role's turn: its narration is what the dock shows next, so this is
+    // where the text is expected to be there.
+    cbs.onEvent = nullptr;
+    sr.setCancelProbe(nullptr);
+    sr.setResponder("sheldon", [&](const std::string& tool, const std::vector<Message>&) {
+        if (during.empty()) during = runner->agentStatuses();
+        if (tool == "bigbang_turn") return turnCall("S1");
+        if (tool == "bigbang_vote") return voteCall(true);
+        if (tool == "write_bigbang_doc") return docCall("# EXEC");
+        return noCall();
+    });
+    sr.setResponder("penny", [&](const std::string& tool, const std::vector<Message>&) {
+        if (tool == "bigbang_turn") return turnCall("P1");
+        if (tool == "bigbang_vote") return voteCall(true);
+        if (tool == "write_bigbang_doc") return docCall("# EXEC");
+        return noCall();
+    });
+    sr.setResponder("leonard", [&](const std::string& tool, const std::vector<Message>&) {
+        if (tool == "bigbang_turn") return turnCall("L1");
+        if (tool == "bigbang_vote") return voteCall(true);
+        if (tool == "write_bigbang_doc") return docCall("# EXEC");
+        return noCall();
+    });
+    sr.run("bigbang", "T");
+    // Read once more after the run: the narration each role last produced is what
+    // a dock cell keeps showing between turns.
+    afterTurn = sr.agentStatuses();
+
+    REQUIRE(during.size() == 3);
+    bool sawBusy = false, sawCount = false, sawName = false;
+    for (const AgentStatus& s : during) {
+        CHECK_FALSE(s.id.empty()); // the roster id the squad dispatches by
+        if (s.activity == AgentActivity::Working) sawBusy = true;
+        if (s.msgCount > 0) sawCount = true;
+        if (!s.displayName.empty()) sawName = true;
+    }
+    CHECK(sawBusy);  // the role answering right now is "working"
+    CHECK(sawCount); // and its conversation is not empty
+    CHECK(sawName);  // "Sheldon", not "sheldon"
+    bool sawText = false;
+    for (const AgentStatus& s : afterTurn)
+        if (!s.statusMessage.empty()) sawText = true;
+    CHECK(sawText); // the narration the dock shows between turns
+    CHECK(sr.converged());
+}

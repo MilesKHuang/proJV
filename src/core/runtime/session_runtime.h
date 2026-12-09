@@ -163,7 +163,7 @@ class SessionRuntime {
     std::vector<bg_task::Snapshot> taskSnapshots() const;
     std::vector<std::string> installedSquads() const;
     std::string squadStatus() const;
-    std::vector<SquadRunner::AgentSnapshot> squadAgentStatuses() const;
+    std::vector<AgentStatus> squadAgentStatuses() const;
     // Saved sessions, newest first. `title` is the database's (may be empty);
     // view_model::formatSessionRow decides what a picker shows, so the TUI and the
     // studio cannot drift on it.

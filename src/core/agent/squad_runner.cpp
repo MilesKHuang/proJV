@@ -1,6 +1,7 @@
 // SQUAD ENGINE -- SquadRunner implementation (see SQUAD_ENGINE.md v1.1).
 #include "core/agent/squad_runner.h"
 #include "core/agent/agent.h"
+#include "core/agent/agent_archetypes.h"
 #include "core/agent/squad_text.h"
 #include "core/store/config.h"
 #include "json.hpp"
@@ -334,7 +335,14 @@ void SquadRunner::loadAgents() {
         auto client = std::make_unique<DeepSeekClient>();
         client->setConfig(cfg_);
         auto sa = std::make_unique<Agent>(*client, tools_ ? *tools_ : noTools_);
-        sa->setRoleName(ag.displayName);
+        // The declaration first (design 01, 4.3): a role that appears in the program
+        // drives the flow and is a supervisor; everyone else is a worker. The fixed
+        // half (approval path, publishing, plugins, report protocol) comes from that
+        // row, and everything below overrides the per-agent values on top of it.
+        const bool isDriver = drivers.count(ag.id) != 0;
+        agent_archetype::apply(*sa, isDriver ? agent_archetype::Kind::Supervisor
+                                            : agent_archetype::Kind::Worker);
+        sa->setRoleIdentity(ag.id, ag.displayName);
         // The role prompt and the shared context are both System messages in the
         // role's own conversation -- the two seeds SubAgent's ctor used to add.
         sa->setRoleSystemPrompt(prompt);
@@ -367,7 +375,9 @@ void SquadRunner::loadAgents() {
             if (regDefs.count(t)) defs.push_back(regDefs[t]);
         }
 
-        if (config_.dynamicDispatch && drivers.count(ag.id)) {
+        const agent_archetype::Decl& d = agent_archetype::decl(
+            isDriver ? agent_archetype::Kind::Supervisor : agent_archetype::Kind::Worker);
+        if (config_.dynamicDispatch && isDriver && d.mayDispatch) {
             ToolDefinition ra;
             ra.name = "request_agent";
             ra.description =

@@ -79,6 +79,18 @@ class Agent {
     // calls it yet: it exists so `SubAgent` can be deleted in the next commit rather
     // than in this one.
     void setRoleName(std::string name) { roleName_ = std::move(name); }
+    // The role's identity inside its squad: the roster id ("worker_1") and the name
+    // the user sees ("Penny"). Both ride on the status snapshot, which is the dock's
+    // one input (design 01, 4.4).
+    void setRoleIdentity(std::string id, std::string displayName) {
+        roleId_ = std::move(id);
+        roleName_ = std::move(displayName);
+    }
+    // This role's cell in the dock, as the same AgentStatus the main agent publishes:
+    // id, name, message count and activity come from the live members (a role
+    // publishes sparsely, so the snapshot alone is not enough), the text comes from
+    // the published narration.
+    AgentStatus roleStatus() const;
     // The role's system prompt goes in as the first message of this agent's own
     // conversation -- the same thing SubAgent's constructor did.
     void setRoleSystemPrompt(const std::string& prompt);
@@ -98,9 +110,33 @@ class Agent {
         roleTextResponder_ = std::move(cb);
     }
     void setRoleMaxParallel(int n) { roleMaxParallel_ = n < 1 ? 1 : n; }
+    void setRoleMaxIters(int n) { roleMaxIters_ = n < 1 ? 1 : n; }
     void setRoleSubmitReserve(int n) { roleSubmitReserve_ = n < 0 ? 0 : n; }
     void setRoleFinishFlag(const std::string& name) { roleFinishFlag_ = name; }
 
+    // --- the strategy slots this agent runs with (design 01, 4.2.1/4.3) ---
+    // Declared once, at assembly time (agent_archetypes.h), and read by both entry
+    // points: run() forces reportProtocol=false, runRoleTurn() forces it true -- the
+    // entry point says "this is a role turn", the declaration says how it behaves.
+    void setTurnPolicy(const TurnPolicy& p) {
+        turnPolicy_ = p;
+        turnPolicyDeclared_ = true;
+    }
+    const TurnPolicy& turnPolicy() const { return turnPolicy_; }
+    // The policy this turn runs with: the declaration if there is one, otherwise the
+    // well-known row for the entry point (a role turn with no declaration is still a
+    // role turn -- silently running it as the main agent would publish its stream and
+    // open approval dialogs nobody asked for).
+    TurnPolicy policyFor(bool reportTurn) const {
+        TurnPolicy p = turnPolicy_;
+        if (!turnPolicyDeclared_) {
+            p.approval = reportTurn ? ApprovalPath::Auto : ApprovalPath::Dialog;
+            p.publishStream = !reportTurn;
+            p.plugins = !reportTurn;
+        }
+        p.reportProtocol = reportTurn;
+        return p;
+    }
     // One turn of a role: returns what the caller reads ([no report] / [error]
     // contract included). The main turn's run() is untouched by this.
     TurnResult runRoleTurn(const std::string& message, const TurnParams& params);
@@ -447,7 +483,12 @@ class Agent {
     std::string interceptorTool_;
 
     // --- role mode state (design 12, stage 2b), see runRoleTurn ------------
+    std::string roleId_;
     std::string roleName_;
+    // The declaration this agent was assembled from (agent_archetypes.h). Until one
+    // is applied, policyFor() uses the entry point's own row.
+    TurnPolicy turnPolicy_{ApprovalPath::Dialog, true, true, false};
+    bool turnPolicyDeclared_ = false;
     std::vector<ToolDefinition> roleToolDefs_;
     std::vector<std::string> roleWhitelist_;
     int roleMaxIters_ = 3;

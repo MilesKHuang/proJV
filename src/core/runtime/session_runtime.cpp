@@ -14,6 +14,7 @@
 #include "core/context/prompts.h"
 #include "core/context/project_context.h"
 #include "core/agent/squad_trigger.h"
+#include "core/agent/agent_archetypes.h"
 #include "core/store/snapshot.h"
 #include "platform/app/terminal_status.h"
 #include "common/json_utils.h"
@@ -176,6 +177,11 @@ bool SessionRuntime::initialize() {
     });
     agent_->setRequestParams(config_.maxTokens, config_.temperature);
     agent_->setReasoningEffort(config_.reasoningEffort);
+    // The declaration this pane runs under (design 01, 4.3): the resident daily pane
+    // approves nothing -- nobody is there to answer a dialog -- while every other
+    // session asks the user. Both keep publishing and the plugin steps.
+    agent_archetype::apply(*agent_, capabilities_.dailyRoot ? agent_archetype::Kind::Daily
+                                                            : agent_archetype::Kind::Main);
     agent_->setApprovalMode(config_.approvalMode);
     agent_->setPersistentGrants(config_.approvalGrants);
     // ALWAYS -> write it into config.toml. Core has no config access; the runtime
@@ -390,7 +396,7 @@ std::string SessionRuntime::squadStatus() const {
     return squadStatus_;
 }
 
-std::vector<SquadRunner::AgentSnapshot> SessionRuntime::squadAgentStatuses() const {
+std::vector<AgentStatus> SessionRuntime::squadAgentStatuses() const {
     std::lock_guard<std::mutex> lk(squadMutex_);
     if (!squadRunner_) return {};
     return squadRunner_->agentStatuses();

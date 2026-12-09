@@ -83,19 +83,14 @@ class SquadRunner {
     // Coarse activity state for the TUI agent sidebar. Mirrors the main
     // agent's status line (idle / working / error) so each role can show a
     // colored state word + a live spinner while it is busy.
-    enum class AgentActivity { Idle, Working, Error };
-
-    // Snapshot of one agent's live state (for the TUI sidebar).
-    struct AgentSnapshot {
-        std::string id;
-        std::string displayName;
-        std::string status; // last narration summary
-        int msgCount = 0;
-        bool busy = false;
-        AgentActivity activity = AgentActivity::Idle;
-    };
+    //
+    // It IS the main agent's type now (design 01, 4.4): `AgentStatus` carries id,
+    // displayName, activity and msgCount, and a role fills those sparsely. The old
+    // SquadRunner::AgentActivity / AgentSnapshot pair said the same thing in a
+    // second type -- which is how the dock and the status line could disagree.
+    //
     // Mutex-protected copy of the agent pool; safe to call from the TUI thread.
-    std::vector<AgentSnapshot> agentStatuses() const;
+    std::vector<AgentStatus> agentStatuses() const;
 
     // Directory helpers / seeding (mirror ensureDefaultPrompts).
     static std::vector<std::string> listSquads(const std::string& squadsDir);

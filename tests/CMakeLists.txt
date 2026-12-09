@@ -11,6 +11,7 @@ set(ENGINE_TESTS
     unit/test_agent_request.cpp
     unit/test_agent_role.cpp
     unit/test_agent_status.cpp
+    unit/test_agent_archetypes.cpp
     unit/test_readonly_tools.cpp
     unit/test_readonly_agent.cpp
     unit/test_agents_md.cpp

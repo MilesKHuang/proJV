@@ -3,6 +3,7 @@ set(PROJV_CORE_AGENT_SOURCES
     ${SRC_DIR}/core/agent/agent_loop.cpp
     ${SRC_DIR}/core/agent/agent_types.h
     ${SRC_DIR}/core/agent/agent_internal.h
+    ${SRC_DIR}/core/agent/agent_archetypes.h
     ${SRC_DIR}/core/agent/agent_request.cpp
     ${SRC_DIR}/core/agent/agent_side.cpp
     ${SRC_DIR}/core/agent/agent.cpp

@@ -366,6 +366,12 @@ enum class AgentState {
     Error
 };
 
+// Coarse activity for a strip/dock cell: "is this agent busy, and did it fail?".
+// One enum for every agent there is -- the squad's own copy (SquadRunner's nested
+// AgentActivity) said the same thing in a second type, which is how the two drifted
+// apart in the first place (design 01, 4.4).
+enum class AgentActivity { Idle, Working, Error };
+
 struct AgentStatus {
     AgentState state = AgentState::Idle;
     std::string streamingText;
@@ -382,6 +388,15 @@ struct AgentStatus {
     int toolProgressCurrent = 0; // index of the tool currently executing (1-based)
     int toolProgressTotal = 0;   // total tools in this round
     std::string currentToolName; // name of the tool being executed
+
+    // --- the same status, seen as a dock cell (design 01, 4.4) -----------
+    // A role fills these sparsely: it publishes little, and the front-end's strip
+    // needs no more than "who, doing what, busy or failed". The main agent leaves
+    // id/displayName empty and its `activity` is derived from `state`.
+    std::string id;          // role id inside its squad ("worker_1"); empty for main
+    std::string displayName; // "Penny"; empty for main
+    AgentActivity activity = AgentActivity::Idle;
+    int msgCount = 0; // messages in this agent's own conversation
 };
 
 // --- Callbacks for streaming ----------------------------------------
