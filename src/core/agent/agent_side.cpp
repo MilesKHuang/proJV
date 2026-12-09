@@ -85,13 +85,20 @@ bool Agent::awaitApproval(const ToolCall& call) {
 }
 
 void Agent::startWish(const std::string& objective) {
-    std::lock_guard<std::mutex> lk(wishMutex_);
-    wish_.reset(objective);
+    {
+        std::lock_guard<std::mutex> lk(wishMutex_);
+        wish_.reset(objective);
+    }
+    persistStateRow();
 }
 
 void Agent::cancelWish() {
-    std::lock_guard<std::mutex> lk(wishMutex_);
-    wish_.clear();
+    {
+        std::lock_guard<std::mutex> lk(wishMutex_);
+        wish_.clear();
+    }
+    // An ended wish is a fact of the row too: a restart must not resume it.
+    if (storage && storage->isOpen()) storage->setWishState(std::string());
 }
 
 Wish Agent::wishSnapshot() const {

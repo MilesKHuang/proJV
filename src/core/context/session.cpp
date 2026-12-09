@@ -12,6 +12,16 @@
 static constexpr const char* CONTEXT_COMPACT_SUMMARY_FULL_PREFIX =
     "\xe2\x9a\xa0\xef\xb8\x8f [Context compacted: ";
 
+// The one place the compaction message is worded (design 02, sections 3.3 and 3.5).
+// It is rebuilt by Session::loadMessages()'s caller after a restart, so it must not
+// depend on anything the database does not keep -- in particular not on a count.
+std::string Session::compactionMessage(const std::string& summary) {
+    return std::string(CONTEXT_COMPACT_SUMMARY_FULL_PREFIX) +
+           "earlier turns summarized -- the context budget is ample, do not treat it as "
+           "tight]\n\n" +
+           summary;
+}
+
 // -- Vision: charge a flat per-image budget (deepseek docs: <=1024/image) --
 size_t Session::estimateImageTokens(size_t imageCount) {
     // One constant, in image_input.h: a second 1024 here would silently drift.
@@ -797,11 +807,17 @@ std::string Session::buildCompactionInput(const CompactionPlan& plan) const {
     return out.str();
 }
 
-void Session::applyCompaction(const CompactionPlan& plan, const std::string& summary) {
+int64_t Session::applyCompaction(const CompactionPlan& plan, const std::string& summary) {
     std::lock_guard<std::mutex> lock(mtx);
 
-    if (plan.summarizeIndices.empty()) return;
-    if (summary.empty()) return;
+    if (plan.summarizeIndices.empty()) return 0;
+    if (summary.empty()) return 0;
+
+    // The cursor: the largest id among the rows about to be summarized. Pinned rows
+    // are not in this list, so they stay after the cursor and are loaded again.
+    int64_t cursor = 0;
+    for (size_t idx : plan.summarizeIndices)
+        if (idx < messages.size() && messages[idx].id > cursor) cursor = messages[idx].id;
 
     // Collect target indices in descending order (erase from back to front)
     std::vector<size_t> targets = plan.summarizeIndices;
@@ -823,10 +839,9 @@ void Session::applyCompaction(const CompactionPlan& plan, const std::string& sum
         ++sysCount;
     size_t insertAt = sysCount;
 
-    // Insert summary as system message
-    std::string fullMsg = std::string(CONTEXT_COMPACT_SUMMARY_FULL_PREFIX) +
-                          std::to_string(targets.size()) + " messages summarized]\n\n" + summary;
-    messages.insert(messages.begin() + insertAt, Message::System(fullMsg));
+    // Insert summary as system message (one wording, shared with the load path)
+    messages.insert(messages.begin() + insertAt,
+                    Message::System(compactionMessage(summary)));
 
     // Repair orphaned tool calls inline (no lock -- mtx is already held).
     // We cannot call repairOrphanedToolCalls() here because it tries to

@@ -30,6 +30,32 @@
 // menu, the F1 panel and this message must not be able to disagree. The old
 // QUICK_HELP string was a second copy and had already lost /approval and
 // /workspace.
+namespace {
+
+// The state row stores lists as JSON arrays (design 02, 3.2): an empty list and "no
+// list" are different, and a JSON array keeps both without a second column.
+std::string joinJsonArray(const std::vector<std::string>& items) {
+    nlohmann::json a = nlohmann::json::array();
+    for (const auto& s : items) a.push_back(s);
+    return a.dump();
+}
+
+std::vector<std::string> splitJsonArray(const std::string& text) {
+    std::vector<std::string> out;
+    if (text.empty()) return out;
+    try {
+        const auto j = nlohmann::json::parse(text);
+        if (j.is_array())
+            for (const auto& e : j)
+                if (e.is_string()) out.push_back(e.get<std::string>());
+    } catch (const std::exception&) {
+        // A row written by an older build: an empty list is a defensible reading.
+    }
+    return out;
+}
+
+} // namespace
+
 // ============================================================================
 // Agent
 // ============================================================================
@@ -59,8 +85,94 @@ void Agent::addPersistedMessage(const Message& msg) {
 
 void Agent::loadFromStorage() {
     if (!storage || !storage->isOpen()) return;
-    session.loadMessages(storage->queryMessages(0));
+    // Design 02, 3.3: the load point is the compaction cursor, not row 0. Everything
+    // before the cursor is still in the database (audit, /undo) but already
+    // summarized, so it must not come back into memory.
+    const Storage::State st = storage->state();
+    std::vector<Message> msgs = storage->queryMessages(st.compactUptoId);
+    // The summary is not a message row; it lives in the state row and is rebuilt here,
+    // right after the fixed system prefix -- the same place applyCompaction() put it,
+    // so the KV prefix cache sees the same shape.
+    if (!st.compactSummary.empty()) {
+        size_t sysCount = 0;
+        while (sysCount < msgs.size() && msgs[sysCount].role == "system") ++sysCount;
+        msgs.insert(msgs.begin() + static_cast<std::ptrdiff_t>(sysCount),
+                    Message::System(Session::compactionMessage(st.compactSummary)));
+    }
+    session.loadMessages(std::move(msgs));
+    // The rest of the state row is memory again: a restarted session must know its
+    // TODO and its wish, or the dock comes up empty and /wish forgets why it ran.
+    {
+        std::lock_guard<std::mutex> lk(todoMutex);
+        todoData.pendingTodo = st.todoPending;
+        todoData.overviewSummary = splitJsonArray(st.todoOverview);
+        todoData.decisions = splitJsonArray(st.todoDecisions);
+        todoData.activeUserPrompt = st.todoActivePrompt;
+    }
+    if (!st.wishState.empty()) {
+        try {
+            const auto j = nlohmann::json::parse(st.wishState);
+            std::lock_guard<std::mutex> lk(wishMutex_);
+            wish_.active = j.value("active", false);
+            wish_.objective = j.value("objective", std::string());
+            wish_.passes = j.value("passes", 0);
+            wish_.idleRounds = j.value("idleRounds", 0);
+            wish_.decisions = j.value("decisions", 0);
+            wish_.blocked = j.value("blocked", false);
+            wish_.blockReason = j.value("blockReason", std::string());
+            wish_.sawTodo = j.value("sawTodo", false);
+            wish_.progressedThisPass = false;
+        } catch (const std::exception& e) {
+            debugLogWarnf("[Agent] wish state in the session row is unreadable: %s", e.what());
+        }
+    }
     contextTokensDirty_ = true;
+}
+
+void Agent::persistStateRow() {
+    if (!storage || !storage->isOpen()) return;
+    {
+        std::lock_guard<std::mutex> lk(todoMutex);
+        storage->setTodoState(todoData.pendingTodo, joinJsonArray(todoData.overviewSummary),
+                              joinJsonArray(todoData.decisions), todoData.activeUserPrompt);
+    }
+    std::string wishJson;
+    {
+        std::lock_guard<std::mutex> lk(wishMutex_);
+        if (wish_.active || wish_.decisions > 0 || !wish_.objective.empty()) {
+            nlohmann::json j;
+            j["active"] = wish_.active;
+            j["objective"] = wish_.objective;
+            j["passes"] = wish_.passes;
+            j["idleRounds"] = wish_.idleRounds;
+            j["decisions"] = wish_.decisions;
+            j["blocked"] = wish_.blocked;
+            j["blockReason"] = wish_.blockReason;
+            j["sawTodo"] = wish_.sawTodo;
+            wishJson = j.dump();
+        }
+    }
+    if (!wishJson.empty()) storage->setWishState(wishJson);
+}
+
+std::string joinJsonArray(const std::vector<std::string>& items) {
+    nlohmann::json a = nlohmann::json::array();
+    for (const auto& s : items) a.push_back(s);
+    return a.dump();
+}
+
+std::vector<std::string> splitJsonArray(const std::string& text) {
+    std::vector<std::string> out;
+    if (text.empty()) return out;
+    try {
+        const auto j = nlohmann::json::parse(text);
+        if (j.is_array())
+            for (const auto& e : j)
+                if (e.is_string()) out.push_back(e.get<std::string>());
+    } catch (const std::exception&) {
+        // A row written by an older build: an empty list is a defensible reading.
+    }
+    return out;
 }
 
 // ========== Lifecycle: startTurn + run ==========
@@ -252,10 +364,14 @@ void Agent::clearSession() {
         std::lock_guard<std::mutex> lk(todoMutex);
         todoData = TodoData{};
     }
-    // The second status writer (design 01, 4.2.2): /clear runs on the control
+    // The second status writer (design 01, 4.2.2): a new chat runs on the control
     // thread with no turn in flight, so it publishes a fresh Idle snapshot and
     // leaves the turn thread's draft alone.
     publishIdleStatus();
+    // The state row is part of the session (design 02, 3.4): a new conversation starts
+    // with no compaction cursor, no TODO and no wish. The title stays -- it names the
+    // file.
+    if (storage && storage->isOpen()) storage->clearState();
 }
 
 bool Agent::replaceEnvironmentBlock(const std::string& text) {

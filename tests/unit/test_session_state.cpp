@@ -1,0 +1,145 @@
+// The session state row on the load side (design 02, sections 3.2-3.4).
+//
+// The failure this pins: a session compacted in memory and reopened from the
+// database used to come back FULL -- every summarized turn restored, the summary
+// gone -- so the first turn after a restart blew the budget and compacted again.
+// Now the load point is the compaction cursor, the summary is rebuilt from the state
+// row, and the TODO/wish come back with it.
+#include "doctest.h"
+
+#include "client/deepseek.h"
+#include "core/agent/agent.h"
+#include "core/store/storage.h"
+#include "core/tool/registry.h"
+
+#include <filesystem>
+#include <string>
+#include <system_error>
+
+namespace fs = std::filesystem;
+
+namespace {
+
+fs::path freshDb(const std::string& tag) {
+    std::error_code ec;
+    const fs::path dir = fs::temp_directory_path(ec) / ("projv_state_" + tag);
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir, ec);
+    return dir / "session.pjv.db";
+}
+
+std::string allText(const Session& s) {
+    std::string out;
+    for (const auto& m : s.getContextMessages()) out += m.content + "\n---\n";
+    return out;
+}
+
+} // namespace
+
+TEST_CASE("session state: a reload starts at the compaction cursor and rebuilds the summary") {
+    const fs::path path = freshDb("cursor");
+    Storage s;
+    REQUIRE(s.createDatabase(path.string()));
+    // Five turns on disk; the first three are the ones a compaction summarized.
+    int64_t cursor = 0;
+    for (int i = 1; i <= 5; ++i) cursor = s.insertMessage(Message::User("turn " + std::to_string(i)));
+    REQUIRE(cursor == 5);
+    REQUIRE(s.setCompactState(3, "the first three turns decided X", "2026-12-09T21:00:00"));
+
+    DeepSeekClient client;
+    ToolRegistry tools;
+    Agent agent(client, tools);
+    agent.setStorage(&s);
+    agent.loadFromStorage();
+
+    const auto msgs = agent.getSession().getContextMessages();
+    // Rows 4 and 5 come back; 1..3 do not (they are before the cursor).
+    REQUIRE(msgs.size() == 3);
+    CHECK(msgs[0].role == "system");
+    CHECK(msgs[0].content.find("the first three turns decided X") != std::string::npos);
+    // The wording tells the model the budget is fine (design 02, 3.5) and carries no
+    // "N messages summarized" count, which is what made long tasks go conservative.
+    CHECK(msgs[0].content.find("ample") != std::string::npos);
+    CHECK(msgs[0].content.find("messages summarized") == std::string::npos);
+    CHECK(msgs[1].content == "turn 4");
+    CHECK(msgs[2].content == "turn 5");
+
+    // The summarized rows are still in the database: the cursor moved, nothing was
+    // deleted (design 02, 3.1).
+    CHECK(s.queryMessages(0).size() == 5);
+    s.closeDatabase();
+}
+
+TEST_CASE("session state: a session that was never compacted loads every row") {
+    const fs::path path = freshDb("nocursor");
+    Storage s;
+    REQUIRE(s.createDatabase(path.string()));
+    s.insertMessage(Message::User("one"));
+    s.insertMessage(Message::Assistant("two"));
+
+    DeepSeekClient client;
+    ToolRegistry tools;
+    Agent agent(client, tools);
+    agent.setStorage(&s);
+    agent.loadFromStorage();
+
+    const auto msgs = agent.getSession().getContextMessages();
+    REQUIRE(msgs.size() == 2);
+    CHECK(msgs[0].content == "one");
+    CHECK(msgs[1].content == "two");
+    s.closeDatabase();
+}
+
+TEST_CASE("session state: the TODO and the running wish come back with the session") {
+    const fs::path path = freshDb("todo");
+    Storage s;
+    REQUIRE(s.createDatabase(path.string()));
+    s.insertMessage(Message::User("do the thing"));
+    REQUIRE(s.setTodoState("- first\n- second", "[\"built the base\"]", "[\"chose sqlite\"]",
+                           "do the thing"));
+    REQUIRE(s.setWishState("{\"active\":true,\"objective\":\"build it\",\"passes\":3,"
+                           "\"idleRounds\":0,\"decisions\":1,\"blocked\":false,"
+                           "\"blockReason\":\"\",\"sawTodo\":true}"));
+
+    DeepSeekClient client;
+    ToolRegistry tools;
+    Agent agent(client, tools);
+    agent.setStorage(&s);
+    agent.loadFromStorage();
+
+    const TodoData todo = agent.copyTodoData();
+    CHECK(todo.pendingTodo == "- first\n- second");
+    REQUIRE(todo.overviewSummary.size() == 1);
+    CHECK(todo.overviewSummary[0] == "built the base");
+    REQUIRE(todo.decisions.size() == 1);
+    CHECK(todo.decisions[0] == "chose sqlite");
+    CHECK(todo.activeUserPrompt == "do the thing");
+
+    const Wish w = agent.wishSnapshot();
+    CHECK(w.active);
+    CHECK(w.objective == "build it");
+    CHECK(w.passes == 3);
+    CHECK(w.decisions == 1);
+    CHECK(w.sawTodo);
+    s.closeDatabase();
+}
+
+TEST_CASE("session state: starting and ending a wish writes the row at once") {
+    // "DB is the only truth" (design 02, 3.4): a wish that exists only in memory is a
+    // wish a restart forgets.
+    const fs::path path = freshDb("wish_write");
+    Storage s;
+    REQUIRE(s.createDatabase(path.string()));
+
+    DeepSeekClient client;
+    ToolRegistry tools;
+    Agent agent(client, tools);
+    agent.setStorage(&s);
+
+    agent.startWish("tidy the tree");
+    CHECK(s.state().wishState.find("tidy the tree") != std::string::npos);
+
+    agent.cancelWish();
+    CHECK(s.state().wishState.empty());
+    s.closeDatabase();
+}

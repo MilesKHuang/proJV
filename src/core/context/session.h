@@ -123,8 +123,18 @@ struct Session {
     std::string buildCompactionInput(const CompactionPlan& plan) const;
 
     // Replace summarized messages with a single system message containing
-    // the LLM-generated summary.
-    void applyCompaction(const CompactionPlan& plan, const std::string& summary);
+    // the LLM-generated summary. Returns the compaction CURSOR: the largest message
+    // id that was summarized (0 when none carried an id). That cursor is what a later
+    // session loads from, and what the state row stores (design 02, 3.3) -- the
+    // summarized rows stay in the database, they are simply before the cursor.
+    int64_t applyCompaction(const CompactionPlan& plan, const std::string& summary);
+
+    // The system message a compaction leaves behind. One function for the live
+    // compaction and for the rebuild after a restart, so the two can never word it
+    // differently. Deliberately carries no "N messages" count: that wording read as
+    // "the budget is tight" and made long tasks behave conservatively (design 02,
+    // section 3.5); the count stays in the debug log.
+    static std::string compactionMessage(const std::string& summary);
 
   private:
     // -- Working set helpers --

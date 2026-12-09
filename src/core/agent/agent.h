@@ -51,6 +51,9 @@ class Agent {
     std::function<void(std::function<void()>)> enqueueWrite;
     std::function<void()> ensureStorage;
     void addPersistedMessage(const Message& msg);
+    // Load from the compaction cursor, not row 0 (design 02, 3.3): the summarized
+    // rows stay in the database, but they are already summarized, and loading them is
+    // what made every reopened session blow its budget on its first turn.
     void loadFromStorage();
 
     // `images` are vision attachments parsed from the user's "@path" markers.
@@ -181,6 +184,10 @@ class Agent {
     void clearSession();
     void newTurn();
     void requestCompact() { compactRequested_.store(true); }
+    // Write the TODO and the running wish into the session state row. Called after a
+    // tool round (update_todo / wish_decide live there) and on every wish transition:
+    // the state row is the truth, so a restart re-reads it (design 02, section 3.4).
+    void persistStateRow();
 
     Session::PressureLevel getContextPressure() const;
     size_t getEstimatedContextTokens() const;

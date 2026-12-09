@@ -20,6 +20,25 @@
 #include "core/agent/agent_internal.h"
 #include "client/request.h"
 
+namespace {
+
+// The compaction timestamp, in the one format the sessions table stores (design 02,
+// 3.2). Local time: it is a diagnostic for a human reading the row.
+std::string nowIso8601() {
+    const std::time_t t = std::time(nullptr);
+    std::tm tm{};
+#ifdef _WIN32
+    localtime_s(&tm, &t);
+#else
+    localtime_r(&t, &tm);
+#endif
+    char buf[32];
+    std::strftime(buf, sizeof(buf), "%Y-%m-%dT%H:%M:%S", &tm);
+    return std::string(buf);
+}
+
+} // namespace
+
 Agent::CompactionResult Agent::doCompaction(bool force) {
     if (cancelRequested_.load()) return CompactionResult::Skipped;
     contextTokensDirty_ = true;
@@ -214,9 +233,14 @@ Agent::CompactionResult Agent::compactSession(bool force) {
         debugLogWarnf("[Compact] summary too short (%zu bytes)", s.size());
         return CompactionResult::Failed;
     }
-    session.applyCompaction(plan, s);
-    debugLogf("[Compact] applied: summarized %zu messages -> summary %zu bytes",
-              plan.summarizeIndices.size(), s.size());
+    const int64_t cursor = session.applyCompaction(plan, s);
+    // The state row records what was summarized (design 02, 3.3). Written here, in the
+    // one place a summary is ever applied, so no caller can forget it -- and the
+    // summarized message rows stay in the database; the cursor is what a later load
+    // starts from.
+    if (storage && storage->isOpen()) storage->setCompactState(cursor, s, nowIso8601());
+    debugLogf("[Compact] applied: summarized %zu messages -> summary %zu bytes (cursor %lld)",
+              plan.summarizeIndices.size(), s.size(), static_cast<long long>(cursor));
     return CompactionResult::Done;
 }
 

@@ -38,6 +38,7 @@ set(ENGINE_TESTS
     unit/test_session_meta.cpp
     unit/test_session_runtime.cpp
     unit/test_session_title.cpp
+    unit/test_session_state.cpp
     unit/test_shared_context.cpp
     unit/test_skill_index.cpp
     unit/test_squad_budget.cpp

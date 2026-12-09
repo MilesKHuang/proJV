@@ -494,6 +494,9 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
 
             repairSession();
             session.validateToolCallPairs();
+            // update_todo and wish_decide ran in this round: the state row is the
+            // truth, so it is written before the next model call (design 02, 3.4).
+            persistStateRow();
             pendingToolCalls_.clear();
             toolResults_.clear();
             if (policy.plugins) {
