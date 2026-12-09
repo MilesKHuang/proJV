@@ -454,45 +454,6 @@ TEST_CASE("actions: a toggle and the role chip say what state they are in") {
     CHECK(studio::actions::tooltip(Id::Role, st).rfind("Tab", 0) == 0);
 }
 
-TEST_CASE("actions: pack wraps instead of dropping a button") {
-    // Five 100 px controls, 8 px gaps: two fit in 250 px, the rest follow.
-    const std::vector<float> widths = {100.0f, 100.0f, 100.0f, 100.0f, 100.0f};
-    const auto rows = studio::actions::pack(widths, 8.0f, 250.0f, 250.0f);
-    REQUIRE(rows.size() == 3);
-    CHECK(rows[0].size() == 2); // 100 + 8 + 100 = 208 <= 250, a third would not fit
-    CHECK(rows[1].size() == 2);
-    CHECK(rows[2].size() == 1);
-    // Every control is used exactly once, in order: nothing lost, nothing moved.
-    size_t seen = 0;
-    for (const auto& row : rows) {
-        for (int idx : row)
-            CHECK(idx == static_cast<int>(seen++));
-    }
-    CHECK(seen == widths.size());
-}
-
-TEST_CASE("actions: row 0 is narrower than the rows under it") {
-    const std::vector<float> widths = {100.0f, 100.0f, 100.0f};
-    // The title shares row 0, so only one control fits there; the rest use the
-    // full width below it.
-    const auto rows = studio::actions::pack(widths, 8.0f, 120.0f, 250.0f);
-    REQUIRE(rows.size() == 2);
-    CHECK(rows[0].size() == 1);
-    CHECK(rows[1].size() == 2);
-}
-
-TEST_CASE("actions: a control wider than the window still gets a row") {
-    const std::vector<float> widths = {400.0f, 50.0f};
-    const auto rows = studio::actions::pack(widths, 8.0f, 100.0f, 100.0f);
-    REQUIRE(rows.size() == 2);
-    CHECK(rows[0].size() == 1);
-    CHECK(rows[0][0] == 0);
-    CHECK(rows[1].size() == 1);
-    CHECK(rows[1][0] == 1);
-    // No controls at all is a valid answer, not a crash.
-    CHECK(studio::actions::pack({}, 8.0f, 100.0f, 100.0f).empty());
-}
-
 // ---- the file tree's model ----------------------------------------------
 
 namespace {

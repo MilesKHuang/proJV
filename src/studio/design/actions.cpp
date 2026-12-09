@@ -122,35 +122,5 @@ std::string tooltip(Id id, const State& st) {
     return key + "  -  " + what;
 }
 
-std::vector<std::vector<int>> pack(const std::vector<float>& widths, float gap, float firstRowAvail,
-                                   float rowAvail) {
-    std::vector<std::vector<int>> rows;
-    if (widths.empty()) return rows;
-    const float g = gap > 0.0f ? gap : 0.0f;
-
-    std::vector<int> row;
-    float used = 0.0f;
-    float avail = firstRowAvail;
-    for (int i = 0; i < static_cast<int>(widths.size()); ++i) {
-        const float w = std::max(0.0f, widths[static_cast<size_t>(i)]);
-        const float need = row.empty() ? w : used + g + w;
-        // A row that is too narrow for even one control still has to hold it: an
-        // empty row followed by the same failure is an infinite loop.
-        const bool fits = row.empty() || need <= avail;
-        if (!fits) {
-            rows.push_back(row);
-            row.clear();
-            avail = rowAvail;
-            used = w;
-            row.push_back(i);
-            continue;
-        }
-        used = need;
-        row.push_back(i);
-    }
-    if (!row.empty()) rows.push_back(row);
-    return rows;
-}
-
 } // namespace actions
 } // namespace studio

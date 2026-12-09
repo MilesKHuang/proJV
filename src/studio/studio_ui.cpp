@@ -847,7 +847,9 @@ std::string wordmark(const view_model::Screen& s) {
     return s.version.empty() ? std::string("proJV studio") : "proJV studio " + s.version;
 }
 
-actions::State headerState(const App& app) {
+} // namespace
+
+actions::State actionState(const App& app) {
     const view_model::Screen& s = app.screen();
     actions::State st;
     st.dock = s.dock;
@@ -864,6 +866,10 @@ actions::State headerState(const App& app) {
     }
     return st;
 }
+
+namespace {
+
+actions::State headerState(const App& app) { return actionState(app); }
 
 // A square icon button's box: the corner row's height, square, at the given x.
 layout::Rect iconCell(const Metrics& m, float x, float y, float h) {

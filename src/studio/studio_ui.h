@@ -16,6 +16,7 @@
 
 #include <vector>
 
+#include "studio/design/actions.h"
 #include "studio/design/layout.h"
 #include "studio/design/tokens.h"
 
@@ -26,6 +27,11 @@ struct Frame;
 
 // Draw the whole window: header, body, composer, footer, then the modal layer.
 void drawFrame(App& app);
+
+// The live state the action table's labels, tooltips and toggle states read. ONE
+// builder: the header, the rail and the composer all draw from it, so a chip cannot
+// claim a state the icon beside it disagrees with.
+actions::State actionState(const App& app);
 
 // Draw only the modal layer (called by drawFrame; exposed for screenshots).
 void drawModals(App& app);

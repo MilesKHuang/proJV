@@ -11,6 +11,9 @@
 // So the table lives here, once, as data:
 //   - every row names its own line icon (an `Icon`, drawn by ui::icon -- never a
 //     letter and never a bare geometric symbol standing in for a word);
+//   - nothing wraps any more: each group has a fixed place, so the window cannot
+//     hide a function by getting narrow (the old header packed eleven buttons into
+//     extra rows, which is how the group split replaced it);
 //   - every row belongs to a Group, which decides WHERE it is drawn: the four
 //     conversational actions are a static rail beside the transcript, the four
 //     system actions are the icons in the top-right corner, and the two per-input
@@ -124,13 +127,6 @@ std::string label(Id id, const State& st);
 // The hover text: the shortcut, then what it does in this state. Hover is where a
 // GUI documents a key without a permanent second row of keycaps under the window.
 std::string tooltip(Id id, const State& st);
-
-// Greedy wrap of control widths into rows. Row 0 only gets `firstRowAvail` (the
-// title and its pills share that line); every later row gets `rowAvail`. A control
-// wider than a whole row still gets a row of its own -- the caller ellipsizes it,
-// because dropping a function to make the chrome fit is the bug this replaces.
-std::vector<std::vector<int>> pack(const std::vector<float>& widths, float gap, float firstRowAvail,
-                                   float rowAvail);
 
 } // namespace actions
 } // namespace studio

@@ -81,12 +81,9 @@ void drawPrompt(App& app, const Frame& f) {
     const view_model::Screen& s = app.screen();
     const tokens::Metrics& m = f.metrics;
     const ui::Palette p = ui::palette();
-    actions::State st;
-    st.dock = s.dock;
-    st.reasoning = app.source().reasoningExpanded;
-    st.role = s.roleName;
-    st.model = s.model;
-    st.promptFiles = s.promptFiles;
+    // The same state the header's icons and the rail draw from (studio_ui.h): two
+    // builders would eventually disagree about whether the dock is on.
+    const actions::State st = actionState(app);
 
     // The app is the truth. Anything that edited the line outside this widget (a
     // slash fill, Esc, Enter, the paste cap) shows up here as a difference and is
