@@ -553,13 +553,15 @@ void drawChat(App& app, const Frame& f) {
     const view_model::Screen& s = app.screen();
 
     ui::card(f.chat, m, false);
-    // The scroll region stops at the rail's left edge: the four static buttons are
-    // never scrolled, never painted over, and never share a rect with a bubble.
-    layout::Rect bodyRect = f.chat.inset(tokens::spacePx(m, Space::Sm));
-    if (!f.chatRail.empty() && f.chatRail.x > bodyRect.x)
-        bodyRect.w =
-            std::max(1.0f, f.chatRail.x - tokens::spacePx(m, Space::Sm) * 0.5f - bodyRect.x);
-    const layout::Rect inner = bodyRect;
+    // The transcript uses the whole card: the rail and the cards are drawn ON TOP of
+    // it, not beside it. A drag that starts under one of them is not a selection.
+    const layout::Rect inner = f.chat.inset(tokens::spacePx(m, Space::Sm));
+    const ImVec2 mouse = ImGui::GetIO().MousePos;
+    const auto over = [&mouse](const layout::Rect& r) {
+        return !r.empty() && mouse.x >= r.x && mouse.x <= r.right() && mouse.y >= r.y &&
+               mouse.y <= r.bottom();
+    };
+    const bool overOverlay = over(f.chatRail) || over(f.agentStrip);
     const bool open = ui::beginScroll("##chat", inner, m, p.surface);
     const int req = app.takeScrollRequest();
     // How far the reader is from the end of the transcript AS THEY LAST SAW IT.
@@ -618,7 +620,7 @@ void drawChat(App& app, const Frame& f) {
         // modal is up the surface takes no input either: the dialog owns the keys and
         // the pointer, and the foreground highlight would otherwise be drawn on top of
         // it.
-        g_surface.handleInput(s.modal == "none", !rowClick);
+        g_surface.handleInput(s.modal == "none" && !overOverlay, !rowClick);
         if (inset > 0.0f) ImGui::Unindent(inset);
     }
     // Sticky bottom, but only for a reader who is already near it. The old rule
@@ -788,20 +790,26 @@ void drawAgentStrip(App& app, const Frame& f) {
     const Metrics& m = f.metrics;
     const Palette p = ui::palette();
     const float gap = tokens::spacePx(m, Space::Xl);
+    // A shelf, not a band: it covers the first lines of the transcript while a squad
+    // runs, so it carries its own surface and border instead of floating text on text.
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
+    const float pad = tokens::spacePx(m, Space::Sm);
+    const layout::Rect shelf{origin.x, origin.y, f.agentStrip.w, f.agentStrip.h};
+    ui::fillRound(shelf, p.surfaceAlt, tokens::radiusPx(m, Radius::Md));
+    ui::stroke(shelf, p.border, m.hairline, tokens::radiusPx(m, Radius::Md));
     if (f.agentMore > 0) {
         const std::string more = "+" + std::to_string(f.agentMore);
         const float w = ui::measure(m, more, Type::Caption, false) + tokens::spacePx(m, Space::Sm);
-        ui::textAt(m,
-                   layout::Rect{f.agentStrip.right() - w, f.agentStrip.y, w, f.agentRowH}, more,
-                   p.textDim, Type::Caption, false, 1.0f, 0.0f);
+        ui::textAt(m, layout::Rect{shelf.right() - w, shelf.y, w, f.agentRowH}, more, p.textDim,
+                   Type::Caption, false, 1.0f, 0.0f);
     }
     for (size_t r = 0; r < f.agentRows.size(); ++r) {
         const std::vector<int>& idxs = f.agentRows[r];
         if (idxs.empty()) continue;
         const float unitW = (f.agentStrip.w - gap * static_cast<float>(idxs.size() - 1)) /
                             static_cast<float>(std::max<size_t>(1, idxs.size()));
-        float x = f.agentStrip.x;
-        const float y = f.agentStrip.y + static_cast<float>(r) * f.agentRowH;
+        float x = shelf.x;
+        const float y = shelf.y + static_cast<float>(r) * f.agentRowH;
         for (int idx : idxs) {
             if (idx < 0 || idx >= static_cast<int>(s.agents.size())) continue;
             drawRoleCard(m, layout::Rect{x, y, unitW, f.agentRowH},
@@ -944,15 +952,19 @@ void drawChatRail(App& app, const Frame& f) {
     const Metrics& m = f.metrics;
     const Palette p = ui::palette();
     const actions::State st = headerState(app);
+    // Drawn inside a borderless child window placed over the transcript, so the
+    // circles are on TOP of the text and still receive clicks (a later child window
+    // paints after the scroll region; commands painted by the parent do not).
+    const ImVec2 origin = ImGui::GetCursorScreenPos();
     const std::vector<const actions::Item*> items = actions::inGroup(actions::Group::Content);
     // Four circles of one side, centred in the rail and spaced by a real step: the
     // rail is a column of targets, not a strip of cells.
     const float gap = tokens::spacePx(m, Space::Sm);
     const float side = std::min(f.chatRail.w, m.controlH + 2.0f * tokens::spacePx(m, Space::Xs));
-    const float x = f.chatRail.x + (f.chatRail.w - side) * 0.5f;
+    const float x = origin.x + (f.chatRail.w - side) * 0.5f;
     const float n = static_cast<float>(items.size());
     const float stack = n * side + std::max(0.0f, n - 1.0f) * gap;
-    float y = f.chatRail.y + std::max(0.0f, (f.chatRail.h - stack) * 0.5f);
+    float y = origin.y + std::max(0.0f, (f.chatRail.h - stack) * 0.5f);
     for (const actions::Item* item : items) {
         const layout::Rect box{x, y, side, side};
         const std::string tip = actions::tooltip(item->id, st);
@@ -1146,6 +1158,9 @@ std::vector<std::vector<int>> packAgents(const Metrics& m,
                            tokens::spacePx(m, Space::Xs) * 3.0f + 150.0f * m.factor;
         unit = std::max(unit, std::min(want, avail));
     }
+    // Two per row at least: at 200% DPI a card's natural width is ~360 px, and the old
+    // floor let the shelf show one card per row -- two rows of one card, then "+10".
+    unit = std::min(unit, std::max(140.0f * m.factor, avail * 0.45f));
     const int per = std::max(1, static_cast<int>((avail + gap) / (unit + gap)));
     for (int i = 0; i < static_cast<int>(agents.size()); i += per) {
         std::vector<int> row;
@@ -1198,24 +1213,10 @@ Frame computeFrame(App& app, const Metrics& m) {
     // narrow window cannot hide a function behind a wrap.
     const float headerH = 2.0f * gap + row0H;
 
-    // The role cards: pure display, so they get a band above the transcript and cost
-    // nothing at all when no squad is running.
+    // The role cards FLOAT over the transcript (design 03, 4.1): they are pure
+    // display, so they take no layout space and a squad starting does not shove the
+    // conversation down. They are packed below, once the chat card's width is known.
     float agentRowH = 0.0f;
-    // Eight cards is two rows on a normal window and already more roles than a
-    // person reads at a glance; the rest become a count (design 03, 4.1).
-    constexpr size_t kMaxCards = 8;
-    std::vector<view_model::AgentRow> shown = s.agents;
-    if (shown.size() > kMaxCards) {
-        f.agentMore = static_cast<int>(shown.size() - kMaxCards);
-        shown.resize(kMaxCards);
-    }
-    if (!shown.empty()) f.agentRows = packAgents(m, shown, contentW, &agentRowH);
-    f.agentRowH = agentRowH;
-    const float agentH =
-        f.agentRows.empty()
-            ? 0.0f
-            : static_cast<float>(f.agentRows.size()) * agentRowH +
-                  static_cast<float>(f.agentRows.size() - 1) * gap;
 
     // The status line moved into the composer's row (its own column on the right),
     // so the footer stack is now just: queued hint, prompt, service bar.
@@ -1279,7 +1280,6 @@ Frame computeFrame(App& app, const Metrics& m) {
     // under the dock was dead space the moment the dock stopped at the transcript's
     // bottom -- so the prompt and its status areas take the whole width.
     layout::Node rest = layout::Node::col(gap).wGrow(1.0f);
-    if (agentH > 0.0f) rest.add(layout::Node::none().height(agentH));
     layout::Node top = layout::Node::row(m.gutter).hGrow(1.0f);
     top.add(layout::Node::none().wGrow(1.0f));                       // transcript
     if (f.dockOpen) top.add(layout::Node::none().width(dockActual)); // dock, same height
@@ -1298,13 +1298,10 @@ Frame computeFrame(App& app, const Metrics& m) {
     f.leftOpen = leftW > 0.0f;
     if (f.leftOpen) f.left = bodyNode.children[child++].rect;
     const layout::Node& restNode = bodyNode.children[child++];
-    size_t ri = 0;
-    if (agentH > 0.0f && restNode.children.size() > ri)
-        f.agentStrip = restNode.children[ri++].rect;
-    const layout::Node& topNode = restNode.children[ri++];
+    const layout::Node& topNode = restNode.children[0];
     f.chat = topNode.children[0].rect;
     if (f.dockOpen && topNode.children.size() > 1) f.dock = topNode.children[1].rect;
-    f.footer = restNode.children[ri].rect;
+    f.footer = restNode.children[1].rect;
     // The gutters ARE the grab areas. A handle laid over a panel would steal its
     // clicks -- the transcript's scroll and its text selection both live there.
     if (f.leftOpen && !f.left.empty())
@@ -1375,14 +1372,36 @@ Frame computeFrame(App& app, const Metrics& m) {
         // is the surface it belongs to, so the two outlines share one line.
         f.slash = layout::Rect{f.composer.x, f.composer.y - gap - slashH, slashW, slashH};
     }
-    // The rail: a static column inside the chat card's right edge. The scroll
-    // region stops at its left edge, so a bubble and the selection highlight can
-    // never be painted under a button.
+    // The rail and the cards are LAYERS over the transcript, pinned to its top
+    // corners: no width is reserved for either, so the reading column is the same
+    // whether or not they are there. `drawChat` stops the text selection where they
+    // sit (see the hover test there), which is what keeps copy/paste normal.
     if (!f.chat.empty()) {
         const float padS = tokens::spacePx(m, Space::Sm);
-        const float railW = std::max(m.iconSize + 2.0f * padS, m.controlH * 0.8f);
-        f.chatRail = layout::Rect{f.chat.right() - padS - railW, f.chat.y + padS, railW,
-                                  std::max(0.0f, f.chat.h - 2.0f * padS)};
+        const float gapS = tokens::spacePx(m, Space::Xs);
+        const float side = std::max(m.iconSize + 2.0f * padS, m.controlH * 0.8f);
+        const float stack = 4.0f * side + 3.0f * gapS;
+        f.chatRail = layout::Rect{f.chat.right() - padS - side, f.chat.y + padS, side,
+                                  std::min(stack, std::max(0.0f, f.chat.h - 2.0f * padS))};
+        // The cards keep their distance from the rail and wrap inside what is left.
+        // TWO rows is the shelf's ceiling: it floats over the transcript, so every row
+        // it takes is a line the reader cannot see (at 200% DPI one card per row made
+        // it 435 px tall). Whatever does not fit becomes the "+K" count.
+        const float cardsW = std::max(120.0f, f.chat.w - 2.0f * padS - side - padS);
+        std::vector<view_model::AgentRow> shown = s.agents;
+        for (;;) {
+            f.agentRows = shown.empty() ? std::vector<std::vector<int>>{}
+                                        : packAgents(m, shown, cardsW, &agentRowH);
+            if (f.agentRows.size() <= 2 || shown.size() <= 1) break;
+            shown.pop_back();
+        }
+        f.agentRowH = agentRowH;
+        f.agentMore = static_cast<int>(s.agents.size()) - static_cast<int>(shown.size());
+        if (!f.agentRows.empty()) {
+            const float h = static_cast<float>(f.agentRows.size()) * agentRowH +
+                            static_cast<float>(f.agentRows.size() - 1) * gapS;
+            f.agentStrip = layout::Rect{f.chat.x + padS, f.chat.y + padS, cardsW, h};
+        }
     }
     {
         const float padS = tokens::spacePx(m, Space::Sm);
@@ -1436,6 +1455,38 @@ void drawChromeHandles(App& app, const Frame& f) {
     }
 }
 
+// The two layers that sit ON the transcript. Each gets its own borderless child
+// window, placed at the rect the frame computed: a child painted after the scroll
+// region is drawn after it (a parent's own commands are not), and it still routes
+// clicks to the circles. Mouse handling elsewhere in the chat is untouched, which is
+// what keeps selection and copy working under them.
+void drawOverlayLayers(App& app, const Frame& f) {
+    if (f.chat.empty()) return;
+    const Metrics& m = f.metrics;
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, 0.0f);
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoScrollbar |
+                                   ImGuiWindowFlags_NoScrollWithMouse;
+    if (!f.chatRail.empty()) {
+        ImGui::SetCursorScreenPos(ImVec2(f.chatRail.x, f.chatRail.y));
+        if (ImGui::BeginChild("##railband", ImVec2(f.chatRail.w, f.chatRail.h),
+                              ImGuiChildFlags_None, flags)) {
+            drawChatRail(app, f);
+        }
+        ImGui::EndChild();
+    }
+    if (!f.agentStrip.empty()) {
+        ImGui::SetCursorScreenPos(ImVec2(f.agentStrip.x, f.agentStrip.y));
+        if (ImGui::BeginChild("##agentshelf", ImVec2(f.agentStrip.w, f.agentStrip.h),
+                              ImGuiChildFlags_None, flags)) {
+            drawAgentStrip(app, f);
+        }
+        ImGui::EndChild();
+    }
+    ImGui::PopStyleVar(2);
+    (void)m;
+}
+
 void drawFrame(App& app) {
     // Re-applied every frame: a runtime theme switch recolours the text but would
     // leave every frame, button, header and scrollbar on the startup palette
@@ -1464,8 +1515,6 @@ void drawFrame(App& app) {
         drawHeader(app, g_frame);
         if (g_frame.leftOpen) drawLeftBar(app, g_frame);
         drawChat(app, g_frame);
-        drawChatRail(app, g_frame);
-        drawAgentStrip(app, g_frame);
         if (g_frame.dockOpen) drawDock(app, g_frame);
         // Last, so the handles sit on top of the panels they separate: they live in
         // the gutters, but only the draw order decides who sees a click there.
@@ -1476,6 +1525,7 @@ void drawFrame(App& app) {
         drawPrompt(app, g_frame);
         drawStatusLine(app, g_frame);
         drawStatusBar(app, g_frame);
+        drawOverlayLayers(app, g_frame);
         drawSlash(app, g_frame);
     }
     ImGui::End();

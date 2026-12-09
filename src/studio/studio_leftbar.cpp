@@ -337,7 +337,9 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
     const float gap = tokens::spacePx(m, Space::Xs);
     const Rect bar{panel.body.x, panel.body.y, panel.body.w, ctlH};
     if (bar.h <= 0.0f) return;
-    if (ui::iconButton(m, Rect{bar.x, bar.y, iconW, ctlH}, "..")) {
+    // Line icons, not "..", "+" and "R": those were the last letters in the window,
+    // and next to the rail they read as a different product (design 03, section 3).
+    if (ui::iconButton(m, Rect{bar.x, bar.y, iconW, ctlH}, actions::Icon::Up)) {
         app.setTreeRoot(std::filesystem::path(app.tree().root()).parent_path().string());
     } else if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("parent directory");
@@ -350,12 +352,13 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
     ImGui::SetCursorScreenPos(ImVec2(fieldBox.x, fieldBox.y));
     if (ui::field(m, "##root", &rootEdit, "workspace path", false, fieldBox.w))
         app.setTreeRoot(rootEdit);
-    if (ui::iconButton(m, Rect{fieldBox.right() + gap, bar.y, iconW, ctlH}, "+")) {
+    if (ui::iconButton(m, Rect{fieldBox.right() + gap, bar.y, iconW, ctlH}, actions::Icon::Plus)) {
         app.startPaneHere(app.tree().root());
     } else if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("start a session in this folder");
     }
-    if (ui::iconButton(m, Rect{fieldBox.right() + gap + iconW + gap, bar.y, iconW, ctlH}, "R")) {
+    if (ui::iconButton(m, Rect{fieldBox.right() + gap + iconW + gap, bar.y, iconW, ctlH},
+                       actions::Icon::Refresh)) {
         app.tree().refresh();
         app.setReceipt("tree refreshed");
     } else if (ImGui::IsItemHovered()) {

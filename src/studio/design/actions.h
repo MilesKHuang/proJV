@@ -71,6 +71,12 @@ enum class Icon {
     Ring,
     Spin,
     Lamp,
+    // The file panel's three buttons. Not actions of the key table -- they belong to
+    // the left column -- but they must look like the same family, and "..", "+" and
+    // "R" were the only letters left in the window.
+    Up,
+    Plus,
+    Refresh,
 };
 
 // Where an action is drawn. One enum, one owner per action, so no action can end

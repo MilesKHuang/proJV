@@ -113,6 +113,22 @@ buttons are ROUND: `ui::fabButton` paints a filled circle, brighter on hover, wi
 the rim lit when the switch is on. A circle says "press me" on its own; a square
 hover cell only says it once the pointer is already there.
 
+### The rail and the role cards are LAYERS, not bands
+
+`drawOverlayLayers` gives each one a borderless child window pinned to a top corner
+of the chat card:
+
+- the **rail** is a column of circles in the top-right; it reserves no width, so the
+  reading column is the same whether or not it is there;
+- the **cards** are a shelf in the top-left, at most two rows, the rest counted as
+  `+K`; a squad starting no longer pushes the conversation down.
+
+Child windows are what make this work: graphics painted by the parent are covered by
+the scroll region, which is a child submitted earlier, while children stack in
+submission order -- so a later one sits on top of the transcript and still receives
+clicks. Drag-selection, copy and the wheel are untouched outside the two rects, and a
+press that lands on a layer no longer starts a selection (`drawChat` tests for it).
+
 Enter/Shift+Enter is the one place the studio adds a key the TUI cannot have: a
 terminal prompt is one line, a window prompt wraps. Shift+Enter and Ctrl+Enter
 insert a newline, Enter validates (`ImGuiInputTextFlags_CtrlEnterForNewLine`).

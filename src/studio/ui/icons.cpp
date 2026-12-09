@@ -73,16 +73,21 @@ struct Pen {
     }
 };
 
-// The ink box of each drawing, in its own authored coordinates: two numbers per icon
-// are all that must be right, because the scaling and centring below do the rest.
+// The ink box of each drawing, in its own authored coordinates, plus an optical
+// nudge. Centring by the bounding box is right for a ring and wrong for a page with a
+// plus in its corner: the box is balanced, the ink is not, and the eye follows the
+// ink. `nudge` moves the drawing right (positive) by that fraction of its longest
+// side; it is a correction a screenshot asked for, and it is per icon because a
+// different drawing has a different weight distribution.
 struct Ink {
     float x0, y0, x1, y1;
+    float nudge = 0.0f;
 };
 
 Ink inkOf(actions::Icon id) {
     switch (id) {
     case actions::Icon::New:
-        return {0.14f, 0.10f, 0.88f, 0.88f};
+        return {0.22f, 0.08f, 0.78f, 0.92f};
     case actions::Icon::Sessions:
         return {0.10f, 0.18f, 0.86f, 0.82f};
     case actions::Icon::Reasoning:
@@ -96,7 +101,7 @@ Ink inkOf(actions::Icon id) {
     case actions::Icon::Insert:
         return {0.12f, 0.12f, 0.88f, 0.88f};
     case actions::Icon::Wand:
-        return {0.16f, 0.10f, 0.94f, 0.84f};
+        return {0.16f, 0.10f, 0.94f, 0.84f, -0.02f};
     case actions::Icon::Palette:
         return {0.12f, 0.12f, 0.88f, 0.88f};
     case actions::Icon::Mcp:
@@ -114,6 +119,12 @@ Ink inkOf(actions::Icon id) {
         return {0.16f, 0.16f, 0.84f, 0.84f};
     case actions::Icon::Lamp:
         return {0.24f, 0.24f, 0.76f, 0.76f};
+    case actions::Icon::Up:
+        return {0.14f, 0.14f, 0.86f, 0.86f};
+    case actions::Icon::Plus:
+        return {0.12f, 0.12f, 0.88f, 0.88f};
+    case actions::Icon::Refresh:
+        return {0.12f, 0.12f, 0.88f, 0.88f};
     case actions::Icon::None:
         break;
     }
@@ -142,19 +153,23 @@ void icon(const Metrics& m, const Rect& box, actions::Icon id, ImU32 color) {
     g.side = sq.w;
     g.x = sq.x;
     g.y = sq.y;
-    g.t = std::max(1.0f, m.hairline * 1.15f);
+    // 1.6 hairlines: the first pass at 1.15 was legible up close and vanished at the
+    // distance an icon row is actually looked at.
+    g.t = std::max(1.4f, m.hairline * 1.6f);
     g.k = 0.88f / std::max(w, h);
-    g.cx = (ink.x0 + ink.x1) * 0.5f;
+    g.cx = (ink.x0 + ink.x1) * 0.5f - ink.nudge;
     g.cy = (ink.y0 + ink.y1) * 0.5f;
     const ImU32 c = color;
     const float kPi = 3.14159265f;
 
     switch (id) {
     case actions::Icon::New: {
-        // A page with a plus in its lower-right corner.
-        g.rect(0.14f, 0.10f, 0.66f, 0.88f, c);
-        g.line(0.46f, 0.60f, 0.46f, 0.88f, c);
-        g.line(0.32f, 0.74f, 0.60f, 0.74f, c);
+        // A page with a plus in its middle: "a new one of these". The corner version
+        // read as centred by its bounding box and left-heavy to the eye, which is the
+        // report that sent it here -- a centred plus cannot disagree with itself.
+        g.roundRect(0.22f, 0.08f, 0.78f, 0.92f, 0.06f, c);
+        g.line(0.50f, 0.36f, 0.50f, 0.64f, c);
+        g.line(0.36f, 0.50f, 0.64f, 0.50f, c);
         break;
     }
     case actions::Icon::Sessions: {
@@ -275,9 +290,41 @@ void icon(const Metrics& m, const Rect& box, actions::Icon id, ImU32 color) {
         g.dot(0.50f, 0.50f, 0.26f, c);
         break;
     }
+    case actions::Icon::Up: {
+        // One step up the tree: a bracket with an arrow leaving it upwards.
+        g.poly3(0.22f, 0.44f, 0.22f, 0.84f, 0.78f, 0.84f, c);
+        g.line(0.50f, 0.72f, 0.50f, 0.16f, c);
+        g.poly3(0.34f, 0.32f, 0.50f, 0.16f, 0.66f, 0.32f, c);
+        break;
+    }
+    case actions::Icon::Plus: {
+        g.line(0.50f, 0.14f, 0.50f, 0.86f, c);
+        g.line(0.14f, 0.50f, 0.86f, 0.50f, c);
+        break;
+    }
+    case actions::Icon::Refresh: {
+        // A ring with a gap and an arrowhead: the standard "do it again".
+        g.arc(0.50f, 0.50f, 0.34f, 0.35f * kPi, 1.75f * kPi, c);
+        g.poly3(0.62f, 0.10f, 0.72f, 0.24f, 0.54f, 0.28f, c);
+        break;
+    }
     case actions::Icon::None:
         break;
     }
+}
+
+bool iconButton(const Metrics& m, const Rect& box, actions::Icon id, const char* tooltip) {
+    const Palette p = palette();
+    ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
+    pushWidgetId(std::string("ib_") + std::to_string(static_cast<int>(id)), box);
+    const bool clicked = ImGui::InvisibleButton("##b", ImVec2(box.w, box.h));
+    const bool hovered = ImGui::IsItemHovered();
+    const bool showTip = tooltip && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal);
+    popWidgetId();
+    if (hovered) fillRound(box, p.hover, tokens::radiusPx(m, Radius::Sm));
+    icon(m, box, id, hovered ? p.text : p.textDim);
+    if (showTip) ImGui::SetTooltip("%s", tooltip);
+    return clicked;
 }
 
 bool fabButton(const Metrics& m, const Rect& box, actions::Icon id, bool on, const char* tooltip) {

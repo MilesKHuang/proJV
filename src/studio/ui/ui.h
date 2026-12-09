@@ -188,8 +188,11 @@ Rect iconSquare(const Metrics& m, const Rect& box);
 // pops instantly follows the pointer around and covers what it describes.
 bool fabButton(const Metrics& m, const Rect& box, actions::Icon id, bool on, const char* tooltip);
 
-// A square ghost button holding one text glyph -- kept for the left column's "..",
-// "+" and "R", which are labels rather than icons of the set above.
+// The same icon inside a plain square cell: no circle, hover fill only. The left
+// column's three buttons use it -- they are row controls, not floating targets.
+bool iconButton(const Metrics& m, const Rect& box, actions::Icon id,
+                const char* tooltip = nullptr);
+// A square ghost button holding one text glyph (a close cross, a chevron).
 bool iconButton(const Metrics& m, const Rect& box, const std::string& glyph);
 
 // A dot in the corner of an icon: a server that is down. The one state an icon
