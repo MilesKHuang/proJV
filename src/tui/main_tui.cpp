@@ -125,34 +125,12 @@ const char* panelActivityLabel(AgentActivity a) {
 // body text, where the streaming yellow the glyph used to share disappeared.
 // (The activity strip picks each agent's own colour instead; see renderUnit.)
 
-// Truncate a UTF-8 string to at most `maxCols` terminal columns (CJK = 2
-// columns, ASCII = 1). Appends ".." when clipped. Byte-safe on UTF-8.
-std::string truncateToCols(const std::string& s, int maxCols) {
-    int cols = 0;
-    size_t i = 0, last = 0;
-    while (i < s.size()) {
-        unsigned char c = static_cast<unsigned char>(s[i]);
-        size_t len = 1;
-        int w = 1;
-        if (c >= 0xF0) {
-            len = 4;
-            w = 2;
-        } else if (c >= 0xE0) {
-            len = 3;
-            w = 2;
-        } else if (c >= 0xC0) {
-            len = 2;
-            w = 1;
-        }
-        if (cols + w > maxCols) break;
-        cols += w;
-        i += len;
-        last = i;
-    }
-    std::string out = s.substr(0, last);
-    if (last < s.size()) out += "..";
-    return out;
-}
+// Column truncation and "the last line of a narration" are the view model's rules,
+// not the TUI's: the studio draws the same agents from the same function, and two
+// copies had already drifted once (design 01 / AGENTS.md: what the user reads comes
+// from view_model).
+using view_model::lastNarrationLine;
+using view_model::truncateToCols;
 
 // Insert clipboard text the way a paste behaves: line breaks and tabs become
 // spaces (a pasted block must not send itself), control bytes are dropped, and an
@@ -177,16 +155,6 @@ void insertPastedText(std::string& input, int& cursor, const std::string& clip) 
     cursor += static_cast<int>(cleaned.size());
 }
 
-// Last line of a multi-paragraph narration: the strip must show what the agent
-// is doing NOW, and the first line of a narration is the oldest thing in it.
-std::string lastNarrationLine(const std::string& status) {
-    std::string st = status;
-    while (!st.empty() && (st.back() == '\n' || st.back() == '\r' || st.back() == ' '))
-        st.pop_back();
-    const auto nl = st.rfind('\n');
-    if (nl != std::string::npos) st = st.substr(nl + 1);
-    return st;
-}
 
 // One cell width for the activity strip and one for the dock. 39 + a 1 column
 // gap puts exactly three cells on a 120 column terminal (3*39+2 = 119) and two
