@@ -140,6 +140,38 @@ while the prompt holds one row; once the prompt is two rows tall or more, Up/Dow
 belong to the caret instead (a field that scrolls the transcript *and* moves the
 caret with one keypress is two things moving at once).
 
+## Design language: one set of numbers for the whole window
+
+A short list, and every line of it is here because it was violated once:
+
+| Name | Value (at 100%) | Used for |
+|---|---|---|
+| `Space` ladder | 4 / 8 / 12 / 16 / 24 / 32 | every gap. There is no seventh number |
+| `gridGap` | 8 | between cards, between rows, AND the padding of the panel holding them -- one value |
+| `iconButton` | `controlH` tall, at least the icon square + 8 either side | EVERY icon button: header, rail, file panel, composer |
+| `cardH` | two text lines + one `gridGap` top and bottom | a role card; rows stack by `cardH + gridGap` |
+| `chipH` | `controlH - 2*Xs` | a composer chip |
+| `radius` | 4 / 8 / 12 / 16 / pill | small controls / buttons and inputs / cards / dialogs |
+| icon stroke | `1.6 * hairline` (floor 1.4 px) | every line icon |
+
+Four rules that follow from it -- break one and the window stops looking like one product:
+
+1. **a container's padding equals its children's gap.** A padding smaller than the gap is
+   the "the card has no margin" report;
+2. **one gap, both axes.** Row spacing and column spacing are not two numbers;
+3. **equal columns inside a row or a grid.** Any "column inserted when needed" makes two
+   rows disagree -- which is why `+K` is a grid cell, not an afterthought;
+4. **a component's size comes from a token, never from what is left over.** When the
+   container cannot hold it, the container grows or scrolls; the component never shrinks.
+   Shrinking once means there is no fixed size at all.
+
+### Where it lives
+
+`src/studio/design/tokens.{h,cpp}` is the only place those numbers are born
+(`Metrics::gridGap`, `iconButton`, `cardH`, `chipH`, `cardW`).
+`src/studio/ui/icons.cpp` owns the three icon rules (one size, a margin from the parent,
+optical centring by ink). A new pixel number inside a draw function is a bug, not a style.
+
 ## The composer: control strip and text field (design 03, 5.4)
 
 `chrome::composerSplit` cuts the composer into two rects that never overlap: one row

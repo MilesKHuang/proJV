@@ -74,6 +74,25 @@ struct Metrics {
     float controlH = 0.0f;   // button / input height
     float rowH = 0.0f;       // one list or hint row
     float iconSize = 0.0f;   // square glyph box
+
+    // ---- component metrics (the design language, not per-call arithmetic) ----
+    // These are the four numbers a layout may NOT re-derive:
+    //
+    //   gridGap     the gap between two cards, between two rows, and the padding of
+    //               the panel that holds them. ONE value: a container whose padding
+    //               is smaller than the gap between its children reads as broken, and
+    //               that is exactly what "no margin, and the spacing is uneven" was.
+    //   iconButton  the square of one icon button. Every icon button in the window --
+    //               rail, header, file panel, composer -- is this size. Two sizes for
+    //               one idea is how a screen stops looking like one product.
+    //   cardH       the height of a role card: two lines of text plus the grid gap on
+    //               each side. Rows stack by cardH + gridGap, never by cardH alone.
+    //   chipH       the height of a composer chip, one step inside a control.
+    float gridGap = 0.0f;
+    float iconButton = 0.0f;
+    float cardH = 0.0f;
+    float chipH = 0.0f;
+    float cardW = 0.0f; // the narrowest a role card may get before a row holds fewer
     float hairline = 1.0f;   // separator / border width (never below 1 px)
     float pagePad = 0.0f;    // window edge margin
     float gutter = 0.0f;     // gap between major regions

@@ -811,44 +811,36 @@ void drawAgentStrip(App& app, const Frame& f) {
     if (s.agentsEmpty || f.agentStrip.empty()) return;
     const Metrics& m = f.metrics;
     const Palette p = ui::palette();
-    const float gap = tokens::spacePx(m, Space::Xl);
-    // A shelf, not a band: it covers the first lines of the transcript while a squad
-    // runs, so it carries its own surface and border instead of floating text on text.
-    // The padding is real -- the first pass put the cards' text on the shelf's own
-    // edge, which is what "no margin, and scattered" meant.
+    const float gap = m.gridGap;
+    // The panel's padding IS the grid's gap: a container whose padding is smaller than
+    // the space between its children is the "no margin" report. One padding, one gap,
+    // one cell width for every row.
     const ImVec2 origin = ImGui::GetCursorScreenPos();
-    const float pad = tokens::spacePx(m, Space::Sm);
-    const float badgeCol = ui::measure(m, "+99", Type::Caption, false) + pad;
-    const layout::Rect shelf{origin.x - pad, origin.y - pad, f.agentStrip.w + 2.0f * pad,
-                             f.agentStrip.h + 2.0f * pad};
+    const layout::Rect shelf{origin.x - gap, origin.y - gap, f.agentStrip.w + 2.0f * gap,
+                             f.agentStrip.h + 2.0f * gap};
     ui::fillRound(shelf, p.surfaceAlt, tokens::radiusPx(m, Radius::Lg));
     ui::stroke(shelf, p.border, m.hairline, tokens::radiusPx(m, Radius::Lg));
-    for (size_t r = 0; r < f.agentRows.size(); ++r) {
-        const std::vector<int>& idxs = f.agentRows[r];
-        if (idxs.empty()) continue;
-        const float cardsW = f.agentStrip.w - (f.agentMore > 0 ? badgeCol : 0.0f);
-        const float unitW = (cardsW - gap * static_cast<float>(idxs.size() - 1)) /
-                            static_cast<float>(std::max<size_t>(1, idxs.size()));
-        float x = origin.x;
-        const float y = origin.y + static_cast<float>(r) * f.agentRowH;
-        for (size_t k = 0; k < idxs.size(); ++k) {
-            const int idx = idxs[k];
-            if (idx < 0 || idx >= static_cast<int>(s.agents.size())) continue;
-            drawRoleCard(m, layout::Rect{x, y, unitW, f.agentRowH},
-                         s.agents[static_cast<size_t>(idx)]);
-            x += unitW + gap;
+
+    const size_t shown = s.agents.size() - static_cast<size_t>(std::max(0, f.agentMore));
+    const size_t cells = shown + (f.agentMore > 0 ? 1 : 0);
+    const int per = std::max(1, f.agentPerRow);
+    for (size_t i = 0; i < cells; ++i) {
+        const int col = static_cast<int>(i) % per;
+        const int row = static_cast<int>(i) / per;
+        const layout::Rect cell{origin.x + static_cast<float>(col) * (f.agentCellW + gap),
+                                origin.y + static_cast<float>(row) * (m.cardH + gap),
+                                f.agentCellW, m.cardH};
+        if (i < shown) {
+            drawRoleCard(m, cell, s.agents[i]);
+        } else {
+            // "+K" is a CELL of the same grid: same width, same height, same gap. An
+            // extra column invented at draw time is how the two rows got different
+            // column widths.
+            const std::string more = "+" + std::to_string(f.agentMore);
+            ui::fillRound(cell, p.surface, tokens::radiusPx(m, Radius::Md));
+            ui::stroke(cell, p.border, m.hairline, tokens::radiusPx(m, Radius::Md));
+            ui::textAt(m, cell, more, p.textDim, Type::Small, false, 0.5f, 0.5f);
         }
-    }
-    if (f.agentMore > 0) {
-        const std::string more = "+" + std::to_string(f.agentMore);
-        // In the column reserved for it, on the LAST row's line: at the top it sat in
-        // the first row's second column and read as part of that role's row.
-        const float lastY = shelf.bottom() - pad - f.agentRowH;
-        const layout::Rect badge{shelf.right() - pad - badgeCol + gap * 0.5f, lastY,
-                                 badgeCol - gap * 0.5f, f.agentRowH};
-        ui::fillRound(badge, p.surface, tokens::radiusPx(m, Radius::Sm));
-        ui::stroke(badge, p.border, m.hairline, tokens::radiusPx(m, Radius::Sm));
-        ui::textAt(m, badge, more, p.textDim, Type::Caption, false, 0.5f, 0.5f);
     }
 }
 
@@ -919,11 +911,11 @@ void drawSystemIcons(App& app, const Metrics& m, const layout::Rect& row, float 
     const Palette p = ui::palette();
     const actions::State st = headerState(app);
     const std::vector<const actions::Item*> items = actions::inGroup(actions::Group::System);
-    const float gap = tokens::spacePx(m, Space::Xs);
-    // The circle is the target: one side for all four, right-aligned with the same
-    // gutter the rest of the window uses (not flush against the edge).
-    const float side = std::min(h, m.controlH + 2.0f * tokens::spacePx(m, Space::Xs));
-    float x = row.right() - tokens::spacePx(m, Space::Xs);
+    // One icon-button size for the whole window, and the window's own gap: the header's
+    // circles used to be sized from the header row and came out smaller than the rail's.
+    const float gap = m.gridGap;
+    const float side = m.iconButton;
+    float x = row.right() - m.gridGap;
     for (auto it = items.rbegin(); it != items.rend(); ++it) {
         const actions::Item& item = **it;
         const layout::Rect box{x - side, row.y + (h - side) * 0.5f, side, side};
@@ -948,7 +940,7 @@ void drawHeader(App& app, const Frame& f) {
     const layout::Rect row =
         f.header.inset(pad, tokens::spacePx(m, Space::Sm), pad, tokens::spacePx(m, Space::Sm));
     const float titleH = tokens::linePx(m, Type::Title);
-    const float row0H = std::max(titleH, m.controlH);
+    const float row0H = std::max(titleH, m.iconButton);
 
     // Brand only. The eleven word buttons that used to live here are gone: four of
     // them are the rail beside the transcript, two are capsules on the composer,
@@ -1178,38 +1170,6 @@ namespace {
 
 // ---- frame ---------------------------------------------------------------
 
-// Agent units packed into rows of equal cells. The cell is the widest unit, so an
-// idle agent cannot shift its neighbours (the TUI's size(WIDTH, EQUAL) rule) and
-// a long narration is ellipsized instead of wrapping the strip.
-std::vector<std::vector<int>> packAgents(const Metrics& m,
-                                         const std::vector<view_model::AgentRow>& agents,
-                                         float avail, float* rowH) {
-    std::vector<std::vector<int>> rows;
-    const float gap = tokens::spacePx(m, Space::Xl);
-    float unit = 180.0f * m.factor;
-    for (const auto& a : agents) {
-        const float want = ui::measure(m, a.tag, Type::Caption) + m.iconSize +
-                           tokens::spacePx(m, Space::Xs) * 3.0f + 150.0f * m.factor;
-        unit = std::max(unit, std::min(want, avail));
-    }
-    // Two per row at least: at 200% DPI a card's natural width is ~360 px, and the old
-    // floor let the shelf show one card per row -- two rows of one card, then "+10".
-    unit = std::min(unit, std::max(140.0f * m.factor, avail * 0.45f));
-    const int per = std::max(1, static_cast<int>((avail + gap) / (unit + gap)));
-    for (int i = 0; i < static_cast<int>(agents.size()); i += per) {
-        std::vector<int> row;
-        for (int k = i; k < static_cast<int>(agents.size()) && k < i + per; ++k)
-            row.push_back(k);
-        rows.push_back(row);
-    }
-    // Two text lines plus the card's own padding top and bottom: the cards are drawn
-    // as cards now, so the row height has to leave room for their border and inset.
-    if (rowH)
-        *rowH = 2.0f * tokens::linePx(m, Type::Caption) +
-                2.0f * tokens::spacePx(m, Space::Sm);
-    return rows;
-}
-
 // Visual rows the prompt needs for `text`, clamped to what the window may give up
 // to a composer before the conversation disappears. The field is monospaced, so
 // one row is one type tier and the count is a division, not a guess.
@@ -1243,7 +1203,7 @@ Frame computeFrame(App& app, const Metrics& m) {
 
     // --- measured content -------------------------------------------------
     const float titleH = tokens::linePx(m, Type::Title);
-    const float row0H = std::max(titleH, m.controlH);
+    const float row0H = std::max(titleH, m.iconButton);
     // One row: the wordmark, the busy spinner, and the four system icons at the
     // right end. Nothing wraps any more -- the eleven word buttons are gone, so a
     // narrow window cannot hide a function behind a wrap.
@@ -1252,7 +1212,6 @@ Frame computeFrame(App& app, const Metrics& m) {
     // The role cards FLOAT over the transcript (design 03, 4.1): they are pure
     // display, so they take no layout space and a squad starting does not shove the
     // conversation down. They are packed below, once the chat card's width is known.
-    float agentRowH = 0.0f;
 
     // The status line moved into the composer's row (its own column on the right),
     // so the footer stack is now just: queued hint, prompt, service bar.
@@ -1408,66 +1367,42 @@ Frame computeFrame(App& app, const Metrics& m) {
         // is the surface it belongs to, so the two outlines share one line.
         f.slash = layout::Rect{f.composer.x, f.composer.y - gap - slashH, slashW, slashH};
     }
-    // The rail and the cards are LAYERS over the transcript, pinned to its top
-    // corners: no width is reserved for either, so the reading column is the same
-    // whether or not they are there. `drawChat` stops the text selection where they
-    // sit (see the hover test there), which is what keeps copy/paste normal.
+    // The rail and the cards are LAYERS over the transcript, pinned to its top corners.
+    // Both are laid out from the design language's numbers, never from "whatever is
+    // left": one button size, one grid gap, a column that is allocated.
     if (!f.chat.empty()) {
-        const float padS = tokens::spacePx(m, Space::Sm);
-        const float gapS = tokens::spacePx(m, Space::Xs);
-        // The circle's side follows the room the CARD has: four circles, three gaps and
-        // the rail's own inset, divided into the available height. A fixed side with the
-        // rect clamped under it was a guaranteed clip in a short window -- "cut" twice.
-        const float railPad = gapS;
-        const float sideWanted = std::max(m.iconSize + 2.0f * padS, m.controlH * 0.8f);
-        const float avail = std::max(4.0f * 16.0f, f.chat.h - 2.0f * padS - 2.0f * railPad);
-        const float sideFit = (avail - 3.0f * gapS) * 0.25f;
-        const float side = std::max(16.0f, std::min(sideWanted, sideFit));
+        // --- the rail: four buttons, one size, one gap, inside the column's padding
+        const float side = m.iconButton;
         f.railSide = side;
-        const float railW = side + 2.0f * railPad;
-        const float stack = 4.0f * side + 3.0f * gapS + 2.0f * railPad;
-        f.chatRail = layout::Rect{f.chat.right() - padS - railW, f.chat.y + padS, railW, stack};
-        // The cards keep their distance from the rail and wrap inside what is left.
-        // TWO rows is the shelf's ceiling: it floats over the transcript, so every row
-        // it takes is a line the reader cannot see. Whatever does not fit becomes the
-        // "+K" badge, and the badge gets a column of its own -- sharing it with the last
-        // card meant the badge was painted over (or, drawn first, hidden by the card).
-        const float cardsFull = std::max(120.0f, f.chat.w - 2.0f * padS - railW - padS);
-        const float badgeW = ui::measure(m, "+99", Type::Caption, false) + padS;
-        auto packInto = [&](float width) {
-            std::vector<view_model::AgentRow> vis = s.agents;
-            std::vector<std::vector<int>> rows;
-            float rh = 0.0f;
-            for (;;) {
-                rows = vis.empty() ? std::vector<std::vector<int>>{}
-                                   : packAgents(m, vis, width, &rh);
-                if (rows.size() <= 2 || vis.size() <= 1) break;
-                vis.pop_back();
-            }
-            agentRowH = rh;
-            return rows;
-        };
-        auto counted = [](const std::vector<std::vector<int>>& rows) {
-            int n = 0;
-            for (const auto& r : rows) n += static_cast<int>(r.size());
-            return n;
-        };
-        float cardsW = cardsFull;
-        if (!s.agents.empty()) {
-            f.agentRows = packInto(cardsW);
-            f.agentMore = static_cast<int>(s.agents.size()) - counted(f.agentRows);
-            if (f.agentMore > 0) {
-                cardsW = std::max(80.0f, cardsFull - badgeW);
-                f.agentRows = packInto(cardsW);
-                f.agentMore = static_cast<int>(s.agents.size()) - counted(f.agentRows);
-            }
+        const float railW = side + 2.0f * m.gridGap;
+        const float stack = 4.0f * side + 3.0f * m.gridGap + 2.0f * m.gridGap;
+        f.chatRail = layout::Rect{f.chat.right() - m.gridGap - railW, f.chat.y + m.gridGap, railW,
+                                  stack};
+
+        // --- the cards: a grid, one cell width for every row of every column, the same
+        // gap horizontally and vertically, and the panel's padding equal to that gap.
+        // "+K" is a CELL of the grid, so the rows cannot end up with different columns.
+        const float cardsW =
+            std::max(120.0f, f.chat.w - 2.0f * m.gridGap - railW - m.gridGap);
+        const float gap = m.gridGap;
+        const int per = std::max(1, static_cast<int>((cardsW + gap) / (m.cardW + gap)));
+        size_t shown = s.agents.size();
+        for (;;) {
+            const size_t need = shown + (shown < s.agents.size() ? 1 : 0);
+            if (need <= static_cast<size_t>(per * 2) || shown <= 1) break;
+            --shown;
         }
-        f.agentRowH = agentRowH;
-        const float stripW = cardsW + (f.agentMore > 0 ? badgeW : 0.0f);
-        if (!f.agentRows.empty()) {
-            const float h = static_cast<float>(f.agentRows.size()) * agentRowH +
-                            static_cast<float>(f.agentRows.size() - 1) * gapS;
-            f.agentStrip = layout::Rect{f.chat.x + padS, f.chat.y + padS, stripW, h};
+        f.agentMore = static_cast<int>(s.agents.size() - shown);
+        const size_t cells = shown + (f.agentMore > 0 ? 1 : 0);
+        const int rows = cells == 0 ? 0
+                                    : static_cast<int>((cells + static_cast<size_t>(per) - 1) /
+                                                       static_cast<size_t>(per));
+        f.agentPerRow = per;
+        f.agentCellW = (cardsW - gap * static_cast<float>(per - 1)) / static_cast<float>(per);
+        if (cells > 0) {
+            const float h = static_cast<float>(rows) * m.cardH +
+                            static_cast<float>(rows > 0 ? rows - 1 : 0) * gap;
+            f.agentStrip = layout::Rect{f.chat.x + m.gridGap, f.chat.y + m.gridGap, cardsW, h};
         }
     }
     {

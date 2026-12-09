@@ -108,6 +108,13 @@ if (-not (Test-Path $vmPath)) { throw "the studio did not write $vmPath" }
 $vmText = [IO.File]::ReadAllText($vmPath)
 $vmText = [regex]::Replace($vmText, "\d{4}-\d{2}-\d{2}", "DATE")
 $vmText = [regex]::Replace($vmText, "\d{4}-W\d{2}", "WEEK")
+# WHICH routine task is due is a function of the weekday (the weekly brief on Monday,
+# the daily one otherwise), and how many lines are queued follows from it. That made
+# this artifact flip at midnight -- measured: green all evening, red at 00:02 -- so the
+# seed text and the queue depth are pinned the same way the date is. The shape of the
+# pane, the labels and the derivation around them stay in the comparison.
+$vmText = [regex]::Replace($vmText, '"text": "\[news-[^"]*"', '"text": "DAILY_SEED"')
+$vmText = [regex]::Replace($vmText, '"queued": \d+', '"queued": Q')
 [IO.File]::WriteAllText($vmPath, $vmText, $utf8)
 
 # --- artifact 2b: the shape of the requests the model was given ----------

@@ -402,11 +402,27 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
         const bool notAllowed =
             !roots.empty() && !roots.resolve(row.path, false, violation).empty();
         const float indent = tokens::spacePx(m, Space::Sm) * static_cast<float>(row.depth + 1);
-        const std::string marker = row.isDir ? (row.expanded ? "v" : ">") : " ";
-        ui::textAt(m,
-                   Rect{labelBox.x + indent - tokens::spacePx(m, Space::Md), labelBox.y,
-                        tokens::spacePx(m, Space::Md) + 2.0f, labelBox.h},
-                   marker, p.textDim, Type::Small, true, 0.0f, 0.5f);
+        // The expand marker is drawn, not typed: "v" and ">" at Small were the only
+        // letters left in a column of icons.
+        if (row.isDir) {
+            const Rect mark{labelBox.x + indent - tokens::spacePx(m, Space::Md), labelBox.y,
+                            tokens::spacePx(m, Space::Md), labelBox.h};
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            const ImVec2 c(mark.x + mark.w * 0.5f, mark.y + mark.h * 0.5f);
+            const float r = tokens::typePx(m, Type::Caption) * 0.30f;
+            const float th = std::max(1.0f, m.hairline);
+            if (row.expanded) {
+                dl->AddLine(ImVec2(c.x - r, c.y - r * 0.5f), ImVec2(c.x, c.y + r * 0.5f),
+                            p.textDim, th);
+                dl->AddLine(ImVec2(c.x, c.y + r * 0.5f), ImVec2(c.x + r, c.y - r * 0.5f),
+                            p.textDim, th);
+            } else {
+                dl->AddLine(ImVec2(c.x - r * 0.5f, c.y - r), ImVec2(c.x + r * 0.5f, c.y),
+                            p.textDim, th);
+                dl->AddLine(ImVec2(c.x + r * 0.5f, c.y), ImVec2(c.x - r * 0.5f, c.y + r),
+                            p.textDim, th);
+            }
+        }
         const Rect nameBox{labelBox.x + indent, labelBox.y,
                            std::max(1.0f, labelBox.w - indent - tokens::spacePx(m, Space::Xs)),
                            labelBox.h};
@@ -419,7 +435,9 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
             ImGui::SetTooltip("outside the agent's allowed roots: the path can be sent, the agent "
                               "cannot open it");
 
-        // The two send icons: `>` plain path, `@` the context form.
+        // The two send actions: the plain path, and the "@" context form. Line icons,
+        // like every other control in the window -- the row used to be the last place
+        // where a character stood in for an action.
         if (showIcons) {
             for (int k = 0; k < 2; ++k) {
                 const Rect icon{rowBox.right() - static_cast<float>(2 - k) * iconBox, rowBox.y,
@@ -430,7 +448,8 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
                 const bool hovered = ImGui::IsItemHovered();
                 ImGui::PopID();
                 if (hovered) ui::fillRound(icon, p.hover, tokens::radiusPx(m, Radius::Xs));
-                ui::textAt(m, icon, k == 0 ? ">" : "@", p.textDim, Type::Body, true, 0.5f, 0.5f);
+                ui::icon(m, icon, k == 0 ? actions::Icon::Send : actions::Icon::At,
+                         hovered ? p.text : p.textDim);
                 if (hit) app.injectPromptText(path_text::payload(row.path, k == 1));
             }
         }

@@ -104,6 +104,13 @@ Metrics build(float dpi, float zoom) {
     m.rowH =
         snap(m.line[static_cast<int>(Type::Body)] + kSpacePx[static_cast<int>(Space::Xs)] * factor);
     m.iconSize = snap(m.type[static_cast<int>(Type::Body)] * 1.15f);
+    // The component metrics, in the order they are used everywhere.
+    m.gridGap = m.space[static_cast<int>(Space::Sm)];
+    m.iconButton = snap(std::max(m.controlH, m.iconSize + 2.0f * m.space[static_cast<int>(Space::Sm)]));
+    m.cardH = snap(m.line[static_cast<int>(Type::Small)] + m.line[static_cast<int>(Type::Caption)] +
+                   2.0f * m.gridGap);
+    m.chipH = snap(m.controlH - 2.0f * m.space[static_cast<int>(Space::Xs)]);
+    m.cardW = snap(200.0f * factor);
 
     // Never below one physical pixel, never a fraction: a 0.7 px separator does
     // not render and leaves a gap where a border should be.

@@ -77,13 +77,17 @@ struct Frame {
 
     // The agent cards float above the transcript (design 03, section 4.1): they are
     // pure display, so the band exists only while a squad is running and carries no
-    // hit area at all. `agentRows` packs them into rows for the drawing pass.
+    // hit area at all.
     layout::Rect agentStrip;
-    std::vector<std::vector<int>> agentRows;
-    float agentRowH = 0.0f;
-    // Cards beyond the cap are summarised as "...+K" instead of growing the band
-    // without limit: a twenty-role squad must not push the transcript off screen.
+    // Cards beyond the cap are summarised as "+K" instead of growing the panel without
+    // limit: a twenty-role squad must not push the transcript off screen. The badge is
+    // a cell of the same grid.
     int agentMore = 0;
+    // The grid's geometry, decided once by the frame: one column count and one cell
+    // width for EVERY row (the rows had different widths when the badge was an extra
+    // column invented at draw time).
+    int agentPerRow = 1;
+    float agentCellW = 0.0f;
 
     // The static button rail inside the chat card's right edge (New / Sessions /
     // Reasoning / Dock). The scroll region stops at `chatRail.x`, so no bubble and

@@ -81,6 +81,9 @@ enum class Icon {
     // roles working together, a skill is one capability that fires once.
     Squad,
     Skill,
+    // The file row's two send actions: the plain path, and the "@" context form.
+    Send,
+    At,
 };
 
 // Where an action is drawn. One enum, one owner per action, so no action can end

@@ -129,6 +129,10 @@ Ink inkOf(actions::Icon id) {
         return {0.10f, 0.22f, 0.90f, 0.78f};
     case actions::Icon::Skill:
         return {0.26f, 0.06f, 0.74f, 0.94f};
+    case actions::Icon::Send:
+        return {0.10f, 0.22f, 0.90f, 0.78f};
+    case actions::Icon::At:
+        return {0.12f, 0.18f, 0.88f, 0.82f};
     case actions::Icon::None:
         break;
     }
@@ -327,6 +331,20 @@ void icon(const Metrics& m, const Rect& box, actions::Icon id, ImU32 color) {
         const float xy[] = {0.58f, 0.06f, 0.28f, 0.54f, 0.46f, 0.54f,
                             0.42f, 0.94f, 0.74f, 0.46f, 0.54f, 0.46f};
         g.poly(xy, 6, c, true);
+        break;
+    }
+    case actions::Icon::Send: {
+        // An arrow into the line: "put this path in the composer".
+        g.line(0.10f, 0.50f, 0.78f, 0.50f, c);
+        g.poly3(0.56f, 0.28f, 0.80f, 0.50f, 0.56f, 0.72f, c);
+        break;
+    }
+    case actions::Icon::At: {
+        // The "@" of the context form: a ring, its dot, and the tail that makes it an
+        // at-sign rather than a target.
+        g.circle(0.46f, 0.52f, 0.28f, c);
+        g.dot(0.46f, 0.52f, 0.09f, c);
+        g.curve(0.74f, 0.52f, 0.74f, 0.30f, 0.86f, 0.24f, 0.86f, 0.44f, c);
         break;
     }
     case actions::Icon::None:
