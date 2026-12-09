@@ -12,7 +12,7 @@ you type.
 |-------|-----|
 | new chat | `F3` |
 | open an old one | `F4` (picker) |
-| clear the current one | `/clear` |
+| clear the current one | `F3` (new chat) |
 | shrink a long one | `/compress` - summarises early messages and keeps recent ones |
 
 Sessions survive crashes: pages are checkpointed, and a `recovery.db` is used
@@ -27,7 +27,7 @@ things the agent must never touch.
 
 - Only the root file is read: sub-directories are not scanned, and there is no
   `CLAUDE.md` fallback.
-- Editing it takes effect in the **next** conversation (`F3`) or after `/clear`,
+- Editing it takes effect in the **next** conversation (`F3`),
   because the block is written into the session at its start.
 - The content is capped at 8 KiB. A longer file is cut, and the cut states both
   byte counts and tells the model to read the rest with `read_file` -- a silent
@@ -139,7 +139,7 @@ and projects. It holds three sections and nothing else:
   `[PROJECT]` are for, and repeating it makes the file useless in a month.
 - It is injected once per turn as a `[MEMORY]` system block, right after the
   capability map. It is not written into the session database, so it costs no
-  history and `/clear` does **not** clear it -- `F3` starts a new conversation
+  history and a new chat does **not** clear it -- `F3` starts a new conversation
   with the same memory.
 - A fresh install has an empty memory and sends nothing; the block appears the
   first time something is stored.

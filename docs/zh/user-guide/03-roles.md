@@ -72,7 +72,7 @@ tools available: read_file, grep_files
 
 | 你改的东西 | 生效时机 |
 |------------|----------|
-| `projv_files/prompts/*.md` | 下次 `F3`（新会话）或 `/clear` |
+| `projv_files/prompts/*.md` | 下次 `F3`（新会话） |
 | `projv_files/squads/<name>/` | 下次调用 `run_squad`，不用重启 |
 | `projv_files/mcp.json` | 你下一条消息 |
 | `projv_files/pytool/<name>/` | 保存配置（`F2`）后，或重启 |

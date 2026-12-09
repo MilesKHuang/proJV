@@ -38,7 +38,6 @@
 | 命令 | 作用 |
 |------|------|
 | `/help` | 聊天内帮助 |
-| `/clear` | 清空当前会话 |
 | `/compress` | 摘要早期消息 |
 | `/undo` | 撤销上一轮的文件改动；`/undo!` 连你手动改过的也一起丢弃 |
 | `/restore N` | 把工作区回滚到第 N 轮开始前；需要 `/restore N confirm` |
@@ -99,7 +98,7 @@
 | `snapshots_max_workspace_gb` | 默认 2。工作区超过这个大小就关闭 `/undo`（门槛的意义是别把一棵巨树每轮复制一遍）；`0` 表示关掉门槛 |
 | `snapshots_keep_days` | 默认 7。超过这个天数的快照在启动时清理 |
 | `approval_mode` | `strict` / `balanced`（默认）/ `loose`。**strict**：删除、覆盖、重定向、`git commit`/`push` 全部要审批，且**没有 ALWAYS**；**balanced**：破坏性命令要审批，`build > log.txt` 这种功能性重定向直接跑；**loose**：只有格式化和分区会被拒绝。旧键 `auto_approve` 已退役，仍按 `true` -> balanced、`false` -> strict 解读 |
-| `approval_grants` | 你点过 ALWAYS 的命令（逐字原文）。由弹窗写入，用 `/approval` 查看、`/approval clear` 清空；重启和 `/clear` 都不会丢 |
+| `approval_grants` | 用 ALWAYS 允许过的命令（精确原文）。由对话框写入，`/approval` 查看、`/approval clear` 清空，跨重启、跨新会话都不丢 |
 | `desktop_notify` | 仅 studio，默认 `true`。回合结束时若窗口**不在前台**，发一条桌面通知（Windows 上是任务栏闪烁＋系统提示音）；在前台只响那一声 |
 | `desktop_autostart` | 仅 studio，默认 `true`。开机自启。关掉时**移除**自启项（Windows 写 `HKCU\...\Run`，Linux 写 `~/.config/autostart/projv-studio.desktop`），不留脏项；写失败在 F2 里提示，绝不崩 |
 

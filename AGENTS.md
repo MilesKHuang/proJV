@@ -34,7 +34,7 @@ Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
   compares the event stream, the view model and the test counts against the recorded
   baselines -- the gate for a change that claims to be behaviour-neutral.
 - First Windows build compiles libcurl and FTXUI from source: expect 15-25 minutes.
-- Paths that need a live model (the `view_image` round, `/clear`, `F3` context injection) have
+- Paths that need a live model (the `view_image` round, `F3` context injection) have
   a headless harness: build with `-DPROJV_BUILD_E2E=ON`, then run
   `powershell -NoProfile -ExecutionPolicy Bypass -File tests\e2e\run_e2e.ps1`. It drives the
   real `TuiApp` against `tests/e2e/fake_server.py` and prints one PASS/FAIL line per check.

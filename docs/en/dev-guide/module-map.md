@@ -16,7 +16,7 @@ the code disagree, the code wins.
 - **Data flow.** key event -> `TuiApp` -> agent or squad; agent callbacks ->
   `ChatView` bubbles + status bar.
 - **Fixed context injection.** The directory tree and `AGENTS.md` both come from
-  `TuiApp::injectWorkspaceContext()`; startup, `F3` and `/clear` share it (`/clear`
+  `TuiApp::injectWorkspaceContext()`; startup and `F3` share it (`F3`
   goes through `reinitConversation(true)` and keeps the session file). The dynamic
   todo/overview messages are inserted by `Agent::buildChatRequest()` right after
   the fixed system block, so the prefix cache stays stable.

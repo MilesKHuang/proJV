@@ -245,20 +245,10 @@ int main(int argc, char** argv) {
         check(autoBubble, "bubble: synthetic user bubble with [Image] shot.png");
     }
 
-    // ---- 4. /clear keeps the database and re-injects the context --------
-    app.sendMessage("/clear");
-    waitIdle(app, 10);
-    {
-        auto msgs = app.getAgent()->getSession().getContextMessages();
-        const std::string sys = systemText(msgs);
-        check(countRole(msgs, "user") == 0, "/clear: no user message left in the context");
-        check(sys.find("[PROJECT CONTEXT]") != std::string::npos,
-              "/clear: directory tree re-injected");
-        check(sys.find("[AGENTS.MD]") != std::string::npos, "/clear: AGENTS.md re-injected");
-        check(fixedPrefixIsSystem(msgs, 3), "/clear: system prefix intact");
-    }
-
-    // ---- 5. F3 (new chat) re-injects everything -------------------------
+    // ---- 4. F3 (new chat) re-injects everything -------------------------
+    // (/clear used to sit here doing the same checks against the same database file.
+    // It is gone -- design 02, 3.7 -- and this case already proves the context is
+    // re-injected from scratch, which is what an emptied conversation needs.)
     app.newChat();
     {
         auto msgs = app.getAgent()->getSession().getContextMessages();

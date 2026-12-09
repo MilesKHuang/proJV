@@ -16,8 +16,8 @@
   的文件（11 号文档 P4）。
 - **数据流。** 按键 -> `TuiApp` -> agent 或编排；回调 -> 气泡 + 状态栏。
 - **固定上下文注入点。** 目录树与 `AGENTS.md` 都由
-  `TuiApp::injectWorkspaceContext()` 注入；启动、`F3`、`/clear` 三条路径共用它
-  （`/clear` 走 `reinitConversation(true)`，保留会话库）。动态的 todo/overview
+  `TuiApp::injectWorkspaceContext()` 注入；启动与 `F3` 两条路径共用它
+  （`/clear` 已按 02 号文档移除，新会话一律换新库）。动态的 todo/overview
   消息由 `Agent::buildChatRequest()` 插在固定 system 块之后，前缀缓存才稳定。
 - **一起看。** `chat_view.*`、`view/status.*`（状态行与状态栏，11 号文档起合成一个文件）、`approval_logic.*`、
   `config_view.*`、`squad_trigger.*`、`core/turn_requests.h`。

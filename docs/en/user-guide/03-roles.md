@@ -79,7 +79,7 @@ new role file.
 
 | You changed | Takes effect |
 |-------------|--------------|
-| `projv_files/prompts/*.md` | Next `F3` (new chat) or `/clear` |
+| `projv_files/prompts/*.md` | Next `F3` (new chat) |
 | `projv_files/squads/<name>/` | Next `run_squad` call, no restart |
 | `projv_files/mcp.json` | Your next message |
 | `projv_files/pytool/<name>/` | After a config save (`F2`) or a restart |
