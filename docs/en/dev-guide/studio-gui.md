@@ -63,7 +63,7 @@ it is wrong in both windows, which is the point.
 |---|---|
 | title `proJV (TUI)` + `[Agent: phase]` | `proJV (studio)` + the same phase line, same theme field |
 | -- (no left column) | left column: Sessions (one CARD per pane, with its own CPU/MEM/GPU bars) and Files, in one stack (`src/studio/studio_leftbar.cpp`) |
-| activity strip, 39-cell units, wrapping | same units and width; wraps at the window width |
+| activity strip, 39-cell units, wrapping | role CARDS above the transcript: a lamp, the name, a crown when the role may dispatch, one caption line. Pure display (never takes a click), so the band exists only while a squad runs |
 | chat: bordered blocks, markdown, reasoning card, diff block | same rows, drawn with ImGui; markdown via the same `markdown_text` parser |
 | right dock 36 cells: TODO + background tasks | same split, same width |
 | status line + spinner + `[squad]` | same, spinner is the same four quadrant glyphs |
@@ -71,21 +71,31 @@ it is wrong in both windows, which is the point.
 | input line | one WRAPPING multi-line field: Enter sends, Shift+Enter (or Ctrl+Enter) starts a new line, and the box grows one row at a time up to seven |
 | `Queued: N message(s)` | same line, same colour |
 | status bar segments + role pill | same segments, same colours, on the Body tier |
-| keycap hints F1..Esc | NO keycap bar: EVERY key is a button in the top-right corner (hover shows its shortcut), so the two can never disagree (`src/studio/design/actions.h`). Two places listing the same keys read as one unfinished feature |
+| keycap hints F1..Esc | NO keycap bar and NO word buttons: four line ICONS in the top-right corner (Theme / MCP / Config / Help, hover shows the key), four static icons in a rail beside the transcript (New / Sessions / Reasoning / Dock), and two capsules on the composer (Role, Model). One table, `src/studio/design/actions.h`, decides which row goes where, and its unit test asserts that every documented key has exactly one home |
 
 ## Keys
 
 Identical to `docs/*/user-guide/08-reference.md`: F1 help, F2 config, F3 new chat,
-F4 open session, F5 MCP, F6 theme, F7 theme editor, F8 reveal reasoning, F9 dock,
-F10 model, Tab next role, Up/Down/PgUp/PgDn scroll, Enter send, Esc = cancel /
-clear / ask to quit, Ctrl+C never quits.
+F4 open session, F5 MCP, F6 the visual system (F7 opens the same panel one layer
+down, on its colour editor), F8 reveal reasoning, F9 dock, F10 model, Tab next role,
+Up/Down/PgUp/PgDn scroll, Enter send, Esc = cancel / clear / ask to quit, Ctrl+C
+never quits.
 
-Every one of those eleven keys is also a button in the header, in the order the
-actions are reached for rather than the order of the key numbers: Role (Tab), New
-(F3), Sessions (F4), Model (F10), Reasoning (F8), Dock (F9), Theme (F6), Colors
-(F7), MCP (F5), Config (F2), Help (F1). The table is `src/studio/design/actions.h`;
-the header wraps it into extra rows when the window is narrow and never drops an
-entry.
+Each of those eleven keys has exactly one place on screen, decided by its group in
+`src/studio/design/actions.h`:
+
+- **rail** (`Group::Content`) -- New, Sessions, Reasoning, Dock: static icons inside
+  the chat card's right edge, always visible, accent while their switch is on. The
+  scroll region stops at the rail's left edge, so no bubble and no selection
+  highlight is ever painted under them;
+- **corner** (`Group::System`) -- Theme, MCP, Config, Help: right-aligned icons in
+  the header. MCP carries a danger dot when a server is down or untrusted and its
+  tooltip counts servers/tools;
+- **composer** (`Group::Input`) -- Role and Model capsules on the control strip;
+- **panel** (`Group::Layer`) -- the colour editor, the palette panel's second layer.
+
+The table is pure data and ImGui-free, so `tests/unit/test_studio_design.cpp` pins
+the icons, the groups and the toggles without a window.
 
 Enter/Shift+Enter is the one place the studio adds a key the TUI cannot have: a
 terminal prompt is one line, a window prompt wraps. Shift+Enter and Ctrl+Enter
@@ -97,11 +107,33 @@ while the prompt holds one row; once the prompt is two rows tall or more, Up/Dow
 belong to the caret instead (a field that scrolls the transcript *and* moves the
 caret with one keypress is two things moving at once).
 
+## The composer: control strip and text field (design 03, 5.4)
+
+`chrome::composerSplit` cuts the composer into two rects that never overlap: one row
+of controls on top, the text field under it. This is the part of the design most
+likely to go wrong -- a chip painted over the field looks fine in a screenshot and
+then eats the click that was meant to put the caret between two words -- so the
+split is a pure function, and a unit test asserts over a range of window sizes that
+the rects do not intersect and that the field always keeps at least one row.
+
+- Always present: the role capsule (a click is Tab), the model capsule (opens the
+  F10 panel), insert, and the wish wand;
+- pills are for FEATURE functions only (squad / skill / wish): insert or the wand
+  adds `[monica]`, `[skill: pdf-extract]`, `[wish]`, and a click on the pill removes
+  it. On send, `view_model::composeInput` builds the one string that leaves the
+  window (`/monica <topic>`, `/skill pdf-extract <text>`, `/wish <objective>`), so
+  the protocol the runtime parses did not change by a line;
+- plain commands (`/help`, `/compress`, `/undo`, ...) stay bare text: they take no
+  target, and a chip would add a click and remove nothing;
+- focus: clicking a control, opening the selector or dropping a pill hands the
+  keyboard back to the field on the same frame, and Esc on a popup returns it too.
+  "You can always keep typing" is an acceptance item, not an intention.
+
 ## Modals
 
 Eleven: the TUI's ten plus the launcher -- approval, config, help, quit, welcome,
-MCP, open session, model, theme, theme editor -- plus launch, which the TUI has no
-counterpart for. One at a time; while one is open the screen
+MCP, open session, model, the visual system (theme cards over the colour editor:
+one dialog, two layers) -- plus launch, which the TUI has no counterpart for. One at a time; while one is open the screen
 behind it takes no input. Esc closes everything except the approval dialog -- a
 destructive command needs a real answer. Without an API key, Esc on the welcome
 page exits (there is nothing to type into yet).

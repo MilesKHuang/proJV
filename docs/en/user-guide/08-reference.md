@@ -11,8 +11,8 @@
 | `F3` | New chat |
 | `F4` | Open session (picker over `projv_files/sessions/`) |
 | `F5` | MCP servers (toggle / restart) |
-| `F6` | Switch theme |
-| `F7` | Theme editor |
+| `F6` | Visual system: pick a theme (then `F7` edits its colours) |
+| `F7` | Visual system, colour layer |
 | `F8` | Reveal / collapse the reasoning chain |
 | `F9` | Toggle the dock (TODO + background tasks) |
 | `F10` | Switch model (fetched from the API) |

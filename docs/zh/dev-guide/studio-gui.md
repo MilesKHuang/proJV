@@ -60,7 +60,7 @@ build/proJV_studio
 |---|---|
 | 标题 `proJV (TUI)` + `[Agent: phase]` | `proJV (studio)` + 同一行 phase，同一主题字段 |
 | ——（没有左栏） | 左栏：Sessions（每个 pane 一张卡片，卡内自带 CPU/MEM/GPU 三条细进度条）与 Files，一列堆叠（`src/studio/studio_leftbar.cpp`） |
-| 活动条：39 列单元、自动换行 | 同一单元、同一宽度，按窗口宽度换行 |
+| 活动条：39 列单元、自动换行 | 改为对话区上方的**角色工牌**：状态灯 + 名字 + supervisor 的皇冠 + 一行旁白。纯显示、不接收点击，所以有 squad 时才占一条，没有就整块不出现 |
 | 聊天：带框块、markdown、思考卡、diff 块 | 同一批行，用 ImGui 画；markdown 用同一个 `markdown_text` 解析器 |
 | 右 dock 36 列：TODO + 后台任务 | 同样的切分与宽度 |
 | 状态行 + 转轮 + `[squad]` | 相同；转轮是同样四帧字形 |
@@ -68,29 +68,57 @@ build/proJV_studio
 | 输入行 | **可换行的多行输入框**：Enter 发送，Shift+Enter（或 Ctrl+Enter）换行，框随文字一行行长高，最多七行 |
 | `Queued: N message(s)` | 同一行、同一颜色 |
 | 状态栏分段 + 角色胶囊 | 同样的分段与颜色，且都在 Body 档 |
-| 键帽提示 F1..Esc | **不再有键帽条**：每个键都是右上角的一个按钮（悬停显示快捷键），两边不可能再各说各话（`src/studio/design/actions.h`）。同一张键位表写两遍，只会像没做完 |
+| 键帽提示 F1..Esc | **既没有键帽条，也没有一排文字按钮**：右上角四个线条图标（主题／MCP／配置／帮助，悬停显示快捷键）、对话区右侧竖排常驻的四个图标（新建／会话／思考／dock）、输入区两个胶囊（角色、模型）。同一张表 `src/studio/design/actions.h` 决定每个键归哪一组，单测钉住"每个键恰好一个去处" |
 
 ## 按键
 
 与 `docs/*/user-guide/08-reference.md` 完全一致：F1 帮助、F2 配置、F3 新会话、
-F4 打开会话、F5 MCP、F6 主题、F7 主题编辑器、F8 展开思考、F9 dock、F10 模型、
+F4 打开会话、F5 MCP、F6 视觉系统（F7 打开同一个面板的下一层：逐色编辑）、F8 展开思考、F9 dock、F10 模型、
 Tab 切角色、Up/Down/PgUp/PgDn 滚动、Enter 发送、Esc＝取消／清空／询问退出、
 Ctrl+C 永不退出。
 
 应用自己的按键表在**任何控件提交之前**运行（`App::handleKey`），所以获得焦点的
-输入框吞不掉 Tab 与 F 键。十一个键在右上角各有一个按钮，顺序按"用得多"排而不是
-按键号：角色（Tab）、新建（F3）、会话（F4）、模型（F10）、思考（F8）、dock（F9）、
-主题（F6）、配色（F7）、MCP（F5）、配置（F2）、帮助（F1）。这张表就是
-`src/studio/design/actions.h`：窗口变窄时它换到第二行，绝不丢按钮。
+输入框吞不掉 Tab 与 F 键。十一个键各有一个固定去处，由 `src/studio/design/actions.h`
+里的组决定：
+
+- **rail**（`Group::Content`）—— 新建／会话／思考／dock：聊天卡片右缘里的常驻图标，
+  开关态用 accent 点亮。滚动区在 rail 左缘就结束，气泡和选区高亮永远不会画到按钮
+  底下；
+- **右上角**（`Group::System`）—— 主题／MCP／配置／帮助：header 右端右对齐的图标。
+  MCP 有服务器断开或未 trust 时带一个 danger 圆点，悬停提示列出 N 个 server、M 个工具；
+- **输入区**（`Group::Input`）—— 角色、模型两个胶囊；
+- **面板内**（`Group::Layer`）—— 颜色编辑层，是视觉系统面板的第二层。
+
+这张表是纯数据、不依赖 ImGui，所以 `tests/unit/test_studio_design.cpp` 不打开窗口
+就能钉住图标、分组与开关态。
 Enter/Shift+Enter 是 studio 唯一多出来的键——终端里输入行只有一行，窗口里的输入框
 会折行；Shift+Enter 与 Ctrl+Enter 换行，Enter 校验发送
 （`ImGuiInputTextFlags_CtrlEnterForNewLine`）。输入行只有一行时方向键滚动聊天；
 一旦输入框有两行以上，Up/Down 归光标——一次按键同时滚聊天和移光标是两件事在动。
 
+## 输入区：控件条与文字区（设计 03, 5.4）
+
+`chrome::composerSplit` 把 composer 切成两块互不重叠的矩形：上面一行控件条，下面
+输入框。这是整份设计里最容易翻车的点——控件画到文字区上，截图看着没问题，随后就吃掉
+"把光标放到两个词中间"的那一次点击——所以它由纯函数决定，单测按一组窗口尺寸断言两块
+矩形不相交、且输入框永远至少一行高。
+
+- 常驻控件：角色胶囊（点一下＝Tab 切角色）、模型胶囊（点开 F10 的面板）、插入、许愿；
+- pill 只给**特色功能**（squad／skill／wish）：点插入或魔法棒生成 `[monica]`、
+  `[skill: pdf-extract]`、`[wish]`，再点 pill 就移除。发送时由
+  `view_model::composeInput` 合成唯一一条字符串（`/monica <topic>`、
+  `/skill pdf-extract <text>`、`/wish <objective>`），后端协议一行未改；
+- 常见命令（`/help`、`/compress`、`/undo`……）保持裸文本，不做 pill：它们输入简单，
+  控件化只增加点击；
+- 焦点：点控件、开下拉、放 pill 都在同一帧把键盘交回输入框，Esc 关掉下拉后同样回到
+  输入框。"任何操作之后都还能继续打字"是验收项，不是愿望。
+
 ## 模态
 
+
 十个，与 TUI 的十个一一对应：approval、config、help、quit、welcome、MCP、
-打开会话、模型、主题、主题编辑器。同时只有一个；打开时后面的界面不接受输入。
+打开会话、模型、视觉系统（主题卡片在上、颜色编辑在下：一个对话框两层）。同时只有
+一个；打开时后面的界面不接受输入。
 Esc 关闭除审批以外的全部——破坏性命令要一个明确答复。没有 API key 时，
 欢迎页上的 Esc 直接退出（此时还没有可输入的东西）。
 
@@ -137,15 +165,15 @@ Esc 关闭除审批以外的全部——破坏性命令要一个明确答复。�
 
 ```
 window
-├── header    标题、阶段徽章、十一个动作按钮（放不下就换行）
+├── header    只有 wordmark + 忙碌转轮，右端四个系统图标
 ├── body      Row [ 左栏(固定 26%) | 聊天区(Grow) | dock(Fixed) ]   dock 可用 F9 关闭
 │   └── 左栏    Col [ Sessions（内容高度） | 手柄 | Files（吃掉剩余） ]   Files 标题上的箭头折叠整列
-├── composer  输入框，与聊天列左边缘对齐，文字几行就几行高
+├── composer  控件条（角色／模型胶囊、插入、许愿、pill）+ 下方的输入框，两块矩形永不交叠
 ├── footer    状态行、排队行、服务栏
 └── slash     锚在输入框上方的 "/" 菜单浮层
 ```
 
-高度全部由本帧内容量出来：动作按钮换几行、dock 开不开、有没有排队行、输入框里有几
+高度全部由本帧内容量出来：有没有角色工牌、dock 开不开、有没有排队行、输入框里有几
 行字，都会改变结果。这就是窗口缩放不再"慢一帧"、也不再需要 `static float
 bottomHeight` 的原因——那类上一帧残留状态在这个文件里已经一个不剩。
 
