@@ -103,8 +103,10 @@ float bodyRows(const std::string& modal, const view_model::Screen& s) {
     if (modal == "mcp") return static_cast<float>(s.mcp.rows.size()) + 3.0f;
     if (modal == "open") return static_cast<float>(s.open.rows.size()) + 2.0f;
     if (modal == "model") return static_cast<float>(s.modelList.rows.size()) + 2.0f;
-    // One card row plus the editor under it, whichever layer opened it.
-    if (modal == "palette") return static_cast<float>(s.themeList.rows.size()) + 16.0f;
+    // Three rows of theme cards, plus the editor when it is the layer on show. A
+    // dialog twice the height of its content is the "unfinished" look this whole
+    // pass is about, so the count is the content, not a guess.
+    if (modal == "palette") return s.paletteEdit ? 22.0f : 9.0f;
     if (modal == "approval")
         return 5.0f + static_cast<float>(s.approval.targets.size()) +
                static_cast<float>(s.approval.moreTargets > 0 ? 1 : 0);
@@ -347,11 +349,19 @@ void bodyThemeEditor(App& app, const Metrics& m, const Palette& p) {
 
     const Rect editBox{listBox.right() + tokens::spacePx(m, Space::Lg), at.y,
                        width - listW - tokens::spacePx(m, Space::Lg), height};
-    ImGui::SetCursorScreenPos(ImVec2(editBox.x, editBox.y));
-    ui::text(m, te.field, p.text, Type::Heading);
-    ImGui::Dummy(ImVec2(1.0f, tokens::spacePx(m, Space::Sm)));
-    ui::text(m, "Hex", p.textDim, Type::Small);
-    ImGui::SetCursorScreenPos(ImVec2(editBox.x, ImGui::GetCursorScreenPos().y));
+    // Placed mode for the two labels: the editor is drawn INSIDE the panel's scroll
+    // area, and item-mode text would be positioned by whatever window the cursor
+    // happened to be in (measured: "Hex" landed over the field list). Absolute rects
+    // have no such dependency.
+    const float headH = tokens::linePx(m, Type::Heading);
+    const float smallH = tokens::linePx(m, Type::Small);
+    ui::textAt(m, Rect{editBox.x, editBox.y, editBox.w, headH}, te.field, p.text, Type::Heading,
+               false, 0.0f, 0.0f);
+    const float labelY = editBox.y + headH + tokens::spacePx(m, Space::Sm);
+    ui::textAt(m, Rect{editBox.x, labelY, editBox.w, smallH}, "Hex", p.textDim, Type::Small, false,
+               0.0f, 0.0f);
+    ImGui::SetCursorScreenPos(
+        ImVec2(editBox.x, labelY + smallH + tokens::spacePx(m, Space::Xs)));
     ui::field(m, "##hex", &app.themeHex(), "#RRGGBB", false,
               std::min(160.0f * m.factor, editBox.w));
     ImGui::Dummy(ImVec2(1.0f, tokens::spacePx(m, Space::Sm)));

@@ -78,6 +78,8 @@ struct ShotArgs {
     int streamEvery = 0;   // append a demo bubble every N frames (follow behaviour)
     bool agents = false;   // fabricate role cards: the band only exists during a squad
     bool composer = false; // a chip and text in the composer: the strip and the field
+    bool palette = false;        // the visual system panel: theme cards over the editor
+    bool paletteEditor = false;  // the same panel, on its colour-editing layer
 };
 
 ShotArgs shotWanted(int argc, char** argv) {
@@ -102,6 +104,10 @@ ShotArgs shotWanted(int argc, char** argv) {
             a.agents = true;
         } else if (std::strcmp(argv[i], "--demo-composer") == 0) {
             a.composer = true;
+        } else if (std::strcmp(argv[i], "--demo-palette") == 0) {
+            a.palette = true;
+        } else if (std::strcmp(argv[i], "--demo-palette-editor") == 0) {
+            a.paletteEditor = true;
         }
     }
     return a;
@@ -368,6 +374,8 @@ int runStudio(int argc, char** argv) {
         app.commitInput("look at the failing test in agent_loop.cpp");
         app.setPill("squad", "monica", "[monica]");
     }
+    if (shot.palette) app.openModal("theme");
+    if (shot.paletteEditor) app.openModal("theme_editor");
 
     if (dumpOnly) {
         app.startSampling(); // BISECT: sampler on, no window
