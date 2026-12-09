@@ -413,7 +413,8 @@ bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, in
     // A row that carries a label is a message: it gets a card. A bare text row is
     // a continuation of the one above it and stays on the surface.
     const bool carded = !row.label.empty() || row.kind == "tool" || row.kind == "result" ||
-                        row.kind == "diff" || row.kind == "system" || row.kind == "squadrun";
+                        row.kind == "diff" || row.kind == "system" || row.kind == "squadrun" ||
+                        row.kind == "compaction";
     // A frame-local counter, not the row index: a container's children need ids
     // that cannot collide with the next row's, and index*10 ran out of room the
     // moment a block could hold children of its own.

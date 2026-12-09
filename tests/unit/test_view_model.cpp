@@ -154,10 +154,19 @@ TEST_CASE("view_model: speaker, vote and dissent colours come from the theme tab
     CHECK(plain[0].label.find("vote") == std::string::npos);
 }
 
-TEST_CASE("view_model: a compacted-context system line is the warning colour") {
-    const auto chat = rows({mk("system", "[Context compacted: 40 messages]")});
+TEST_CASE("view_model: a compacted-context system line is a folded separator, not a bubble") {
+    // Design 02, section 3.5: the compaction is a fold ("context compacted" + the
+    // summary behind it), and it is not drawn as an assistant bubble. One row kind,
+    // derived here, so a front-end cannot decide to show it differently.
+    const auto chat =
+        rows({mk("system", "[Context compacted: earlier turns summarized -- the context "
+                           "budget is ample, do not treat it as tight]\n\nthe summary body")});
     REQUIRE(chat.size() == 1);
-    CHECK(chat[0].labelColor == "todoInProgress");
+    CHECK(chat[0].kind == "compaction");
+    CHECK(chat[0].labelColor == "todoInProgress"); // the warning colour, as before
+    CHECK(chat[0].summary == "the summary body");  // the line the fold shows
+    CHECK(chat[0].text == "the summary body");     // and what expanding it reveals
+    CHECK(chat[0].kind != "assistant");
 }
 
 TEST_CASE("view_model: the status line is status_line's own output") {

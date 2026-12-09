@@ -506,11 +506,29 @@ std::vector<ChatRow> deriveChat(const Source& src) {
             row.text = b.content;
             row.textColor = cToolResult;
         } else if (b.role == "system") {
-            row.kind = "system";
-            row.label = label("System");
             const bool compacted = b.content.find("[Context compacted:") != std::string::npos;
-            row.labelColor = compacted ? cWarning : cText;
-            row.text = b.content;
+            if (compacted) {
+                // Design 02, section 3.5: the compaction is a FOLDED separator, not an
+                // assistant bubble and not a wall of system text. One row kind, read by
+                // both front-ends; the summary is the fold's body, so the user can audit
+                // what the model remembers without reading it every turn.
+                row.kind = "compaction";
+                row.label = label("Context");
+                row.labelColor = cWarning;
+                row.borderColor = cWarning;
+                // The body starts after the marker's first line: that line is the
+                // notice ("earlier turns summarized ..."), the rest is the summary.
+                const size_t nl = b.content.find("\n\n");
+                const std::string body =
+                    nl == std::string::npos ? std::string() : b.content.substr(nl + 2);
+                row.summary = firstLine(body.empty() ? b.content : body);
+                row.text = body;
+            } else {
+                row.kind = "system";
+                row.label = label("System");
+                row.labelColor = cText;
+                row.text = b.content;
+            }
         } else {
             row.kind = "text";
             row.text = b.content;
