@@ -392,7 +392,11 @@ class App {
     // Fake roles for --demo-agents: the card band only exists while a squad runs, and
     // an acceptance image must not depend on a live model. Never set outside a
     // --screenshot run.
-    void demoAgents();
+    // `count` cards: more than eight exercises the "...+K" fold.
+    void demoAgents(int count);
+    // A TODO list with all four marks, so the status ICONS (check / arc / ring) can
+    // be looked at without running a turn. Display only, never written anywhere.
+    void demoTodo();
 
     void requestExit() { wantExit_ = true; }
     bool wantExit() const { return wantExit_; }
@@ -501,6 +505,7 @@ class App {
     // --demo-agents: rows appended to the strip so the card band can be looked at
     // without a squad. Empty in every other run, which is what keeps the band honest.
     std::vector<view_model::AgentRow> demoAgentRows_;
+    std::string demoTodo_;
     // A growing "streamed answer" for --demo-stream: the only live signal of output
     // while a real turn runs (the provider reports usage only at the end), so the
     // throughput figure can be exercised without a model.

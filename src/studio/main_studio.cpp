@@ -77,6 +77,8 @@ struct ShotArgs {
     int scrollUp = 0;      // rows to scroll back before the frame is captured
     int streamEvery = 0;   // append a demo bubble every N frames (follow behaviour)
     bool agents = false;   // fabricate role cards: the band only exists during a squad
+    int agentCount = 4;    // more than eight exercises the "...+K" fold
+    bool todo = false;     // a TODO list with all four marks, to see the status icons
     bool composer = false; // a chip and text in the composer: the strip and the field
     bool palette = false;        // the visual system panel: theme cards over the editor
     bool paletteEditor = false;  // the same panel, on its colour-editing layer
@@ -102,6 +104,10 @@ ShotArgs shotWanted(int argc, char** argv) {
             if (i + 1 < argc) a.streamEvery = std::atoi(argv[i + 1]);
         } else if (std::strcmp(argv[i], "--demo-agents") == 0) {
             a.agents = true;
+            // An optional count, so the fold can be photographed: --demo-agents 12.
+            if (i + 1 < argc && argv[i + 1][0] != '-') a.agentCount = std::atoi(argv[i + 1]);
+        } else if (std::strcmp(argv[i], "--demo-todo") == 0) {
+            a.todo = true;
         } else if (std::strcmp(argv[i], "--demo-composer") == 0) {
             a.composer = true;
         } else if (std::strcmp(argv[i], "--demo-palette") == 0) {
@@ -369,7 +375,8 @@ int runStudio(int argc, char** argv) {
     // The two bands design 03 adds: role cards above the transcript, and a composer
     // with a chip in it. Both need state a screenshot run does not have, so they get
     // the same treatment the fold got: a fixed demo state, set only from the CLI.
-    if (shot.agents) app.demoAgents();
+    if (shot.agents) app.demoAgents(shot.agentCount);
+    if (shot.todo) app.demoTodo();
     if (shot.composer) {
         app.commitInput("look at the failing test in agent_loop.cpp");
         app.setPill("squad", "monica", "[monica]");

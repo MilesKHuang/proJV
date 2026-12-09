@@ -676,7 +676,7 @@ void App::fillSource() {
             row.detail = t.lastLine.empty() ? t.command : t.lastLine;
             s.tasks.push_back(std::move(row));
         }
-        s.todoText = runtime_->copyTodoData().pendingTodo;
+        s.todoText = demoTodo_.empty() ? runtime_->copyTodoData().pendingTodo : demoTodo_;
     }
 
     s.slashRows.clear();
@@ -1824,7 +1824,15 @@ void App::loadDemoChat() {
     // (the follow latch is the reader's)
 }
 
-void App::demoAgents() {
+void App::demoTodo() {
+    demoTodo_ =
+        "- [x] read docs/archive/03_GUI_IMPROVE.md\n"
+        "- [*] port the rail beside the transcript\n"
+        "- [ ] measure the composer split at 200% DPI\n"
+        "- take a screenshot of the dock\n";
+}
+
+void App::demoAgents(int count) {
     const struct {
         const char* name;
         const char* activity;
@@ -1838,14 +1846,18 @@ void App::demoAgents() {
         {"Nova", "error", "cargo test failed: 2 assertions", false, 3},
     };
     demoAgentRows_.clear();
-    for (const auto& r : rows) {
+    const int total = count > 0 ? count : 4;
+    for (int i = 0; i < total; ++i) {
+        const auto& r = rows[static_cast<size_t>(i) % 4];
         view_model::AgentRow a;
-        a.name = r.name;
-        a.tag = std::string("[") + r.name + "]";
+        a.name = total > 4 ? std::string(r.name) + "_" + std::to_string(i + 1) : r.name;
+        a.tag = "[" + a.name + "]";
         a.activity = r.activity;
         a.idle = std::string(r.activity) == "idle";
         a.detail = r.detail;
-        a.isSupervisor = r.supervisor;
+        // Only the first card leads, so the crown reads as a fact and not as "the
+        // leftmost one always wins".
+        a.isSupervisor = r.supervisor && i == 0;
         a.slot = r.slot;
         demoAgentRows_.push_back(a);
     }
