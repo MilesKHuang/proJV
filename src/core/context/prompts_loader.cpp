@@ -264,6 +264,10 @@ static std::string upgradeDailyText(std::string content) {
     static const std::string kOldTools = "md_file, write_file, edit_file, update_todo";
     static const std::string kNewTools =
         "md_file, write_file, edit_file, absorb_report, update_todo";
+    // v3: the pane may fan out to read-only helpers (design 01, item 9). Same rule --
+    // the seed's own tail is the anchor, so a list the user edited is left alone.
+    static const std::string kOldTail = "absorb_report, update_todo";
+    static const std::string kNewTail = "absorb_report, dispatch_agents, update_todo";
 
     if (const size_t pos = content.find(kOldBullet); pos != std::string::npos)
         content.replace(pos, kOldBullet.size(), kNewBullet);
@@ -271,6 +275,8 @@ static std::string upgradeDailyText(std::string content) {
     // extended, and the pane says so in the transcript when the tool is missing.
     if (const size_t pos = content.find(kOldTools); pos != std::string::npos)
         content.replace(pos, kOldTools.size(), kNewTools);
+    if (const size_t pos = content.find(kOldTail); pos != std::string::npos)
+        content.replace(pos, kOldTail.size(), kNewTail);
     return content;
 }
 

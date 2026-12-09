@@ -74,7 +74,7 @@ Capability tools (`read_file`, `exec_shell`, ...) come from the app registry and
 | `dispatch_tool` | string | `""` | a verb tool name | verb used for dispatched workers (`""` = the worker's first tool) |
 | `max_tool_iters` | int | `3` | >= 1 | tool-call budget per agent turn |
 | `submit_reserve` | int | `0` | `0 .. max_tool_iters-1` | keep the last N iterations for the submission tool |
-| `max_parallel` | int | `16` | `1 .. 64` | concurrent dispatched groups in one turn |
+| `max_parallel` | int | `16` | `1 .. 64`, and no more than the global `subagent_max_parallel` | concurrent dispatched groups in one turn. A value above the global ceiling N (`config.toml`, default 16) is lowered to N with a line in the chat, never rejected |
 | `tool_mode` | string | `"verb"` | `verb` \| `auto` | `verb` pins the action tool; `auto` lets the model choose |
 | `thinking` | string | `"on"` | `on` \| `off` | thinking mode for the whole squad |
 | `stop_when` | object | - | `{"flag": "finish"}` | stop the round loop when a verb call sets that boolean to true (`{slot, equals}` is the legacy exact-string form) |
@@ -90,7 +90,7 @@ Capability tools (`read_file`, `exec_shell`, ...) come from the app registry and
 | `prompt` | string | `""` | file name inside the squad folder |
 | `thinking` | string | `""` | `""` = inherit the squad level; `on` \| `off` overrides |
 
-**What the loader rejects outright** (the run stops with a message): an unknown value in `tool_mode`, `converge`, `thinking`, `when`, `shape` or `emit`; `max_rounds < 1`; `max_tool_iters < 1`; `submit_reserve >= max_tool_iters`; `max_parallel` outside 1..64; an action referencing an undeclared agent; an agent without `id`; missing `name`.
+**What the loader rejects outright** (the run stops with a message): an unknown value in `tool_mode`, `converge`, `thinking`, `when`, `shape` or `emit`; `max_rounds < 1`; `max_tool_iters < 1`; `submit_reserve >= max_tool_iters`; `max_parallel` outside 1..64 (above the global ceiling it is clamped, not rejected); an action referencing an undeclared agent; an agent without `id`; missing `name`.
 
 **What it only warns about** (visible in the chat as `[squad] config: unknown key 'x'`, with a did-you-mean suggestion): any key the loader does not know. Treat a warning as a typo in your file, not as noise.
 
@@ -379,7 +379,8 @@ The lead's prompt must say, in as many words: **if you finish by narrating inste
 - [ ] `name` matches the folder name; ASCII, no spaces.
 - [ ] Every agent has `id` and an existing `prompt` file.
 - [ ] Every `action.agent` is declared; every `action.tool` exists in `tools/`.
-- [ ] `submit_reserve` < `max_tool_iters`; `max_parallel` in 1..64.
+- [ ] `submit_reserve` < `max_tool_iters`; `max_parallel` in 1..64 and <= the global
+      `subagent_max_parallel` (above it the run is clamped, and the chat says so).
 - [ ] `when` values are only `""`, `round==1`, `round>1`.
 - [ ] Every `{{...}}` in every message names a real slot, a built-in, or a `var`.
 - [ ] The closing action tells the agent to write the file with `md_file` and read the tail back.

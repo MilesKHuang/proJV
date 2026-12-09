@@ -72,7 +72,7 @@ myskill/
 | `dispatch_tool` | string | `""` | 一个 verb 工具名 | 被派发 worker 用的 verb（`""` = 该 worker 的第一个工具） |
 | `max_tool_iters` | int | `3` | ≥1 | 每个 agent 回合的工具调用预算 |
 | `submit_reserve` | int | `0` | `0 .. max_tool_iters-1` | 预留最后 N 次给提交工具 |
-| `max_parallel` | int | `16` | `1 .. 64` | 一个回合内并发派发的组数 |
+| `max_parallel` | int | `16` | `1 .. 64`，且不超过全局 `subagent_max_parallel` | 一个回合内并发派发的组数 |
 | `tool_mode` | string | `"verb"` | `verb` \| `auto` | `verb` 锁定动作工具；`auto` 让模型自选 |
 | `thinking` | string | `"on"` | `on` \| `off` | 整个 squad 的思考模式 |
 | `stop_when` | object | - | `{"flag": "finish"}` | verb 调用把这个布尔设为 true 时停止轮循环（`{slot, equals}` 是旧版精确字符串形式） |
@@ -88,7 +88,7 @@ myskill/
 | `prompt` | string | `""` | squad 文件夹内的文件名 |
 | `thinking` | string | `""` | `""` = 继承 squad 级；`on`/`off` 覆盖 |
 
-**加载时直接拒绝**（整个运行停下并报错）：`tool_mode`、`converge`、`thinking`、`when`、`shape`、`emit` 出现未知值；`max_rounds < 1`；`max_tool_iters < 1`；`submit_reserve >= max_tool_iters`；`max_parallel` 不在 1..64；动作引用了未声明的 agent；agent 缺 `id`；缺 `name`。
+**加载时直接拒绝**（整个运行停下并报错）：`tool_mode`、`converge`、`thinking`、`when`、`shape`、`emit` 出现未知值；`max_rounds < 1`；`max_tool_iters < 1`；`submit_reserve >= max_tool_iters`；`max_parallel` 不在 1..64（超过全局上限只是被钳制，不报错）；动作引用了未声明的 agent；agent 缺 `id`；缺 `name`。
 
 **只警告不拒绝**（聊天里出现 `[squad] config: unknown key 'x'`，并给"你是不是想写"的编辑距离建议）：加载器不认识的任何键。**把它当错别字处理，不要当噪音。**
 

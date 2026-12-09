@@ -89,7 +89,8 @@
 | `reasoning_effort` | 思考强度：`none` / `low` / `high` / `max`，默认 `max`；`none` 表示关闭思考（官方默认强度为 `high`） |
 | `context_window` | 0 = 自动 |
 | `theme` | 当前主题名 |
-| `readonly_dispatch` | 默认 `false`。设成 `true` 才注册 `dispatch_readonly` 工具：主 agent 可以把一个自足的问题交给只读助手（只能读、列目录、搜索，永远不能写、不能执行）。关掉时工具不存在，能力图和请求前缀与原来完全一致 |
+| `subagent_fanout` | 默认 `true`。注册 `dispatch_agents` 工具：agent 可以把一批自足的问题交给只读助手（只能读、列目录、搜索、抓网页，永远不能写、不能执行，也不能再往下派）。一个问题就是一批里的一条任务。关掉时工具真的不存在，能力图和请求前缀随之失去它。它取代已退役的 `readonly_dispatch`：旧键读一次作兼容，下次保存即擦除 |
+| `subagent_max_parallel` | 默认 `16`。全局上限 N：限制一次 `dispatch_agents` 同时跑几个只读助手，同时把每个 squad 的 `max_parallel` 钳到它以下。squad 的值超过 N 时被调小、不报错——不能因为动了一个旋钮就让五个自带 squad 加载失败 |
 | `osc_status` | `true`（默认）：用 OSC 7501 把 `working` / `blocked` / `done` / `error` 上报给宿主终端；不认识的终端会直接忽略，输出被重定向时不多写一个字节。正常退出留 `clear`；中断退出（关窗口）留 `error`，让这次运行在宿主列表里仍然可见。`PROJV_NO_OSC=1` 强制关闭 |
 | `cpp_compiler_path` | 可选，编译类任务用 |
 | `python_path` | pytool 解释器；留空 = `python` |

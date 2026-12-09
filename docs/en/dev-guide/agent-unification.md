@@ -218,7 +218,7 @@ is the point: a tool that is not in the table cannot be called, and `runRoleTurn
 already refuses anything outside `roleWhitelist_`.
 
 So 3c is assembly, not new mechanism: construct a role `Agent` with that whitelist,
-`depth = 1`, `mayWrite = false`, no storage, no snapshot, register a `dispatch_readonly`
+`depth = 1`, `mayWrite = false`, no storage, no snapshot, one task of a `dispatch_agents` batch
 tool on the main agent behind a config flag, and return the role's `TurnResult.text`.
 
 ## What must not be lost

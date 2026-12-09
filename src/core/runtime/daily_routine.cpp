@@ -687,13 +687,21 @@ const char* const kPromptSeed =
     "  children = that list; it removes files only under reports/, and only after\n"
     "  checking the parent. cleanup: keep means leave the children alone.\n"
     "\n"
+    "## Research\n"
+    "- When a task needs several independent lookups, hand them to dispatch_agents\n"
+    "  as ONE batch: a list of {id, prompt} tasks, up to subagent_max_parallel at a\n"
+    "  time. The helpers are read-only and cannot dispatch further, and the answers\n"
+    "  come back keyed by id. One question is a batch of one task -- it is not a\n"
+    "  separate tool and there is nothing to look for.\n"
+    "\n"
     "## Memory\n"
     "- The memory file is the main agent's, not yours: a brief you wrote is a\n"
     "  report, not something the user told you about themselves. You have no\n"
     "  update_memory on purpose (see the tools line below).\n"
     "\n"
     "tools available: read_file, list_dir, grep_files, file_search, web_search, "
-    "fetch_url, md_file, write_file, edit_file, absorb_report, update_todo\n";
+    "fetch_url, md_file, write_file, edit_file, absorb_report, dispatch_agents, "
+    "update_todo\n";
 
 // A working default: one morning brief and one weekly digest. It is written only
 // when routine.json is missing, so a user's own file is never touched.

@@ -193,8 +193,22 @@ TEST_CASE("prompt upgrade: the daily role gains absorb_report once") {
     CHECK(once.find("read_file", toolsLine) < once.find("absorb_report", toolsLine));
 }
 
-TEST_CASE("prompt upgrade: a rewritten daily role is left alone") {
-    const std::string custom = "# my daily\n\n- fetch the news\n- write brief.md\n";
+TEST_CASE("prompt upgrade: the daily role gains the read-only fan-out once") {
+    // Design 01, item 9: the daily pane may hand a batch of questions to read-only
+    // helpers. A prompt.md written before that gets the tool appended to the seed's
+    // own tail; a list the user edited keeps exactly its tools (the case below).
+    const std::string v2 =
+        "# daily\n\n"
+        "tools available: read_file, list_dir, grep_files, file_search, web_search, "
+        "fetch_url, md_file, write_file, edit_file, absorb_report, update_todo\n";
+
+    const std::string once = upgradeSeededPrompt("daily.md", v2);
+    CHECK(once != v2);
+    CHECK(once.find("absorb_report, dispatch_agents, update_todo") != std::string::npos);
+    CHECK(upgradeSeededPrompt("daily.md", once) == once); // idempotent
+}
+
+TEST_CASE("prompt upgrade: a rewritten daily role is left alone") {    const std::string custom = "# my daily\n\n- fetch the news\n- write brief.md\n";
     CHECK(upgradeSeededPrompt("daily.md", custom) == custom);
 
     // An edited tool list keeps the user's own tools and does not grow the new one.

@@ -92,7 +92,8 @@ covers the topic you are typing.
 | `reasoning_effort` | thinking depth: `none` / `low` / `high` / `max`, default `max`; `none` turns thinking off (the API default level is `high`) |
 | `context_window` | 0 = auto |
 | `theme` | active theme name |
-| `readonly_dispatch` | `false` by default. `true` registers the `dispatch_readonly` tool, so the main agent can hand a self-contained question to a read-only helper (it reads, lists and searches, and can never write or run anything). Off means the tool does not exist at all, so the capability map and the request prefix are exactly what they were |
+| `subagent_fanout` | `true` by default. Registers the `dispatch_agents` tool, so the agent can hand a batch of self-contained questions to read-only helpers (they read, list, search and fetch, and can never write or run anything, or dispatch further). One question is a batch of one task. Off means the tool does not exist at all, so the capability map and the request prefix really lose it. It replaces the retired `readonly_dispatch` key, which is read once as a fallback and erased on the next save |
+| `subagent_max_parallel` | `16` by default. The global ceiling N: it bounds how many read-only helpers one `dispatch_agents` call runs at once, and every squad's `max_parallel` is clamped to it. A squad value above N is lowered, never rejected -- five shipped squads must not stop loading because one dial moved |
 | `osc_status` | `true` (default): report `working` / `blocked` / `done` / `error` to the hosting terminal over OSC 7501; hosts that do not know it ignore it, and a redirected stdout gets no extra bytes. A normal exit leaves `clear` behind; an interrupted exit (window close) leaves `error` so the run stays visible. `PROJV_NO_OSC=1` forces it off |
 | `cpp_compiler_path` | optional, for build tasks |
 | `python_path` | interpreter for pytool; empty = `python` |

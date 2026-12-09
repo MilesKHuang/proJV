@@ -179,7 +179,7 @@
 
 所以 3c 是**装配**，不是新机制：用这份白名单构造一个角色 `Agent`，`depth = 1`、
 `mayWrite = false`、不接存储、不接快照，在配置开关后面给主 Agent 注册一个
-`dispatch_readonly` 工具，返回角色的 `TurnResult.text`。
+`dispatch_agents` 一批任务里的一条，返回角色的 `TurnResult.text`。
 
 ## 不能丢的三条语义
 
