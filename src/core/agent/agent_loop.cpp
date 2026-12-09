@@ -138,7 +138,7 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                 addPersistedMessage(Message::Assistant(
                     "### Compression failed\n\nThe summariser call did not come back -- a "
                     "network or HTTP error, or an empty/too-short summary. History is intact: "
-                    "nothing was dropped. Try /compress again later, or /clear to start "
+                    "nothing was dropped. Try /compress again later, or start a new chat "
                     "fresh.\n"));
             }
             setPhase(AgentPhase::Idle);
@@ -309,7 +309,7 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                     r.isError = true;
                 }
                 // A tool that says it was cancelled is not a refusal. Only the agent's
-                // own cancel flag ends the turn (ESC, /clear, a new turn): a helper
+                // own cancel flag ends the turn (ESC, a new chat, a new turn): a helper
                 // Agent dying inside a tool raises the registry's flag, and reading
                 // that as "the user rejected" wrote a false row into the transcript.
                 if (cancelRequested_.load()) {
@@ -685,7 +685,7 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                     failMsg = "Error: the context is still over the send limit after "
                               "compression, so this turn was not sent. Nothing was lost -- the "
                               "history is intact. Retry with /compress, or start a new session "
-                              "(/clear).";
+                              "(start a new chat).";
                 } else {
                     failMsg = std::string(HTTP_RETRY_FAILED) + err;
                     if (api_errors::statusOf(err) == 400) {
@@ -700,7 +700,7 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                         if (hasImages) failMsg += IMAGE_400_HINT;
                     } else if (api_errors::statusOf(err) == 413) {
                         failMsg += "\nHint: the request body is over the 48 MiB gateway limit even "
-                                   "with every image dropped. Start a new session (/clear) -- this "
+                                   "with every image dropped. Start a new chat -- this "
                                    "history cannot shrink any further.";
                     }
                 }

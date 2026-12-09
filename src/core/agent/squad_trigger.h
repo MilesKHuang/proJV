@@ -24,7 +24,7 @@ struct Result {
 };
 
 // True for commands that keep their meaning even when a skill folder shadows
-// their name (/clear /help /workspace /compress).
+// their name (/help /workspace /compress).
 bool isReservedCommand(const std::string& lowerToken);
 
 // Resolve the leading "/<token>" of `input` against `installed`.

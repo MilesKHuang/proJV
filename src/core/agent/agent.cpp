@@ -344,14 +344,14 @@ void Agent::clearSession() {
     contextTokensDirty_ = true;
     {
         std::lock_guard<std::mutex> lk(wishMutex_);
-        // /clear ends the wish but keeps nothing: the TODO is reset below with the
+        // A new chat ends the wish but keeps nothing: the TODO is reset below with the
         // rest of the session state.
         wish_.clear();
     }
     {
         std::lock_guard<std::mutex> lk(approvalMutex_);
         // Grants are policy, not session state: they live in config.toml now, so
-        // /clear must not silently revoke what the user allowed forever.
+        // A new chat must not silently revoke what the user allowed forever.
         pendingApproval_.reset();
     }
     setPhase(AgentPhase::Idle);
@@ -359,7 +359,7 @@ void Agent::clearSession() {
         // R2: new session must not carry over overview/TODO/user-request context.
         // Previously only the message session was cleared; todoData survived and
         // kept injecting [OVERVIEW]/[TODO]/[USER REQUEST] system messages via
-        // buildChatRequest(). Reset it here so new chat / open dialog / /clear
+        // buildChatRequest(). Reset it here so new chat / open dialog / a new session
         // all start with a clean todo state.
         std::lock_guard<std::mutex> lk(todoMutex);
         todoData = TodoData{};
@@ -646,11 +646,6 @@ bool Agent::handleQuickCommand(const std::string& input) {
     if (s == std::string::npos) return false;
     auto e = c.find_last_not_of(" \t\r\n");
     c = c.substr(s, e - s + 1);
-    if (c == "/clear") {
-        clearSession();
-        addPersistedMessage(Message::Assistant(SESSION_CLEARED));
-        return true;
-    }
     if (c == "/help") {
         addPersistedMessage(Message::Assistant(help_text::commandHelp()));
         return true;

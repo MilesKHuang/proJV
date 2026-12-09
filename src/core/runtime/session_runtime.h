@@ -221,7 +221,7 @@ class SessionRuntime {
     // [MEMORY]: read projv_files/memory.md, trim it, hand the block to the Agent.
     void refreshMemoryBlock();
     void applyConfigToAgent();
-    void reinitConversation(bool keepStorage);
+    void reinitConversation();
     void runTurnLoop();
     void doWork();
     bool runSquadBlocking(const std::string& name, const std::string& topic,

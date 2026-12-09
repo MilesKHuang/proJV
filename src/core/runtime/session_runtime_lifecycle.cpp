@@ -169,18 +169,6 @@ bool SessionRuntime::submit(const std::string& text) {
         }
     }
 
-    // "/clear" is handled here rather than in Agent: wiping the session must also
-    // restore the fixed system prompt and the workspace context, and the core has
-    // no access to the prompt files. Same path as F3, except the session database
-    // (and the visible history) stay as they are.
-    if (trimmed == "/clear") {
-        reinitConversation(true);
-        agent_->addPersistedMessage(Message::System(
-            "[clear] context cleared. System prompt, directory tree and AGENTS.md were "
-            "reloaded; the visible history is kept, the model starts fresh."));
-        notice("[clear] context cleared; prompt and workspace context reloaded.");
-        return false;
-    }
 
     // Other quick commands handled by the backend (/help /undo /restore).
     if (agent_->handleQuickCommand(trimmed)) return false;

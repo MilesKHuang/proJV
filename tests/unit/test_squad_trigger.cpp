@@ -110,7 +110,6 @@ TEST_CASE("trigger: unknown names pass through as ordinary messages") {
         "/usr/bin/env python", // absolute path
         "//just a comment",    // C++ comment
         "./relative/path.txt", // relative path
-        "/clear",              // reserved backend command
         "/help",
         "/workspace",
         "/compress",
@@ -125,7 +124,6 @@ TEST_CASE("trigger: unknown names pass through as ordinary messages") {
 
 TEST_CASE("trigger: reserved commands win over a shadowing skill folder") {
     const std::vector<std::string> shadowed = {"clear", "help"};
-    CHECK(squad_trigger::parse("/clear", shadowed).kind == squad_trigger::Result::Kind::None);
     CHECK(squad_trigger::parse("/help", shadowed).kind == squad_trigger::Result::Kind::None);
     CHECK(squad_trigger::isReservedCommand("compress"));
     CHECK_FALSE(squad_trigger::isReservedCommand("monica"));

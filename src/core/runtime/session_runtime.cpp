@@ -251,7 +251,7 @@ bool SessionRuntime::initialize() {
     agent_->addPersistedMessage(Message::System(activePromptContent()));
 
     // Fixed prefix: P1 [ENVIRONMENT] + P2 [PROJECT] right after the role prompt.
-    // Same call the F3 and "/clear" paths use, so a conversation always starts
+    // The same call the F3 path uses, so a conversation always starts
     // with the same three system messages.
     injectFixedBlocks();
 

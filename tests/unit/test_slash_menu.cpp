@@ -42,7 +42,7 @@ void writeSkill(const fs::path& root, const std::string& name, const std::string
 TEST_CASE("slash_menu: every implemented command is listed") {
     const auto all = slash_menu::builtins();
     for (const char* name :
-         {"/help", "/clear", "/compress", "/undo", "/undo!", "/restore", "/wish", "/wish cancel",
+         {"/help", "/compress", "/undo", "/undo!", "/restore", "/wish", "/wish cancel",
           "/end_task", "/workspace", "/skill", "/approval", "/approval clear"}) {
         CHECK_MESSAGE(hasName(all, name), name);
     }
@@ -53,7 +53,7 @@ TEST_CASE("slash_menu: entries carry an argument hint only when they take one") 
     for (const auto& c : all) {
         if (c.name == "/wish")
             CHECK(c.args == "<what you want built>");
-        else if (c.name == "/help" || c.name == "/clear" || c.name == "/compress")
+        else if (c.name == "/help" || c.name == "/compress")
             CHECK(c.args.empty());
         CHECK_FALSE(c.desc.empty());
         CHECK(c.desc.find('\n') == std::string::npos);

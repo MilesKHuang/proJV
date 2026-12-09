@@ -23,14 +23,13 @@ std::string escapeCell(const std::string& s) {
 
 const std::vector<CmdHint>& commands() {
     // One entry per handler that actually exists:
-    //   handleQuickCommand (agent.cpp) -> /clear /help /undo /undo! /restore
+    //   handleQuickCommand (agent.cpp) -> /help /undo /undo! /restore
     //   TuiApp::sendMessage            -> /compress /wish /end_task /approval /workspace
     //   squad_trigger                  -> /squad list, /<squad> <topic>
     // A menu entry that does nothing when picked is worse than a missing one.
     static const std::vector<CmdHint> table = {
         {"/help", "", "Show the command help in chat"},
-        {"/clear", "", "Clear the session (keeps the session file)"},
-        {"/compress", "", "Summarize early messages to free context"},
+            {"/compress", "", "Summarize early messages to free context"},
         {"/undo", "", "Undo the file changes of the last turn"},
         {"/undo!", "", "Undo, discarding later hand edits too"},
         {"/restore", "<turn> confirm", "Roll the workspace back to before turn N"},

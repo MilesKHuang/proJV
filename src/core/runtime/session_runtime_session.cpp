@@ -30,18 +30,19 @@ void SessionRuntime::newChat() {
         debugLogWarn("[Runtime] newChat refused: a turn is running");
         return;
     }
-    reinitConversation(false);
+    reinitConversation();
 }
 
-void SessionRuntime::reinitConversation(bool keepStorage) {
+void SessionRuntime::reinitConversation() {
     if (!agent_) return;
     agent_->cancel();
-    if (!keepStorage) {
-        if (storage_.isOpen()) storage_.closeDatabase();
-        agent_->setStorage(nullptr);
-        totalPromptTokens_.store(0, std::memory_order_relaxed);
-        totalCompletionTokens_.store(0, std::memory_order_relaxed);
-    }
+    // A new conversation always starts a new database file (design 02, 3.4: the
+    // lifecycle is defined by what the database does -- New Session is a new file,
+    // and /clear no longer exists to mean "same file, empty memory").
+    if (storage_.isOpen()) storage_.closeDatabase();
+    agent_->setStorage(nullptr);
+    totalPromptTokens_.store(0, std::memory_order_relaxed);
+    totalCompletionTokens_.store(0, std::memory_order_relaxed);
     agent_->clearSession();
     // System prompt first: buildChatRequest() inserts its dynamic system block
     // right after the fixed system messages, so the session must start with one.
@@ -51,7 +52,7 @@ void SessionRuntime::reinitConversation(bool keepStorage) {
         agent_->addPersistedMessage(Message::System(sp));
     }
     injectFixedBlocks();
-    // A front-end redraws from the database; "/clear" keeps the rows, F3 starts a
+    // A front-end redraws from the database; F3 starts a
     // new one, and either way the view is rebuilt from scratch.
     if (onSessionReset) onSessionReset();
 }

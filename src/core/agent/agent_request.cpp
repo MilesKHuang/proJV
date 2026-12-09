@@ -169,7 +169,7 @@ bool Agent::ensureRequestFits(ChatRequest& req, const std::function<ChatRequest(
     snprintf(msg, sizeof(msg),
              "[context] Compression %s: the request is still ~%zuK of a %zuK send limit "
              "(window %zuK), so this turn was not sent. The history is intact. Retry with "
-             "/compress, or start a new session (/clear).",
+             "/compress, or start a new chat.",
              r == CompactionResult::Done ? "finished but did not get far enough" : "did not run",
              est / 1000, sendMax / 1000, effectiveContextWindow() / 1000);
     addPersistedMessage(Message::System(msg));

@@ -251,7 +251,7 @@ Component makeWelcome(TuiApp& app, std::function<void()> onSaved) {
                    hbox({text("API Key: "), input->Render() | size(WIDTH, EQUAL, 44)}),
                    hbox({saveBtn->Render()}),
                    separator(),
-                   text("Commands: /help, /workspace, /clear, /compress, /skill") | dim,
+                   text("Commands: /help, /workspace, /compress, /skill") | dim,
                }) |
                border;
     });

@@ -866,7 +866,7 @@ void App::fillModalSource(view_model::Source& s) {
         s.welcome.body = "You need a DeepSeek API key to get started.";
         s.welcome.keyLabel = "API Key: ";
         s.welcome.button = "Save & Connect";
-        s.welcome.hint = "Commands: /help, /workspace, /clear, /compress, /skill";
+        s.welcome.hint = "Commands: /help, /workspace, /compress, /skill";
         return;
     }
     if (modal_ == "approval") {

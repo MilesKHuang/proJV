@@ -62,7 +62,7 @@ Everything extensible is a file, and projv_files is writable: prompts/*.md, skil
 
 ## Activation
 Never say "it works now" unless this list says so.
-- prompts/*.md -> next F3 (new chat) or /clear.
+- prompts/*.md -> next F3 (new chat).
 - skills/<name>/ -> next run_squad call; no restart.
 - mcp.json -> your next message (the list is reloaded before the turn starts).
 - pytool/<name>/ -> needs a config save (F2) or a restart.
