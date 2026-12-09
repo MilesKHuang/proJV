@@ -89,6 +89,10 @@ struct Frame {
     // Reasoning / Dock). The scroll region stops at `chatRail.x`, so no bubble and
     // no selection highlight can ever be painted under these buttons.
     layout::Rect chatRail;
+    // The circle's side inside the rail. Computed once by the frame and read by the
+    // drawing: two formulas for it meant the stack overflowed its own rect and the
+    // last circle was clipped (reported as "the bottom button is cut").
+    float railSide = 0.0f;
 
     // The composer's two rects (design 03, section 5.4): the control strip and the
     // text field. They never overlap -- chrome::composerSplit is the only thing

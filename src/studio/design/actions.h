@@ -77,6 +77,10 @@ enum class Icon {
     Up,
     Plus,
     Refresh,
+    // The two things a composer chip can name (design 03, 5.3): a squad is several
+    // roles working together, a skill is one capability that fires once.
+    Squad,
+    Skill,
 };
 
 // Where an action is drawn. One enum, one owner per action, so no action can end

@@ -118,8 +118,9 @@ hover cell only says it once the pointer is already there.
 `drawOverlayLayers` gives each one a borderless child window pinned to a top corner
 of the chat card:
 
-- the **rail** is a column of circles in the top-right; it reserves no width, so the
-  reading column is the same whether or not it is there;
+- the **rail** is a column of circles in the top-right. It does NOT float over the
+  scrollbar: the scroll region ends just left of it (a bar with a button parked on it
+  costs a drag), which moves the reading column by half a rail's width;
 - the **cards** are a shelf in the top-left, at most two rows, the rest counted as
   `+K`; a squad starting no longer pushes the conversation down.
 

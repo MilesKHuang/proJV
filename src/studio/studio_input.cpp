@@ -179,31 +179,47 @@ void drawPrompt(App& app, const Frame& f) {
             x += cell + gap;
         }
 
-        // The chips. Clicking one removes it; the text after them is the argument.
+        // The chips. A chip is a TOKEN, not a button with text poured into it: an icon
+        // says which function it names, the label carries the name, and a hairline then
+        // a cross mark the end -- so it reads as one removable object and cannot be
+        // mistaken for the text beside it.
         const float pillH =
             std::min(h, tokens::linePx(m, Type::Small) + 2.0f * tokens::spacePx(m, Space::Xs));
         const float pillY = y + (h - pillH) * 0.5f;
         const float pillPad = tokens::spacePx(m, Space::Sm);
         for (const view_model::Pill& pill : app.pills()) {
-            const float want = ui::measure(m, pill.label, Type::Small, false) + 3.0f * pillPad;
+            const actions::Icon kindIcon = pill.kind == "skill"  ? actions::Icon::Skill
+                                           : pill.kind == "wish" ? actions::Icon::Wand
+                                                                 : actions::Icon::Squad;
+            const float iconW = tokens::typePx(m, Type::Small) + pillPad * 0.5f;
+            const float crossW = tokens::typePx(m, Type::Small);
+            const float want = iconW + ui::measure(m, pill.label, Type::Small, false) + crossW +
+                               4.0f * pillPad;
             const float w = std::min(want, std::max(0.0f, bar.right() - x));
             if (w < 8.0f) break;
             const layout::Rect chip{x, pillY, w, pillH};
-            ui::badge(m, chip,
-                      ui::fitLine(m, pill.label, chip.w - 3.0f * pillPad, Type::Small, false),
-                      ui::contrastOn(p.accent), p.accent);
-            // The cross says "this is one thing, not text": a chip with no mark reads
-            // as a label and the reader tries to put the caret inside it.
+            const float radius = std::min(pillH * 0.5f, tokens::radiusPx(m, Radius::Md));
+            ui::fillRound(chip, p.surface, radius);
+            ui::stroke(chip, p.accent, m.hairline, radius);
+            ui::icon(m, layout::Rect{chip.x + pillPad * 0.5f, chip.y, iconW, chip.h}, kindIcon,
+                     p.accent);
+            const float labelW = std::max(0.0f, chip.w - iconW - crossW - 4.0f * pillPad);
+            ui::textAt(m, layout::Rect{chip.x + iconW + pillPad * 0.5f, chip.y, labelW, chip.h},
+                       ui::fitLine(m, pill.label, labelW, Type::Small, false), p.accent,
+                       Type::Small, false, 0.0f, 0.5f);
+            // The divider and the cross: "this ends here, and it can go away". Without
+            // them a chip reads as a word in a box.
+            const float sepX = chip.right() - crossW - 2.0f * pillPad;
+            ui::fill(layout::Rect{sepX, chip.y + pillH * 0.25f, m.hairline, pillH * 0.5f},
+                     p.divider);
             {
-                const float r = tokens::typePx(m, Type::Small) * 0.22f;
-                const float cx = chip.right() - pillPad * 0.9f;
+                const float r = tokens::typePx(m, Type::Small) * 0.20f;
+                const float cx = sepX + pillPad + crossW * 0.5f;
                 const float cy = chip.y + chip.h * 0.5f;
                 ImDrawList* dl = ImGui::GetWindowDrawList();
                 const float th = std::max(1.0f, m.hairline);
-                dl->AddLine(ImVec2(cx - r, cy - r), ImVec2(cx + r, cy + r), ui::contrastOn(p.accent),
-                            th);
-                dl->AddLine(ImVec2(cx - r, cy + r), ImVec2(cx + r, cy - r), ui::contrastOn(p.accent),
-                            th);
+                dl->AddLine(ImVec2(cx - r, cy - r), ImVec2(cx + r, cy + r), p.accent, th);
+                dl->AddLine(ImVec2(cx - r, cy + r), ImVec2(cx + r, cy - r), p.accent, th);
             }
             ImGui::SetCursorScreenPos(ImVec2(chip.x, chip.y));
             ui::pushWidgetId("pill_" + pill.label, chip);

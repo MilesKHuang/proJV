@@ -125,6 +125,10 @@ Ink inkOf(actions::Icon id) {
         return {0.12f, 0.12f, 0.88f, 0.88f};
     case actions::Icon::Refresh:
         return {0.12f, 0.12f, 0.88f, 0.88f};
+    case actions::Icon::Squad:
+        return {0.10f, 0.22f, 0.90f, 0.78f};
+    case actions::Icon::Skill:
+        return {0.26f, 0.06f, 0.74f, 0.94f};
     case actions::Icon::None:
         break;
     }
@@ -306,6 +310,23 @@ void icon(const Metrics& m, const Rect& box, actions::Icon id, ImU32 color) {
         // A ring with a gap and an arrowhead: the standard "do it again".
         g.arc(0.50f, 0.50f, 0.34f, 0.35f * kPi, 1.75f * kPi, c);
         g.poly3(0.62f, 0.10f, 0.72f, 0.24f, 0.54f, 0.28f, c);
+        break;
+    }
+    case actions::Icon::Squad: {
+        // Three roles and the links between them: a squad is several agents that
+        // dispatch to each other, which is exactly what the shape says.
+        g.line(0.26f, 0.62f, 0.50f, 0.38f, c);
+        g.line(0.50f, 0.38f, 0.74f, 0.62f, c);
+        g.dot(0.50f, 0.30f, 0.10f, c);
+        g.dot(0.24f, 0.70f, 0.10f, c);
+        g.dot(0.76f, 0.70f, 0.10f, c);
+        break;
+    }
+    case actions::Icon::Skill: {
+        // A bolt: one capability that fires once, as opposed to a squad that runs.
+        const float xy[] = {0.58f, 0.06f, 0.28f, 0.54f, 0.46f, 0.54f,
+                            0.42f, 0.94f, 0.74f, 0.46f, 0.54f, 0.46f};
+        g.poly(xy, 6, c, true);
         break;
     }
     case actions::Icon::None:

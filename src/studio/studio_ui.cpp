@@ -553,9 +553,13 @@ void drawChat(App& app, const Frame& f) {
     const view_model::Screen& s = app.screen();
 
     ui::card(f.chat, m, false);
-    // The transcript uses the whole card: the rail and the cards are drawn ON TOP of
-    // it, not beside it. A drag that starts under one of them is not a selection.
-    const layout::Rect inner = f.chat.inset(tokens::spacePx(m, Space::Sm));
+    // The cards float over the transcript; the RAIL does not: the scrollbar lives on
+    // the scroll region's right edge, and a button parked on top of it is a button
+    // that costs a drag. The region stops short of the rail instead, which moves the
+    // reading column by half the rail's width -- the price of keeping the bar usable.
+    layout::Rect inner = f.chat.inset(tokens::spacePx(m, Space::Sm));
+    if (!f.chatRail.empty() && f.chatRail.x > inner.x)
+        inner.w = std::max(1.0f, f.chatRail.x - tokens::spacePx(m, Space::Sm) - inner.x);
     const ImVec2 mouse = ImGui::GetIO().MousePos;
     const auto over = [&mouse](const layout::Rect& r) {
         return !r.empty() && mouse.x >= r.x && mouse.x <= r.right() && mouse.y >= r.y &&
@@ -685,18 +689,25 @@ void drawDock(App& app, const Frame& f) {
             for (const auto& row : s.todo) {
                 const std::string ThemeColors::*color = &ThemeColors::todoPending;
                 actions::Icon mark = actions::Icon::Ring;
+                const bool inProgress = row.kind == "inprogress";
                 if (row.kind == "done") {
                     color = &ThemeColors::todoDone;
                     mark = actions::Icon::Check;
-                } else if (row.kind == "inprogress") {
+                } else if (inProgress) {
                     color = &ThemeColors::todoInProgress;
-                    mark = actions::Icon::Spin;
                 } else if (row.kind == "open") {
                     color = &ThemeColors::todoOpen;
                 }
                 const ImU32 col = studio_theme::field(color);
                 const ImVec2 at = ImGui::GetCursorScreenPos();
                 ui::icon(m, layout::Rect{at.x, at.y, iconSide, iconSide}, mark, col);
+                if (inProgress) {
+                    // A ring with a dot in it, not a three-quarter arc: the arc read as
+                    // the letter C next to the checkmark (measured in a screenshot).
+                    const layout::Rect dot{at.x + iconSide * 0.30f, at.y + iconSide * 0.30f,
+                                           iconSide * 0.40f, iconSide * 0.40f};
+                    ui::icon(m, dot, actions::Icon::Lamp, col);
+                }
                 // The text keeps its hanging indent: a wrapped task line stays
                 // aligned under its first character.
                 ImGui::Indent(bullet);
@@ -792,26 +803,36 @@ void drawAgentStrip(App& app, const Frame& f) {
     const float gap = tokens::spacePx(m, Space::Xl);
     // A shelf, not a band: it covers the first lines of the transcript while a squad
     // runs, so it carries its own surface and border instead of floating text on text.
+    // The padding is real -- the first pass put the cards' text on the shelf's own
+    // edge, which is what "no margin, and scattered" meant.
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const float pad = tokens::spacePx(m, Space::Sm);
-    const layout::Rect shelf{origin.x, origin.y, f.agentStrip.w, f.agentStrip.h};
+    const layout::Rect shelf{origin.x - pad, origin.y - pad, f.agentStrip.w + 2.0f * pad,
+                             f.agentStrip.h + 2.0f * pad};
     ui::fillRound(shelf, p.surfaceAlt, tokens::radiusPx(m, Radius::Md));
     ui::stroke(shelf, p.border, m.hairline, tokens::radiusPx(m, Radius::Md));
     if (f.agentMore > 0) {
         const std::string more = "+" + std::to_string(f.agentMore);
         const float w = ui::measure(m, more, Type::Caption, false) + tokens::spacePx(m, Space::Sm);
-        ui::textAt(m, layout::Rect{shelf.right() - w, shelf.y, w, f.agentRowH}, more, p.textDim,
-                   Type::Caption, false, 1.0f, 0.0f);
+        // On the LAST row's line: at the top it sat in the first row's second column and
+        // read as part of that role's row.
+        const float lastY = shelf.bottom() - pad - f.agentRowH;
+        ui::textAt(m, layout::Rect{shelf.right() - pad - w, lastY, w, f.agentRowH}, more,
+                   p.textDim, Type::Caption, false, 1.0f, 0.0f);
     }
     for (size_t r = 0; r < f.agentRows.size(); ++r) {
         const std::vector<int>& idxs = f.agentRows[r];
         if (idxs.empty()) continue;
         const float unitW = (f.agentStrip.w - gap * static_cast<float>(idxs.size() - 1)) /
                             static_cast<float>(std::max<size_t>(1, idxs.size()));
-        float x = shelf.x;
-        const float y = shelf.y + static_cast<float>(r) * f.agentRowH;
-        for (int idx : idxs) {
+        float x = origin.x;
+        const float y = origin.y + static_cast<float>(r) * f.agentRowH;
+        for (size_t k = 0; k < idxs.size(); ++k) {
+            const int idx = idxs[k];
             if (idx < 0 || idx >= static_cast<int>(s.agents.size())) continue;
+            if (k > 0) {
+                ui::fill(layout::Rect{x - gap * 0.5f, y, m.hairline, f.agentRowH}, p.divider);
+            }
             drawRoleCard(m, layout::Rect{x, y, unitW, f.agentRowH},
                          s.agents[static_cast<size_t>(idx)]);
             x += unitW + gap;
@@ -958,9 +979,10 @@ void drawChatRail(App& app, const Frame& f) {
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const std::vector<const actions::Item*> items = actions::inGroup(actions::Group::Content);
     // Four circles of one side, centred in the rail and spaced by a real step: the
-    // rail is a column of targets, not a strip of cells.
+    // rail is a column of targets, not a strip of cells. `f.railSide` is the frame's
+    // own number -- recomputing it here is how the stack outgrew its rect.
     const float gap = tokens::spacePx(m, Space::Sm);
-    const float side = std::min(f.chatRail.w, m.controlH + 2.0f * tokens::spacePx(m, Space::Xs));
+    const float side = f.railSide > 0.0f ? f.railSide : f.chatRail.w;
     const float x = origin.x + (f.chatRail.w - side) * 0.5f;
     const float n = static_cast<float>(items.size());
     const float stack = n * side + std::max(0.0f, n - 1.0f) * gap;
@@ -1380,14 +1402,19 @@ Frame computeFrame(App& app, const Metrics& m) {
         const float padS = tokens::spacePx(m, Space::Sm);
         const float gapS = tokens::spacePx(m, Space::Xs);
         const float side = std::max(m.iconSize + 2.0f * padS, m.controlH * 0.8f);
-        const float stack = 4.0f * side + 3.0f * gapS;
-        f.chatRail = layout::Rect{f.chat.right() - padS - side, f.chat.y + padS, side,
+        // The rail's rect carries its own inset: a circle drawn flush against a clip
+        // edge loses a pixel of its stroke (reported as "the bottom button is cut").
+        const float railPad = gapS;
+        f.railSide = side;
+        const float railW = side + 2.0f * railPad;
+        const float stack = 4.0f * side + 3.0f * gapS + 2.0f * railPad;
+        f.chatRail = layout::Rect{f.chat.right() - padS - railW, f.chat.y + padS, railW,
                                   std::min(stack, std::max(0.0f, f.chat.h - 2.0f * padS))};
         // The cards keep their distance from the rail and wrap inside what is left.
         // TWO rows is the shelf's ceiling: it floats over the transcript, so every row
         // it takes is a line the reader cannot see (at 200% DPI one card per row made
         // it 435 px tall). Whatever does not fit becomes the "+K" count.
-        const float cardsW = std::max(120.0f, f.chat.w - 2.0f * padS - side - padS);
+        const float cardsW = std::max(120.0f, f.chat.w - 2.0f * padS - railW - padS);
         std::vector<view_model::AgentRow> shown = s.agents;
         for (;;) {
             f.agentRows = shown.empty() ? std::vector<std::vector<int>>{}
