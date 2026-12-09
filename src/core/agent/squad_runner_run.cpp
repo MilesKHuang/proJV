@@ -63,7 +63,8 @@ void SquadRunner::run(const std::string& squadName, const std::string& topic) {
             cbs_.onEvent("system", "system",
                          "[squad] max_parallel " + std::to_string(config_.maxParallel) +
                              " is above the global ceiling " + std::to_string(N_) +
-                             "; running at " + std::to_string(N_) + " (config.toml: "
+                             "; running at " + std::to_string(N_) +
+                             " (config.toml: "
                              "subagent_max_parallel).");
         config_.maxParallel = N_;
     }
@@ -209,8 +210,8 @@ void SquadRunner::executeSteps(const std::vector<SquadStep>& steps, int round) {
                         if (Agent* ag = agentById(a.agent)) {
                             {
                                 TurnParams rp;
-                                rp.maxChildren = config_.maxParallel;  // how many run at once
-                                rp.maxFanout = config_.maxFanout;      // how many one reply may carry
+                                rp.maxChildren = config_.maxParallel; // how many run at once
+                                rp.maxFanout = config_.maxFanout; // how many one reply may carry
                                 rp.submitTool = a.tool;
                                 rp.forceSubmit = force;
                                 results[i] =
@@ -239,8 +240,8 @@ void SquadRunner::executeSteps(const std::vector<SquadStep>& steps, int round) {
                     if (Agent* ag = agentById(a.agent)) {
                         {
                             TurnParams rp;
-                            rp.maxChildren = config_.maxParallel;  // how many run at once
-                            rp.maxFanout = config_.maxFanout;      // how many one reply may carry
+                            rp.maxChildren = config_.maxParallel; // how many run at once
+                            rp.maxFanout = config_.maxFanout;     // how many one reply may carry
                             rp.submitTool = a.tool;
                             rp.forceSubmit = force;
                             results[i] = ag->runRoleTurn(fill(a.message, round, a.vars), rp).text;
@@ -516,8 +517,8 @@ std::string SquadRunner::handleRequestAgent(const std::string& id, const std::st
     if (verb.empty()) verb = ag->roleFirstToolName();
     if (verb.empty()) return "[error] no tool for agent '" + id + "'";
     TurnParams rp;
-    rp.maxChildren = config_.maxParallel;  // how many run at once
-    rp.maxFanout = config_.maxFanout;      // how many one reply may carry
+    rp.maxChildren = config_.maxParallel; // how many run at once
+    rp.maxFanout = config_.maxFanout;     // how many one reply may carry
     rp.submitTool = verb;
     rp.forceSubmit = false;
     const std::string result = ag->runRoleTurn(msg, rp).text;

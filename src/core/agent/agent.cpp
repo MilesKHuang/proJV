@@ -358,9 +358,8 @@ ToolResult Agent::executeToolInner(const ToolCall& call) {
     // A role turn's whitelist is enforced HERE, in the one execution funnel, for the
     // duration of that turn: the loop is shared now, so "which tools may this turn
     // call" cannot live in a second copy of the tool step.
-    if (roleMode_ &&
-        std::find(roleWhitelist_.begin(), roleWhitelist_.end(), call.name) ==
-            roleWhitelist_.end()) {
+    if (roleMode_ && std::find(roleWhitelist_.begin(), roleWhitelist_.end(), call.name) ==
+                         roleWhitelist_.end()) {
         r.content = "Error: tool '" + call.name + "' not allowed";
         r.isError = true;
         return r;

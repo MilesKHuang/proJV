@@ -112,7 +112,8 @@ void metricBar(const Metrics& m, const Rect& row, const std::string& label,
 
 // The card's state word. It asks the pane, not the pane's last Screen: only the
 // active pane's Screen is rebuilt each frame, so every other card kept a phase from
-// the last time it was looked at ("背景会话早就跑完了，卡片还写着正在执行").
+// the last time it was looked at ("the background session finished long ago, and the
+// card still says it is running").
 std::string paneStateText(App& app, const view_model::Screen& s, int index) {
     const bool busy = app.paneBusy(index);
     // The active pane's own status line is current and says more ("Running:

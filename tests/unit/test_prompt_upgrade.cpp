@@ -208,7 +208,8 @@ TEST_CASE("prompt upgrade: the daily role gains the read-only fan-out once") {
     CHECK(upgradeSeededPrompt("daily.md", once) == once); // idempotent
 }
 
-TEST_CASE("prompt upgrade: a rewritten daily role is left alone") {    const std::string custom = "# my daily\n\n- fetch the news\n- write brief.md\n";
+TEST_CASE("prompt upgrade: a rewritten daily role is left alone") {
+    const std::string custom = "# my daily\n\n- fetch the news\n- write brief.md\n";
     CHECK(upgradeSeededPrompt("daily.md", custom) == custom);
 
     // An edited tool list keeps the user's own tools and does not grow the new one.

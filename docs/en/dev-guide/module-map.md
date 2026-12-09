@@ -347,7 +347,7 @@ because a mechanical split needs a first step that has not been done:
   tables with the request half. Those four declarations have to move into a
   `deepseek_internal.h` before the split holds.
 - `src/core/agent/squad_runner.cpp` — eight file-local helpers (`strArr`, `toLower`,
-  `checkEnum`, `editDistance`, `warnUnknownKeys`, `appendSkillMetric`,
+  `checkEnum`, `editDistance`, `warnUnknownKeys`, `appendSquadMetric`,
   `isTrivialDeliverableImpl`, `firstLineImpl`) are used by both the loading and the
   running half.
 - `src/studio/studio_app.cpp` — 107 definitions, nearly all touching ImGui state, so

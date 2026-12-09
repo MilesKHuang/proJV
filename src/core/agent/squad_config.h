@@ -49,7 +49,7 @@ struct SquadConfig {
     std::string converge = "none"; // "all_agree" | "none"
     std::string loopDetect;        // text slot; "" = off
     bool dynamicDispatch = false;
-    int maxParallel = 16;     // concurrent request_agent groups (default 16)
+    int maxParallel = 16; // concurrent request_agent groups (default 16)
     // How many request_agent calls ONE reply may carry. Separate from
     // maxParallel: a crew of ten wants ten dispatches per wave, but running all
     // ten model calls at once is a different (and usually worse) choice.

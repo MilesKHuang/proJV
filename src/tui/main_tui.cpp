@@ -200,14 +200,13 @@ constexpr int kDockUnitCols = 34;
 // Identity lives in the single-cell glyph (its own role colour), state lives
 // there too (red on error, absent when idle), and an idle row fades to grey.
 ftxui::Element renderUnit(const std::string& name, ftxui::Color identityColor,
-                          AgentActivity activity, const std::string& narration,
-                          int unitCols, int spinnerFrame) {
+                          AgentActivity activity, const std::string& narration, int unitCols,
+                          int spinnerFrame) {
     const auto& T = ThemeManager::instance().current();
     const bool idle = activity == AgentActivity::Idle;
     const ftxui::Color nameColor = theme_map::hexToColor(idle ? T.textDisabled : T.text);
-    const ftxui::Color glyphColor = activity == AgentActivity::Error
-                                        ? theme_map::hexToColor(T.statusError)
-                                        : identityColor;
+    const ftxui::Color glyphColor =
+        activity == AgentActivity::Error ? theme_map::hexToColor(T.statusError) : identityColor;
     const std::string tag = "[" + truncateToCols(name, 10) + "]";
 
     ftxui::Elements row;
@@ -236,8 +235,7 @@ ftxui::Element renderUnit(const std::string& name, ftxui::Color identityColor,
 // when the terminal is narrow (flexbox re-measures on every layout, so a resize
 // reflows without any code here). No sorting, no folding: the order is whatever
 // SquadRunner::agentStatuses() returns, which is stable while a squad runs.
-ftxui::Element renderAgentStrip(const std::vector<AgentStatus>& agents,
-                                int spinnerFrame) {
+ftxui::Element renderAgentStrip(const std::vector<AgentStatus>& agents, int spinnerFrame) {
     // The empty state is one dim line, not an empty list: the chat area below
     // keeps its top edge when a squad starts instead of jumping four rows.
     if (agents.empty()) return ftxui::text("(no active agents)") | ftxui::dim;
@@ -263,9 +261,9 @@ ftxui::Element renderBackgroundTasks(const std::vector<bg_task::Snapshot>& tasks
         // instead of a speaker colour.
         const ftxui::Color tagColor =
             theme_map::hexToColor(ThemeManager::instance().current().phaseExecutingTools);
-        els.push_back(
-            renderUnit("bg#" + std::to_string(t.id), tagColor, AgentActivity::Working,
-                       t.lastLine.empty() ? t.command : t.lastLine, kDockUnitCols, spinnerFrame));
+        els.push_back(renderUnit("bg#" + std::to_string(t.id), tagColor, AgentActivity::Working,
+                                 t.lastLine.empty() ? t.command : t.lastLine, kDockUnitCols,
+                                 spinnerFrame));
     }
     if (els.empty()) els.push_back(ftxui::text("(no background task)") | ftxui::dim);
     return ftxui::vbox(std::move(els));

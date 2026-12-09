@@ -472,8 +472,7 @@ class Agent {
     // untouched. Turn boundaries only.
     void publishIdleStatus();
     AgentStatus statusDraft_; // working thread only
-    std::atomic<std::shared_ptr<const AgentStatus>> status_{
-        std::make_shared<const AgentStatus>()};
+    std::atomic<std::shared_ptr<const AgentStatus>> status_{std::make_shared<const AgentStatus>()};
     std::atomic<int64_t> lastPublishMs_{-1000000};
     std::function<void(AgentPhase, const std::string&)> phaseCallback_;
     // The host's tool hook (see setToolInterceptor). Empty on the main agent.

@@ -29,8 +29,7 @@ void Agent::publishStatus(bool force) {
     const int64_t now =
         std::chrono::duration_cast<std::chrono::milliseconds>(clock::now().time_since_epoch())
             .count();
-    if (!force &&
-        now - lastPublishMs_.load(std::memory_order_relaxed) < kStatusPublishIntervalMs)
+    if (!force && now - lastPublishMs_.load(std::memory_order_relaxed) < kStatusPublishIntervalMs)
         return;
     lastPublishMs_.store(now, std::memory_order_relaxed);
     status_.store(std::make_shared<const AgentStatus>(statusDraft_), std::memory_order_release);

@@ -43,7 +43,9 @@ namespace {
 constexpr int kMaxHttpRetries = 3;
 
 // A lambda as the request rebuilder the send gate calls when it changed the history.
-inline std::function<ChatRequest()> rebuildWith(std::function<ChatRequest()> f) { return f; }
+inline std::function<ChatRequest()> rebuildWith(std::function<ChatRequest()> f) {
+    return f;
+}
 
 } // namespace
 
@@ -75,10 +77,9 @@ bool Agent::exchangeOnce(const ChatRequest& req, const TurnParams& params,
         // A call with no name is not a call: `ToolCall{}` is what a responder seam
         // returns for "prose only", and pushing it would write an empty-name tool
         // row into the transcript.
-        currentToolCalls_.erase(
-            std::remove_if(currentToolCalls_.begin(), currentToolCalls_.end(),
-                           [](const ToolCall& c) { return c.name.empty(); }),
-            currentToolCalls_.end());
+        currentToolCalls_.erase(std::remove_if(currentToolCalls_.begin(), currentToolCalls_.end(),
+                                               [](const ToolCall& c) { return c.name.empty(); }),
+                                currentToolCalls_.end());
         for (size_t i = 0; i < currentToolCalls_.size(); ++i)
             currentToolCalls_[i].index = static_cast<int>(i);
         return true;
@@ -94,8 +95,8 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
         !report ? 0 : (params.maxToolIters > 0 ? params.maxToolIters : roleMaxIters_);
     const int reserve = params.submitReserve > 0 ? params.submitReserve : roleSubmitReserve_;
     const std::string finishFlag = params.finishFlag.empty() ? roleFinishFlag_ : params.finishFlag;
-    const auto rebuild = rebuildWith(
-        [this, &params, &policy] { return buildTurnRequest(params, policy); });
+    const auto rebuild =
+        rebuildWith([this, &params, &policy] { return buildTurnRequest(params, policy); });
 
     // ---- step 1: the start of the turn (plugins) -------------------------
     int snapSeq = -1;
@@ -249,17 +250,16 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                     // Policy runs per call, not per batch: "allow this command" is
                     // granted for one exact command text.
                     const std::string command = commandOf(call);
-                    const delete_guard::Verdict verdict =
-                        call.name == "exec_shell" ? evaluateCommandPolicy(command)
-                                                  : delete_guard::Verdict{};
+                    const delete_guard::Verdict verdict = call.name == "exec_shell"
+                                                              ? evaluateCommandPolicy(command)
+                                                              : delete_guard::Verdict{};
                     const bool refuse = verdict.decision == delete_guard::Decision::Deny ||
                                         (policy.approval == ApprovalPath::Deny &&
                                          verdict.decision == delete_guard::Decision::Ask);
                     if (refuse) {
-                        const std::string why =
-                            verdict.decision == delete_guard::Decision::Deny
-                                ? verdict.reason
-                                : std::string("this session approves nothing");
+                        const std::string why = verdict.decision == delete_guard::Decision::Deny
+                                                    ? verdict.reason
+                                                    : std::string("this session approves nothing");
                         debugLogWarnf("[Agent] policy denied %s: %s", call.name.c_str(),
                                       why.c_str());
                         r.content = "Error: blocked by policy: " + why;
@@ -398,8 +398,8 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
             // Record the results in call order. The submit call's row comes first:
             // it is answered before the work it started.
             if (verbIdx >= 0) {
-                addPersistedMessage(Message::Tool(
-                    pendingToolCalls_[static_cast<size_t>(verbIdx)].id, verb, "OK"));
+                addPersistedMessage(
+                    Message::Tool(pendingToolCalls_[static_cast<size_t>(verbIdx)].id, verb, "OK"));
             }
             bool hasWV = false;
             std::string wvDetails;
@@ -415,10 +415,10 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                     wvDetails += "  - " + r.name + " -> " + d + "\n";
                 }
                 // The 4-argument factory does not know about the display-only diff.
-                Message toolMsg = Message::Tool(pendingToolCalls_[static_cast<size_t>(i)].id,
-                                                pendingToolCalls_[static_cast<size_t>(i)].name,
-                                                r.content.empty() ? std::string("OK") : r.content,
-                                                r.isError);
+                Message toolMsg =
+                    Message::Tool(pendingToolCalls_[static_cast<size_t>(i)].id,
+                                  pendingToolCalls_[static_cast<size_t>(i)].name,
+                                  r.content.empty() ? std::string("OK") : r.content, r.isError);
                 toolMsg.diff = r.diff;
                 toolMsg.durationMs = r.durationMs;
                 addPersistedMessage(toolMsg);
@@ -512,8 +512,7 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
             // The marker has to say why and which tool it wanted: a caller reading
             // "[no report]" alone cannot tell a silent model from an exhausted budget.
             result.text = "[no report] '" + roleName_ + "' ran out of tool budget (" +
-                          std::to_string(maxIters) + " iterations) and never called '" + verb +
-                          "'";
+                          std::to_string(maxIters) + " iterations) and never called '" + verb + "'";
             done = true;
             break;
         }
@@ -577,8 +576,8 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
             streamError_ = false;
             streamErrorMsg_.clear();
             ChatRequest retry = buildTurnRequest(loose, policy);
-            const auto retryBuild = rebuildWith(
-                [this, &loose, &policy] { return buildTurnRequest(loose, policy); });
+            const auto retryBuild =
+                rebuildWith([this, &loose, &policy] { return buildTurnRequest(loose, policy); });
             if (!ensureRequestFits(retry, retryBuild, policy.plugins)) {
                 result.end = TurnEnd::Failed;
                 done = true;
@@ -628,11 +627,11 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                     // fails the same way.
                     const size_t apiWindow = api_errors::windowFrom(err);
                     if (apiWindow > 0 && apiWindow < effectiveContextWindow()) {
-                        debugLogWarnf("[Context] API window %zu < assumed %zu: adopting",
-                                      apiWindow, effectiveContextWindow());
+                        debugLogWarnf("[Context] API window %zu < assumed %zu: adopting", apiWindow,
+                                      effectiveContextWindow());
                         configContextWindow = apiWindow;
                         contextBudget = Session::computeContextBudget(effectiveContextWindow(),
-                                                                     configMaxTokens);
+                                                                      configMaxTokens);
                         contextTokensDirty_ = true;
                         checkpointSent_ = false;
                     }
@@ -691,10 +690,9 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                             }
                         if (hasImages) failMsg += IMAGE_400_HINT;
                     } else if (api_errors::statusOf(err) == 413) {
-                        failMsg +=
-                            "\nHint: the request body is over the 48 MiB gateway limit even "
-                            "with every image dropped. Start a new session (/clear) -- this "
-                            "history cannot shrink any further.";
+                        failMsg += "\nHint: the request body is over the 48 MiB gateway limit even "
+                                   "with every image dropped. Start a new session (/clear) -- this "
+                                   "history cannot shrink any further.";
                     }
                 }
                 addPersistedMessage(Message::Assistant(failMsg));
@@ -777,9 +775,8 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                 // Reasoning consumed the whole output budget, so no answer was
                 // generated: retry with a bigger budget and a blunt instruction.
                 ++reasoningLengthRetries_;
-                const int doubled = (configMaxTokens > kMaxOutputTokens / 2)
-                                        ? kMaxOutputTokens
-                                        : configMaxTokens * 2;
+                const int doubled = (configMaxTokens > kMaxOutputTokens / 2) ? kMaxOutputTokens
+                                                                             : configMaxTokens * 2;
                 configMaxTokens = std::max(configMaxTokens, doubled);
                 addPersistedMessage(Message::System(
                     "[Auto-recovery] Reasoning consumed the entire output budget "
@@ -802,10 +799,10 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
 
         if (report) {
             // A report turn that got nothing usable: say so instead of staying silent.
-            const std::string out = !streamErrorMsg_.empty()
-                                        ? "[error] " + streamErrorMsg_
-                                        : "[no report] '" + roleName_ +
-                                              "' returned no text and no tool call";
+            const std::string out =
+                !streamErrorMsg_.empty()
+                    ? "[error] " + streamErrorMsg_
+                    : "[no report] '" + roleName_ + "' returned no text and no tool call";
             roleLastIters_ = iter;
             roleLastMarker_ = out.rfind("[no report]", 0) == 0;
             addPersistedMessage(Message::Assistant(out));

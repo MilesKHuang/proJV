@@ -33,7 +33,8 @@ bool loadTomlConfig(AppConfig& cfg, const std::string& path) {
         // more. Say so once instead of letting the file suggest a switch that
         // does nothing; saveConfig() erases both.
         if (tbl.contains("tool_strict"))
-            debugLog("[Config] tool_strict is retired (no code reads it); removed on the next save");
+            debugLog(
+                "[Config] tool_strict is retired (no code reads it); removed on the next save");
         if (tbl.contains("web_tools"))
             debugLog("[Config] web_tools is retired (no code reads it); removed on the next save");
 
@@ -68,8 +69,8 @@ bool loadTomlConfig(AppConfig& cfg, const std::string& path) {
         // The fan-out dial. The retired `readonly_dispatch` boolean is read once as a
         // fallback so an existing file keeps its meaning (its single question is now
         // one task of a batch), and saveConfig() erases the old key.
-        cfg.subagentFanout = tbl["subagent_fanout"].value_or<bool>(
-            tbl["readonly_dispatch"].value_or<bool>(true));
+        cfg.subagentFanout =
+            tbl["subagent_fanout"].value_or<bool>(tbl["readonly_dispatch"].value_or<bool>(true));
         if (tbl.contains("readonly_dispatch"))
             debugLog("[Config] readonly_dispatch is retired; mapped to subagent_fanout");
         cfg.subagentMaxParallel = tbl["subagent_max_parallel"].value_or<int>(16);

@@ -659,8 +659,7 @@ void App::fillSource() {
             row.tag = "[" + view_model::truncateToCols(a.displayName, 10) + "]";
             row.idle = a.activity == AgentActivity::Idle;
             row.activity =
-                row.idle ? "idle"
-                         : (a.activity == AgentActivity::Error ? "error" : "working");
+                row.idle ? "idle" : (a.activity == AgentActivity::Error ? "error" : "working");
             row.slot = static_cast<int>(speaker_slots::paletteSlot(a.displayName));
             std::string detail = view_model::lastNarrationLine(a.statusMessage);
             if (detail.empty()) detail = row.idle ? std::string() : (row.activity + "...");
@@ -701,9 +700,8 @@ void App::fillModalSource(view_model::Source& s) {
     if (modal_ == "config") {
         s.config.visible = true;
         s.config.title = "Configuration (F2)";
-        s.config.hint =
-            "Esc or F2 closes | Save writes the file named above and applies it now | "
-            "max_tokens 1024-65536; effort none/low/high/max; context 0 = auto";
+        s.config.hint = "Esc or F2 closes | Save writes the file named above and applies it now | "
+                        "max_tokens 1024-65536; effort none/low/high/max; context 0 = auto";
         const auto push = [&](const char* label, const std::string& value, const char* kind) {
             view_model::ConfigField f;
             f.label = label;
@@ -775,8 +773,9 @@ void App::fillModalSource(view_model::Source& s) {
             s.config.fields.push_back(std::move(f));
         }
         push("remembered", std::to_string(form_.cfg.approvalGrants.size()) + " command(s)", "note");
-        push("model_prices", std::to_string(form_.cfg.modelPrices.size()) +
-                                 " entries in [model_prices] -- edit config.toml",
+        push("model_prices",
+             std::to_string(form_.cfg.modelPrices.size()) +
+                 " entries in [model_prices] -- edit config.toml",
              "note");
         s.config.buttons = {"Save", "Cancel"};
         return;
@@ -1555,7 +1554,8 @@ std::string* App::configBufferFor(const std::string& label) {
         {"Snapshot GB", &ConfigForm::snapGb},
         {"Snapshot days", &ConfigForm::snapDays},
         {"Theme", &ConfigForm::theme},
-        {"subagent_max_parallel -- global ceiling for fan-out and squads", &ConfigForm::subagentMax},
+        {"subagent_max_parallel -- global ceiling for fan-out and squads",
+         &ConfigForm::subagentMax},
     };
     for (const auto& row : kTextRows)
         if (label == row.label) return &(form_.*row.field);

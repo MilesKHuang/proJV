@@ -74,7 +74,7 @@ void Agent::injectCheckpoint() {
 }
 
 bool Agent::ensureRequestFits(ChatRequest& req, const std::function<ChatRequest()>& rebuild,
-                             bool checkpoints) {
+                              bool checkpoints) {
     const size_t avail = contextBudget.availableInput;
     if (avail == 0) return true; // a window we cannot reason about: send, do not block
 

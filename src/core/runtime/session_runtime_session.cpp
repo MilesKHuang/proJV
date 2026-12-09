@@ -247,8 +247,7 @@ void SessionRuntime::saveFullConfig(const AppConfig& next) {
 
     // configPath travels with the config that was loaded, so a session started on
     // another file (or a test's temp file) writes back to that file.
-    if (!saveConfig(config_, config_.configPath))
-        config_.loadError = "Failed to save config file!";
+    if (!saveConfig(config_, config_.configPath)) config_.loadError = "Failed to save config file!";
 
     client_.setConfig(config_);
     // osc_status is a live switch here: the OSC sender is started once at launch,

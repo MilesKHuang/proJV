@@ -127,8 +127,7 @@ void SessionRuntime::setupTools() {
                 tasks.push_back(std::move(t));
             }
             const int laneCap = config_.subagentMaxParallel > 0 ? config_.subagentMaxParallel : 16;
-            const int lanes =
-                std::min<int>(laneCap, static_cast<int>(tasks.size()));
+            const int lanes = std::min<int>(laneCap, static_cast<int>(tasks.size()));
             std::vector<std::string> answers(tasks.size());
             std::atomic<size_t> next{0};
             std::vector<std::thread> workers;

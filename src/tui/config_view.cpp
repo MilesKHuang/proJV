@@ -86,8 +86,8 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
     // both are "what this session may do", not "how the model is called". The
     // companion number (subagent_max_parallel, the global ceiling) has no row here
     // yet: it is read from config.toml and clamps squads as well as the fan-out.
-    Component fanoutBox = Checkbox(
-        "subagent_fanout -- let the agent fan out to read-only helpers", &cfg->subagentFanout);
+    Component fanoutBox = Checkbox("subagent_fanout -- let the agent fan out to read-only helpers",
+                                   &cfg->subagentFanout);
 
     auto intOr = [](const std::string& s, int fallback) {
         try {
@@ -105,8 +105,8 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
     };
 
     Component saveBtn = Button("Save", [&app, onClose, cfg, maxTokens, temperature, effortIndex,
-                                        effortNames, contextWindow, snapGb, snapDays, maxPar,
-                                        intOr, doubleOr, modeIndex, modeNames] {
+                                        effortNames, contextWindow, snapGb, snapDays, maxPar, intOr,
+                                        doubleOr, modeIndex, modeNames] {
         // Saving midway through a turn rewrites config and tool state under the
         // worker: refuse, keep the dialog open on the user's edits, say why.
         if (app.isBusy()) {

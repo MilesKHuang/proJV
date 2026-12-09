@@ -184,8 +184,7 @@ bool SquadConfig::loadFromJson(const std::string& path, SquadConfig& out, std::s
                         {"name", "description", "tools", "agents", "max_rounds", "converge",
                          "loop_detect", "dynamic_dispatch", "dispatch_tool", "max_tool_iters",
                          "submit_reserve", "tool_mode", "thinking", "max_parallel", "max_fanout",
-                          "stop_when",
-                         "round_steps", "on_converge"},
+                         "stop_when", "round_steps", "on_converge"},
                         "", out.warnings);
     } catch (const std::exception& e) {
         err = e.what();
@@ -340,7 +339,7 @@ void SquadRunner::loadAgents() {
         // row, and everything below overrides the per-agent values on top of it.
         const bool isDriver = drivers.count(ag.id) != 0;
         agent_archetype::apply(*sa, isDriver ? agent_archetype::Kind::Supervisor
-                                            : agent_archetype::Kind::Worker);
+                                             : agent_archetype::Kind::Worker);
         sa->setRoleIdentity(ag.id, ag.displayName);
         // The role prompt and the shared context are both System messages in the
         // role's own conversation -- the two seeds a role turn starts from.

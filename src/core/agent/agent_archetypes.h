@@ -30,48 +30,30 @@ enum class Kind { Main, Daily, Supervisor, Worker };
 // wrong row changes behaviour immediately instead of being decoration.
 struct Decl {
     const char* name;
-    TurnPolicy policy;        // approval path, publishing, plugins (report is the entry point's)
-    bool mayWrite;            // the agent's own writes (a worker's are bound to its scope)
-    bool readonlyChildren;    // the agents THIS one fans out are read-only
-    bool mayDispatch;         // may call request_agent / the fan-out tool
-    bool hasSubmitTool;       // a verb ends its turn
-    bool sessionStorage;      // persists to the session database
-    int defaultMaxIters;      // tool iterations for a report turn (0 = no cap)
+    TurnPolicy policy;     // approval path, publishing, plugins (report is the entry point's)
+    bool mayWrite;         // the agent's own writes (a worker's are bound to its scope)
+    bool readonlyChildren; // the agents THIS one fans out are read-only
+    bool mayDispatch;      // may call request_agent / the fan-out tool
+    bool hasSubmitTool;    // a verb ends its turn
+    bool sessionStorage;   // persists to the session database
+    int defaultMaxIters;   // tool iterations for a report turn (0 = no cap)
 };
 
 inline const Decl& decl(Kind k) {
-    static const Decl kMain{"main",
-                            TurnPolicy{ApprovalPath::Dialog, true, true, false},
-                            true,
-                            true,
-                            true,
-                            false,
-                            true,
-                            0};
-    static const Decl kDaily{"daily",
-                             TurnPolicy{ApprovalPath::Deny, true, true, false},
-                             true,
-                             true,
-                             true,
-                             false,
-                             true,
-                             0};
-    static const Decl kSupervisor{"supervisor",
-                                  TurnPolicy{ApprovalPath::Auto, false, false, true},
-                                  true,
-                                  false,
-                                  true,
-                                  true,
-                                  false,
-                                  3};
-    static const Decl kWorker{"worker",
-                              TurnPolicy{ApprovalPath::Auto, false, false, true},
-                              true,
-                              false,
-                              false,
-                              true,
-                              false,
-                              3};
+    static const Decl kMain{
+        "main", TurnPolicy{ApprovalPath::Dialog, true, true, false}, true, true, true, false, true,
+        0};
+    static const Decl kDaily{
+        "daily", TurnPolicy{ApprovalPath::Deny, true, true, false}, true, true, true, false, true,
+        0};
+    static const Decl kSupervisor{"supervisor", TurnPolicy{ApprovalPath::Auto, false, false, true},
+                                  true,         false,
+                                  true,         true,
+                                  false,        3};
+    static const Decl kWorker{"worker", TurnPolicy{ApprovalPath::Auto, false, false, true},
+                              true,     false,
+                              false,    true,
+                              false,    3};
     switch (k) {
     case Kind::Daily:
         return kDaily;

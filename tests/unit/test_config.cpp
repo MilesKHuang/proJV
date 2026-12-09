@@ -27,8 +27,7 @@ fs::path writeToml(const std::string& leaf, const std::string& body) {
 } // namespace
 
 TEST_CASE("config: approval_mode defaults to balanced when the key is absent") {
-    const fs::path p =
-        writeToml("auto_default", "api_key = \"k\"\nmodel = \"deepseek-flash\"\n");
+    const fs::path p = writeToml("auto_default", "api_key = \"k\"\nmodel = \"deepseek-flash\"\n");
     AppConfig cfg;
     CHECK(loadTomlConfig(cfg, p.string()));
     CHECK(cfg.approvalMode == ApprovalMode::Balanced);
@@ -359,8 +358,8 @@ TEST_CASE("config: the retired readonly_dispatch key still means fan out") {
     // Design 01, section 7: one question became a batch, so the old boolean is read
     // once as the fan-out switch -- a user who had it on keeps the capability -- and
     // saveConfig() erases it so the file stops suggesting a key nothing reads.
-    const fs::path p = writeToml("legacy_readonly_dispatch",
-                                 "api_key = \"k\"\nreadonly_dispatch = true\n");
+    const fs::path p =
+        writeToml("legacy_readonly_dispatch", "api_key = \"k\"\nreadonly_dispatch = true\n");
     AppConfig cfg;
     CHECK(loadTomlConfig(cfg, p.string()));
     CHECK(cfg.subagentFanout);            // carried over

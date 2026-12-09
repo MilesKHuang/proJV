@@ -252,7 +252,7 @@
 - `src/client/deepseek.cpp`：SSE 那一半和请求体那一半共用 `ctx` 结构体和三张
   marker 表。这四样得先搬进 `deepseek_internal.h`，拆分才站得住。
 - `src/core/agent/squad_runner.cpp`：八个文件内 helper（`strArr`、`toLower`、
-  `checkEnum`、`editDistance`、`warnUnknownKeys`、`appendSkillMetric`、
+  `checkEnum`、`editDistance`、`warnUnknownKeys`、`appendSquadMetric`、
   `isTrivialDeliverableImpl`、`firstLineImpl`）被"加载"和"执行"两半同时使用。
 - `src/studio/studio_app.cpp`：107 个定义，几乎每个都碰 ImGui 状态，拆分需要一个
   能开窗测试的环境，光有编译器不够。

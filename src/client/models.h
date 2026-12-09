@@ -101,8 +101,8 @@ struct Message {
     // The SQUAD run that produced this message ("squad-<epoch-ms>"), stamped on
     // every role message the run writes. Display only -- it is what lets the chat
     // fold a whole debate into one block, and being persisted it regroups a
-    // replayed session exactly as the live one was grouped. It was called
-    // Its old name said skill; the value had always been a squad run id.
+    // replayed session exactly as the live one was grouped. Its old name said
+    // skill; the value had always been a squad run id.
     std::string squadRunId;
     // Constructor helpers
     static Message System(std::string content);
