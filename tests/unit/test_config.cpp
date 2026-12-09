@@ -164,7 +164,8 @@ TEST_CASE("config: every editable field survives save -> load") {
     in.clangFormatPath = "C:/cf.exe";
     in.themeName = "Morandi";
     in.oscStatus = false;
-    in.readonlyDispatch = true;
+    in.subagentFanout = false;
+    in.subagentMaxParallel = 7;
     in.desktopNotify = false;
     in.desktopAutostart = false;
     in.snapshotsMaxWorkspaceGb = 9;
@@ -188,7 +189,8 @@ TEST_CASE("config: every editable field survives save -> load") {
     CHECK(out.clangFormatPath == in.clangFormatPath);
     CHECK(out.themeName == in.themeName);
     CHECK(out.oscStatus == in.oscStatus);
-    CHECK(out.readonlyDispatch == in.readonlyDispatch);
+    CHECK(out.subagentFanout == in.subagentFanout);
+    CHECK(out.subagentMaxParallel == in.subagentMaxParallel);
     CHECK(out.desktopNotify == in.desktopNotify);
     CHECK(out.desktopAutostart == in.desktopAutostart);
     CHECK(out.snapshotsMaxWorkspaceGb == in.snapshotsMaxWorkspaceGb);
@@ -215,7 +217,8 @@ TEST_CASE("config: applyEditableConfig copies every dialog field and no session 
     src.clangFormatPath = "cf-edited";
     src.themeName = "theme-edited";
     src.oscStatus = false;
-    src.readonlyDispatch = true;
+    src.subagentFanout = false;
+    src.subagentMaxParallel = 3;
     src.desktopNotify = false;
     src.desktopAutostart = false;
     src.snapshotsMaxWorkspaceGb = 4;
@@ -242,7 +245,8 @@ TEST_CASE("config: applyEditableConfig copies every dialog field and no session 
     CHECK(dst.clangFormatPath == src.clangFormatPath);
     CHECK(dst.themeName == src.themeName);
     CHECK(dst.oscStatus == src.oscStatus);
-    CHECK(dst.readonlyDispatch == src.readonlyDispatch);
+    CHECK(dst.subagentFanout == src.subagentFanout);
+    CHECK(dst.subagentMaxParallel == src.subagentMaxParallel);
     CHECK(dst.desktopNotify == src.desktopNotify);
     CHECK(dst.desktopAutostart == src.desktopAutostart);
     CHECK(dst.snapshotsMaxWorkspaceGb == src.snapshotsMaxWorkspaceGb);
@@ -318,7 +322,8 @@ clang_format_path = "C:/cf.exe"
 snapshots_max_workspace_gb = 5
 snapshots_keep_days = 3
 osc_status = false
-readonly_dispatch = true
+subagent_fanout = false
+subagent_max_parallel = 5
 desktop_notify = false
 desktop_autostart = false
 approval_mode = "strict"
@@ -340,11 +345,34 @@ theme = "nord"
     CHECK(cfg.snapshotsMaxWorkspaceGb == 5);
     CHECK(cfg.snapshotsKeepDays == 3);
     CHECK_FALSE(cfg.oscStatus);
-    CHECK(cfg.readonlyDispatch);
+    CHECK_FALSE(cfg.subagentFanout);
+    CHECK(cfg.subagentMaxParallel == 5);
     CHECK_FALSE(cfg.desktopNotify);
     CHECK_FALSE(cfg.desktopAutostart);
     CHECK(cfg.approvalMode == ApprovalMode::Strict);
     CHECK(cfg.themeName == "nord");
+    std::error_code ec;
+    fs::remove(p, ec);
+}
+
+TEST_CASE("config: the retired readonly_dispatch key still means fan out") {
+    // Design 01, section 7: one question became a batch, so the old boolean is read
+    // once as the fan-out switch -- a user who had it on keeps the capability -- and
+    // saveConfig() erases it so the file stops suggesting a key nothing reads.
+    const fs::path p = writeToml("legacy_readonly_dispatch",
+                                 "api_key = \"k\"\nreadonly_dispatch = true\n");
+    AppConfig cfg;
+    CHECK(loadTomlConfig(cfg, p.string()));
+    CHECK(cfg.subagentFanout);            // carried over
+    CHECK(cfg.subagentMaxParallel == 16); // default N
+
+    cfg.apiKey = "k";
+    CHECK(saveConfig(cfg, p.string()));
+    std::ifstream back(p);
+    const std::string saved((std::istreambuf_iterator<char>(back)), {});
+    CHECK(saved.find("readonly_dispatch") == std::string::npos);
+    CHECK(saved.find("subagent_fanout") != std::string::npos);
+    CHECK(saved.find("subagent_max_parallel") != std::string::npos);
     std::error_code ec;
     fs::remove(p, ec);
 }

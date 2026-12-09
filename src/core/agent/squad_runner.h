@@ -118,7 +118,9 @@ class SquadRunner {
 
     AppConfig cfg_;
     ToolRegistry* tools_ = nullptr;
-    Callbacks cbs_;
+    // The global ceiling (config.toml subagent_max_parallel): this run's max_parallel
+    // and max_fanout are clamped to it, never rejected (design 01, risk 8).
+    int N_ = 16;    Callbacks cbs_;
     std::string sharedContext_;
     std::string squadsDir_;
     std::string topic_;

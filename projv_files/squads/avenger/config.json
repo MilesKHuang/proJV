@@ -8,7 +8,7 @@
   "dispatch_tool": "research_turn",
   "max_tool_iters": 60,
   "submit_reserve": 2,
-  "max_parallel": 6,
+  "max_parallel": 8,
   "max_rounds": 8,
   "converge": "none",
   "stop_when": {"flag": "finish"},

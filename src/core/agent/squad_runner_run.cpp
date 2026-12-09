@@ -53,6 +53,21 @@ void SquadRunner::run(const std::string& squadName, const std::string& topic) {
     // Non-fatal config findings (unknown / legacy keys). Visible, not fatal.
     for (const auto& w : config_.warnings)
         if (cbs_.onEvent) cbs_.onEvent("system", "system", "[squad] config: " + w);
+    // The global ceiling (design 01 section 7, risk 8): `subagent_max_parallel` clamps
+    // a squad's own max_parallel and can never fail a load. Lowering it must not turn
+    // a squad that never dispatches into a load error -- bigbang does not even write
+    // the key.
+    N_ = cfg_.subagentMaxParallel > 0 ? cfg_.subagentMaxParallel : 16;
+    if (config_.maxParallel > N_) {
+        if (cbs_.onEvent)
+            cbs_.onEvent("system", "system",
+                         "[squad] max_parallel " + std::to_string(config_.maxParallel) +
+                             " is above the global ceiling " + std::to_string(N_) +
+                             "; running at " + std::to_string(N_) + " (config.toml: "
+                             "subagent_max_parallel).");
+        config_.maxParallel = N_;
+    }
+    if (config_.maxFanout > N_) config_.maxFanout = N_;
     loadAgents();
 
     for (int round = 1; round <= config_.maxRounds; ++round) {

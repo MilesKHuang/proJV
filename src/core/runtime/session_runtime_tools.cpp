@@ -21,7 +21,9 @@
 #include "tools/shell/python_tool_manager.h"
 #include "common/debug_log.h"
 #include <algorithm>
+#include <atomic>
 #include <chrono>
+#include <thread>
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
@@ -78,24 +80,90 @@ void SessionRuntime::setupTools() {
     // registry sees the same tool table.
     memory::registerMemoryTool(tools_, paths_);
 
-    // dispatch_readonly (design 12, 3c): the main agent hands a question to a helper
-    // that can read and search but never write. Registered only when the config says
-    // so, so the tool list is unchanged for every session that does not.
-    if (config_.readonlyDispatch) {
+    // The read-only fan-out (design 01, sections 6 and 7): ONE tool for "look these
+    // up without filling this conversation". Each task gets its own read-only helper
+    // -- depth 1, no writes, no storage -- and at most `subagent_max_parallel` of them
+    // run at once. A single question is a batch of one task, which is why the old
+    // single-question `dispatch_readonly` tool no longer exists.
+    //
+    // Off removes the tool from the registry entirely, so the capability map and the
+    // request prefix really lose it (an honest control surface, not a hidden switch).
+    if (config_.subagentFanout) {
         ToolDefinition d;
-        d.name = "dispatch_readonly";
+        d.name = "dispatch_agents";
         d.description =
-            "Hand a self-contained question to a read-only helper that can read files, "
-            "list directories, search files and content, and search or fetch the web. "
-            "It cannot write, edit or run anything. Use it to look something up without "
-            "filling this conversation with what it read.";
-        d.parameters = {{"question", "string", "what to find out", true}};
+            "Hand a batch of self-contained questions to read-only helpers that can read files, "
+            "list directories, search files and content, and search or fetch the web. They "
+            "cannot write, edit or run anything, and they cannot dispatch further. Use it to "
+            "look something up without filling this conversation with what it read. One "
+            "question = a batch of one task; different tasks run in parallel.";
+        d.parameters = {
+            {"tasks", "array",
+             "1..N objects, each {\"id\": \"<short handle>\", \"prompt\": \"<the question>\"}. "
+             "The id is required and comes back with its answer.",
+             true}};
         tools_.registerTool(d, [this](const std::string& args) -> std::string {
-            const std::string question = extractStringArg(args, "question");
-            if (question.empty()) return "Error: dispatch_readonly needs a 'question'";
-            DeepSeekClient helperClient;
-            helperClient.setConfig(config_);
-            return readonly_agent::ask(helperClient, tools_, question);
+            nlohmann::json j;
+            try {
+                j = nlohmann::json::parse(args);
+            } catch (...) {
+                return "Error: dispatch_agents needs a JSON object with 'tasks'";
+            }
+            if (!j.contains("tasks") || !j["tasks"].is_array() || j["tasks"].empty())
+                return "Error: dispatch_agents needs a non-empty 'tasks' array";
+            struct Task {
+                std::string id;
+                std::string prompt;
+            };
+            std::vector<Task> tasks;
+            for (const auto& it : j["tasks"]) {
+                Task t;
+                if (it.is_object()) {
+                    t.id = it.value("id", std::string());
+                    t.prompt = it.value("prompt", std::string());
+                }
+                if (t.id.empty()) return "Error: every task needs an 'id'";
+                if (t.prompt.empty()) return "Error: task '" + t.id + "' has no 'prompt'";
+                tasks.push_back(std::move(t));
+            }
+            const int laneCap = config_.subagentMaxParallel > 0 ? config_.subagentMaxParallel : 16;
+            const int lanes =
+                std::min<int>(laneCap, static_cast<int>(tasks.size()));
+            std::vector<std::string> answers(tasks.size());
+            std::atomic<size_t> next{0};
+            std::vector<std::thread> workers;
+            workers.reserve(static_cast<size_t>(lanes));
+            for (int lane = 0; lane < lanes; ++lane) {
+                workers.emplace_back([&] {
+                    // One client per lane: the session's client is not shared across
+                    // threads, and a helper's conversation dies with its task.
+                    DeepSeekClient helperClient;
+                    helperClient.setConfig(config_);
+                    for (;;) {
+                        const size_t i = next.fetch_add(1);
+                        if (i >= tasks.size()) return;
+                        // The caller's cancel probe (ESC) is checked between tasks: the
+                        // batch stops handing out work, and the tasks already running
+                        // finish their own exchange.
+                        if (tools_.isCancelled()) {
+                            answers[i] = "[cancelled] this batch was stopped before this task ran";
+                            continue;
+                        }
+                        answers[i] = readonly_agent::ask(helperClient, tools_, tasks[i].prompt);
+                    }
+                });
+            }
+            for (auto& t : workers)
+                if (t.joinable()) t.join();
+            // Keyed by id, in the order the caller listed them: the model aligns by id,
+            // and one failed task is one field, not a failed batch.
+            std::string out;
+            for (size_t i = 0; i < tasks.size(); ++i) {
+                out += "[" + tasks[i].id + "]\n";
+                out += answers[i].empty() ? std::string("[error] no answer") : answers[i];
+                out += "\n\n";
+            }
+            return out;
         });
     }
     registerSearchTool(tools_, client_);

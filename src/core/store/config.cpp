@@ -65,7 +65,19 @@ bool loadTomlConfig(AppConfig& cfg, const std::string& path) {
         // OSC 7501 status reporting: on by default, off via osc_status = false
         // or the PROJV_NO_OSC=1 environment variable (checked in terminal_status).
         cfg.oscStatus = tbl["osc_status"].value_or<bool>(true);
-        cfg.readonlyDispatch = tbl["readonly_dispatch"].value_or<bool>(false);
+        // The fan-out dial. The retired `readonly_dispatch` boolean is read once as a
+        // fallback so an existing file keeps its meaning (its single question is now
+        // one task of a batch), and saveConfig() erases the old key.
+        cfg.subagentFanout = tbl["subagent_fanout"].value_or<bool>(
+            tbl["readonly_dispatch"].value_or<bool>(true));
+        if (tbl.contains("readonly_dispatch"))
+            debugLog("[Config] readonly_dispatch is retired; mapped to subagent_fanout");
+        cfg.subagentMaxParallel = tbl["subagent_max_parallel"].value_or<int>(16);
+        if (cfg.subagentMaxParallel < 1) {
+            debugLogWarnf("[Config] subagent_max_parallel %d is below 1; using 1",
+                          cfg.subagentMaxParallel);
+            cfg.subagentMaxParallel = 1;
+        }
         // Desktop switches (studio only; the terminal front-end ignores them).
         cfg.desktopNotify = tbl["desktop_notify"].value_or<bool>(true);
         cfg.desktopAutostart = tbl["desktop_autostart"].value_or<bool>(true);
@@ -199,7 +211,9 @@ bool saveApiKey(const std::string& key) {
         if (!tbl.contains("reasoning_effort"))
             tbl.insert_or_assign("reasoning_effort", kReasoningEffortDefault());
         if (!tbl.contains("osc_status")) tbl.insert_or_assign("osc_status", true);
-        if (!tbl.contains("readonly_dispatch")) tbl.insert_or_assign("readonly_dispatch", false);
+        if (!tbl.contains("subagent_fanout")) tbl.insert_or_assign("subagent_fanout", true);
+        if (!tbl.contains("subagent_max_parallel"))
+            tbl.insert_or_assign("subagent_max_parallel", 16);
         if (!tbl.contains("desktop_notify")) tbl.insert_or_assign("desktop_notify", true);
         if (!tbl.contains("desktop_autostart")) tbl.insert_or_assign("desktop_autostart", true);
         if (!tbl.contains("snapshots_max_workspace_gb"))
@@ -250,7 +264,8 @@ void applyEditableConfig(AppConfig& dst, const AppConfig& src) {
     dst.clangFormatPath = src.clangFormatPath;
     dst.themeName = src.themeName;
     dst.oscStatus = src.oscStatus;
-    dst.readonlyDispatch = src.readonlyDispatch;
+    dst.subagentFanout = src.subagentFanout;
+    dst.subagentMaxParallel = src.subagentMaxParallel;
     dst.desktopNotify = src.desktopNotify;
     dst.desktopAutostart = src.desktopAutostart;
     dst.snapshotsMaxWorkspaceGb = src.snapshotsMaxWorkspaceGb;
@@ -287,7 +302,8 @@ bool saveConfig(const AppConfig& cfg, const std::string& path) {
     tbl.insert_or_assign("context_window", static_cast<int64_t>(cfg.contextWindow));
     tbl.insert_or_assign("reasoning_effort", cfg.reasoningEffort);
     tbl.insert_or_assign("osc_status", cfg.oscStatus);
-    tbl.insert_or_assign("readonly_dispatch", cfg.readonlyDispatch);
+    tbl.insert_or_assign("subagent_fanout", cfg.subagentFanout);
+    tbl.insert_or_assign("subagent_max_parallel", cfg.subagentMaxParallel);
     tbl.insert_or_assign("desktop_notify", cfg.desktopNotify);
     tbl.insert_or_assign("desktop_autostart", cfg.desktopAutostart);
     tbl.insert_or_assign("snapshots_max_workspace_gb", cfg.snapshotsMaxWorkspaceGb);
@@ -305,6 +321,7 @@ bool saveConfig(const AppConfig& cfg, const std::string& path) {
     }
     // Retired keys: leaving them would look like they still do something.
     tbl.erase("auto_approve");
+    tbl.erase("readonly_dispatch"); // retired: subagent_fanout took over
     tbl.erase("tool_strict");
     tbl.erase("web_tools");
     if (!cfg.themeName.empty()) tbl.insert_or_assign("theme", cfg.themeName);

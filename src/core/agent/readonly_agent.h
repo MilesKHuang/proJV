@@ -30,8 +30,12 @@ using Responder = std::function<ToolCall(const std::string&, const std::vector<M
 // design 12, 6.1).
 std::unique_ptr<Agent> make(DeepSeekClient& client, ToolRegistry& tools, Responder responder = {});
 
-// One question, one answer. Returns the helper's text, including the
-// `[no report]` / `[error]` prefixes a role already produces.
+// One task of a fan-out batch: one question, one answer. Returns the helper's text,
+// including the `[no report]` / `[error]` prefixes a role already produces.
+//
+// There is no single-question TOOL any more (design 01, section 6): the tool is
+// `dispatch_agents`, which runs a batch, and a lone question is a batch of one task.
+// This function is the batch's per-task primitive, not a second entry point.
 std::string ask(DeepSeekClient& client, ToolRegistry& tools, const std::string& question,
                 int maxIters = 4);
 

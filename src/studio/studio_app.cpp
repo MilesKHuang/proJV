@@ -743,9 +743,9 @@ void App::fillModalSource(view_model::Source& s) {
         }
         {
             view_model::ConfigField f;
-            f.label = "readonly_dispatch -- let the main agent ask a read-only helper";
+            f.label = "subagent_fanout -- let the agent fan out to read-only helpers";
             f.kind = "check";
-            f.checked = form_.readonlyDispatch;
+            f.checked = form_.subagentFanout;
             s.config.fields.push_back(std::move(f));
         }
         {
@@ -1018,7 +1018,9 @@ void App::openConfigModal() {
     form_.theme = form_.cfg.themeName;
     form_.modeIndex = static_cast<int>(form_.cfg.approvalMode);
     form_.osc = form_.cfg.oscStatus;
-    form_.readonlyDispatch = form_.cfg.readonlyDispatch;
+    form_.subagentFanout = form_.cfg.subagentFanout;
+    // No row for the number yet: it is carried through so a save cannot lose it.
+    form_.subagentMaxParallel = form_.cfg.subagentMaxParallel;
     form_.notify = form_.cfg.desktopNotify;
     // The login entry is the truth, not the config file: a user who removed it by
     // hand must see the box go off, and saving then corrects config.toml.
@@ -1064,7 +1066,8 @@ void App::saveConfigFromForm() {
     next.themeName = form_.theme;
     next.approvalMode = static_cast<ApprovalMode>(std::clamp(form_.modeIndex, 0, 2));
     next.oscStatus = form_.osc;
-    next.readonlyDispatch = form_.readonlyDispatch;
+    next.subagentFanout = form_.subagentFanout;
+    next.subagentMaxParallel = form_.subagentMaxParallel;
     next.desktopNotify = form_.notify;
     const std::string previousTheme = form_.cfg.themeName;
     if (form_.autostart != form_.cfg.desktopAutostart) {

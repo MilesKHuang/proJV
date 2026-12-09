@@ -295,10 +295,17 @@ struct AppConfig {
     // Report working/blocked/done state to the hosting terminal over OSC 7501
     // ("Program Status Protocol"). Hosts that do not know the sequence drop it
     // silently, so this can be on by default; PROJV_NO_OSC=1 forces it off.
-    // Design 12, 3c: let the main agent hand a question to a read-only helper.
-    // Off by default -- when it is off the tool is not registered at all, so the
-    // capability map (and the cache prefix) is exactly what it was.
-    bool readonlyDispatch = false;
+    // The two dials of the read-only fan-out (design 01, section 7):
+    //   subagentFanout      -- may the main agent / the daily pane hand a batch of
+    //                          questions to read-only helpers? Off removes the tool
+    //                          from the registry, so the capability map and the
+    //                          request prefix really lose it.
+    //   subagentMaxParallel -- the global ceiling N. It bounds the fan-out AND clamps
+    //                          every squad's max_parallel (a squad value above N is
+    //                          lowered, never rejected: five shipped squads must not
+    //                          stop loading because one dial moved).
+    bool subagentFanout = true;
+    int subagentMaxParallel = 16;
     bool oscStatus = true;
 
     // Desktop (studio only). Both default to "on", because the point of the

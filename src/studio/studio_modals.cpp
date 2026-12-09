@@ -209,8 +209,8 @@ void bodyConfig(App& app, const Metrics& m, const Palette& p) {
                         form.notify = checked;
                     else if (f.label.rfind("desktop_autostart", 0) == 0)
                         form.autostart = checked;
-                    else if (f.label.rfind("readonly_dispatch", 0) == 0)
-                        form.readonlyDispatch = checked;
+                    else if (f.label.rfind("subagent_fanout", 0) == 0)
+                        form.subagentFanout = checked;
                 }
             } else {
                 std::string* buf = app.configBufferAt(i);

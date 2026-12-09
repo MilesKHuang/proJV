@@ -80,11 +80,12 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
     });
     Component oscBox =
         Checkbox("osc_status -- report state to the terminal (OSC 7501)", &cfg->oscStatus);
-    // design 12, 3c: the one switch that gives the main agent a read-only helper.
-    // It sits next to osc_status because both are "what this session may do", not
-    // "how the model is called".
-    Component readonlyBox = Checkbox(
-        "readonly_dispatch -- let the main agent ask a read-only helper", &cfg->readonlyDispatch);
+    // The fan-out switch (design 01, section 7). It sits next to osc_status because
+    // both are "what this session may do", not "how the model is called". The
+    // companion number (subagent_max_parallel, the global ceiling) has no row here
+    // yet: it is read from config.toml and clamps squads as well as the fan-out.
+    Component fanoutBox = Checkbox(
+        "subagent_fanout -- let the agent fan out to read-only helpers", &cfg->subagentFanout);
 
     auto intOr = [](const std::string& s, int fallback) {
         try {
@@ -149,7 +150,7 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
         modeBox,
         clearGrantsBtn,
         oscBox,
-        readonlyBox,
+        fanoutBox,
         Container::Horizontal({saveBtn, cancelBtn}),
     });
 
@@ -185,7 +186,7 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
                        row("Snapshot days", snapDaysInput),
                        row("Theme", themeInput),
                        oscBox->Render(),
-                       readonlyBox->Render(),
+                       fanoutBox->Render(),
                        text("desktop_notify / desktop_autostart: studio only -- the login entry "
                             "belongs to the GUI, edit them in the studio's F2") |
                            dim,
