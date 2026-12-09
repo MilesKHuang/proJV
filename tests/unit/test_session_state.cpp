@@ -188,3 +188,35 @@ TEST_CASE("session state: a tool round's TODO reaches the row before the next ca
     CHECK(other.copyTodoData().pendingTodo.find("write the tests") != std::string::npos);
     s.closeDatabase();
 }
+
+TEST_CASE("session state: the live-session cursor is found from the database's row order") {
+    // A message added by this process keeps id 0 in memory (the insert is queued), so a
+    // compaction plan cannot name the last row it covered. The database can: the cursor
+    // is the row that has exactly (un-summarized count) rows after it. Without this the
+    // cursor was 0 and a reload stacked the whole history on top of the summary -- the
+    // exact re-inflation design 02 exists to stop.
+    const fs::path path = freshDb("cursor_from_order");
+    Storage s;
+    REQUIRE(s.createDatabase(path.string()));
+
+    std::vector<int64_t> ids;
+    for (int i = 0; i < 10; ++i) ids.push_back(s.insertMessage(Message::User("row " + std::to_string(i))));
+
+    // 3 rows kept after the cursor -> the 7th row (index 6).
+    CHECK(s.messageIdBeforeTail(3) == ids[6]);
+    // Nothing kept: the last row.
+    CHECK(s.messageIdBeforeTail(0) == ids[9]);
+    // Everything kept: no summarized prefix at all.
+    CHECK(s.messageIdBeforeTail(10) == 0);
+    CHECK(s.messageIdBeforeTail(11) == 0);
+    CHECK(s.messageIdBeforeTail(-4) == ids[9]);
+
+    // And a reload really starts after that row.
+    REQUIRE(s.setCompactState(s.messageIdBeforeTail(3), "the summary so far", "2026-01-01T00:00:00"));
+    const Storage::State st = s.state();
+    REQUIRE(st.compactUptoId == ids[6]);
+    const std::vector<Message> kept = s.queryMessages(st.compactUptoId);
+    REQUIRE(kept.size() == 3);
+    CHECK(kept[0].content == "row 7");
+    s.closeDatabase();
+}

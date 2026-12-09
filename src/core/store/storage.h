@@ -80,6 +80,12 @@ class Storage {
     // yet -- which is exactly "a session that was never compacted".
     State state() const;
     bool setCompactState(int64_t uptoId, std::string summary, std::string at);
+    // The id of the row that has exactly `tailCount` rows after it -- the cursor's
+    // fallback for a live session. A message added by this process carries id 0 in
+    // memory (the insert is queued, see Agent::addPersistedMessage), so the compaction
+    // plan cannot name the last row it covered; the database can, because it knows the
+    // transcript order. 0 when the table has `tailCount` rows or fewer.
+    int64_t messageIdBeforeTail(int tailCount) const;
     bool setTodoState(std::string pending, std::string overview, std::string decisions,
                       std::string activePrompt);
     bool setWishState(std::string json);

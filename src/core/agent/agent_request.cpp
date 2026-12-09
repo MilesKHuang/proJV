@@ -264,7 +264,24 @@ Agent::CompactionResult Agent::compactSession(bool force) {
     // one place a summary is ever applied, so no caller can forget it -- and the
     // summarized message rows stay in the database; the cursor is what a later load
     // starts from.
-    if (storage && storage->isOpen()) storage->setCompactState(cursor, s, nowIso8601());
+    if (storage && storage->isOpen()) {
+        // A live session's messages carry id 0 in memory (the row is written by a queued
+        // insert), so applyCompaction() cannot name the last row it covered and the
+        // cursor would be 0 -- which on reload loads EVERYTHING back on top of the
+        // summary. The database knows the transcript order: the cursor is the row that
+        // is (the rows we did not summarize) from the end.
+        int64_t effective = cursor;
+        if (effective <= 0) {
+            const int unsummarized =
+                static_cast<int>(session.messageCount()) -
+                static_cast<int>(plan.summarizeIndices.size());
+            effective = storage->messageIdBeforeTail(unsummarized);
+            debugLogf("[Compact] cursor from the database: %lld (in memory it was %lld, "
+                      "%d row(s) kept)",
+                      (long long)effective, (long long)cursor, unsummarized);
+        }
+        storage->setCompactState(effective, s, nowIso8601());
+    }
     debugLogf("[Compact] applied: summarized %zu messages -> summary %zu bytes (cursor %lld)",
               plan.summarizeIndices.size(), s.size(), static_cast<long long>(cursor));
     return CompactionResult::Done;

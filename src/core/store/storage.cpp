@@ -342,6 +342,23 @@ bool Storage::setCompactState(int64_t uptoId, std::string summary, std::string a
     }
 }
 
+int64_t Storage::messageIdBeforeTail(int tailCount) const {
+    if (!readDb_) return 0;
+    if (tailCount < 0) tailCount = 0;
+    try {
+        const int64_t total = readDb_->execAndGet("SELECT count(*) FROM messages").getInt64();
+        const int64_t at = total - tailCount - 1; // 0-based index of that row
+        if (at < 0) return 0;
+        SQLite::Statement st(*readDb_, "SELECT id FROM messages ORDER BY id ASC LIMIT 1 OFFSET ?");
+        st.bind(1, at);
+        if (!st.executeStep()) return 0;
+        return st.getColumn(0).getInt64();
+    } catch (const SQLite::Exception& e) {
+        debugLogWarnf("[Storage] messageIdBeforeTail failed: %s", e.what());
+        return 0;
+    }
+}
+
 bool Storage::setTodoState(std::string pending, std::string overview, std::string decisions,
                            std::string activePrompt) {
     if (!writeDb_) return false;

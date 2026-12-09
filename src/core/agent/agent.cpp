@@ -93,7 +93,13 @@ void Agent::loadFromStorage() {
     // The summary is not a message row; it lives in the state row and is rebuilt here,
     // right after the fixed system prefix -- the same place applyCompaction() put it,
     // so the KV prefix cache sees the same shape.
-    if (!st.compactSummary.empty()) {
+    if (!st.compactSummary.empty() && st.compactUptoId <= 0) {
+        // A state row from 0.8.8's first build: the summary was written before the
+        // cursor could be (in-memory ids were 0). Stacking it on a full history would
+        // count the same tokens twice, so the summary is ignored and the raw rows win.
+        debugLogWarn("[Session] compaction summary without a cursor: ignored, the history "
+                     "is loaded whole");
+    } else if (!st.compactSummary.empty()) {
         size_t sysCount = 0;
         while (sysCount < msgs.size() && msgs[sysCount].role == "system") ++sysCount;
         msgs.insert(msgs.begin() + static_cast<std::ptrdiff_t>(sysCount),
