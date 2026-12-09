@@ -537,10 +537,10 @@ void SessionRuntime::shutdown() {
     // use-after-free. So: leave the process to the OS, which reclaims the address
     // space atomically, and let SQLite replay its write-ahead log next start.
     if (!stopAgentThread()) return;
-    joinModelsThread(); // Detached children: kill them and join their monitor thread. A background
-                        // build
+    // Detached children: kill them and join their monitor thread. A background build
     // that outlives the process would keep writing to a file nobody reads. The Job
     // Object (KILL_ON_JOB_CLOSE) is the second line of defence for a hard crash.
+    joinModelsThread();
     taskRegistry_.shutdown();
     // MCP last: killing servers is only safe once no callTool can be in flight,
     // and every server's worker thread is joined here (never detached).

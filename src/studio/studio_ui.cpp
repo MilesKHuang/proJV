@@ -150,8 +150,7 @@ void drawDiffUnified(const std::string& diff, float width) {
     }
     if (static_cast<int>(lines.size()) > keep) {
         studio_md::drawHint("... (" + std::to_string(lines.size() - keep) +
-                                " more lines, full diff in session db)",
-                            width);
+                            " more lines, full diff in session db)");
     }
 }
 
@@ -227,9 +226,9 @@ void drawDiffSplit(const std::string& diff, int widthChars, float charW) {
         ImGui::NewLine();
     }
     if (total > static_cast<int>(rows.size())) {
-        studio_md::drawHint("... (" + std::to_string(total - static_cast<int>(rows.size())) +
-                                " more rows, full diff in session db)",
-                            static_cast<float>(widthChars) * charW);
+        studio_md::drawHint("... (" +
+                            std::to_string(total - static_cast<int>(rows.size())) +
+                            " more rows, full diff in session db)");
     }
 }
 

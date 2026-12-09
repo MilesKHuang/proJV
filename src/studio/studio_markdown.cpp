@@ -176,8 +176,7 @@ void drawPlain(const std::string& text, float wrapWidth, ImU32 color) {
     }
 }
 
-void drawHint(const std::string& text, float wrapWidth) {
-    (void)wrapWidth;
+void drawHint(const std::string& text) {
     // Secondary text goes through the contrast guard: a hand-authored theme's
     // "disabled" grey is often below 4.5:1, which is what made the Light theme
     // look washed out.

@@ -96,7 +96,6 @@ class Tree {
 
     // The rows to draw, top to bottom (collapsed folders hide their children).
     std::vector<Row> rows() const;
-    // Rows the last rows() call produced -- the panel's scroll bound.
 
   private:
     Node* find(Node& node, const std::string& dir);

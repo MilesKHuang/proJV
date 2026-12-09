@@ -126,12 +126,12 @@ void Storage::closeDatabase() {
     currentPath_.clear();
 }
 
-// -- Schema ---------------------------------------------------------
 std::string Storage::sessionId() const {
     if (currentPath_.empty()) return std::string();
     const std::filesystem::path p(currentPath_);
     return p.stem().string();
 }
+// -- Schema ---------------------------------------------------------
 bool Storage::ensureTables() {
     try {
         writeDb_->exec(R"(

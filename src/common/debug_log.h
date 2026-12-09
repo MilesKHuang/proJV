@@ -56,7 +56,6 @@ inline const char* _dbg_str(const char* s) {
 #endif
 
 // --- Utility: truncate a string for logging ------------------------
-#include <string>
 #include <cstdio>
 
 inline std::string truncateForLog(const std::string& s, size_t maxLen = 500) {

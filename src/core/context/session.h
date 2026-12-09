@@ -75,7 +75,8 @@ struct Session {
     static size_t stripAllImages(std::vector<Message>& msgs);
 
     // Quick detection: returns true if orphaned tool messages exist (O(n) scan).
-    // Does NOT modify messages. Call before buildRequestBody as a cheap check.
+    // Does NOT modify messages. Diagnostic only: repairOrphanedToolCalls() is what the
+    // request path calls, and this one exists for tests and for reading a broken log.
     bool hasOrphanedTools() const;
 
     // =================================================================

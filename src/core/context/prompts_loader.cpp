@@ -14,7 +14,7 @@
 // lives in the TODO list, not in a second prompt file. ASCII only.
 //
 // The seed deliberately names NO tool inventory: the per-turn capability map (P3,
-// src/core/context_assembler.cpp) is the single list, generated from the registry.
+// src/core/context/context_assembler.cpp) is the single list, generated from the registry.
 // The old "## 5. Available Tools" section had already drifted out of date.
 // NOTE: it must not contain the allowlist trigger (the words tools available
 // followed by a colon) -- parseAvailableTools() would read this prose as a tool

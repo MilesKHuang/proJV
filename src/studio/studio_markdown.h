@@ -28,6 +28,6 @@ wrap(const std::vector<markdown_text::Segment>& segs, float wrapWidth);
 void drawPlain(const std::string& text, float wrapWidth, ImU32 color);
 
 // One muted line, used for hints ("Esc close . Up/Down move").
-void drawHint(const std::string& text, float wrapWidth);
+void drawHint(const std::string& text);
 
 } // namespace studio_md

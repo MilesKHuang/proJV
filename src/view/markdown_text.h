@@ -1,6 +1,7 @@
 // proJV TUI -- Markdown text model: parse markdown into styled lines.
 //
-// 1:1 extraction of the block/inline rules in src/ui/markdown_render.cpp,
+// 1:1 extraction of the block/inline rules the TUI renderer draws
+// (src/tui/markdown_view.cpp),
 // expressed as a UI-agnostic intermediate form so the FTXUI renderer can color
 // segments without reimplementing the grammar.
 #pragma once

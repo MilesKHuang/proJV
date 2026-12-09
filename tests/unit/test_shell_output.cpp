@@ -1,4 +1,4 @@
-// proJV -- exec_shell output shaping (src/tools/shell_output.h).
+// proJV -- exec_shell output shaping (the shell tools' output helper).
 //
 // The rules under test are the ones a regression would silently break:
 //   * the TAIL survives (the verdict lives there);

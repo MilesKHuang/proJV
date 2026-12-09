@@ -210,7 +210,7 @@ TEST_CASE("write scope: reads are never restricted") {
     ToolPaths p("/tmp/ws-scope");
     std::string out;
     setWriteScope({"/tmp/ws-scope/given.cpp"});
-    // A role has to read before it can change anything.
+    // A write scope never narrows reading: only the write flag is filtered.
     CHECK(p.resolve("/tmp/ws-scope/other.cpp", false, out).empty());
     clearWriteScope();
 }
