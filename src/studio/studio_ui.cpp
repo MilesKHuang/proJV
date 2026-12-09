@@ -760,6 +760,14 @@ void drawRoleCard(const Metrics& m, const layout::Rect& box, const view_model::A
     const float pad = tokens::spacePx(m, Space::Sm);
     const float lamp = tokens::linePx(m, Type::Caption);
     const float lineH = tokens::linePx(m, Type::Caption);
+    // A card, the way a web panel does it: its own surface, a hairline, a real inset.
+    // The flat strip was one row of text with a lamp in front, and it read as a log
+    // line rather than as a thing that has a state.
+    const float radius = tokens::radiusPx(m, Radius::Md);
+    ui::fillRound(box, p.surface, radius);
+    ui::stroke(box, p.border, m.hairline, radius);
+    const layout::Rect in = box.inset(pad, pad, pad, pad);
+    (void)lineH;
     const ImU32 slotCol =
         studio_theme::fromHex(ThemeManager::instance().current().*
                               speaker_slots::paletteField(static_cast<size_t>(a.slot)));
@@ -767,27 +775,30 @@ void drawRoleCard(const Metrics& m, const layout::Rect& box, const view_model::A
     // working roles are still two different lamps), muted when idle, danger on an
     // error. Colour carries one meaning -- busy / idle / failed -- and nothing else.
     const ImU32 lampCol = a.activity == "error" ? p.danger : (a.idle ? p.textDim : slotCol);
+    const float nameH = tokens::linePx(m, Type::Small);
+    const float gap = tokens::spacePx(m, Space::Xs);
+    // No narration: the name centres in the card. A card whose second line is simply
+    // missing reads as one that failed to load.
+    const float nameY = a.detail.empty() ? in.y + std::max(0.0f, (in.h - nameH) * 0.5f) : in.y;
     if (a.activity == "working") {
-        drawSpinner(m, layout::Rect{box.x, box.y, lamp, lineH}, lampCol);
+        drawSpinner(m, layout::Rect{in.x, nameY, lamp, nameH}, lampCol);
     } else {
-        ui::icon(m, layout::Rect{box.x, box.y, lamp, lineH}, actions::Icon::Lamp, lampCol);
+        ui::icon(m, layout::Rect{in.x, nameY, lamp, nameH}, actions::Icon::Lamp, lampCol);
     }
-    float x = box.x + lamp + tokens::spacePx(m, Space::Xs);
-    const float nameW = std::min(ui::measure(m, a.name, Type::Caption, false) + pad,
-                                 std::max(0.0f, box.right() - x));
-    ui::textAt(m, layout::Rect{x, box.y, nameW, lineH}, a.name, a.idle ? p.textDim : p.text,
-               Type::Caption, false, 0.0f, 0.0f);
+    float x = in.x + lamp + gap;
+    const float nameW = std::min(ui::measure(m, a.name, Type::Small, false) + gap,
+                                 std::max(0.0f, in.right() - x));
+    ui::textAt(m, layout::Rect{x, nameY, nameW, nameH}, a.name, p.text, Type::Small, false, 0.0f,
+               0.0f);
     x += nameW;
-    if (a.isSupervisor && x + lamp <= box.right()) {
-        // The supervisor badge: the ONE piece of hierarchy this window draws, as a
-        // crown in the accent colour. Not a nesting, not a border, not a colour
-        // scheme -- those all need a second rule to read, a crown needs none.
-        ui::icon(m, layout::Rect{x, box.y, lamp, lineH}, actions::Icon::Crown, p.accent);
-        x += lamp + tokens::spacePx(m, Space::Xs);
+    if (a.isSupervisor) {
+        // The supervisor badge: the ONE piece of hierarchy this window draws. A crown
+        // beside the name, in the accent colour -- no nesting, no second border.
+        ui::icon(m, layout::Rect{x, nameY, lamp, nameH}, actions::Icon::Crown, p.accent);
     }
-    if (!a.detail.empty() && box.h > lineH) {
-        const layout::Rect caption{box.x + lamp + tokens::spacePx(m, Space::Xs),
-                                   box.y + lineH, std::max(0.0f, box.w - lamp - pad), lineH};
+    if (!a.detail.empty() && in.h > nameH) {
+        const layout::Rect caption{in.x + lamp + gap, in.y + nameH, std::max(0.0f, in.w - lamp - gap),
+                                   std::max(1.0f, in.h - nameH)};
         ui::textAt(m, caption, ui::fitLine(m, a.detail, caption.w, Type::Caption, false), p.textDim,
                    Type::Caption, false, 0.0f, 0.0f);
     }
@@ -807,36 +818,37 @@ void drawAgentStrip(App& app, const Frame& f) {
     // edge, which is what "no margin, and scattered" meant.
     const ImVec2 origin = ImGui::GetCursorScreenPos();
     const float pad = tokens::spacePx(m, Space::Sm);
+    const float badgeCol = ui::measure(m, "+99", Type::Caption, false) + pad;
     const layout::Rect shelf{origin.x - pad, origin.y - pad, f.agentStrip.w + 2.0f * pad,
                              f.agentStrip.h + 2.0f * pad};
-    ui::fillRound(shelf, p.surfaceAlt, tokens::radiusPx(m, Radius::Md));
-    ui::stroke(shelf, p.border, m.hairline, tokens::radiusPx(m, Radius::Md));
-    if (f.agentMore > 0) {
-        const std::string more = "+" + std::to_string(f.agentMore);
-        const float w = ui::measure(m, more, Type::Caption, false) + tokens::spacePx(m, Space::Sm);
-        // On the LAST row's line: at the top it sat in the first row's second column and
-        // read as part of that role's row.
-        const float lastY = shelf.bottom() - pad - f.agentRowH;
-        ui::textAt(m, layout::Rect{shelf.right() - pad - w, lastY, w, f.agentRowH}, more,
-                   p.textDim, Type::Caption, false, 1.0f, 0.0f);
-    }
+    ui::fillRound(shelf, p.surfaceAlt, tokens::radiusPx(m, Radius::Lg));
+    ui::stroke(shelf, p.border, m.hairline, tokens::radiusPx(m, Radius::Lg));
     for (size_t r = 0; r < f.agentRows.size(); ++r) {
         const std::vector<int>& idxs = f.agentRows[r];
         if (idxs.empty()) continue;
-        const float unitW = (f.agentStrip.w - gap * static_cast<float>(idxs.size() - 1)) /
+        const float cardsW = f.agentStrip.w - (f.agentMore > 0 ? badgeCol : 0.0f);
+        const float unitW = (cardsW - gap * static_cast<float>(idxs.size() - 1)) /
                             static_cast<float>(std::max<size_t>(1, idxs.size()));
         float x = origin.x;
         const float y = origin.y + static_cast<float>(r) * f.agentRowH;
         for (size_t k = 0; k < idxs.size(); ++k) {
             const int idx = idxs[k];
             if (idx < 0 || idx >= static_cast<int>(s.agents.size())) continue;
-            if (k > 0) {
-                ui::fill(layout::Rect{x - gap * 0.5f, y, m.hairline, f.agentRowH}, p.divider);
-            }
             drawRoleCard(m, layout::Rect{x, y, unitW, f.agentRowH},
                          s.agents[static_cast<size_t>(idx)]);
             x += unitW + gap;
         }
+    }
+    if (f.agentMore > 0) {
+        const std::string more = "+" + std::to_string(f.agentMore);
+        // In the column reserved for it, on the LAST row's line: at the top it sat in
+        // the first row's second column and read as part of that role's row.
+        const float lastY = shelf.bottom() - pad - f.agentRowH;
+        const layout::Rect badge{shelf.right() - pad - badgeCol + gap * 0.5f, lastY,
+                                 badgeCol - gap * 0.5f, f.agentRowH};
+        ui::fillRound(badge, p.surface, tokens::radiusPx(m, Radius::Sm));
+        ui::stroke(badge, p.border, m.hairline, tokens::radiusPx(m, Radius::Sm));
+        ui::textAt(m, badge, more, p.textDim, Type::Caption, false, 0.5f, 0.5f);
     }
 }
 
@@ -1190,9 +1202,11 @@ std::vector<std::vector<int>> packAgents(const Metrics& m,
             row.push_back(k);
         rows.push_back(row);
     }
-    // Two lines: the name row (lamp, name, crown) and one caption under it.
+    // Two text lines plus the card's own padding top and bottom: the cards are drawn
+    // as cards now, so the row height has to leave room for their border and inset.
     if (rowH)
-        *rowH = 2.0f * tokens::linePx(m, Type::Caption) + tokens::spacePx(m, Space::Xs);
+        *rowH = 2.0f * tokens::linePx(m, Type::Caption) +
+                2.0f * tokens::spacePx(m, Space::Sm);
     return rows;
 }
 
@@ -1401,33 +1415,59 @@ Frame computeFrame(App& app, const Metrics& m) {
     if (!f.chat.empty()) {
         const float padS = tokens::spacePx(m, Space::Sm);
         const float gapS = tokens::spacePx(m, Space::Xs);
-        const float side = std::max(m.iconSize + 2.0f * padS, m.controlH * 0.8f);
-        // The rail's rect carries its own inset: a circle drawn flush against a clip
-        // edge loses a pixel of its stroke (reported as "the bottom button is cut").
+        // The circle's side follows the room the CARD has: four circles, three gaps and
+        // the rail's own inset, divided into the available height. A fixed side with the
+        // rect clamped under it was a guaranteed clip in a short window -- "cut" twice.
         const float railPad = gapS;
+        const float sideWanted = std::max(m.iconSize + 2.0f * padS, m.controlH * 0.8f);
+        const float avail = std::max(4.0f * 16.0f, f.chat.h - 2.0f * padS - 2.0f * railPad);
+        const float sideFit = (avail - 3.0f * gapS) * 0.25f;
+        const float side = std::max(16.0f, std::min(sideWanted, sideFit));
         f.railSide = side;
         const float railW = side + 2.0f * railPad;
         const float stack = 4.0f * side + 3.0f * gapS + 2.0f * railPad;
-        f.chatRail = layout::Rect{f.chat.right() - padS - railW, f.chat.y + padS, railW,
-                                  std::min(stack, std::max(0.0f, f.chat.h - 2.0f * padS))};
+        f.chatRail = layout::Rect{f.chat.right() - padS - railW, f.chat.y + padS, railW, stack};
         // The cards keep their distance from the rail and wrap inside what is left.
         // TWO rows is the shelf's ceiling: it floats over the transcript, so every row
-        // it takes is a line the reader cannot see (at 200% DPI one card per row made
-        // it 435 px tall). Whatever does not fit becomes the "+K" count.
-        const float cardsW = std::max(120.0f, f.chat.w - 2.0f * padS - railW - padS);
-        std::vector<view_model::AgentRow> shown = s.agents;
-        for (;;) {
-            f.agentRows = shown.empty() ? std::vector<std::vector<int>>{}
-                                        : packAgents(m, shown, cardsW, &agentRowH);
-            if (f.agentRows.size() <= 2 || shown.size() <= 1) break;
-            shown.pop_back();
+        // it takes is a line the reader cannot see. Whatever does not fit becomes the
+        // "+K" badge, and the badge gets a column of its own -- sharing it with the last
+        // card meant the badge was painted over (or, drawn first, hidden by the card).
+        const float cardsFull = std::max(120.0f, f.chat.w - 2.0f * padS - railW - padS);
+        const float badgeW = ui::measure(m, "+99", Type::Caption, false) + padS;
+        auto packInto = [&](float width) {
+            std::vector<view_model::AgentRow> vis = s.agents;
+            std::vector<std::vector<int>> rows;
+            float rh = 0.0f;
+            for (;;) {
+                rows = vis.empty() ? std::vector<std::vector<int>>{}
+                                   : packAgents(m, vis, width, &rh);
+                if (rows.size() <= 2 || vis.size() <= 1) break;
+                vis.pop_back();
+            }
+            agentRowH = rh;
+            return rows;
+        };
+        auto counted = [](const std::vector<std::vector<int>>& rows) {
+            int n = 0;
+            for (const auto& r : rows) n += static_cast<int>(r.size());
+            return n;
+        };
+        float cardsW = cardsFull;
+        if (!s.agents.empty()) {
+            f.agentRows = packInto(cardsW);
+            f.agentMore = static_cast<int>(s.agents.size()) - counted(f.agentRows);
+            if (f.agentMore > 0) {
+                cardsW = std::max(80.0f, cardsFull - badgeW);
+                f.agentRows = packInto(cardsW);
+                f.agentMore = static_cast<int>(s.agents.size()) - counted(f.agentRows);
+            }
         }
         f.agentRowH = agentRowH;
-        f.agentMore = static_cast<int>(s.agents.size()) - static_cast<int>(shown.size());
+        const float stripW = cardsW + (f.agentMore > 0 ? badgeW : 0.0f);
         if (!f.agentRows.empty()) {
             const float h = static_cast<float>(f.agentRows.size()) * agentRowH +
                             static_cast<float>(f.agentRows.size() - 1) * gapS;
-            f.agentStrip = layout::Rect{f.chat.x + padS, f.chat.y + padS, cardsW, h};
+            f.agentStrip = layout::Rect{f.chat.x + padS, f.chat.y + padS, stripW, h};
         }
     }
     {

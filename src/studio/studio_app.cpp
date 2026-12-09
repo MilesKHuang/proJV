@@ -668,6 +668,7 @@ void App::fillSource() {
             s.agents.push_back(std::move(row));
         }
         for (const auto& row : demoAgentRows_) s.agents.push_back(row);
+        for (const auto& row : demoTaskRows_) s.tasks.push_back(row);
         for (const auto& t : runtime_->taskSnapshots()) {
             if (t.state != bg_task::State::Running) continue;
             view_model::TaskRow row;
@@ -1834,6 +1835,20 @@ void App::demoTodo() {
         "- [*] port the rail beside the transcript\n"
         "- [ ] measure the composer split at 200% DPI\n"
         "- take a screenshot of the dock\n";
+}
+
+void App::demoTask() {
+    demoTaskRows_.clear();
+    view_model::TaskRow a;
+    a.tag = "bg#1";
+    a.activity = "working";
+    a.detail = "cargo test --release — running 180 tests, 42 done";
+    demoTaskRows_.push_back(a);
+    view_model::TaskRow b;
+    b.tag = "bg#2";
+    b.activity = "working";
+    b.detail = "npm run build — bundling 1284 modules";
+    demoTaskRows_.push_back(b);
 }
 
 void App::demoAgents(int count) {

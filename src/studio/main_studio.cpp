@@ -79,6 +79,7 @@ struct ShotArgs {
     bool agents = false;   // fabricate role cards: the band only exists during a squad
     int agentCount = 4;    // more than eight exercises the "...+K" fold
     bool todo = false;     // a TODO list with all four marks, to see the status icons
+    bool task = false;     // two background tasks, to see the dock's task rows
     bool composer = false; // a chip and text in the composer: the strip and the field
     bool insert = false;         // the insert selector, open, for a layout shot
     bool palette = false;        // the visual system panel: theme cards over the editor
@@ -109,6 +110,8 @@ ShotArgs shotWanted(int argc, char** argv) {
             if (i + 1 < argc && argv[i + 1][0] != '-') a.agentCount = std::atoi(argv[i + 1]);
         } else if (std::strcmp(argv[i], "--demo-todo") == 0) {
             a.todo = true;
+        } else if (std::strcmp(argv[i], "--demo-task") == 0) {
+            a.task = true;
         } else if (std::strcmp(argv[i], "--demo-composer") == 0) {
             a.composer = true;
         } else if (std::strcmp(argv[i], "--demo-insert") == 0) {
@@ -380,6 +383,7 @@ int runStudio(int argc, char** argv) {
     // the same treatment the fold got: a fixed demo state, set only from the CLI.
     if (shot.agents) app.demoAgents(shot.agentCount);
     if (shot.todo) app.demoTodo();
+    if (shot.task) app.demoTask();
     if (shot.insert) app.setDemoInsert(true);
     if (shot.composer) {
         app.commitInput("look at the failing test in agent_loop.cpp");

@@ -401,6 +401,9 @@ class App {
     // A TODO list with all four marks, so the status ICONS (check / arc / ring) can
     // be looked at without running a turn. Display only, never written anywhere.
     void demoTodo();
+    // Two running background tasks, so the dock's task rows can be looked at without
+    // starting one. Display only.
+    void demoTask();
 
     void requestExit() { wantExit_ = true; }
     bool wantExit() const { return wantExit_; }
@@ -511,6 +514,7 @@ class App {
     // without a squad. Empty in every other run, which is what keeps the band honest.
     std::vector<view_model::AgentRow> demoAgentRows_;
     std::string demoTodo_;
+    std::vector<view_model::TaskRow> demoTaskRows_;
     // A growing "streamed answer" for --demo-stream: the only live signal of output
     // while a real turn runs (the provider reports usage only at the end), so the
     // throughput figure can be exercised without a model.
