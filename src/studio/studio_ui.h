@@ -69,12 +69,26 @@ struct Frame {
     // much of the box it may scroll inside.
     int composerRows = 1;
 
-    // The agent strip wraps, so it is packed during the measuring pass: one entry
-    // per row, holding the indices of the units that landed on it. Packing once
-    // means the height used for the layout and the drawing cannot disagree.
-    std::vector<std::vector<int>> headerAgentRows;
-    float headerAgentRowsY = 0.0f;
-    float headerAgentRowH = 0.0f;
+    // The agent cards float above the transcript (design 03, section 4.1): they are
+    // pure display, so the band exists only while a squad is running and carries no
+    // hit area at all. `agentRows` packs them into rows for the drawing pass.
+    layout::Rect agentStrip;
+    std::vector<std::vector<int>> agentRows;
+    float agentRowH = 0.0f;
+    // Cards beyond the cap are summarised as "...+K" instead of growing the band
+    // without limit: a twenty-role squad must not push the transcript off screen.
+    int agentMore = 0;
+
+    // The static button rail inside the chat card's right edge (New / Sessions /
+    // Reasoning / Dock). The scroll region stops at `chatRail.x`, so no bubble and
+    // no selection highlight can ever be painted under these buttons.
+    layout::Rect chatRail;
+
+    // The composer's two rects (design 03, section 5.4): the control strip and the
+    // text field. They never overlap -- chrome::composerSplit is the only thing
+    // that places them, and a unit test asserts it.
+    layout::Rect composerBar;
+    layout::Rect composerText;
 };
 
 } // namespace studio

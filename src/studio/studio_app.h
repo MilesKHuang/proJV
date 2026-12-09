@@ -226,6 +226,34 @@ class App {
     void slashFill();
     void slashClose();
 
+    // --- composer chips (design 03, section 5) ---------------------------
+    // At most ONE chip is live: the composer names one function at a time (picking
+    // a second replaces the first, which is what a person means by picking it). The
+    // typed text after the chip is the argument, and view_model::composeInput turns
+    // the pair back into the one string the backend has always received.
+    const std::vector<view_model::Pill>& pills() const { return pills_; }
+    void setPill(const std::string& kind, const std::string& target, const std::string& label);
+    void clearPill() { pills_.clear(); }
+    bool insertOpen() const { return insertOpen_; }
+    void toggleInsert();
+    // One row of the insert selector: a squad or a skill, with the one line that
+    // tells them apart. Built when the selector opens, never per frame: reading
+    // every squad's config.json on each frame is the reason a menu can feel heavy.
+    struct InsertRow {
+        std::string kind; // "squad" | "skill"
+        std::string name;
+        std::string desc;
+    };
+    const std::vector<InsertRow>& insertRows() const { return insertRows_; }
+    void insertChoose(int index);
+    // /wish: the wand's panel, a read-only projection of Agent::wishSnapshot() --
+    // the same rule the modals follow. It leaves by the panel, not by the model.
+    struct WishRow {
+        std::string label;
+        std::string value;
+    };
+    std::vector<WishRow> wishRows() const;
+
     // A path or any other text sent from the left column. Goes through the same
     // buffer comparison the slash fill uses: while the field owns the keyboard,
     // only a reload makes it show the new text (see studio_input.cpp).
@@ -324,6 +352,12 @@ class App {
     std::string& themeHex() { return themeHex_; }
     int& themeField() { return themeField_; }
     void themeSelect(int index);
+    // The visual-system panel: theme thumbnails on top, the colour editor under
+    // them. F6 opens on the thumbnails, F7 opens the same panel on the editor --
+    // one entry with two layers, not two buttons for one idea (design 03, sec. 6).
+    bool paletteEdit() const { return paletteEdit_; }
+    void setPaletteEdit(bool on) { paletteEdit_ = on; }
+    void palettePick(int index);
     void themeApply();
     void themeSave();
     int& listSelected() { return listSelected_; }
@@ -355,6 +389,11 @@ class App {
     // Append ONE more demo message, as if a turn were producing bubbles. Used by
     // --demo-stream to reproduce the follow behaviour without a model.
     void demoAppendOne();
+    // Fake roles for --demo-agents: the card band only exists while a squad runs, and
+    // an acceptance image must not depend on a live model. Never set outside a
+    // --screenshot run.
+    void demoAgents();
+
     void requestExit() { wantExit_ = true; }
     bool wantExit() const { return wantExit_; }
     void refuseIfBusy(std::string* why) const;
@@ -445,6 +484,11 @@ class App {
     int slashSelected_ = 0;
     std::vector<help_text::CmdHint> slashAll_;
     std::vector<help_text::CmdHint> slashRows_;
+    // The composer's chip and the insert selector's rows. Front-end state only: the
+    // pills reach the runtime as text through view_model::composeInput.
+    std::vector<view_model::Pill> pills_;
+    std::vector<InsertRow> insertRows_;
+    bool insertOpen_ = false;
     int promptRows_ = 1;
     bool promptReload_ = false;
     int spinnerFrame_ = 0;
@@ -454,6 +498,9 @@ class App {
     // --demo-chat pretends a turn is running, so an acceptance image can show the
     // spinner and the running state without a live model.
     bool demoBusy_ = false;
+    // --demo-agents: rows appended to the strip so the card band can be looked at
+    // without a squad. Empty in every other run, which is what keeps the band honest.
+    std::vector<view_model::AgentRow> demoAgentRows_;
     // A growing "streamed answer" for --demo-stream: the only live signal of output
     // while a real turn runs (the provider reports usage only at the end), so the
     // throughput figure can be exercised without a model.
@@ -495,6 +542,7 @@ class App {
 
     ConfigForm form_;
     std::string themeHex_;
+    bool paletteEdit_ = false;
     int themeField_ = 0;
     std::string themeStatus_;
     int listSelected_ = 0;

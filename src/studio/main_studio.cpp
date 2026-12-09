@@ -76,6 +76,8 @@ struct ShotArgs {
     std::string expandKey; // open ONE folded row, to prove the open state renders
     int scrollUp = 0;      // rows to scroll back before the frame is captured
     int streamEvery = 0;   // append a demo bubble every N frames (follow behaviour)
+    bool agents = false;   // fabricate role cards: the band only exists during a squad
+    bool composer = false; // a chip and text in the composer: the strip and the field
 };
 
 ShotArgs shotWanted(int argc, char** argv) {
@@ -96,6 +98,10 @@ ShotArgs shotWanted(int argc, char** argv) {
             if (i + 1 < argc) a.scrollUp = std::atoi(argv[i + 1]);
         } else if (std::strcmp(argv[i], "--demo-stream") == 0) {
             if (i + 1 < argc) a.streamEvery = std::atoi(argv[i + 1]);
+        } else if (std::strcmp(argv[i], "--demo-agents") == 0) {
+            a.agents = true;
+        } else if (std::strcmp(argv[i], "--demo-composer") == 0) {
+            a.composer = true;
         }
     }
     return a;
@@ -353,6 +359,14 @@ int runStudio(int argc, char** argv) {
         // part of the layout being looked at.
         app.setReceipt(std::string());
         if (!shot.expandKey.empty()) app.toggleRowCollapsed(shot.expandKey);
+    }
+    // The two bands design 03 adds: role cards above the transcript, and a composer
+    // with a chip in it. Both need state a screenshot run does not have, so they get
+    // the same treatment the fold got: a fixed demo state, set only from the CLI.
+    if (shot.agents) app.demoAgents();
+    if (shot.composer) {
+        app.commitInput("look at the failing test in agent_loop.cpp");
+        app.setPill("squad", "monica", "[monica]");
     }
 
     if (dumpOnly) {

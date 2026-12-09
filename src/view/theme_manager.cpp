@@ -44,6 +44,15 @@ void ThemeManager::init(const std::string& themeDir, const std::string& preferre
     if (!installedThemes_.empty()) current_ = installedThemes_[0];
 }
 
+ThemeColors ThemeManager::colorsOf(const std::string& name) const {
+    if (name == builtinName0) return ThemeColors::obsidian();
+    if (name == builtinName1) return ThemeColors::light();
+    for (size_t i = 0; i < installedNames_.size(); ++i) {
+        if (installedNames_[i] == name) return installedThemes_[i];
+    }
+    return current_;
+}
+
 bool ThemeManager::switchTo(const std::string& name) {
     if (name == builtinName0) {
         current_ = ThemeColors::obsidian();

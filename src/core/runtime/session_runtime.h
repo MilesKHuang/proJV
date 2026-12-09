@@ -161,8 +161,11 @@ class SessionRuntime {
     bool snapshotsAvailable() const { return snapshot::isAvailable(snapshotStore_); }
     const std::string& squadsDir() const { return squadsDir_; }
     std::vector<bg_task::Snapshot> taskSnapshots() const;
-    std::vector<std::string> installedSquads() const;
-    std::string squadStatus() const;
+    // Market skills, as scanned at start-up. The "/skill" menu and the composer's
+    // insert selector both list these, so the list leaves by one door instead of two
+    // scans that can disagree (a skill installed mid-run shows up in neither).
+    const std::vector<skill_index::Doc>& skillDocs() const { return skillDocs_; }
+    std::vector<std::string> installedSquads() const;    std::string squadStatus() const;
     std::vector<AgentStatus> squadAgentStatuses() const;
     // Saved sessions, newest first. `title` is the database's (may be empty);
     // view_model::formatSessionRow decides what a picker shows, so the TUI and the

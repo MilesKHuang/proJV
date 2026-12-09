@@ -254,6 +254,73 @@ TEST_CASE("view_model: agent strip rows carry the TUI's cell width and tag") {
     CHECK(s.agents[0].slot == 2);
 }
 
+TEST_CASE("view_model: the supervisor badge is a fact from the backend, not a guess") {
+    // `AgentRow::isSupervisor` drives ONE thing: a crown on the card. It comes from
+    // the runner's drivers_ set (AgentStatus::supervisor), so a front-end can never
+    // decide on its own that the first row looks like a leader.
+    Source src;
+    AgentRow lead;
+    lead.name = "Stark";
+    lead.isSupervisor = true;
+    AgentRow worker;
+    worker.name = "Penny";
+    src.agents = {lead, worker};
+    const Screen s = build(src);
+    REQUIRE(s.agents.size() == 2);
+    CHECK(s.agents[0].isSupervisor);
+    CHECK_FALSE(s.agents[1].isSupervisor);
+    // And it survives into the snapshot a front-end reads.
+    const std::string json = view_model::toJson(s);
+    CHECK(json.find("\"is_supervisor\": true") != std::string::npos);
+    CHECK(json.find("\"is_supervisor\": false") != std::string::npos);
+}
+
+TEST_CASE("view_model: a chip and the typed text compose the one string that is sent") {
+    // The ONLY place a pill becomes text (design 03, 5.3). The backend keeps
+    // receiving one plain command string, so the TUI -- which has no pills -- needs
+    // no change and cannot fall behind.
+    InputView in;
+    in.text = "look at the failing test";
+    CHECK(composeInput(in) == "look at the failing test");
+
+    in.pills.clear();
+    in.pills.push_back({"squad", "monica", "[monica]"});
+    CHECK(composeInput(in) == "/monica look at the failing test");
+
+    in.pills.clear();
+    in.pills.push_back({"skill", "pdf-extract", "[skill: pdf-extract]"});
+    in.text = "page 3";
+    CHECK(composeInput(in) == "/skill pdf-extract page 3");
+
+    // A wish's objective IS the typed text.
+    in.pills.clear();
+    in.pills.push_back({"wish", "", "[wish]"});
+    in.text = "ship the release";
+    CHECK(composeInput(in) == "/wish ship the release");
+
+    // No argument yet: the command still composes, because a chip that silently
+    // vanished between the click and Enter would be worse than a bare command.
+    in.text = "";
+    CHECK(composeInput(in) == "/wish");
+    // Leading blanks the user typed are not part of the argument.
+    in.text = "   ";
+    CHECK(composeInput(in) == "/wish");
+}
+
+TEST_CASE("view_model: pills and the composed line travel in the snapshot") {
+    Source src;
+    src.input.text = "hello";
+    src.input.pills.push_back({"squad", "monica", "[monica]"});
+    const Screen s = build(src);
+    REQUIRE(s.input.pills.size() == 1);
+    CHECK(s.input.pills[0].kind == "squad");
+    CHECK(s.input.pills[0].target == "monica");
+    CHECK(s.input.pills[0].label == "[monica]");
+    const std::string json = view_model::toJson(s);
+    CHECK(json.find("\"pills\"") != std::string::npos);
+    CHECK(json.find("\"composed\": \"/monica hello\"") != std::string::npos);
+}
+
 TEST_CASE("view_model: the keycap bar is the TUI's thirteen hints, in order") {
     const auto caps = keycapHints();
     REQUIRE(caps.size() == 26); // key + label per hint

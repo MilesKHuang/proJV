@@ -404,6 +404,13 @@ struct AgentStatus {
     std::string displayName; // "Penny"; empty for main
     AgentActivity activity = AgentActivity::Idle;
     int msgCount = 0; // messages in this agent's own conversation
+
+    // This role may dispatch to other roles (SquadRunner::drivers_). It is the one
+    // piece of hierarchy a front-end draws, as a badge on the role's card: the
+    // table of "who is in charge" is a backend fact, and letting the front-end
+    // guess it from a name or an order is how two screens end up disagreeing.
+    // Always false for a script-driven squad, which has no drivers at all.
+    bool supervisor = false;
 };
 
 // --- Callbacks for streaming ----------------------------------------

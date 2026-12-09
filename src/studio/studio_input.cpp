@@ -1,23 +1,25 @@
 // proJV studio -- the prompt composer (see studio_input.h).
 //
-// ONE surface, drawn by ImGui itself. There is no card behind the input: the input
-// frame IS the box. No child card, no extra stroke, and the keyboard-navigation
-// cursor is pushed transparent, because that was the second ring (ImGui paints it
-// around whatever item has focus, and the item is inset by its own padding, so the
-// two outlines could never line up).
+// TWO rects, never one. chrome::composerSplit divides the band into a control strip
+// (role capsule, model capsule, insert, wish, the chips) and the text field under
+// it; the two never overlap, and no control is ever painted inside the text rect.
+// Design 03, 5.4 calls this out as the easiest thing to get wrong: a chip drawn over
+// a field looks fine in a screenshot and then eats the click that was meant to put
+// the caret between two words. The split is pure arithmetic and a unit test asserts
+// it for a range of window sizes.
 //
-// It is a MULTILINE field, and that is a behaviour change, not a style one: the
-// single-line field could not wrap and could not hold a second line at all. The
-// keys follow the TUI's meaning and the composer's shape:
+// The field itself is ONE surface, drawn by ImGui: no card behind it, no second
+// stroke, and the navigation cursor is transparent (ImGui paints a ring around
+// whatever has focus, and the item is inset by its own padding, so the two outlines
+// could never line up).
 //
-//   Enter            send (or fill the "/" menu)  -- the TUI's Enter
-//   Shift+Enter      new line                     -- the one key the TUI never had
-//   Ctrl+Enter       new line                     -- same, for IME users
-//   Esc              clear the line / cancel / quit -- the TUI's three meanings
+// Keys: Enter sends (or fills the "/" menu), Shift/Ctrl+Enter starts a new line,
+// Esc clears the line / cancels / quits -- the TUI's meanings plus the one key it
+// never had.
 //
-// The height is NOT decided here: the frame measured the text before it drew
-// anything (Frame::composerRows) and gave the band that many rows, so the chat
-// column shrinks by exactly what the prompt grows.
+// Focus policy: the text field owns the keyboard, and every control of the strip
+// hands it BACK on the frame it is clicked. A capsule that leaves the composer
+// unusable is the bug this design names, so the rule lives in one place here.
 #include "studio/studio_input.h"
 
 #include <algorithm>
@@ -30,6 +32,7 @@
 // ImGuiInputTextState, which is a bigger dependency on the same file.
 #include "imgui_internal.h"
 
+#include "studio/design/chrome.h"
 #include "studio/design/tokens.h"
 #include "studio/studio_app.h"
 #include "studio/studio_theme.h"
@@ -47,33 +50,65 @@ namespace {
 
 char g_buf[8192];
 
+// A capsule: an icon, a label, the same look for both per-input choices (role,
+// model), so the strip reads as one row of controls rather than two widgets that
+// happen to be next to each other.
+bool capsule(const tokens::Metrics& m, const layout::Rect& box, actions::Icon id,
+             const std::string& label, bool on, const char* tooltip) {
+    const ui::Palette p = ui::palette();
+    ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
+    ui::pushWidgetId("capsule_" + label, box);
+    const bool clicked = ImGui::InvisibleButton("##b", ImVec2(box.w, box.h));
+    const bool hovered = ImGui::IsItemHovered();
+    const bool showTip = tooltip && ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal);
+    ui::popWidgetId();
+    const float radius = std::min(box.h * 0.5f, tokens::radiusPx(m, Radius::Md));
+    ui::fillRound(box, hovered ? p.hover : p.inputBg, radius);
+    ui::stroke(box, p.border, m.hairline, radius);
+    const float pad = tokens::spacePx(m, Space::Xs);
+    ui::icon(m, layout::Rect{box.x + pad, box.y, box.h, box.h}, id, on ? p.accent : p.textDim);
+    const float room = std::max(0.0f, box.w - box.h - pad);
+    ui::textAt(m, layout::Rect{box.x + box.h, box.y, room, box.h},
+               ui::fitLine(m, label, room, Type::Small, false), p.text, Type::Small, false, 0.0f,
+               0.5f);
+    if (showTip) ImGui::SetTooltip("%s", tooltip);
+    return clicked;
+}
+
 } // namespace
 
 void drawPrompt(App& app, const Frame& f) {
     const view_model::Screen& s = app.screen();
     const tokens::Metrics& m = f.metrics;
     const ui::Palette p = ui::palette();
+    actions::State st;
+    st.dock = s.dock;
+    st.reasoning = app.source().reasoningExpanded;
+    st.role = s.roleName;
+    st.model = s.model;
+    st.promptFiles = s.promptFiles;
 
     // The app is the truth. Anything that edited the line outside this widget (a
     // slash fill, Esc, Enter, the paste cap) shows up here as a difference and is
     // copied in. No flag to get out of sync.
     if (app.inputText() != g_buf) std::snprintf(g_buf, sizeof g_buf, "%s", app.inputText().c_str());
-    // The arrow keys belong to the caret once the prompt holds more than one row;
-    // the key map reads this before the widget is submitted.
     app.setPromptRows(f.composerRows);
 
     const layout::Rect box = f.composer;
+    const layout::Rect bar = f.composerBar;
+    const layout::Rect fieldBox = f.composerText;
     const float radius = tokens::radiusPx(m, Radius::Md);
     const float padX = tokens::spacePx(m, Space::Md);
     const float padY = tokens::spacePx(m, Space::Sm);
-
     const bool modalOpen = app.modal() != "none";
 
-    // Focus policy, and the reason the header buttons were dead: a field that calls
-    // SetKeyboardFocusHere() every frame keeps ImGui's active id forever, and while
-    // an item owns the active id no other widget can be pressed. Ask once; take the
-    // keyboard back only when the user clicks a spot nothing claimed, returns from a
-    // dialog, or has just sent a line.
+    // One surface for the whole band: the strip and the field sit on it, and the
+    // field's own frame is what marks the typing area.
+    ui::card(box, m, false);
+
+    // Focus policy. The field asks once; it takes the keyboard back when the user
+    // clicks a spot nothing claimed, returns from a dialog, has just sent a line, or
+    // clicks any control of the strip.
     static bool wantFocus = true;
     static bool wasModal = false;
     if (wasModal && !modalOpen) wantFocus = true;
@@ -81,8 +116,114 @@ void drawPrompt(App& app, const Frame& f) {
     if (!modalOpen && !wantFocus && ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
         !ImGui::IsAnyItemActive())
         wantFocus = true;
+    bool barClicked = false;
 
-    ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
+    // ---- the control strip ------------------------------------------------
+    float x = bar.x;
+    const float h = std::min(bar.h, m.controlH);
+    const float y = bar.y + (bar.h - h) * 0.5f;
+    const float gap = tokens::spacePx(m, Space::Xs);
+    if (bar.h > 0.0f) {
+        const std::string roleLabel = actions::label(actions::Id::Role, st);
+        const float roleW =
+            std::min(std::max(90.0f * m.factor,
+                              ui::measure(m, roleLabel, Type::Small, false) + h + 3.0f * gap),
+                     bar.w);
+        if (capsule(m, layout::Rect{x, y, roleW, h}, actions::Icon::Role, roleLabel,
+                    st.promptFiles > 1, actions::tooltip(actions::Id::Role, st).c_str())) {
+            barClicked = true;
+            app.switchPromptNext();
+        }
+        x += roleW + gap;
+
+        if (x < bar.right()) {
+            const std::string modelLabel = actions::label(actions::Id::Model, st);
+            const float modelW =
+                std::min(std::max(70.0f * m.factor,
+                                  ui::measure(m, modelLabel, Type::Small, false) + h + 3.0f * gap),
+                         std::max(0.0f, bar.right() - x));
+            if (capsule(m, layout::Rect{x, y, modelW, h}, actions::Icon::Model, modelLabel, false,
+                        actions::tooltip(actions::Id::Model, st).c_str())) {
+                barClicked = true;
+                app.openModal("model");
+            }
+            x += modelW + gap;
+        }
+
+        // The insert selector: squads and skills, the two "pick a target, then say
+        // something" functions. A plain command (/help, /compress) is NOT here on
+        // purpose -- it is typed, and turning it into a chip adds a click and
+        // removes nothing.
+        const float cell = h;
+        if (x + cell <= bar.right()) {
+            if (ui::iconButton(m, layout::Rect{x, y, cell, cell}, actions::Icon::Insert,
+                               app.insertOpen(), "insert a squad or a skill")) {
+                barClicked = true;
+                app.toggleInsert();
+                ImGui::OpenPopup("##insert");
+            }
+            x += cell + gap;
+        }
+        // The wand: /wish. Same shape as insert (pick the function, then say what
+        // you want), with its own progress panel.
+        if (x + cell <= bar.right()) {
+            bool hasWish = false;
+            for (const auto& pill : app.pills())
+                if (pill.kind == "wish") hasWish = true;
+            if (ui::iconButton(m, layout::Rect{x, y, cell, cell}, actions::Icon::Wand, hasWish,
+                               "/wish: type the objective, Enter starts it")) {
+                barClicked = true;
+                if (hasWish)
+                    app.clearPill();
+                else
+                    app.setPill("wish", "", "[wish]");
+                ImGui::OpenPopup("##wish");
+            }
+            x += cell + gap;
+        }
+
+        // The chips. Clicking one removes it; the text after them is the argument.
+        const float pillH =
+            std::min(h, tokens::linePx(m, Type::Small) + 2.0f * tokens::spacePx(m, Space::Xs));
+        const float pillY = y + (h - pillH) * 0.5f;
+        const float pillPad = tokens::spacePx(m, Space::Sm);
+        for (const view_model::Pill& pill : app.pills()) {
+            const float want = ui::measure(m, pill.label, Type::Small, false) + 3.0f * pillPad;
+            const float w = std::min(want, std::max(0.0f, bar.right() - x));
+            if (w < 8.0f) break;
+            const layout::Rect chip{x, pillY, w, pillH};
+            ui::badge(m, chip,
+                      ui::fitLine(m, pill.label, chip.w - 3.0f * pillPad, Type::Small, false),
+                      ui::contrastOn(p.accent), p.accent);
+            // The cross says "this is one thing, not text": a chip with no mark reads
+            // as a label and the reader tries to put the caret inside it.
+            {
+                const float r = tokens::typePx(m, Type::Small) * 0.22f;
+                const float cx = chip.right() - pillPad * 0.9f;
+                const float cy = chip.y + chip.h * 0.5f;
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                const float th = std::max(1.0f, m.hairline);
+                dl->AddLine(ImVec2(cx - r, cy - r), ImVec2(cx + r, cy + r), ui::contrastOn(p.accent),
+                            th);
+                dl->AddLine(ImVec2(cx - r, cy + r), ImVec2(cx + r, cy - r), ui::contrastOn(p.accent),
+                            th);
+            }
+            ImGui::SetCursorScreenPos(ImVec2(chip.x, chip.y));
+            ui::pushWidgetId("pill_" + pill.label, chip);
+            const bool hit = ImGui::InvisibleButton("##b", ImVec2(chip.w, chip.h));
+            const bool hot = ImGui::IsItemHovered();
+            ui::popWidgetId();
+            if (hot) ImGui::SetTooltip("click to remove this %s chip", pill.kind.c_str());
+            if (hit) {
+                barClicked = true;
+                app.clearPill();
+            }
+            x += w + gap;
+        }
+    }
+
+    // ---- the text field ---------------------------------------------------
+    ImGui::SetCursorScreenPos(ImVec2(fieldBox.x, fieldBox.y));
     // The left column can push text into this line (a path, a `@path`). While the
     // field owns the keyboard it keeps its own copy of the text, so the only way to
     // show the new buffer is to drop the active id for one frame and take the
@@ -92,6 +233,19 @@ void drawPrompt(App& app, const Frame& f) {
         ImGui::ClearActiveID();
         wantFocus = true;
     }
+    // A click on the strip hands the keyboard back on the same frame:
+    // SetKeyboardFocusHere is read by the NEXT input item submitted, which is this.
+    if (barClicked) wantFocus = true;
+    // A popup's lifetime belongs to ImGui: Escape, a click outside and a chosen row
+    // all close it. Mirror that into the app's flag and take the keyboard back when
+    // it closes, whichever of those it was -- "the selector closed and now I cannot
+    // type" is the exact failure design 03, 5.4 tells us to test.
+    const bool popupOpen = ImGui::IsPopupOpen("##insert") || ImGui::IsPopupOpen("##wish");
+    if (!popupOpen && app.insertOpen()) app.toggleInsert();
+    static bool wasPopup = false;
+    if (wasPopup && !popupOpen) wantFocus = true;
+    wasPopup = popupOpen;
+
     ImGui::PushStyleColor(ImGuiCol_FrameBg, p.surface);
     ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, p.surface);
     ImGui::PushStyleColor(ImGuiCol_FrameBgActive, p.surface);
@@ -105,21 +259,20 @@ void drawPrompt(App& app, const Frame& f) {
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, m.hairline);
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(padX, padY));
 
-    // Enter validates, Shift+Enter and Ctrl+Enter insert a newline. That is
-    // ImGuiInputTextFlags_CtrlEnterForNewLine's exact definition in multiline mode
-    // (imgui_widgets.cpp: "Determine if we turn Enter into a \n character"), and
-    // WordWrap is what makes a long line wrap instead of scrolling sideways.
+    // Enter validates, Shift+Enter and Ctrl+Enter insert a newline: that is
+    // ImGuiInputTextFlags_CtrlEnterForNewLine's exact definition in multiline mode,
+    // and WordWrap is what makes a long line wrap instead of scrolling sideways.
     const ImGuiInputTextFlags flags =
         ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CtrlEnterForNewLine |
         ImGuiInputTextFlags_WordWrap | ImGuiInputTextFlags_EscapeClearsAll;
-    if (!modalOpen && wantFocus) ImGui::SetKeyboardFocusHere();
+    if (!modalOpen && wantFocus && !app.insertOpen()) ImGui::SetKeyboardFocusHere();
     ui::pushType(m, Type::Mono, true);
     // The daily view is a real conversation too: its scheduled lines arrive from
     // routine.json, and a line typed here goes into the same session. Disabled only
     // when there is no pane behind it at all (initialize failed).
     if (app.showingDaily() && !app.dailyReady()) ImGui::BeginDisabled();
-    const bool entered =
-        ImGui::InputTextMultiline("##prompt", g_buf, sizeof g_buf, ImVec2(box.w, box.h), flags);
+    const bool entered = ImGui::InputTextMultiline("##prompt", g_buf, sizeof g_buf,
+                                                   ImVec2(fieldBox.w, fieldBox.h), flags);
     if (app.showingDaily() && !app.dailyReady()) ImGui::EndDisabled();
     const bool edited = ImGui::IsItemEdited();
     const bool active = ImGui::IsItemActive();
@@ -135,12 +288,51 @@ void drawPrompt(App& app, const Frame& f) {
     if (g_buf[0] == '\0' && !active && !s.input.placeholder.empty()) {
         const float rowH = tokens::typePx(m, Type::Mono);
         ui::textAt(m,
-                   layout::Rect{box.x + padX + m.hairline, box.y + padY + m.hairline,
-                                std::max(1.0f, box.w - 2.0f * padX), rowH},
+                   layout::Rect{fieldBox.x + padX + m.hairline, fieldBox.y + padY + m.hairline,
+                                std::max(1.0f, fieldBox.w - 2.0f * padX), rowH},
                    s.input.placeholder, p.textDim, Type::Mono, true, 0.0f, 0.0f);
     }
 
+    // ---- the two selectors, as popups anchored at the strip ---------------
+    // A popup is the right host for "pick one of N": ImGui owns the keyboard while
+    // it is open, Escape closes it, and the field takes the keyboard back on the
+    // next frame (wantFocus above). Neither popup opens over the text rect: both are
+    // anchored upward from the strip.
+    ImGui::SetNextWindowPos(ImVec2(bar.x, bar.y), ImGuiCond_Appearing, ImVec2(0.0f, 1.0f));
+    if (ImGui::BeginPopup("##insert")) {
+        ui::text(m, "Insert", p.textDim, Type::Small);
+        const std::vector<App::InsertRow>& rows = app.insertRows();
+        if (rows.empty()) ui::hint(m, "(no squads or skills installed)");
+        for (size_t i = 0; i < rows.size(); ++i) {
+            const std::string label = (rows[i].kind == "skill" ? "[skill] " : "[squad] ") +
+                                      rows[i].name + "  " + rows[i].desc;
+            if (ui::listRow(m, label, false)) {
+                app.insertChoose(static_cast<int>(i));
+                ImGui::CloseCurrentPopup();
+            }
+        }
+        ImGui::EndPopup();
+    }
+    ImGui::SetNextWindowPos(ImVec2(bar.x, bar.y), ImGuiCond_Appearing, ImVec2(0.0f, 1.0f));
+    if (ImGui::BeginPopup("##wish")) {
+        ui::text(m, "/wish", p.textDim, Type::Small);
+        for (const auto& row : app.wishRows()) {
+            const std::string line = row.label + ":  " + row.value;
+            ui::text(m, ui::fitLine(m, line, 420.0f * m.factor, Type::Small, false), p.text,
+                     Type::Small);
+        }
+        ImGui::Dummy(ImVec2(1.0f, tokens::spacePx(m, Space::Xs)));
+        ui::hint(m, "type the objective in the field, Enter starts the wish");
+        ImGui::EndPopup();
+    }
+
     if (edited) app.commitInput(g_buf);
+    // A chip is deleted as ONE block: Backspace on an empty line removes it, exactly
+    // as if it were a character (design 03, 10.5). Typing first is never hijacked.
+    if (edited && g_buf[0] == '\0' && !app.pills().empty() &&
+        ImGui::IsKeyPressed(ImGuiKey_Backspace, false)) {
+        app.clearPill();
+    }
     if (entered) {
         // The "/" menu owns Enter while it is open: it fills the line, never sends.
         if (app.slashOpen())

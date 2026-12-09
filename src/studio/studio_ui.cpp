@@ -553,7 +553,13 @@ void drawChat(App& app, const Frame& f) {
     const view_model::Screen& s = app.screen();
 
     ui::card(f.chat, m, false);
-    const layout::Rect inner = f.chat.inset(tokens::spacePx(m, Space::Sm));
+    // The scroll region stops at the rail's left edge: the four static buttons are
+    // never scrolled, never painted over, and never share a rect with a bubble.
+    layout::Rect bodyRect = f.chat.inset(tokens::spacePx(m, Space::Sm));
+    if (!f.chatRail.empty() && f.chatRail.x > bodyRect.x)
+        bodyRect.w =
+            std::max(1.0f, f.chatRail.x - tokens::spacePx(m, Space::Sm) * 0.5f - bodyRect.x);
+    const layout::Rect inner = bodyRect;
     const bool open = ui::beginScroll("##chat", inner, m, p.surface);
     const int req = app.takeScrollRequest();
     // How far the reader is from the end of the transcript AS THEY LAST SAW IT.
@@ -578,7 +584,7 @@ void drawChat(App& app, const Frame& f) {
         // The highlight is painted on the foreground list, so it must be told where
         // the chat is: without the rectangle a drag past the last bubble paints over
         // the composer and the dock.
-        g_surface.setClip(f.chat.x, f.chat.y, f.chat.x + f.chat.w, f.chat.y + f.chat.h);
+        g_surface.setClip(inner.x, inner.y, inner.x + inner.w, inner.y + inner.h);
         // Start this frame's line list. drawBlock fills it; handleInput selects over
         // it, highlights it and copies from it -- one source for all three.
         g_surface.beginDraw();
@@ -669,34 +675,55 @@ void drawDock(App& app, const Frame& f) {
         if (s.todoEmpty) {
             ui::hint(m, "(No active tasks)");
         } else {
+            // The one change the design asks of this list (section 4.2): the state
+            // becomes an ICON in front of the text, not a word after it. No cards,
+            // no borders -- the rows were readable, only the status was noise.
+            const float iconSide = tokens::linePx(m, Type::Small);
+            const float bullet = iconSide + tokens::spacePx(m, Space::Sm);
             for (const auto& row : s.todo) {
                 const std::string ThemeColors::*color = &ThemeColors::todoPending;
-                if (row.kind == "done")
+                actions::Icon mark = actions::Icon::Ring;
+                if (row.kind == "done") {
                     color = &ThemeColors::todoDone;
-                else if (row.kind == "inprogress")
+                    mark = actions::Icon::Check;
+                } else if (row.kind == "inprogress") {
                     color = &ThemeColors::todoInProgress;
-                else if (row.kind == "open")
+                    mark = actions::Icon::Spin;
+                } else if (row.kind == "open") {
                     color = &ThemeColors::todoOpen;
+                }
                 const ImU32 col = studio_theme::field(color);
-                // Bullet, then the text with a hanging indent: a wrapped task line
-                // stays aligned under its first character.
-                const float bullet = tokens::spacePx(m, Space::Md);
                 const ImVec2 at = ImGui::GetCursorScreenPos();
-                const float r = std::max(1.5f, m.hairline * 1.5f);
-                ImGui::GetWindowDrawList()->AddCircleFilled(
-                    ImVec2(at.x + r, at.y + tokens::linePx(m, Type::Small) * 0.45f), r, col);
+                ui::icon(m, layout::Rect{at.x, at.y, iconSide, iconSide}, mark, col);
+                // The text keeps its hanging indent: a wrapped task line stays
+                // aligned under its first character.
                 ImGui::Indent(bullet);
                 studio_md::drawPlain(row.text, ImGui::GetContentRegionAvail().x, col);
                 ImGui::Unindent(bullet);
             }
         }
-        if (!s.tasksEmpty) {
-            ui::divider(m);
+        // Background tasks, in the SAME visual language as a role card (section
+        // 4.3): a lamp, the name, and the line it last said. They used to be a
+        // single dim line the reader's eye went straight past.
+        ui::divider(m);
+        if (s.tasksEmpty) {
+            ui::hint(m, "(no background tasks)");
+        } else {
+            const float lamp = tokens::linePx(m, Type::Small);
             for (const auto& t : s.tasks) {
-                const std::string line = t.tag + "  " + t.detail;
-                ui::text(m,
-                         ui::fitLine(m, line, ImGui::GetContentRegionAvail().x, Type::Small, false),
-                         p.textDim, Type::Small);
+                const ImVec2 at = ImGui::GetCursorScreenPos();
+                const float pad = tokens::spacePx(m, Space::Sm);
+                ui::icon(m, layout::Rect{at.x, at.y, lamp, lamp}, actions::Icon::Lamp, p.accent);
+                const float nameW = std::min(ui::measure(m, t.tag, Type::Small, false) + pad,
+                                             std::max(0.0f, inner.w - lamp - pad));
+                ui::textAt(m, layout::Rect{at.x + lamp + pad, at.y, nameW, lamp}, t.tag, p.text,
+                           Type::Small, false, 0.0f, 0.0f);
+                const float restX = at.x + lamp + pad + nameW;
+                const float restW = std::max(0.0f, inner.right() - restX);
+                ui::textAt(m, layout::Rect{restX, at.y, restW, lamp},
+                           ui::fitLine(m, t.detail, restW, Type::Caption, false), p.textDim,
+                           Type::Caption, false, 0.0f, 0.0f);
+                ImGui::Dummy(ImVec2(1.0f, lamp + tokens::spacePx(m, Space::Xs) * 0.5f));
             }
         }
     }
@@ -711,51 +738,80 @@ namespace {
 
 // ---- header --------------------------------------------------------------
 
-// One agent unit, placed: "[Penny] * narration". A fixed cell keeps an idle agent
-// from shifting its neighbours, exactly like the TUI's size(WIDTH, EQUAL, cols).
-void drawAgentUnit(const Metrics& m, const layout::Rect& box, const view_model::AgentRow& a) {
+// One role card, placed: a lamp, the name, a crown for a supervisor, and one line
+// of narration under them. Pure display -- the card is not a control and never
+// takes a click, which is exactly why it can float above the transcript instead of
+// permanently occupying a band (design 03, section 4.1).
+void drawRoleCard(const Metrics& m, const layout::Rect& box, const view_model::AgentRow& a) {
     const Palette p = ui::palette();
-    const float pad = tokens::spacePx(m, Space::Xs);
-    layout::Rect rest = box;
-    const float tagW = std::min(rest.w, ui::measure(m, a.tag, Type::Caption, false) + pad);
-    ui::textAt(m, layout::Rect{rest.x, rest.y, tagW, rest.h}, a.idle ? a.tag : a.tag,
-               a.idle ? p.textDim : p.text, Type::Caption, false, 0.0f);
-    rest.x += tagW;
-    rest.w -= tagW;
-    if (!a.idle && rest.w > m.iconSize) {
-        const ImU32 glyph =
-            a.activity == "error"
-                ? p.danger
-                : studio_theme::fromHex(ThemeManager::instance().current().*
-                                        speaker_slots::paletteField(static_cast<size_t>(a.slot)));
-        drawSpinner(m, layout::Rect{rest.x, rest.y, m.iconSize + pad, rest.h}, glyph);
-        rest.x += m.iconSize + pad;
-        rest.w -= m.iconSize + pad;
+    const float pad = tokens::spacePx(m, Space::Sm);
+    const float lamp = tokens::linePx(m, Type::Caption);
+    const float lineH = tokens::linePx(m, Type::Caption);
+    const ImU32 slotCol =
+        studio_theme::fromHex(ThemeManager::instance().current().*
+                              speaker_slots::paletteField(static_cast<size_t>(a.slot)));
+    // The lamp is the state: accent while working (in the role's own colour, so two
+    // working roles are still two different lamps), muted when idle, danger on an
+    // error. Colour carries one meaning -- busy / idle / failed -- and nothing else.
+    const ImU32 lampCol = a.activity == "error" ? p.danger : (a.idle ? p.textDim : slotCol);
+    if (a.activity == "working") {
+        drawSpinner(m, layout::Rect{box.x, box.y, lamp, lineH}, lampCol);
+    } else {
+        ui::icon(m, layout::Rect{box.x, box.y, lamp, lineH}, actions::Icon::Lamp, lampCol);
     }
-    if (rest.w > 0.0f) {
-        ui::textAt(m, rest, ui::fitLine(m, a.detail, rest.w, Type::Caption, false), p.textDim,
-                   Type::Caption, false, 0.0f);
+    float x = box.x + lamp + tokens::spacePx(m, Space::Xs);
+    const float nameW = std::min(ui::measure(m, a.name, Type::Caption, false) + pad,
+                                 std::max(0.0f, box.right() - x));
+    ui::textAt(m, layout::Rect{x, box.y, nameW, lineH}, a.name, a.idle ? p.textDim : p.text,
+               Type::Caption, false, 0.0f, 0.0f);
+    x += nameW;
+    if (a.isSupervisor && x + lamp <= box.right()) {
+        // The supervisor badge: the ONE piece of hierarchy this window draws, as a
+        // crown in the accent colour. Not a nesting, not a border, not a colour
+        // scheme -- those all need a second rule to read, a crown needs none.
+        ui::icon(m, layout::Rect{x, box.y, lamp, lineH}, actions::Icon::Crown, p.accent);
+        x += lamp + tokens::spacePx(m, Space::Xs);
+    }
+    if (!a.detail.empty() && box.h > lineH) {
+        const layout::Rect caption{box.x + lamp + tokens::spacePx(m, Space::Xs),
+                                   box.y + lineH, std::max(0.0f, box.w - lamp - pad), lineH};
+        ui::textAt(m, caption, ui::fitLine(m, a.detail, caption.w, Type::Caption, false), p.textDim,
+                   Type::Caption, false, 0.0f, 0.0f);
     }
 }
 
-// ---- header actions ------------------------------------------------------
+// The role cards' band, above the transcript. Drawn last among the body bands so a
+// card's caption is never clipped by the chat card's own scroll region.
+void drawAgentStrip(App& app, const Frame& f) {
+    const view_model::Screen& s = app.screen();
+    if (s.agentsEmpty || f.agentStrip.empty()) return;
+    const Metrics& m = f.metrics;
+    const Palette p = ui::palette();
+    const float gap = tokens::spacePx(m, Space::Xl);
+    if (f.agentMore > 0) {
+        const std::string more = "+" + std::to_string(f.agentMore);
+        const float w = ui::measure(m, more, Type::Caption, false) + tokens::spacePx(m, Space::Sm);
+        ui::textAt(m,
+                   layout::Rect{f.agentStrip.right() - w, f.agentStrip.y, w, f.agentRowH}, more,
+                   p.textDim, Type::Caption, false, 1.0f, 0.0f);
+    }
+    for (size_t r = 0; r < f.agentRows.size(); ++r) {
+        const std::vector<int>& idxs = f.agentRows[r];
+        if (idxs.empty()) continue;
+        const float unitW = (f.agentStrip.w - gap * static_cast<float>(idxs.size() - 1)) /
+                            static_cast<float>(std::max<size_t>(1, idxs.size()));
+        float x = f.agentStrip.x;
+        const float y = f.agentStrip.y + static_cast<float>(r) * f.agentRowH;
+        for (int idx : idxs) {
+            if (idx < 0 || idx >= static_cast<int>(s.agents.size())) continue;
+            drawRoleCard(m, layout::Rect{x, y, unitW, f.agentRowH},
+                         s.agents[static_cast<size_t>(idx)]);
+            x += unitW + gap;
+        }
+    }
+}
 
-// The header's buttons, planned ONCE per frame. The same widths size the band
-// (computeFrame) and draw the buttons (drawHeader), so a wrap can never disagree
-// with the space that was reserved for it -- the class of bug that made every
-// previous "the layout is a frame behind" report.
-struct HeaderPlan {
-    std::vector<std::string> labels;
-    std::vector<std::string> tooltips;
-    std::vector<float> widths;
-    std::vector<std::vector<int>> rows;
-    float gap = 0.0f;
-    float rowH = 0.0f;
-    float height = 0.0f;
-    float firstRowW = 0.0f;
-};
-
-HeaderPlan g_headerPlan;
+// ---- header --------------------------------------------------------------
 
 GKey keyFor(actions::Id id) {
     switch (id) {
@@ -785,11 +841,6 @@ GKey keyFor(actions::Id id) {
     return GKey::None;
 }
 
-// The header's buttons are Ghost: the strip and a Secondary button share one
-// surface colour, so eleven filled buttons read as eleven floating words. Hover
-// is where the fill and the shortcut appear anyway.
-const ui::Btn kHeaderButton = ui::Btn::Ghost;
-
 // The product line: name + version, ONE spelling for the header's reserve and the
 // header's draw (a drift between the two is a header that overlaps its buttons).
 std::string wordmark(const view_model::Screen& s) {
@@ -802,44 +853,40 @@ actions::State headerState(const App& app) {
     st.dock = s.dock;
     st.reasoning = app.source().reasoningExpanded;
     st.role = s.roleName;
+    st.model = s.model;
     st.promptFiles = s.promptFiles;
+    // The MCP corner dot and its tooltip come from the same snapshot the dialog
+    // draws: a server that is off or untrusted counts as down.
+    st.mcpServers = static_cast<int>(s.mcp.rows.size());
+    for (const auto& r : s.mcp.rows) {
+        st.mcpTools += r.tools;
+        if (!r.enabled || !r.trusted) ++st.mcpDown;
+    }
     return st;
 }
 
-float rowWidth(const std::vector<float>& widths, const std::vector<int>& row, float gap) {
-    float w = 0.0f;
-    for (size_t i = 0; i < row.size(); ++i) {
-        w += widths[static_cast<size_t>(row[i])] + (i == 0 ? 0.0f : gap);
-    }
-    return w;
+// A square icon button's box: the corner row's height, square, at the given x.
+layout::Rect iconCell(const Metrics& m, float x, float y, float h) {
+    const float side = std::max(h, m.iconSize + 2.0f * tokens::spacePx(m, Space::Xs));
+    return layout::Rect{x, y, side, side};
 }
 
-HeaderPlan planHeaderActions(const App& app, const Metrics& m, float rowW) {
-    HeaderPlan plan;
-    const std::vector<actions::Item>& items = actions::header();
+// The four system icons, right-aligned: Theme (the visual system, former Theme +
+// Colors) / MCP / Config / Help. Low frequency, global, always in the same place
+// (design 03, section 3.2).
+void drawSystemIcons(App& app, const Metrics& m, const layout::Rect& row, float h) {
+    const Palette p = ui::palette();
     const actions::State st = headerState(app);
-    plan.gap = tokens::spacePx(m, Space::Sm);
-    plan.rowH = m.controlH;
-    for (const actions::Item& it : items) {
-        plan.labels.push_back(actions::label(it.id, st));
-        plan.tooltips.push_back(actions::tooltip(it.id, st));
+    const std::vector<const actions::Item*> items = actions::inGroup(actions::Group::System);
+    float x = row.right();
+    for (auto it = items.rbegin(); it != items.rend(); ++it) {
+        const actions::Item& item = **it;
+        const layout::Rect box = iconCell(m, x - h, row.y + (h - h) * 0.5f, h);
+        const std::string tip = actions::tooltip(item.id, st);
+        x -= h;
+        if (ui::iconButton(m, box, item.icon, false, tip.c_str())) app.handleKey(keyFor(item.id));
+        if (item.id == actions::Id::Mcp && st.mcpDown > 0) ui::iconCornerDot(m, box, p.danger);
     }
-    for (size_t i = 0; i < plan.labels.size() && i < items.size(); ++i) {
-        const float w = ui::buttonWidth(m, plan.labels[i], kHeaderButton);
-        plan.widths.push_back(std::min(std::max(1.0f, rowW), w));
-    }
-    // The wordmark keeps its room; the pills and the spinner give way first, and
-    // the buttons never do. Row 0 fits next to the title, later rows get the width.
-    // The wordmark is a small pill now: name + version at the Small tier plus its
-    // padding. The packing and the drawing read the same string and tier, so the
-    // buttons can never land on top of it.
-    const float reserve = ui::measure(m, wordmark(app.screen()), Type::Small, false) +
-                          2.0f * tokens::spacePx(m, Space::Sm) + tokens::spacePx(m, Space::Lg);
-    plan.rows = actions::pack(plan.widths, plan.gap, std::max(0.0f, rowW - reserve), rowW);
-    if (!plan.rows.empty()) plan.firstRowW = rowWidth(plan.widths, plan.rows[0], plan.gap);
-    const float n = static_cast<float>(plan.rows.size());
-    plan.height = n > 0.0f ? n * plan.rowH + (n - 1.0f) * plan.gap : 0.0f;
-    return plan;
 }
 
 void drawHeader(App& app, const Frame& f) {
@@ -857,89 +904,56 @@ void drawHeader(App& app, const Frame& f) {
         f.header.inset(pad, tokens::spacePx(m, Space::Sm), pad, tokens::spacePx(m, Space::Sm));
     const float titleH = tokens::linePx(m, Type::Title);
     const float row0H = std::max(titleH, m.controlH);
-    const HeaderPlan& plan = g_headerPlan;
-    const std::vector<actions::Item>& items = actions::header();
 
-    // Every key the product documents is a button (design/actions.h), right
-    // aligned, wrapping into another row when the window is narrow. Nothing is
-    // dropped: a hidden action is a function the user cannot find.
-    for (size_t r = 0; r < plan.rows.size(); ++r) {
-        const std::vector<int>& idxs = plan.rows[r];
-        float x = row.right() - rowWidth(plan.widths, idxs, plan.gap);
-        const float y =
-            row.y + (row0H - plan.rowH) * 0.5f + static_cast<float>(r) * (plan.rowH + plan.gap);
-        for (int idx : idxs) {
-            if (idx < 0 || idx >= static_cast<int>(items.size())) continue;
-            const size_t i = static_cast<size_t>(idx);
-            const actions::Item& item = items[i];
-            const layout::Rect box{x, y, plan.widths[i], plan.rowH};
-            const std::string shown = ui::fitLine(
-                m, plan.labels[i], plan.widths[i] - 2.0f * tokens::spacePx(m, Space::Md),
-                Type::Body, false);
-            if (ui::buttonAt(m, box, shown, kHeaderButton, plan.tooltips[i].c_str())) {
-                app.handleKey(keyFor(item.id));
-            }
-            x += plan.widths[i] + plan.gap;
-        }
-    }
-    const float leftW =
-        std::max(0.0f, row.w - (plan.firstRowW > 0.0f ? plan.firstRowW + plan.gap : 0.0f));
-
-    // Title: the largest tier that fits the space that is left, MEASURED so the
-    // pills can follow the text instead of floating at the right edge of a box
-    // that is mostly empty.
-    // The product line, one muted pill: "proJV studio 0.7.10". It is a LABEL, not a
-    // button -- the buttons beside it are Body tier and the accent belongs to the
-    // one action on the row, so this sits one tier down, in the dim text colour on
-    // the plain surface. (It was an accent-filled Display-tier block: the loudest
-    // thing in the window, for the one word nobody needs to click.)
+    // Brand only. The eleven word buttons that used to live here are gone: four of
+    // them are the rail beside the transcript, two are capsules on the composer,
+    // and four are the icons at the right end of this very row.
     const std::string titleText = wordmark(s);
-    // No phase pill beside it either: the state already lives in the status line and
-    // on the session card.
-    const float spinnerW = s.busy ? m.iconSize + tokens::spacePx(m, Space::Xs) : 0.0f;
-    const float minTitleW = 72.0f * m.factor;
-    const float titlePadX = tokens::spacePx(m, Space::Sm);
     const Type titleTier = Type::Small;
-    const float budget = leftW - spinnerW - tokens::spacePx(m, Space::Lg);
-    const float titleW = std::min(ui::measure(m, titleText, titleTier, false) + 2.0f * titlePadX,
-                                  std::max(minTitleW, budget));
-
-    const bool showPills = budget >= minTitleW;
+    const float titlePadX = tokens::spacePx(m, Space::Sm);
     const float markH = tokens::linePx(m, titleTier) + 2.0f * tokens::spacePx(m, Space::Xs);
+    const float systemW = static_cast<float>(actions::inGroup(actions::Group::System).size()) *
+                          std::max(row0H, m.iconSize + 2.0f * tokens::spacePx(m, Space::Xs));
+    const float spinnerW = s.busy ? m.iconSize + tokens::spacePx(m, Space::Sm) : 0.0f;
+    const float titleW = std::min(ui::measure(m, titleText, titleTier, false) + 2.0f * titlePadX,
+                                  std::max(1.0f, row.w - systemW - spinnerW - pad));
     const layout::Rect titleBox{row.x, row.y + (row0H - markH) * 0.5f, titleW, markH};
     ui::badge(m, titleBox,
               ui::fitLine(m, titleText, titleBox.w - 2.0f * titlePadX, titleTier, false), p.textDim,
               p.surface);
-    if (showPills) {
-        float x = titleBox.right() + tokens::spacePx(m, Space::Lg);
-        const float pillH = tokens::linePx(m, Type::Caption) + 2.0f * tokens::spacePx(m, Space::Xs);
-        const float pillY = row.y + (row0H - pillH) * 0.5f;
-        // Only the spinner: the phase word lives in the status line, one line above
-        // the prompt, where it is read together with the turn's clock.
-        if (s.busy) drawSpinner(m, layout::Rect{x, pillY, m.iconSize, pillH}, p.accent);
+    if (s.busy) {
+        drawSpinner(m,
+                    layout::Rect{titleBox.right() + tokens::spacePx(m, Space::Sm),
+                                 row.y + (row0H - markH) * 0.5f, m.iconSize, markH},
+                    p.accent);
     }
+    drawSystemIcons(app, m, row, row0H);
+}
 
-    // Agent strip: packed into whole rows by the frame, drawn here.
-    if (!s.agentsEmpty && !f.headerAgentRows.empty()) {
-        const float unitGap = tokens::spacePx(m, Space::Xl);
-        for (size_t r = 0; r < f.headerAgentRows.size(); ++r) {
-            const std::vector<int>& idxs = f.headerAgentRows[r];
-            if (idxs.empty()) continue;
-            const int first = idxs.front();
-            const int last = idxs.back();
-            const float unitW = (leftW - unitGap * static_cast<float>(idxs.size() - 1)) /
-                                static_cast<float>(std::max<size_t>(1, idxs.size()));
-            (void)first;
-            (void)last;
-            float x = row.x;
-            const float y = f.headerAgentRowsY + static_cast<float>(r) * f.headerAgentRowH;
-            for (int idx : idxs) {
-                const view_model::AgentRow& a = s.agents[static_cast<size_t>(idx)];
-                drawAgentUnit(m, layout::Rect{x, y, unitW, f.headerAgentRowH}, a);
-                x += unitW + unitGap;
-            }
-        }
+// ---- the rail beside the transcript --------------------------------------
+
+// New / Sessions / Reasoning / Dock, static and always in the same place: the
+// actions that act on the conversation sit in the reader's line of sight, and they
+// do not appear and disappear with the pointer (design 03, section 3.1).
+void drawChatRail(App& app, const Frame& f) {
+    if (f.chatRail.empty()) return;
+    const Metrics& m = f.metrics;
+    const Palette p = ui::palette();
+    const actions::State st = headerState(app);
+    const std::vector<const actions::Item*> items = actions::inGroup(actions::Group::Content);
+    const float side = f.chatRail.w;
+    float y = f.chatRail.y + std::max(0.0f, (f.chatRail.h - static_cast<float>(items.size()) * side -
+                                             tokens::spacePx(m, Space::Xs) *
+                                                 static_cast<float>(items.size() - 1)) *
+                                                0.5f);
+    for (const actions::Item* item : items) {
+        const layout::Rect box{f.chatRail.x, y, side, side};
+        const std::string tip = actions::tooltip(item->id, st);
+        const bool on = actions::isOn(item->id, st);
+        if (ui::iconButton(m, box, item->icon, on, tip.c_str())) app.handleKey(keyFor(item->id));
+        y += side + tokens::spacePx(m, Space::Xs);
     }
+    (void)p;
 }
 
 // ---- footer --------------------------------------------------------------
@@ -1132,7 +1146,9 @@ std::vector<std::vector<int>> packAgents(const Metrics& m,
             row.push_back(k);
         rows.push_back(row);
     }
-    if (rowH) *rowH = tokens::linePx(m, Type::Caption) + tokens::spacePx(m, Space::Xs);
+    // Two lines: the name row (lamp, name, crown) and one caption under it.
+    if (rowH)
+        *rowH = 2.0f * tokens::linePx(m, Type::Caption) + tokens::spacePx(m, Space::Xs);
     return rows;
 }
 
@@ -1169,22 +1185,30 @@ Frame computeFrame(App& app, const Metrics& m) {
 
     // --- measured content -------------------------------------------------
     const float titleH = tokens::linePx(m, Type::Title);
-    // Row 0 holds the wordmark AND as many buttons as fit beside it; the rest wrap
-    // into further rows, and the band grows by exactly what they need. The width is
-    // the header's inner width (what drawHeader gets after its own inset), so the
-    // packing and the drawing can never disagree about how much room there is.
     const float row0H = std::max(titleH, m.controlH);
-    const float headerPad = tokens::spacePx(m, Space::Lg);
-    g_headerPlan = planHeaderActions(app, m, std::max(1.0f, contentW - 2.0f * headerPad));
-    const float extraActionRows = std::max(0.0f, g_headerPlan.height - m.controlH);
+    // One row: the wordmark, the busy spinner, and the four system icons at the
+    // right end. Nothing wraps any more -- the eleven word buttons are gone, so a
+    // narrow window cannot hide a function behind a wrap.
+    const float headerH = 2.0f * gap + row0H;
 
+    // The role cards: pure display, so they get a band above the transcript and cost
+    // nothing at all when no squad is running.
     float agentRowH = 0.0f;
-    if (!s.agentsEmpty) f.headerAgentRows = packAgents(m, s.agents, contentW, &agentRowH);
-    f.headerAgentRowH = agentRowH;
+    // Eight cards is two rows on a normal window and already more roles than a
+    // person reads at a glance; the rest become a count (design 03, 4.1).
+    constexpr size_t kMaxCards = 8;
+    std::vector<view_model::AgentRow> shown = s.agents;
+    if (shown.size() > kMaxCards) {
+        f.agentMore = static_cast<int>(shown.size() - kMaxCards);
+        shown.resize(kMaxCards);
+    }
+    if (!shown.empty()) f.agentRows = packAgents(m, shown, contentW, &agentRowH);
+    f.agentRowH = agentRowH;
     const float agentH =
-        f.headerAgentRows.empty() ? 0.0f : static_cast<float>(f.headerAgentRows.size()) * agentRowH;
-    const float headerH =
-        2.0f * gap + row0H + extraActionRows + (agentH > 0.0f ? gap + agentH : 0.0f);
+        f.agentRows.empty()
+            ? 0.0f
+            : static_cast<float>(f.agentRows.size()) * agentRowH +
+                  static_cast<float>(f.agentRows.size() - 1) * gap;
 
     // The status line moved into the composer's row (its own column on the right),
     // so the footer stack is now just: queued hint, prompt, service bar.
@@ -1220,8 +1244,12 @@ Frame computeFrame(App& app, const Metrics& m) {
     const float promptW = std::max(120.0f, footerW - statusColW - gap);
     f.composerRows = composerRowCount(app.inputText(), m, promptW);
     const float promptRowH = tokens::typePx(m, Type::Mono);
-    const float composerH = std::max(m.controlH, static_cast<float>(f.composerRows) * promptRowH +
-                                                     2.0f * tokens::spacePx(m, Space::Sm));
+    // The control strip is a row of its own ABOVE the field (design 03, 5.4): the
+    // capsules and the pills never share a rect with the text, so a click aimed at
+    // the caret can never land on a chip.
+    const float composePad = tokens::spacePx(m, Space::Sm);
+    const float textH = static_cast<float>(f.composerRows) * promptRowH + 2.0f * composePad;
+    const float composerH = m.controlH + composePad * 0.5f + textH + 2.0f * composePad;
     // The footer is read at arm's length: the status line and the service bar both
     // sit on the Body tier. They were Small (13.5 px), which reads as a caption.
     const float statusBarH = tokens::linePx(m, Type::Body) + 2.0f * tokens::spacePx(m, Space::Xs);
@@ -1244,6 +1272,7 @@ Frame computeFrame(App& app, const Metrics& m) {
     // under the dock was dead space the moment the dock stopped at the transcript's
     // bottom -- so the prompt and its status areas take the whole width.
     layout::Node rest = layout::Node::col(gap).wGrow(1.0f);
+    if (agentH > 0.0f) rest.add(layout::Node::none().height(agentH));
     layout::Node top = layout::Node::row(m.gutter).hGrow(1.0f);
     top.add(layout::Node::none().wGrow(1.0f));                       // transcript
     if (f.dockOpen) top.add(layout::Node::none().width(dockActual)); // dock, same height
@@ -1262,10 +1291,13 @@ Frame computeFrame(App& app, const Metrics& m) {
     f.leftOpen = leftW > 0.0f;
     if (f.leftOpen) f.left = bodyNode.children[child++].rect;
     const layout::Node& restNode = bodyNode.children[child++];
-    const layout::Node& topNode = restNode.children[0];
+    size_t ri = 0;
+    if (agentH > 0.0f && restNode.children.size() > ri)
+        f.agentStrip = restNode.children[ri++].rect;
+    const layout::Node& topNode = restNode.children[ri++];
     f.chat = topNode.children[0].rect;
     if (f.dockOpen && topNode.children.size() > 1) f.dock = topNode.children[1].rect;
-    f.footer = restNode.children[1].rect;
+    f.footer = restNode.children[ri].rect;
     // The gutters ARE the grab areas. A handle laid over a panel would steal its
     // clicks -- the transcript's scroll and its text selection both live there.
     if (f.leftOpen && !f.left.empty())
@@ -1336,7 +1368,21 @@ Frame computeFrame(App& app, const Metrics& m) {
         // is the surface it belongs to, so the two outlines share one line.
         f.slash = layout::Rect{f.composer.x, f.composer.y - gap - slashH, slashW, slashH};
     }
-    f.headerAgentRowsY = f.header.y + gap + row0H + extraActionRows + gap;
+    // The rail: a static column inside the chat card's right edge. The scroll
+    // region stops at its left edge, so a bubble and the selection highlight can
+    // never be painted under a button.
+    if (!f.chat.empty()) {
+        const float padS = tokens::spacePx(m, Space::Sm);
+        const float railW = std::max(m.iconSize + 2.0f * padS, m.controlH * 0.8f);
+        f.chatRail = layout::Rect{f.chat.right() - padS - railW, f.chat.y + padS, railW,
+                                  std::max(0.0f, f.chat.h - 2.0f * padS)};
+    }
+    {
+        const float padS = tokens::spacePx(m, Space::Sm);
+        const chrome::Split parts = chrome::composerSplit(f.composer, m.controlH, padS);
+        f.composerBar = parts.bar;
+        f.composerText = parts.text;
+    }
     return f;
 }
 
@@ -1411,6 +1457,8 @@ void drawFrame(App& app) {
         drawHeader(app, g_frame);
         if (g_frame.leftOpen) drawLeftBar(app, g_frame);
         drawChat(app, g_frame);
+        drawChatRail(app, g_frame);
+        drawAgentStrip(app, g_frame);
         if (g_frame.dockOpen) drawDock(app, g_frame);
         // Last, so the handles sit on top of the panels they separate: they live in
         // the gutters, but only the draw order decides who sees a click there.

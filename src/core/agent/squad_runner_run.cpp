@@ -500,6 +500,10 @@ std::vector<AgentStatus> SquadRunner::agentStatuses() const {
         AgentStatus s;
         if (kv.second) s = kv.second->roleStatus();
         s.id = kv.first;
+        // The one hierarchical fact the UI draws (a crown on the card). Read under
+        // the same lock as the table of agents, so a snapshot cannot claim a
+        // supervisor the runner no longer has.
+        s.supervisor = drivers_.count(kv.first) > 0;
         auto dn = displayNames_.find(kv.first);
         s.displayName = dn != displayNames_.end() ? dn->second : kv.first;
         out.push_back(std::move(s));

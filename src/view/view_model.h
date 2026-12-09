@@ -138,6 +138,10 @@ struct AgentRow {
     int slot = 0;         // theme palette slot for the glyph
     bool idle = true;
     int unitCols = 39;
+    // Draws a crown/star on the card. A display fact only: the row is still one
+    // flat cell in one flat strip -- the badge says "this role may dispatch",
+    // and no front-end may turn it into a nested layout from it.
+    bool isSupervisor = false;
 };
 
 struct TaskRow {
@@ -264,10 +268,28 @@ struct WelcomePanel {
 
 // ---- input ---------------------------------------------------------------
 
+// A "feature function" the composer has been given, drawn as a pill in front of
+// the text: a squad ("[monica]") or a skill ("[skill: pdf-extract]"). It is a
+// LAYOUT structure only -- what leaves the window is still one string
+// ("/monica <topic>", "/skill pdf-extract <text>"), so the event stream, the
+// command parser and the backend never learn that a pill existed.
+//
+// `kind` is the prefix to write: "squad" or "skill". `target` is the name inside
+// it ("monica", "pdf-extract"). `label` is what the pill shows.
+struct Pill {
+    std::string kind;
+    std::string target;
+    std::string label;
+};
+
 struct InputView {
     std::string text;
     int cursor = 0;
     std::string placeholder;
+    // Only the feature functions above: a plain command ("/help", "/compress")
+    // stays bare text on purpose, because a pill for it would add a click and
+    // remove nothing.
+    std::vector<Pill> pills;
 };
 
 // ---- the snapshot input --------------------------------------------------
@@ -275,8 +297,12 @@ struct InputView {
 struct Source {
     // identity / chrome
     std::string version;
-    std::string modal = "none"; // none | config | approval | mcp | open | theme | theme_editor |
-                                // model | help | quit | welcome
+    std::string modal = "none"; // none | config | approval | mcp | open | palette | model |
+                                // help | quit | welcome
+    // The palette panel's layer (design 03, section 6): false = the theme cards,
+    // true = the colour editor under them. One panel, two layers, so a front-end
+    // draws the same title and the same window whichever key opened it.
+    bool paletteEdit = false;
     bool dock = true;
 
     // engine state
@@ -347,6 +373,7 @@ struct Screen {
     std::string version;
     std::string modal;
     bool dock = true;
+    bool paletteEdit = false;
 
     std::string phaseName;
     std::string phaseColor;
@@ -401,6 +428,14 @@ struct Screen {
 
 // Derive the screen. Deterministic: same Source in, same Screen out.
 Screen build(const Source& src);
+
+// The string the composer would send, pills and all: "/monica look at this",
+// "/skill pdf-extract page 3", "/wish ship it". This is the ONLY place a pill
+// becomes text, so the window can show a chip and the backend can keep receiving
+// one plain string -- no structured message, no new command syntax.
+// A pill with no text still composes ("/wish"), because the user may be about to
+// type the argument, and a composer that silently drops the chip is worse.
+std::string composeInput(const InputView& in);
 
 // The whole screen as one JSON object (2-space indent, keys sorted, UTF-8 kept
 // as UTF-8 so a diff of two snapshots is readable).

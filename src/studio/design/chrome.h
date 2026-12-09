@@ -7,6 +7,8 @@
 // are the limits a resize respects (design 08.7 §4).
 #pragma once
 
+#include "studio/design/layout.h"
+
 namespace studio::chrome {
 
 // Defaults, one per draggable size.
@@ -46,5 +48,25 @@ float sessionsHeight(float leftH, float frac, float rowH, float factor);
 float dragLeftWidth(float frac, float dxPx, float contentW, float factor);
 float dragDockWidth(float px, float dxPx, float contentW, float factor);
 float dragSessionsShare(float frac, float dyPx, float leftH, float rowH, float factor);
+
+// ---- the composer's two rects (design 03, section 5.4) --------------------
+// The composer is a BAR (role capsule, model capsule, insert, wish, the pills) and
+// a TEXT field under it. The two rects never overlap, and the bar is never painted
+// inside the text: that is the one rule this design calls out as the easiest to get
+// wrong, because a capsule drawn over the field looks fine in a screenshot and then
+// eats the click that was meant to put the caret between two words.
+//
+// Pure arithmetic so the unit test can assert it for a range of window sizes,
+// rather than a human eyeballing a screenshot.
+struct Split {
+    layout::Rect bar;
+    layout::Rect text;
+};
+
+// `box` is the composer band, `barH` the height of one control row, `pad` the
+// inset between the band's edge and both rects. A band too short for both keeps a
+// one-row text rect and gives the bar whatever is left (a window being dragged
+// small must still be typeable).
+Split composerSplit(const layout::Rect& box, float barH, float pad);
 
 } // namespace studio::chrome

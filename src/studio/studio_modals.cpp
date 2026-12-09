@@ -89,8 +89,7 @@ std::string titleFor(const view_model::Screen& s, const std::string& modal) {
     if (modal == "mcp") return "MCP Servers";
     if (modal == "open") return s.open.title;
     if (modal == "model") return s.modelList.title;
-    if (modal == "theme") return s.themeList.title;
-    if (modal == "theme_editor") return s.themeEditor.title;
+    if (modal == "palette") return s.themeList.title;
     if (modal == "help") return s.help.title;
     if (modal == "quit") return s.quit.title;
     if (modal == "welcome") return s.welcome.title;
@@ -104,14 +103,14 @@ float bodyRows(const std::string& modal, const view_model::Screen& s) {
     if (modal == "mcp") return static_cast<float>(s.mcp.rows.size()) + 3.0f;
     if (modal == "open") return static_cast<float>(s.open.rows.size()) + 2.0f;
     if (modal == "model") return static_cast<float>(s.modelList.rows.size()) + 2.0f;
-    if (modal == "theme") return static_cast<float>(s.themeList.rows.size()) + 2.0f;
+    // One card row plus the editor under it, whichever layer opened it.
+    if (modal == "palette") return static_cast<float>(s.themeList.rows.size()) + 16.0f;
     if (modal == "approval")
         return 5.0f + static_cast<float>(s.approval.targets.size()) +
                static_cast<float>(s.approval.moreTargets > 0 ? 1 : 0);
     if (modal == "quit") return 3.0f;
     if (modal == "welcome") return 5.0f;
     if (modal == "config") return static_cast<float>(s.config.fields.size()) * 1.8f + 3.0f;
-    if (modal == "theme_editor") return 14.0f;
     return 8.0f;
 }
 // ---- bodies --------------------------------------------------------------
@@ -265,6 +264,68 @@ void bodyList(App& app, const Metrics& m, const view_model::ListPanel& panel) {
     }
 }
 
+void bodyThemeEditor(App& app, const Metrics& m, const Palette& p);
+
+// The visual system, one panel (design 03, section 6). The cards are the theme
+// list; under them the colour editor works on whichever theme is active, so
+// "pick a theme, then adjust it" is one screen and not two dialogs. Each card paints
+// its theme's OWN four colours -- a grid of cards all drawn in the active palette
+// would be the same picture N times and would tell the reader nothing.
+void bodyPalette(App& app, const Metrics& m, const Palette& p) {
+    const view_model::ListPanel& list = app.screen().themeList;
+    const float width = ImGui::GetContentRegionAvail().x;
+    const float cardW = 132.0f * m.factor;
+    const float cardH = 62.0f * m.factor;
+    const float gap = tokens::spacePx(m, Space::Sm);
+    const int perRow = std::max(1, static_cast<int>((width + gap) / (cardW + gap)));
+    const ImVec2 start = ImGui::GetCursorScreenPos();
+    for (int i = 0; i < static_cast<int>(list.rows.size()); ++i) {
+        const int col = i % perRow;
+        const int row = i / perRow;
+        const Rect card{start.x + static_cast<float>(col) * (cardW + gap),
+                        start.y + static_cast<float>(row) * (cardH + gap), cardW, cardH};
+        ImGui::SetCursorScreenPos(ImVec2(card.x, card.y));
+        ui::pushWidgetId("themecard_" + list.rows[static_cast<size_t>(i)], card);
+        const bool clicked = ImGui::InvisibleButton("##card", ImVec2(card.w, card.h));
+        const bool hovered = ImGui::IsItemHovered();
+        ui::popWidgetId();
+        const bool active = i == list.selected;
+        ui::fillRound(card, hovered ? p.hover : p.surfaceAlt, tokens::radiusPx(m, Radius::Sm));
+        ui::stroke(card, active ? p.accent : p.border, active ? m.hairline * 2.0f : m.hairline,
+                   tokens::radiusPx(m, Radius::Sm));
+        // Four swatches: ground, surface, accent, danger. The same four the theme
+        // file leads with, so a card is a recognisable picture of the theme.
+        const ThemeColors tc = ThemeManager::instance().colorsOf(list.rows[static_cast<size_t>(i)]);
+        const std::string ThemeColors::*fields[4] = {
+            &ThemeColors::windowBg, &ThemeColors::bubbleAssistantBg, &ThemeColors::phaseStreaming,
+            &ThemeColors::phaseError};
+        const float sw = std::max(8.0f, (cardW - 3.0f * gap) * 0.25f);
+        for (int k = 0; k < 4; ++k) {
+            const Rect sq{card.x + gap + static_cast<float>(k) * (sw + gap * 0.5f),
+                          card.y + gap, sw, sw};
+            ui::fillRound(sq, studio_theme::fromHex(tc.*(fields[k])),
+                          tokens::radiusPx(m, Radius::Xs));
+        }
+        ui::textAt(m, Rect{card.x + gap, card.y + gap + sw + gap * 0.5f, cardW - 3.0f * gap,
+                           cardH - sw - 3.0f * gap},
+                   ui::fitLine(m, list.rows[static_cast<size_t>(i)], cardW - 3.0f * gap,
+                               Type::Small, false),
+                   active ? p.accent : p.text, Type::Small, false, 0.0f, 0.0f);
+        if (clicked) app.palettePick(i);
+        if (hovered) ImGui::SetTooltip("switch to %s", list.rows[static_cast<size_t>(i)].c_str());
+    }
+    const int rows = (static_cast<int>(list.rows.size()) + perRow - 1) / perRow;
+    ImGui::SetCursorScreenPos(
+        ImVec2(start.x, start.y + static_cast<float>(rows) * (cardH + gap)));
+    ui::hint(m, list.hint);
+    if (!app.paletteEdit()) {
+        ui::hint(m, "F7 opens the colour editor for the active theme");
+        return;
+    }
+    ui::divider(m);
+    bodyThemeEditor(app, m, p);
+}
+
 void bodyThemeEditor(App& app, const Metrics& m, const Palette& p) {
     const view_model::ThemeEditorPanel& te = app.screen().themeEditor;
     const float width = ImGui::GetContentRegionAvail().x;
@@ -389,13 +450,13 @@ std::vector<Action> actionsFor(const std::string& modal, const view_model::Scree
             out.push_back({b[0], ui::Btn::Secondary, Act::RestartMcp});
             out.push_back({b[1], ui::Btn::Primary, Act::Close});
         }
-    } else if (modal == "open" || modal == "model" || modal == "theme") {
+    } else if (modal == "open" || modal == "model") {
         out.push_back({"Close", ui::Btn::Secondary, Act::Close});
         out.push_back({"Open", ui::Btn::Primary, Act::Ok});
-    } else if (modal == "theme_editor") {
+    } else if (modal == "palette") {
         const auto& b = s.themeEditor.buttons;
-        if (b.size() >= 3) {
-            out.push_back({b[2], ui::Btn::Ghost, Act::Close});
+        out.push_back({"Close", ui::Btn::Ghost, Act::Close});
+        if (s.paletteEdit && b.size() >= 3) {
             out.push_back({b[1], ui::Btn::Secondary, Act::ThemeSave});
             out.push_back({b[0], ui::Btn::Primary, Act::ThemeApply});
         }
@@ -466,7 +527,7 @@ void dispatch(App& app, const std::string& modal, Act act) {
 Act enterAction(const std::string& modal) {
     if (modal == "approval") return Act::Approve;
     if (modal == "help" || modal == "quit") return Act::Close;
-    if (modal == "open" || modal == "model" || modal == "theme") return Act::Ok;
+    if (modal == "open" || modal == "model" || modal == "palette") return Act::Ok;
     return Act::None;
 }
 
@@ -560,10 +621,8 @@ void drawModals(App& app) {
                 bodyList(app, m, s.open);
             else if (modal == "model")
                 bodyList(app, m, s.modelList);
-            else if (modal == "theme")
-                bodyList(app, m, s.themeList);
-            else if (modal == "theme_editor")
-                bodyThemeEditor(app, m, p);
+            else if (modal == "palette")
+                bodyPalette(app, m, p);
             else if (modal == "help")
                 bodyHelp(app, m, p);
             else if (modal == "quit")

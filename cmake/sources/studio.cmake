@@ -23,6 +23,9 @@ set(PROJV_STUDIO_SOURCES
     ${STUDIO_DIR}/studio_theme.cpp
     ${STUDIO_DIR}/studio_ui.cpp
     ${STUDIO_DIR}/ui/ui.cpp
+    # The line icons (design 03): one stroke drawing per action, painted from
+    # primitives so nothing depends on a glyph being present in a font.
+    ${STUDIO_DIR}/ui/icons.cpp
 )
 
 # The window itself: the Win32/WGL backend on Windows (the only complete IME

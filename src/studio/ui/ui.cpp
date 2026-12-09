@@ -12,6 +12,22 @@
 
 namespace studio {
 namespace ui {
+
+// A widget's identity inside one window: its label plus where it sits. Two controls
+// with the same label in the same window still differ by position, and the position
+// is stable across frames, so the id is too.
+void pushWidgetId(const std::string& label, const Rect& box) {
+    ImGui::PushID(label.c_str());
+    ImGui::PushID(static_cast<int>(box.x));
+    ImGui::PushID(static_cast<int>(box.y));
+}
+
+void popWidgetId() {
+    ImGui::PopID();
+    ImGui::PopID();
+    ImGui::PopID();
+}
+
 namespace {
 
 float g_zoom = 1.0f;
@@ -24,21 +40,6 @@ int typeIdx(Type t) {
 
 ImVec2 v2(const Rect& r) {
     return ImVec2(r.x, r.y);
-}
-
-// A widget's identity inside one window: its label plus where it sits. Two
-// buttons with the same label in the same window still differ by position, and
-// the position is stable across frames, so the id is too.
-void pushWidgetId(const std::string& label, const Rect& box) {
-    ImGui::PushID(label.c_str());
-    ImGui::PushID(static_cast<int>(box.x));
-    ImGui::PushID(static_cast<int>(box.y));
-}
-
-void popWidgetId() {
-    ImGui::PopID();
-    ImGui::PopID();
-    ImGui::PopID();
 }
 
 float labelWidth(const std::string& label, Type tier) {

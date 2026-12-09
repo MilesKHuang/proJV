@@ -667,6 +667,7 @@ void App::fillSource() {
             if (room > 0) row.detail = view_model::truncateToCols(detail, room);
             s.agents.push_back(std::move(row));
         }
+        for (const auto& row : demoAgentRows_) s.agents.push_back(row);
         for (const auto& t : runtime_->taskSnapshots()) {
             if (t.state != bg_task::State::Running) continue;
             view_model::TaskRow row;
@@ -686,10 +687,14 @@ void App::fillSource() {
 
     s.input.text = active().input;
     s.input.cursor = static_cast<int>(active().input.size());
+    // The chip travels in the snapshot so the JSON "composed" line is the string a
+    // click would send: the picture and the action cannot disagree.
+    s.input.pills = pills_;
     s.input.placeholder =
         showingDaily_ ? "message the daily assistant - Enter sends; its scheduled runs keep going"
                       : "type a message - Enter sends, Shift+Enter starts a new line";
 
+    s.paletteEdit = paletteEdit_;
     fillModalSource(s);
     active().source = std::move(s);
 }
@@ -823,17 +828,18 @@ void App::fillModalSource(view_model::Source& s) {
         s.modelList.selected = listSelected_;
         return;
     }
-    if (modal_ == "theme") {
+    if (modal_ == "palette") {
+        // ONE panel, two layers: the theme cards on top and the colour editor under
+        // them. F6 opens it on the cards, F7 opens it on the editor, and neither
+        // opens a second dialog (design 03, section 6).
+        refreshThemeRows();
         s.themeList.visible = true;
-        s.themeList.title = "Theme";
-        s.themeList.hint = "Esc close | Up/Down select | Enter apply";
+        s.themeList.title = "Visual system";
+        s.themeList.hint = "click a card to switch theme";
         s.themeList.rows = themeRows_;
         s.themeList.selected = listSelected_;
-        return;
-    }
-    if (modal_ == "theme_editor") {
         s.themeEditor.visible = true;
-        s.themeEditor.title = "Theme Editor";
+        s.themeEditor.title = "Colours";
         for (const auto& f : themeColorFields())
             s.themeEditor.fields.push_back(f.name);
         s.themeEditor.selected = themeField_;
@@ -957,6 +963,71 @@ void App::slashFill() {
 
 void App::slashClose() {
     slashOpen_ = false;
+}
+
+// ---- composer chips ------------------------------------------------------
+
+void App::setPill(const std::string& kind, const std::string& target, const std::string& label) {
+    pills_.clear();
+    if (!label.empty()) {
+        view_model::Pill p;
+        p.kind = kind;
+        p.target = target;
+        p.label = label;
+        pills_.push_back(std::move(p));
+        setReceipt(label + "  -  type the arguments, Enter sends");
+    }
+}
+
+void App::toggleInsert() {
+    if (insertOpen_) {
+        insertOpen_ = false;
+        return;
+    }
+    insertRows_.clear();
+    // Squads: everything in the "/" table that is not a compiled-in command. The
+    // table already read each config.json once at start-up, so this is a filter, not
+    // a second scan of the disk.
+    const std::vector<help_text::CmdHint> builtin = slash_menu::builtins();
+    for (const auto& c : slashAll_) {
+        bool isBuiltin = false;
+        for (const auto& b : builtin)
+            if (b.name == c.name) isBuiltin = true;
+        if (isBuiltin) continue;
+        std::string name = c.name;
+        if (!name.empty() && name[0] == '/') name.erase(0, 1);
+        insertRows_.push_back({"squad", name, c.desc});
+    }
+    // Skills: the market skills this session scanned at start-up.
+    if (runtime_) {
+        for (const auto& d : runtime_->skillDocs())
+            insertRows_.push_back({"skill", d.name, d.description});
+    }
+    insertOpen_ = true;
+}
+
+void App::insertChoose(int index) {
+    if (index < 0 || index >= static_cast<int>(insertRows_.size())) return;
+    const InsertRow& row = insertRows_[static_cast<size_t>(index)];
+    setPill(row.kind, row.name, row.kind == "skill" ? "[skill: " + row.name + "]"
+                                                    : "[" + row.name + "]");
+    insertOpen_ = false;
+}
+
+std::vector<App::WishRow> App::wishRows() const {
+    std::vector<WishRow> out;
+    if (!runtime_ || !runtime_->agent()) {
+        out.push_back({"state", "no agent yet"});
+        return out;
+    }
+    const Wish w = runtime_->agent()->wishSnapshot();
+    out.push_back({"state", w.active ? (w.blocked ? "blocked" : "running") : "idle"});
+    out.push_back({"objective", w.objective.empty() ? "(none)" : w.objective});
+    out.push_back({"pass", std::to_string(w.passes)});
+    out.push_back({"idle rounds", std::to_string(w.idleRounds)});
+    out.push_back({"decisions", std::to_string(w.decisions)});
+    if (w.blocked && !w.blockReason.empty()) out.push_back({"blocked because", w.blockReason});
+    return out;
 }
 
 // ---- modals --------------------------------------------------------------
@@ -1132,19 +1203,24 @@ void App::openModelModal() {
 }
 
 void App::openThemeModal() {
+    paletteEdit_ = false;
     refreshThemeRows();
     listSelected_ = 0;
     for (size_t i = 0; i < themeRows_.size(); ++i) {
         if (themeRows_[i] == ThemeManager::instance().current().name)
             listSelected_ = static_cast<int>(i);
     }
-    modal_ = "theme";
+    modal_ = "palette";
 }
 
 void App::openThemeEditorModal() {
     themeField_ = 0;
     themeHex_ = ThemeManager::instance().current().*(themeColorFields()[0].member);
-    modal_ = "theme_editor";
+    refreshThemeRows();
+    // The same panel, one layer down: "pick a theme, then adjust it" is one idea
+    // with two steps, so it is one entry (design 03, section 6).
+    modal_ = "palette";
+    paletteEdit_ = true;
 }
 
 void App::openHelpModal() {
@@ -1187,13 +1263,13 @@ std::vector<SessionInfo> App::sessionInfos() const {
 void App::listMove(int delta) {
     const int count = modal_ == "open"      ? static_cast<int>(listPaths_.size())
                       : modal_ == "model"   ? static_cast<int>(modelRows_.size())
-                      : modal_ == "theme"   ? static_cast<int>(themeRows_.size())
+                      : modal_ == "palette" ? static_cast<int>(themeRows_.size())
                       : modal_ == "mcp"     ? [&] {
                             mcp::Manager* m = runtime_ ? runtime_->mcpManager() : nullptr;
                             return m ? static_cast<int>(m->serverNames().size()) : 0;
                         }()
                                             : 0;
-    if (modal_ == "theme_editor") {
+    if (modal_ == "palette" && paletteEdit_) {
         const int n = static_cast<int>(themeColorFields().size());
         if (n > 0) themeSelect((themeField_ + delta + n) % n);
         return;
@@ -1229,10 +1305,13 @@ void App::listActivate() {
         closeModal();
         return;
     }
-    if (modal_ == "theme") {
-        if (listSelected_ >= 0 && listSelected_ < static_cast<int>(themeRows_.size()))
-            applyTheme(themeRows_[static_cast<size_t>(listSelected_)]);
-        closeModal();
+    if (modal_ == "palette") {
+        // Enter on the cards picks the theme; Enter in the editor applies the colour.
+        // The two layers share one dialog, so its primary key follows the layer.
+        if (paletteEdit_)
+            themeApply();
+        else if (listSelected_ >= 0 && listSelected_ < static_cast<int>(themeRows_.size()))
+            palettePick(listSelected_);
         return;
     }
     if (modal_ == "mcp") {
@@ -1274,6 +1353,15 @@ void App::themeSave() {
         themeStatus_ = "theme save failed";
 }
 
+void App::palettePick(int index) {
+    if (index < 0 || index >= static_cast<int>(themeRows_.size())) return;
+    applyTheme(themeRows_[static_cast<size_t>(index)]);
+    // Picking a theme is step one of editing it: drop into its colours, with the hex
+    // re-read from the theme that is now active.
+    paletteEdit_ = true;
+    themeSelect(themeField_);
+}
+
 void App::applyTheme(const std::string& name) {
     if (ThemeManager::instance().switchTo(name)) themeStatus_ = "theme: " + name;
 }
@@ -1282,9 +1370,18 @@ void App::applyTheme(const std::string& name) {
 
 void App::send() {
     if (!runtime_) return;
-    if (active().input.empty()) return;
-    const std::string text = active().input;
+    // The chip, if any, becomes the command prefix and the typed text the argument
+    // (design 03, 5.3): "/monica look at this", "/skill pdf-extract page 3". One
+    // string leaves here, exactly as before -- the event stream, the command parser
+    // and the runtime never learn that a chip existed.
+    view_model::InputView in;
+    in.text = active().input;
+    in.pills = pills_;
+    const std::string text = view_model::composeInput(in);
+    if (text.empty()) return;
     active().input.clear();
+    pills_.clear();
+    insertOpen_ = false;
     slashOpen_ = false;
     // (the follow latch is the reader's: send/newChat no longer move the view)
     if (runtime_->submit(text)) runtime_->startAsync();
@@ -1725,6 +1822,33 @@ void App::loadDemoChat() {
 
     say("链接通过。折叠默认打开：一屏能看到 4-5 个完整回合，点标题行展开完整结果和 diff。");
     // (the follow latch is the reader's)
+}
+
+void App::demoAgents() {
+    const struct {
+        const char* name;
+        const char* activity;
+        const char* detail;
+        bool supervisor;
+        int slot;
+    } rows[] = {
+        {"Stark", "working", "scouting the field: 9 sources, de-duplicating", true, 0},
+        {"Penny", "working", "reading src/core/agent/agent_loop.cpp", false, 1},
+        {"Banner", "idle", "", false, 2},
+        {"Nova", "error", "cargo test failed: 2 assertions", false, 3},
+    };
+    demoAgentRows_.clear();
+    for (const auto& r : rows) {
+        view_model::AgentRow a;
+        a.name = r.name;
+        a.tag = std::string("[") + r.name + "]";
+        a.activity = r.activity;
+        a.idle = std::string(r.activity) == "idle";
+        a.detail = r.detail;
+        a.isSupervisor = r.supervisor;
+        a.slot = r.slot;
+        demoAgentRows_.push_back(a);
+    }
 }
 
 void App::demoAppendOne() {

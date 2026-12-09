@@ -20,6 +20,11 @@ class ThemeManager {
     void applyCustom(const ThemeColors& tc);
     bool exportToFile(const std::string& filename) const;
     const std::vector<std::string>& installedNames() const { return installedNames_; }
+    // A theme's colours by name, built-in or from a file. The palette panel's
+    // thumbnails need each theme's OWN colours -- painting every card with the active
+    // palette would be a picture of one theme repeated N times -- and this is the only
+    // way to get them without switching to it first.
+    ThemeColors colorsOf(const std::string& name) const;
 
     // Called whenever the theme changes (by name string).
     std::function<void(const std::string& themeName)> onThemeChanged;

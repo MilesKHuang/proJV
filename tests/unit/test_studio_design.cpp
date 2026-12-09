@@ -7,6 +7,7 @@
 #include "doctest.h"
 
 #include "studio/design/actions.h"
+#include "studio/design/chrome.h"
 #include "studio/design/fit.h"
 #include "studio/design/file_tree.h"
 #include "studio/design/gauges.h"
@@ -319,6 +320,111 @@ TEST_CASE("actions: every documented key has exactly one header button") {
     CHECK(shown == documented);
 }
 
+TEST_CASE("actions: every row names its own line icon, and no row belongs to two places") {
+    // Design 03, section 3: an icon-first window whose icons are single-stroke
+    // drawings. Two invariants: nothing is drawn as a letter (a None icon would fall
+    // back to a word), and the four places (rail / corner / composer / panel) hold
+    // every row exactly once -- the old header drew Role twice, as a chip and as a
+    // button, and the reader could not tell which one was authoritative.
+    using studio::actions::Group;
+    using studio::actions::Icon;
+    using studio::actions::Id;
+    std::set<int> seen;
+    for (const auto& item : studio::actions::header()) {
+        CHECK(item.icon != Icon::None);
+        CHECK(item.label != nullptr);
+        CHECK(item.shortcut != nullptr);
+        CHECK(seen.insert(static_cast<int>(item.id)).second); // one row per id
+    }
+    const auto content = studio::actions::inGroup(Group::Content);
+    const auto system = studio::actions::inGroup(Group::System);
+    const auto input = studio::actions::inGroup(Group::Input);
+    const auto layer = studio::actions::inGroup(Group::Layer);
+    CHECK(content.size() == 4); // New / Sessions / Reasoning / Dock
+    CHECK(system.size() == 4);  // Theme / MCP / Config / Help
+    CHECK(input.size() == 2);   // Role / Model
+    CHECK(layer.size() == 1);   // ThemeEditor: the palette panel's second layer
+    const size_t grouped = content.size() + system.size() + input.size() + layer.size();
+    CHECK(grouped == studio::actions::header().size());
+    // The rail is the conversation's four, in the order the keys document them.
+    CHECK(content[0]->id == Id::NewChat);
+    CHECK(content[1]->id == Id::Sessions);
+    CHECK(content[2]->id == Id::Reasoning);
+    CHECK(content[3]->id == Id::Dock);
+    CHECK(system[0]->id == Id::Theme);
+    CHECK(system[3]->id == Id::Help);
+}
+
+TEST_CASE("actions: only the two switches are on-and-off, and each reports itself") {
+    using studio::actions::Id;
+    studio::actions::State st;
+    st.dock = false;
+    st.reasoning = true;
+    CHECK(studio::actions::isOn(Id::Dock, st) == false);
+    CHECK(studio::actions::isOn(Id::Reasoning, st) == true);
+    // Everything else is an action, not a state: an icon that lit up when clicked
+    // would claim a switch that does not exist.
+    CHECK_FALSE(studio::actions::isOn(Id::NewChat, st));
+    CHECK_FALSE(studio::actions::isOn(Id::Theme, st));
+    CHECK_FALSE(studio::actions::isOn(Id::Mcp, st));
+    CHECK_FALSE(studio::actions::isOn(Id::Role, st));
+    st.dock = true;
+    st.reasoning = false;
+    CHECK(studio::actions::isOn(Id::Dock, st) == true);
+    CHECK(studio::actions::isOn(Id::Reasoning, st) == false);
+}
+
+TEST_CASE("actions: the MCP tooltip counts servers, tools and what is down") {
+    studio::actions::State st;
+    st.mcpServers = 3;
+    st.mcpTools = 17;
+    st.mcpDown = 1;
+    const std::string tip = studio::actions::tooltip(studio::actions::Id::Mcp, st);
+    CHECK(tip.rfind("F5", 0) == 0);
+    CHECK(tip.find("3 server(s)") != std::string::npos);
+    CHECK(tip.find("17 tool(s)") != std::string::npos);
+    CHECK(tip.find("1 not connected") != std::string::npos);
+    st.mcpDown = 0;
+    CHECK(studio::actions::tooltip(studio::actions::Id::Mcp, st).find("not connected") ==
+          std::string::npos);
+}
+
+// ---- the composer's two rects -------------------------------------------
+
+TEST_CASE("chrome: the composer's control strip and text field never overlap") {
+    // Design 03, 5.4 -- the one hard rule of the input area. Asserted as arithmetic
+    // over a range of window sizes, because "it looked fine in a screenshot" is
+    // exactly how a chip ends up eating the click that was meant for the caret.
+    using studio::chrome::composerSplit;
+    for (float h : {24.0f, 40.0f, 96.0f, 240.0f, 900.0f}) {
+        for (float pad : {0.0f, 2.0f, 6.0f, 10.0f}) {
+            for (float barH : {0.0f, 22.0f, 32.0f}) {
+                const studio::layout::Rect box{10.0f, 20.0f, 640.0f, h};
+                const auto split = composerSplit(box, barH, pad);
+                // Inside the band, and the bar is strictly above the field.
+                CHECK(split.bar.y >= box.y - 0.01f);
+                CHECK(split.bar.bottom() <= split.text.y + 0.01f);
+                CHECK(split.text.bottom() <= box.bottom() + 0.01f);
+                CHECK(split.text.h >= 1.0f);
+                CHECK(split.bar.x >= box.x - 0.01f);
+                CHECK(split.text.right() <= box.right() + 0.01f);
+                // A band too short for both still leaves a typeable field.
+                // A typeable field, always: that is the floor this function keeps.
+                CHECK(split.text.h >= 1.0f);
+            }
+        }
+    }
+    // The usual case, exactly: a 32 px strip, 6 px padding, and the field takes the
+    // rest of the band.
+    const studio::layout::Rect box{0.0f, 0.0f, 600.0f, 100.0f};
+    const auto split = composerSplit(box, 32.0f, 6.0f);
+    CHECK(near(split.bar.h, 32.0f));
+    CHECK(near(split.bar.y, 6.0f));
+    CHECK(near(split.text.y, 6.0f + 32.0f + 3.0f));
+    CHECK(near(split.text.h, 100.0f - 6.0f - 32.0f - 3.0f - 6.0f));
+    CHECK(near(split.text.w, 588.0f));
+}
+
 TEST_CASE("actions: a toggle and the role chip say what state they are in") {
     using studio::actions::Id;
     studio::actions::State st;
@@ -328,7 +434,10 @@ TEST_CASE("actions: a toggle and the role chip say what state they are in") {
     st.promptFiles = 3;
     CHECK(studio::actions::label(Id::Dock, st) == "Dock on");
     CHECK(studio::actions::label(Id::Reasoning, st) == "Reasoning off");
-    CHECK(studio::actions::label(Id::Role, st) == "Role: monica");
+    // The composer's capsule shows the role's own name and an icon that says
+    // "role": "Role: monica" was the header BUTTON's wording, and the button is
+    // gone. One label per entry, still decided here.
+    CHECK(studio::actions::label(Id::Role, st) == "monica");
     // No prompt file installed: the chip still has to be clickable and named.
     studio::actions::State empty;
     empty.role.clear();

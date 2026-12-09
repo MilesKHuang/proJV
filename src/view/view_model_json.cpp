@@ -133,6 +133,7 @@ std::string toJson(const Screen& s) {
                           {"detail", a.detail},
                           {"slot", a.slot},
                           {"idle", a.idle},
+                          {"is_supervisor", a.isSupervisor},
                           {"unit_cols", a.unitCols}});
     }
     nlohmann::json tasks = nlohmann::json::array();
@@ -186,9 +187,16 @@ std::string toJson(const Screen& s) {
                    {"content_head", s.streaming.contentHead},
                    {"content", s.streaming.content}}}};
 
-    j["input"] = {
-        {"text", s.input.text}, {"cursor", s.input.cursor}, {"placeholder", s.input.placeholder}};
-
+    nlohmann::json pills = nlohmann::json::array();
+    for (const auto& p : s.input.pills)
+        pills.push_back({{"kind", p.kind}, {"target", p.target}, {"label", p.label}});
+    j["input"] = {{"text", s.input.text},
+                  {"cursor", s.input.cursor},
+                  {"placeholder", s.input.placeholder},
+                  // The composed line is in the snapshot too: the chip row and the
+                  // string a click would send cannot disagree.
+                  {"pills", pills},
+                  {"composed", view_model::composeInput(s.input)}};
     j["slash"] = {{"open", s.slashOpen},   {"selected", s.slashSelected}, {"first", s.slashFirst},
                   {"above", s.slashAbove}, {"below", s.slashBelow},       {"rows", slash}};
 

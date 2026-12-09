@@ -74,4 +74,25 @@ float dragSessionsShare(float frac, float dyPx, float leftH, float rowH, float f
     return clampFrac(frac + dyPx / h, lo, kSessionsMaxFrac);
 }
 
+Split composerSplit(const layout::Rect& box, float barH, float pad) {
+    const float inner = std::max(1.0f, box.w - 2.0f * pad);
+    const float avail = std::max(0.0f, box.h - 2.0f * pad);
+    const float gap = pad * 0.5f;
+    const float barWanted = std::max(0.0f, barH);
+    // The text rect is the element that must not be taken away, so the bar yields
+    // first: a band too short for both keeps one typing row and gives the bar the
+    // little that is left (a window dragged small must stay typeable).
+    float textH = avail - barWanted - gap;
+    if (textH < barWanted) textH = std::min(avail, barWanted);
+    // The field is never zero-height: a rect of no height is a composer that cannot
+    // be clicked into, which is worse than a band that is one pixel too tall.
+    textH = std::max(1.0f, textH);
+    const float barH_eff = std::max(0.0f, avail - gap - textH);
+    Split out;
+    out.bar = layout::Rect{box.x + pad, box.y + pad, inner, barH_eff};
+    out.text = layout::Rect{box.x + pad, out.bar.bottom() + (barH_eff > 0.0f ? gap : 0.0f), inner,
+                            textH};
+    return out;
+}
+
 } // namespace studio::chrome

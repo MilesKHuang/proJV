@@ -28,6 +28,7 @@
 
 #include "imgui.h"
 
+#include "studio/design/actions.h"
 #include "studio/design/fit.h"
 #include "studio/design/layout.h"
 #include "studio/design/tokens.h"
@@ -40,6 +41,13 @@ using tokens::Metrics;
 using tokens::Radius;
 using tokens::Space;
 using tokens::Type;
+
+// A widget's identity inside one window: its label plus where it sits. Two
+// controls with the same label in the same window still differ by position, and
+// the position is stable across frames, so the id is too. Public because the icon
+// painters and the composer place their own controls by rect.
+void pushWidgetId(const std::string& label, const Rect& box);
+void popWidgetId();
 
 // ---- palette --------------------------------------------------------------
 // Semantic names, resolved from the active ThemeColors. Nothing outside this
@@ -145,6 +153,24 @@ bool buttonAt(const Metrics& m, const Rect& box, const std::string& label, Btn k
 
 // A square ghost button holding one glyph (a close cross, a chevron).
 bool iconButton(const Metrics& m, const Rect& box, const std::string& glyph);
+
+// ---- line icons -----------------------------------------------------------
+// One stroke drawing per action, painted from primitives: never a letter, never a
+// bare geometric symbol standing in for a word (design 03, section 3). The box is
+// inset to its largest centred square, so an icon in a wide cell stays square, and
+// the stroke follows Metrics::hairline -- a 200% monitor gets the same picture
+// twice as big, not a blurred one.
+void icon(const Metrics& m, const Rect& box, actions::Icon id, ImU32 color);
+
+// The same icon as a control: hover fill, a tooltip on a delay (one that pops
+// instantly follows the pointer around the window and covers what it describes),
+// accent when `on` -- the two toggles -- and muted otherwise.
+bool iconButton(const Metrics& m, const Rect& box, actions::Icon id, bool on, const char* tooltip,
+                bool lit = false);
+
+// A dot in the corner of an icon: a server that is down. The one state an icon
+// cannot show by being lit or muted.
+void iconCornerDot(const Metrics& m, const Rect& box, ImU32 color);
 bool checkbox(const Metrics& m, const std::string& label, bool* value);
 bool radio(const Metrics& m, const std::string& label, bool selected);
 // The one ImGui-native control: IME, selection, clipboard, undo. Styled entirely

@@ -161,8 +161,32 @@ const char* busyRefusal() {
     return "busy -- finish the current turn first";
 }
 
-std::string formatSessionRow(const SessionInfo& info) {
-    if (!info.title.empty()) return info.title;
+std::string composeInput(const InputView& in) {
+    // The pill's prefix, then the typed text. A pill is a layout chip: the backend
+    // keeps receiving the one string it always received, which is why the TUI --
+    // with no pills at all -- needs no change and cannot fall behind.
+    std::string out;
+    for (const Pill& p : in.pills) {
+        std::string head;
+        if (p.kind == "skill")
+            head = "/skill " + p.target;
+        else if (p.kind == "wish")
+            head = "/wish"; // the objective IS the typed text
+        else
+            head = "/" + p.target; // a squad: "/monica"
+        if (head.empty() || head == "/") continue;
+        if (!out.empty()) out += ' ';
+        out += head;
+    }
+    size_t begin = 0;
+    while (begin < in.text.size() && (in.text[begin] == ' ' || in.text[begin] == '\t')) ++begin;
+    const std::string body = in.text.substr(begin);
+    if (!out.empty() && !body.empty()) out += ' ';
+    out += body;
+    return out;
+}
+
+std::string formatSessionRow(const SessionInfo& info) {    if (!info.title.empty()) return info.title;
     // No title: a session written before titles existed, or one whose first answer
     // never came back. The file name is the identity, so show it without the path
     // and without the extension.
@@ -587,6 +611,7 @@ Screen build(const Source& src) {
     Screen s;
     s.version = src.version;
     s.modal = src.modal;
+    s.paletteEdit = src.paletteEdit;
     s.dock = src.dock;
     s.phaseName = phaseNameOf(src.phase);
     s.phaseColor = phaseColorOf(src.phase);
@@ -603,7 +628,6 @@ Screen build(const Source& src) {
     s.streaming = deriveStreaming(src.phase, src.status);
 
     s.input = src.input;
-
     // The "/" menu: a scrolling window that follows the selection, not a hard
     // cut at the first N rows (the arrow keys must be able to reach every row).
     s.slashRows = src.slashRows;
