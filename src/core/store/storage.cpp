@@ -147,7 +147,7 @@ bool Storage::ensureTables() {
                 synthetic         INTEGER DEFAULT 0,
                 diff              TEXT DEFAULT '',
                 duration_ms       INTEGER DEFAULT 0,
-                skill_run_id      TEXT DEFAULT '',
+                squad_run_id      TEXT DEFAULT '',
                 created_at        TEXT NOT NULL DEFAULT (datetime('now'))
             );
         )");
@@ -184,12 +184,21 @@ bool Storage::ensureTables() {
         } catch (const SQLite::Exception&) {
             // Column already exists -- safe to ignore
         }
-        // Migration: skill_run_id (which skill run wrote this role message, so a
+        // Migration: squad_run_id (which squad run wrote this role message, so a
         // replayed session folds the same way the live one did). Display only.
+        // It was created as `skill_run_id` -- a name that said skill for a value
+        // that was always a squad run id. A database from before the rename keeps
+        // its old column AND gets the values copied, so a replay still folds.
         try {
-            writeDb_->exec("ALTER TABLE messages ADD COLUMN skill_run_id TEXT DEFAULT ''");
+            writeDb_->exec("ALTER TABLE messages ADD COLUMN squad_run_id TEXT DEFAULT ''");
         } catch (const SQLite::Exception&) {
             // Column already exists -- safe to ignore
+        }
+        try {
+            writeDb_->exec("UPDATE messages SET squad_run_id = skill_run_id "
+                           "WHERE squad_run_id = '' AND skill_run_id != ''");
+        } catch (const SQLite::Exception&) {
+            // No old column in this database: nothing to carry over.
         }
         writeDb_->exec(R"(
             CREATE TABLE IF NOT EXISTS tool_calls (
@@ -315,7 +324,7 @@ int64_t Storage::insertMessage(const Message& msg) {
 
         SQLite::Statement stmt(*writeDb_, "INSERT INTO messages (role, content, reasoning_content, "
                                           "tool_call_id, name, token_count, image_paths, "
-                                          "synthetic, diff, duration_ms, skill_run_id) "
+                                          "synthetic, diff, duration_ms, squad_run_id) "
                                           "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)");
         stmt.bind(1, msg.role);
         stmt.bind(2, msg.content);
@@ -327,7 +336,7 @@ int64_t Storage::insertMessage(const Message& msg) {
         stmt.bind(8, msg.synthetic ? 1 : 0);
         stmt.bind(9, msg.diff);
         stmt.bind(10, msg.durationMs);
-        stmt.bind(11, msg.skillRunId);
+        stmt.bind(11, msg.squadRunId);
         stmt.exec();
 
         int64_t messageId = writeDb_->execAndGet("SELECT last_insert_rowid()").getInt64();
@@ -358,7 +367,7 @@ std::vector<Message> Storage::queryMessages(int64_t sinceId) {
                                "SELECT id, role, content, reasoning_content, tool_call_id, name, "
                                "COALESCE(image_paths, ''), COALESCE(synthetic, 0), "
                                "COALESCE(diff, ''), COALESCE(duration_ms, 0), "
-                               "COALESCE(skill_run_id, '') "
+                               "COALESCE(squad_run_id, '') "
                                "FROM messages WHERE id > ? ORDER BY id");
         stmt.bind(1, sinceId);
 
@@ -375,7 +384,7 @@ std::vector<Message> Storage::queryMessages(int64_t sinceId) {
             msg.synthetic = stmt.getColumn(7).getInt() != 0;
             msg.diff = stmt.getColumn(8).getString();
             msg.durationMs = stmt.getColumn(9).getInt64();
-            msg.skillRunId = stmt.getColumn(10).getString();
+            msg.squadRunId = stmt.getColumn(10).getString();
 
             // Load tool calls for assistant messages
             if (msg.role == "assistant") {

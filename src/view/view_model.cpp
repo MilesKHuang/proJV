@@ -374,7 +374,7 @@ std::vector<ChatRow> deriveChat(const Source& src) {
         // run stamped on every message it wrote, so a replayed session groups
         // exactly as the live one did -- and the id is not an index, so streaming
         // appends cannot re-group what is already on screen.
-        if (b.role == "assistant" && !b.speaker.empty() && !b.skillRunId.empty()) {
+        if (b.role == "assistant" && !b.speaker.empty() && !b.squadRunId.empty()) {
             ChatRow box;
             box.borderColor = paletteFieldName(b.speaker);
             box.labelColor = paletteFieldName(b.speaker);
@@ -382,11 +382,13 @@ std::vector<ChatRow> deriveChat(const Source& src) {
             box.extraColor = cToolResult;
             box.kind = "squadrun";
             box.speaker = b.speaker;
-            box.key = "s:" + b.skillRunId + ":" + b.speaker;
+            // "s:" is `squad`: the run this box folds, then the role. It is a fold
+            // key, not an id the view owns; the run id itself is a squad run id.
+            box.key = "s:" + b.squadRunId + ":" + b.speaker;
             int j = i;
             while (j < total) {
                 const auto& c = bubbles[j];
-                if (c.role != "assistant" || c.speaker != b.speaker || c.skillRunId != b.skillRunId)
+                if (c.role != "assistant" || c.speaker != b.speaker || c.squadRunId != b.squadRunId)
                     break;
                 ChatRow child;
                 child.borderColor = paletteFieldName(c.speaker);
@@ -401,10 +403,10 @@ std::vector<ChatRow> deriveChat(const Source& src) {
                 ++j;
             }
             // "run #2" is counted in transcript order: nothing extra to persist.
-            if (std::find(runOrder.begin(), runOrder.end(), b.skillRunId) == runOrder.end())
-                runOrder.push_back(b.skillRunId);
+            if (std::find(runOrder.begin(), runOrder.end(), b.squadRunId) == runOrder.end())
+                runOrder.push_back(b.squadRunId);
             const int ordinal =
-                static_cast<int>(std::find(runOrder.begin(), runOrder.end(), b.skillRunId) -
+                static_cast<int>(std::find(runOrder.begin(), runOrder.end(), b.squadRunId) -
                                  runOrder.begin()) +
                 1;
             box.label = label(b.speaker);

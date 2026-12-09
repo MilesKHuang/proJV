@@ -1,4 +1,4 @@
-// SKILL_ENGINE -- SquadRunner implementation (see SKILL_ENGINE.md v1.1).
+// SQUAD ENGINE -- SquadRunner implementation (see SQUAD_ENGINE.md v1.1).
 #include "core/agent/squad_runner.h"
 #include "core/agent/agent.h"
 #include "core/agent/squad_text.h"

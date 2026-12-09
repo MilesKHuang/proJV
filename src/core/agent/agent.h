@@ -13,6 +13,8 @@
 #include <functional>
 #include <thread>
 #include <atomic>
+#include <cstdint>
+#include <memory>
 #include <mutex>
 #include <condition_variable>
 #include <set>
@@ -387,8 +389,35 @@ class Agent {
     Session session;
 
     std::atomic<AgentPhase> phase_{AgentPhase::Idle};
-    AgentStatus status_;
-    mutable std::mutex snapshotMutex_;
+    // --- status publication (design 01, section 4.2.2) ---------------------
+    //
+    // The status path has no lock. The working thread owns `statusDraft_`, makes an
+    // immutable copy of it and stores that copy in `status_`; a reader loads the
+    // pointer and gets a frozen snapshot it can hold while the writer keeps going.
+    // A shared_ptr, not a plain struct: the strings grow while a frame is drawn, so
+    // the reader must read a copy -- reading the live buffer would be a data race.
+    // The copy happens on the writer side; that is allocation, not locking.
+    //
+    // Readers: getStatus()/loadStatus() from any thread, once per frame.
+    // Writers: the turn thread (every publish point) plus two turn-boundary calls
+    // from the control thread -- newTurn() and clearSession(), which store a fresh
+    // Idle snapshot WITHOUT touching `statusDraft_`. "Last store wins" is the
+    // contract there, and it is only safe because both run when no turn is in
+    // flight; test_agent_status.cpp pins that.
+    std::shared_ptr<const AgentStatus> loadStatus() const {
+        auto p = status_.load(std::memory_order_acquire);
+        return p ? p : std::make_shared<const AgentStatus>();
+    }
+    // Publish `statusDraft_`. Throttled to one publish per frame unless `force`
+    // (phase changes, turn end: the publishes a reader must not miss).
+    void publishStatus(bool force = false);
+    // The control thread's own publish: a fresh Idle snapshot, `statusDraft_`
+    // untouched. Turn boundaries only.
+    void publishIdleStatus();
+    AgentStatus statusDraft_; // working thread only
+    std::atomic<std::shared_ptr<const AgentStatus>> status_{
+        std::make_shared<const AgentStatus>()};
+    std::atomic<int64_t> lastPublishMs_{-1000000};
     std::function<void(AgentPhase, const std::string&)> phaseCallback_;
     // The host's tool hook (see setToolInterceptor). Empty on the main agent.
     std::function<std::string(const std::string&, const std::string&)> toolInterceptor_;

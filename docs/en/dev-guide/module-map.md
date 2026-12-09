@@ -165,7 +165,7 @@ the code disagree, the code wins.
   target stays serial, results are written back in call order. Dispatch is one
   layer deep: only agents in `round_steps` / `on_converge` get the tool.
 - **Read together with.** `tools/registry.h`, `client/deepseek.h`,
-  `skills/*/config.json`, `projv_files/squads/_authoring/skill-authoring.md` (the shipped
+  `squads/*/config.json`, `projv_files/squads/_authoring/squad-authoring.md` (the shipped
   authoring guide; no `config.json`, so `listSquads()` never lists it).
 - **Tests.** `test_squad_runner.cpp`, `test_skill_engine.cpp`,
   `test_skill_swarm.cpp`, `test_skill_parallel.cpp`, `test_skill_thinking.cpp`,
@@ -178,7 +178,7 @@ the code disagree, the code wins.
   `src/core/store/storage.cpp` (DB create/open, message append, checkpoint).
 - **Schema.** `messages` carries three display-only columns: `diff TEXT` (the
   unified diff a file-writing tool produced), `duration_ms` (how long the call
-  took) and `skill_run_id` (which skill run wrote that role message, so a replay
+  took) and `squad_run_id` (which skill run wrote that role message, so a replay
   folds the same way the live session did). None of them may reach `to_json`.
   Older databases get them through the same try-`ALTER TABLE` block as
   `reasoning_content` / `image_paths` / `synthetic`, and the two new ones read back

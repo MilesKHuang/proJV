@@ -117,8 +117,8 @@
 - **并发。** 一条回复里可以有多个 `request_agent`：按目标分组，组间并发
   （受 `max_parallel` 限制），同一目标串行，结果按调用顺序回填。派活只有一层：
   只有 `round_steps` / `on_converge` 里的角色能拿到这个工具。
-- **一起看。** `tools/registry.h`、`client/deepseek.h`、`skills/*/config.json`、
-  `projv_files/squads/_authoring/skill-authoring.md`（随包写作指南；没有 `config.json`，所以
+- **一起看。** `tools/registry.h`、`client/deepseek.h`、`squads/*/config.json`、
+  `projv_files/squads/_authoring/squad-authoring.md`（随包写作指南；没有 `config.json`，所以
   `listSquads()` 永远不会把它当成可运行编排）。
 - **测试。** `test_squad_runner.cpp`、`test_skill_engine.cpp`、
   `test_skill_swarm.cpp`、`test_skill_parallel.cpp`、`test_skill_thinking.cpp`、
@@ -130,7 +130,7 @@
 - **入口。** `src/core/store/config.cpp`（TOML 读写与默认值）、`src/core/store/storage.cpp`
   （建库/开库、追加消息、checkpoint）。
 - **表结构。** `messages` 有三列只用于显示：`diff TEXT`（写文件的工具产出的
-  unified diff）、`duration_ms`（这次调用花了多久）、`skill_run_id`（这条角色消息
+  unified diff）、`duration_ms`（这次调用花了多久）、`squad_run_id`（这条角色消息
   属于哪一次编排运行，重放时会话按同样方式折叠）。三者都绝不能进 `to_json`。老库靠
   与 `reasoning_content` / `image_paths` / `synthetic` 同一段 try-`ALTER TABLE` 迁移，
   两个新列读回 `0` / 空串——表示"未知"，而不是"瞬时完成"。

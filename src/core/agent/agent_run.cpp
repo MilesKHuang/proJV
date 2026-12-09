@@ -216,12 +216,10 @@ void Agent::run() {
                         break;
                     }
                 } else {
-                    // Error text first: the phase callback reads status_.errorMessage
+                    // Error text first: the phase callback reads status's errorMessage
                     // to build the one-line report for the host terminal.
-                    {
-                        std::lock_guard<std::mutex> lk(snapshotMutex_);
-                        status_.errorMessage = err;
-                    }
+                    statusDraft_.errorMessage = err;
+                    publishStatus(true);
                     turnFailed_ = true;
                     turnError_ = err;
                     setPhase(AgentPhase::Error);
@@ -304,11 +302,11 @@ void Agent::run() {
                 }
                 auto& call = pendingToolCalls_[toolIndex_];
                 {
-                    std::lock_guard<std::mutex> lk(snapshotMutex_);
-                    status_.toolProgressCurrent = toolIndex_ + 1;
-                    status_.toolProgressTotal = (int)pendingToolCalls_.size();
-                    status_.currentToolName = call.name;
-                    status_.state = AgentState::ExecutingTool;
+                    statusDraft_.toolProgressCurrent = toolIndex_ + 1;
+                    statusDraft_.toolProgressTotal = (int)pendingToolCalls_.size();
+                    statusDraft_.currentToolName = call.name;
+                    statusDraft_.state = AgentState::ExecutingTool;
+                    publishStatus(true);
                 }
                 // Policy runs per call, not per batch: "allow this command" is
                 // granted for one exact command text, so each call has to be
@@ -457,15 +455,13 @@ void Agent::run() {
         }
     }
     setPhase(AgentPhase::Idle);
-    {
-        std::lock_guard<std::mutex> lk(snapshotMutex_);
-        status_.state = AgentState::Idle;
-        status_.statusMessage = "Ready";
-        status_.streamingText.clear();
-        status_.reasoningText.clear();
-        status_.toolProgressCurrent = status_.toolProgressTotal = 0;
-        status_.currentToolName.clear();
-    }
+    statusDraft_.state = AgentState::Idle;
+    statusDraft_.statusMessage = "Ready";
+    statusDraft_.streamingText.clear();
+    statusDraft_.reasoningText.clear();
+    statusDraft_.toolProgressCurrent = statusDraft_.toolProgressTotal = 0;
+    statusDraft_.currentToolName.clear();
+    publishStatus(true);
     if (snapSeq >= 0) {
         std::string endErr;
         if (!snapshot::endTurn(snapshotStore_, snapSeq, endErr))
@@ -486,26 +482,31 @@ StreamCallbacks Agent::makeCallbacks() {
         self->currentContent_ += t;
         if (self->onDelta) self->onDelta(t, false);
         if (++(*batchCnt) % BATCH_INTERVAL == 0) {
-            {
-                std::lock_guard<std::mutex> lk(self->snapshotMutex_);
-                self->status_.state = AgentState::Thinking;
-                self->status_.streamingText = self->currentContent_;
-                self->status_.reasoningText = self->currentReasoning_;
-            }
-            if (self->onStreamingTick) self->onStreamingTick();
+            self->statusDraft_.state = AgentState::Thinking;
+            self->statusDraft_.streamingText = self->currentContent_;
+            self->statusDraft_.reasoningText = self->currentReasoning_;
+            // Throttled: one publish per frame, and the repaint request rides on
+            // the same decision -- a tick whose snapshot was not published would
+            // only redraw the previous frame.
+            const int64_t before = self->lastPublishMs_.load(std::memory_order_relaxed);
+            self->publishStatus();
+            if (self->lastPublishMs_.load(std::memory_order_relaxed) != before &&
+                self->onStreamingTick)
+                self->onStreamingTick();
         }
     };
     cb.onThinking = [self, batchCnt](const std::string& t) {
         self->currentReasoning_ += t;
         if (self->onDelta) self->onDelta(t, true);
         if (++(*batchCnt) % BATCH_INTERVAL == 0) {
-            {
-                std::lock_guard<std::mutex> lk(self->snapshotMutex_);
-                self->status_.state = AgentState::Thinking;
-                self->status_.streamingText = self->currentContent_;
-                self->status_.reasoningText = self->currentReasoning_;
-            }
-            if (self->onStreamingTick) self->onStreamingTick();
+            self->statusDraft_.state = AgentState::Thinking;
+            self->statusDraft_.streamingText = self->currentContent_;
+            self->statusDraft_.reasoningText = self->currentReasoning_;
+            const int64_t before = self->lastPublishMs_.load(std::memory_order_relaxed);
+            self->publishStatus();
+            if (self->lastPublishMs_.load(std::memory_order_relaxed) != before &&
+                self->onStreamingTick)
+                self->onStreamingTick();
         }
     };
     cb.onToolCall = [self](const ToolCall& call) {
@@ -543,9 +544,9 @@ StreamCallbacks Agent::makeCallbacks() {
     cb.onFinish = [self]() {
         self->streamFinished_ = true;
         // Flush final state so UI sees the complete text
-        std::lock_guard<std::mutex> lk(self->snapshotMutex_);
-        self->status_.streamingText = self->currentContent_;
-        self->status_.reasoningText = self->currentReasoning_;
+        self->statusDraft_.streamingText = self->currentContent_;
+        self->statusDraft_.reasoningText = self->currentReasoning_;
+        self->publishStatus(true);
     };
     cb.onUsage = [self](int p, int c) {
         self->streamPromptTokens_ = p;

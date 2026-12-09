@@ -19,7 +19,7 @@ projv_files/squads/monica/
 ## 怎么跑
 
 ```
-/skill list                # 看装了哪些
+/squad                # 看装了哪些
 /monica D:\ws\myproject    # 用 monica 处理一个项目
 /bigbang 加一层 tile 缓存   # 三方圆桌辩论 -> 一份执行文档
 ```
@@ -90,7 +90,7 @@ Dock，和 TODO 列表放一起。worker 会同时亮起来，这就是「并发
 > 给我写一个审查 PR diff 的编排
 ```
 
-写作指南随二进制一起发在 `projv_files/squads/_authoring/skill-authoring.md`。
+写作指南随二进制一起发在 `projv_files/squads/_authoring/squad-authoring.md`。
 那个目录里没有 `config.json`，所以它只是 agent 能读的文档，不会被当成可运行的编排。
 也可以直接复制 `projv_files/squads/monica/` 改。
 

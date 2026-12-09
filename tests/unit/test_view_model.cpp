@@ -390,7 +390,7 @@ TEST_CASE("view_model: a skill run folds into one block per role") {
     const auto ran = [](const std::string& role, const std::string& text, const std::string& run,
                         bool vote = false) {
         Bubble b = mkSpeaker(role, text, vote);
-        b.skillRunId = run;
+        b.squadRunId = run;
         return b;
     };
     Source src;

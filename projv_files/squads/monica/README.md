@@ -38,8 +38,8 @@ Copy (or symlink) this directory into the app's squads folder:
 `projv_files` sits next to the proJV executable.
 
 ## Run
-    /skill list                 # should list monica
-    /skill monica <project-root>
+    /squad                 # should list monica
+    /monica <project-root>
 
 Then watch the supervisor dispatch batches to several workers per round. Press
 Esc to stop; cancellation is checked between batches and between workers.

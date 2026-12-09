@@ -1,4 +1,4 @@
-// proJV -- "/<skill> <topic>" trigger resolution (see squad_trigger.h).
+// proJV -- "/<squad> <topic>" trigger resolution (see squad_trigger.h).
 #include "core/agent/squad_trigger.h"
 
 #include <cctype>
@@ -33,8 +33,7 @@ bool isReservedCommand(const std::string& lowerToken) {
     return false;
 }
 
-Result parse(const std::string& input, const std::vector<std::string>& installed,
-             const std::vector<std::string>& skills) {
+Result parse(const std::string& input, const std::vector<std::string>& installed) {
     Result r;
     const std::string text = trimCopy(input);
     if (text.size() < 2 || text[0] != '/') return r;

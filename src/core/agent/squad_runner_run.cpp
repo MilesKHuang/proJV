@@ -379,6 +379,11 @@ std::string SquadRunner::fill(const std::string& tmpl, int round,
             val = residualConcerns();
         else if (key == "round_outputs")
             val = roundOutputs();
+        else if (key == "squads_dir")
+            val = squadsDir_;
+        // Retired spelling: this always held the SQUADS directory, so an old
+        // template that still says {{skills_dir}} keeps working instead of
+        // silently expanding to nothing.
         else if (key == "skills_dir")
             val = squadsDir_;
         else {

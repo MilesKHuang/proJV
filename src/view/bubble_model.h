@@ -32,7 +32,7 @@ struct Bubble {
     // Carried over from the Message for the front-end that draws a tool row's
     // clock and groups a squad run. The TUI reads neither.
     int64_t durationMs = 0;
-    std::string skillRunId;
+    std::string squadRunId;
     // The framework injected this user message (view_image round), not the user.
     bool synthetic = false;
 };

@@ -56,6 +56,37 @@ void createLegacyDb(const fs::path& path) {
 
 const char* kPatch = "--- a/a.txt\n+++ b/a.txt\n@@ -0,0 +1,1 @@\n+hello\n";
 
+// A database from before the squad_run_id rename: the column was called
+// skill_run_id and already held squad run ids. Written by hand for the same
+// reason as createLegacyDb -- copying storage.cpp's schema tests nothing.
+void createSkillRunIdDb(const fs::path& path) {
+    SQLite::Database db(path.string(), SQLite::OPEN_READWRITE | SQLite::OPEN_CREATE);
+    db.exec("CREATE TABLE messages ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "role TEXT NOT NULL, "
+            "content TEXT, "
+            "reasoning_content TEXT DEFAULT '', "
+            "tool_call_id TEXT DEFAULT '', "
+            "name TEXT DEFAULT '', "
+            "token_count INTEGER DEFAULT 0, "
+            "image_paths TEXT DEFAULT '', "
+            "synthetic INTEGER DEFAULT 0, "
+            "diff TEXT DEFAULT '', "
+            "duration_ms INTEGER DEFAULT 0, "
+            "skill_run_id TEXT DEFAULT '', "
+            "created_at TEXT NOT NULL DEFAULT (datetime('now')))");
+    db.exec("CREATE TABLE tool_calls ("
+            "id INTEGER PRIMARY KEY AUTOINCREMENT, "
+            "message_id INTEGER NOT NULL, "
+            "call_index INTEGER DEFAULT 0, "
+            "tool_call_id TEXT NOT NULL, "
+            "name TEXT NOT NULL, "
+            "arguments TEXT, "
+            "FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE)");
+    db.exec("INSERT INTO messages (role, content, skill_run_id) "
+            "VALUES ('assistant', 'a role message', 'squad-1700000000000')");
+}
+
 } // namespace
 
 TEST_CASE("storage: the diff column survives an insert/query round trip") {
@@ -99,7 +130,7 @@ TEST_CASE("storage: the tool clock and the skill run id survive a round trip") {
 
     Message t = Message::Tool("call_1", "exec_shell", "done");
     t.durationMs = 12400;
-    t.skillRunId = "skill-1761226800000";
+    t.squadRunId = "squad-1761226800000";
     CHECK(s.insertMessage(t) > 0);
     // A message without either keeps defaults, not NULL.
     CHECK(s.insertMessage(Message::User("plain")) > 0);
@@ -107,15 +138,15 @@ TEST_CASE("storage: the tool clock and the skill run id survive a round trip") {
     const std::vector<Message> rows = s.queryMessages(0);
     REQUIRE(rows.size() == 2);
     CHECK(rows[0].durationMs == 12400);
-    CHECK(rows[0].skillRunId == "skill-1761226800000");
+    CHECK(rows[0].squadRunId == "squad-1761226800000");
     CHECK(rows[1].durationMs == 0);
-    CHECK(rows[1].skillRunId.empty());
+    CHECK(rows[1].squadRunId.empty());
     s.closeDatabase();
 }
 
 TEST_CASE("storage: a database without the timing columns is migrated on open") {
     const fs::path path = freshDbPath("migrate_timing");
-    createLegacyDb(path); // no diff, no duration_ms, no skill_run_id
+    createLegacyDb(path); // no diff, no duration_ms, no squad_run_id
 
     Storage s;
     REQUIRE(s.openDatabase(path.string()));
@@ -124,17 +155,35 @@ TEST_CASE("storage: a database without the timing columns is migrated on open") 
     const std::vector<Message> rows = s.queryMessages(0);
     REQUIRE(rows.size() == 1);
     CHECK(rows[0].durationMs == 0); // an older row says "unknown", not "instant"
-    CHECK(rows[0].skillRunId.empty());
+    CHECK(rows[0].squadRunId.empty());
 
     Message t = Message::Assistant("**[Analyst]** hello");
-    t.skillRunId = "skill-1";
+    t.squadRunId = "squad-1";
     t.durationMs = 42;
     CHECK(s.insertMessage(t) > 0);
 
     const std::vector<Message> after = s.queryMessages(rows[0].id);
     REQUIRE(after.size() == 1);
-    CHECK(after[0].skillRunId == "skill-1");
+    CHECK(after[0].squadRunId == "squad-1");
     CHECK(after[0].durationMs == 42);
+    s.closeDatabase();
+}
+
+TEST_CASE("storage: a database with the old skill_run_id column keeps its run ids") {
+    // The column was renamed to squad_run_id (it always held a squad run id). An
+    // existing database must not lose the ids: without them a replayed session
+    // stops folding a squad's role messages into one block.
+    const fs::path path = freshDbPath("migrate_skill_run_id");
+    createSkillRunIdDb(path);
+
+    Storage s;
+    REQUIRE(s.openDatabase(path.string()));
+    REQUIRE(s.isOpen());
+
+    const std::vector<Message> rows = s.queryMessages(0);
+    REQUIRE(rows.size() == 1);
+    CHECK(rows[0].squadRunId == "squad-1700000000000");
+
     s.closeDatabase();
 }
 

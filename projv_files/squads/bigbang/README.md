@@ -47,9 +47,9 @@ your proJV data / exe, i.e. the one `projv_files/squads/` points at):
 
 ## Use
 
-    /skill list                  # should list bigbang (and monica, if installed)
-    /skill bigbang add git diff to proJV
-    /skill bigbang plan a four-week pop-up shop for a coffee roaster
+    /squad                  # should list bigbang (and monica, if installed)
+    /bigbang add git diff to proJV
+    /bigbang plan a four-week pop-up shop for a coffee roaster
 
 Uninstall = delete the `bigbang/` folder. Nothing is seeded automatically.
 

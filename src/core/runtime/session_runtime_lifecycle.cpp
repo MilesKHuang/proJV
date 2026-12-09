@@ -75,10 +75,7 @@ bool SessionRuntime::submit(const std::string& text) {
     // "/monica D:\dir @C:\a.png" hands the whole line to the squad engine.
     {
         const auto installed = SquadRunner::listSquads(squadsDir_);
-        std::vector<std::string> squadNames;
-        for (const auto& d : skillDocs_)
-            squadNames.push_back(d.name);
-        const auto trig = squad_trigger::parse(trimmed, installed, squadNames);
+        const auto trig = squad_trigger::parse(trimmed, installed);
 
         if (trig.kind == squad_trigger::Result::Kind::List) {
             std::string msg = "[squad] installed:";
@@ -591,7 +588,7 @@ bool SessionRuntime::runSquadBlocking(const std::string& name, const std::string
     // replay regroups exactly as the live session did. Wall-clock based rather
     // than an in-process counter -- a counter restarts at zero and would collide
     // with the ids already sitting in the database.
-    const std::string skillRunId =
+    const std::string squadRunId =
         "squad-" + std::to_string(std::chrono::duration_cast<std::chrono::milliseconds>(
                                       std::chrono::system_clock::now().time_since_epoch())
                                       .count());
@@ -606,7 +603,7 @@ bool SessionRuntime::runSquadBlocking(const std::string& name, const std::string
 
     SquadRunner::Callbacks cbs;
     int events = 0;
-    cbs.onEvent = [this, &events, skillRunId](const std::string& role, const std::string& kind,
+    cbs.onEvent = [this, &events, squadRunId](const std::string& role, const std::string& kind,
                                               const std::string& text) {
         ++events;
         std::string content;
@@ -618,7 +615,7 @@ bool SessionRuntime::runSquadBlocking(const std::string& name, const std::string
             content = "**[" + role + "]** " + text; // message / system
         if (agent_) {
             Message m = Message::Assistant(content);
-            m.skillRunId = skillRunId;
+            m.squadRunId = squadRunId;
             agent_->addPersistedMessage(m);
         }
 

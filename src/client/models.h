@@ -98,11 +98,12 @@ struct Message {
     // Display only. to_json() builds its keys explicitly, so it never reaches the
     // API; the TUI does not read it either.
     int64_t durationMs = 0;
-    // The skill run that produced this message ("skill-<epoch-ms>"), stamped on
+    // The SQUAD run that produced this message ("squad-<epoch-ms>"), stamped on
     // every role message the run writes. Display only -- it is what lets the chat
     // fold a whole debate into one block, and being persisted it regroups a
-    // replayed session exactly as the live one was grouped.
-    std::string skillRunId;
+    // replayed session exactly as the live one was grouped. It was called
+    // skillRunId while the value had always been a squad run id.
+    std::string squadRunId;
     // Constructor helpers
     static Message System(std::string content);
     static Message User(std::string content);

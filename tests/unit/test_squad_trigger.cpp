@@ -96,8 +96,7 @@ TEST_CASE("trigger: /squad lists squads, /skill lists or injects market skills")
     CHECK(squad_trigger::parse("/skills", installed()).kind ==
           squad_trigger::Result::Kind::SkillList);
 
-    const std::vector<std::string> skills = {"pdf-extract"};
-    const auto inject = squad_trigger::parse("/skill pdf-extract read it", installed(), skills);
+    const auto inject = squad_trigger::parse("/skill pdf-extract read it", installed());
     CHECK(inject.kind == squad_trigger::Result::Kind::SkillTrigger);
     CHECK(inject.name == "pdf-extract");
     CHECK(inject.topic == "read it");

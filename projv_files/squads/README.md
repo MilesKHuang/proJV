@@ -27,9 +27,9 @@ and any release that ships `projv_files/` carries them automatically.
 
 ## Run
 
-    /skill list                 # lists installed skills
-    /skill bigbang <topic>
-    /skill monica <project-root>
+    /squad                 # lists installed skills
+    /bigbang <topic>
+    /monica <project-root>
 
 ## Write your own
 

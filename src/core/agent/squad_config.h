@@ -1,4 +1,4 @@
-// SKILL_ENGINE -- squad DSL types (see SKILL_ENGINE.md v1.1).
+// SQUAD ENGINE -- squad DSL types (see SQUAD_ENGINE.md v1.1).
 #pragma once
 #include <map>
 #include <string>

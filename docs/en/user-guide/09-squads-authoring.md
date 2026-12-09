@@ -15,7 +15,7 @@
 2. The engine is an interpreter. It runs **rounds**; each round runs **steps**; each step runs **actions**; each action = one agent + one verb tool + one message.
 3. Two orchestration modes: **script** (the engine owns the cast and the order) or **live** (one *driver* agent decides who works next). Pick one; you cannot mix them in the same squad.
 4. Two hard rules decide whether your squad produces anything: **the engine only emits chat events** (the agent must write files itself), and **template typos fail silently** (an unknown `{{key}}` renders as an empty string).
-5. Install = copy the folder. Invoke = `/skill <name> <topic>`, or `/<name> <topic>`, or the main agent's `run_squad` tool.
+5. Install = copy the folder. Invoke = `/<squad> <topic>`, or `/<name> <topic>`, or the main agent's `run_squad` tool.
 
 ---
 
@@ -36,8 +36,8 @@ myskill/
 | Prompt files | named by `agents[].prompt`, relative to the squad folder |
 | Verb tools | every `*.json` in `tools/`; the file name is free, the `name` field is what matters |
 | Install | copy into `<exeDir>/projv_files/squads/<folder>` (Windows: next to `proJV_tui.exe`) |
-| Discover | `/skill` or `/skill list` |
-| Run | `/skill myskill <topic>`, `/myskill <topic>`, or the main agent's `run_squad` |
+| Discover | `/squad` or `/squad` |
+| Run | `/myskill <topic>`, `/myskill <topic>`, or the main agent's `run_squad` |
 | Stop | `Esc` cancels at the next action/step/round boundary |
 
 Capability tools (`read_file`, `exec_shell`, ...) come from the app registry and are **squad-wide**: every agent sees the same list. Verb tools are squad-local and are also given to every agent, which is what lets a worker that has no action in the program still answer.
@@ -64,7 +64,7 @@ Capability tools (`read_file`, `exec_shell`, ...) come from the app registry and
 | Key | Type | Default | Allowed / range | Meaning |
 |---|---|---|---|---|
 | `name` | string | - (**required**) | matches the folder name | squad name = slash command |
-| `description` | string | `""` | free text | one line, shown by `/skill list` |
+| `description` | string | `""` | free text | one line, shown by `/squad` |
 | `tools` | string[] | `[]` | registry tool names | capability whitelist shared by all agents |
 | `agents` | object[] | - (**required**) | see below | the cast |
 | `max_rounds` | int | `8` | >= 1 | hard cap on rounds |
@@ -143,7 +143,7 @@ Available inside `message` and `progress`:
 | `{{round_context}}` | last round's vote summary |
 | `{{residual_concerns}}` | one line per dissenting concern |
 | `{{round_outputs}}` | all `emit: message` texts of this round, prefixed by role |
-| `{{skills_dir}}` | absolute path of the squads directory |
+| `{{squads_dir}}` | absolute path of the squads directory |
 | `{{X.current}}` | slot `X` written in this round |
 | `{{X.prev}}` | slot `X` **as it was at the end of the previous round** |
 | `{{varname}}` | a value from the action's `vars` |
@@ -364,13 +364,13 @@ The lead's prompt must say, in as many words: **if you finish by narrating inste
 
 | Step | How | Pass condition |
 |---|---|---|
-| Loads | `/skill list` shows it, then start it on a trivial topic | no `[skill]` error line in the chat |
+| Loads | `/squad` shows it, then start it on a trivial topic | no `[squad]` error line in the chat |
 | No typos | watch the first seconds of the run | no `[squad] config: unknown key` warnings |
 | Prompts exist | every `agents[].prompt` file is in the folder | the run does not start with an empty prompt |
 | Verbs exist | every `tool` used in an action is a `tools/*.json` `name` | the agent can call it on turn one |
 | Behaviour | `tests/unit/test_skill_<name>.cpp` using `setResponder` / `setResponderMulti` / `setResponderText` - no network, no API key | asserts the order of actions, the vote counting and the stop rule |
 | Registration | add the test file to `TEST_SOURCES` in `tests/CMakeLists.txt` (**not a glob**) | `ctest` runs it |
-| Cost | `projv_files/logs/skill_metrics.log`: one tab-separated line per turn (agent, verb, iterations, result bytes, `report` / `NO_REPORT`) | iterations stay well below `max_tool_iters`; no `NO_REPORT` |
+| Cost | `projv_files/logs/squad_metrics.log`: one tab-separated line per turn (agent, verb, iterations, result bytes, `report` / `NO_REPORT`) | iterations stay well below `max_tool_iters`; no `NO_REPORT` |
 
 ---
 
@@ -411,7 +411,7 @@ The lead's prompt must say, in as many words: **if you finish by narrating inste
 
 1. **The engine only emits.** Nothing is persisted unless the agent writes it.
 2. **No approval gate inside squads.** The main agent's delete-approval dialog does not cover a sub-agent's `exec_shell`; constrain it in the prompt (build/test only, inside the project, no push, no deletes).
-3. **A failed action looks like a dissent.** An exception or an empty reply becomes `[high]` in a vote, so a transient API error can block convergence. Read `skill_metrics.log` when a run stops converging.
+3. **A failed action looks like a dissent.** An exception or an empty reply becomes `[high]` in a vote, so a transient API error can block convergence. Read `squad_metrics.log` when a run stops converging.
 4. **Template typos are silent** (§5).
 5. **Dispatch is one layer deep**; drivers cannot be dispatched to.
 6. **Hitting `max_rounds` is not an error** - the progress line says `Done (round cap reached)` and `on_converge` still runs, so a broken stop rule looks like a slow success.

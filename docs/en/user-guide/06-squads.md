@@ -19,7 +19,7 @@ projv_files/squads/monica/
 ## Run one
 
 ```
-/skill list               # what is installed
+/squad               # what is installed
 /monica D:\ws\myproject   # run "monica" on a project
 /bigbang add a tile cache # three-role debate -> one execution doc
 ```
@@ -105,7 +105,7 @@ Ask the agent in plain language, or read the guide yourself:
 ```
 
 The authoring guide ships with the binary at
-`projv_files/squads/_authoring/skill-authoring.md` -- a folder without
+`projv_files/squads/_authoring/squad-authoring.md` -- a folder without
 `config.json`, so it is documentation the agent can read, not a runnable squad.
 You can also copy `projv_files/squads/monica/` and edit it.
 

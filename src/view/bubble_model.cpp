@@ -157,7 +157,7 @@ std::vector<Bubble> deriveBubbles(const Message& msg, const std::set<std::string
     cb.role = msg.role;
     cb.content = msg.content;
     cb.synthetic = msg.synthetic;
-    cb.skillRunId = msg.skillRunId;
+    cb.squadRunId = msg.squadRunId;
     // Vision: list the attached images under the user's text, e.g.
     //   "what is this?\n[Image] a.png\n[Image] b.png"
     if (msg.role == "user" && !msg.images.empty()) {

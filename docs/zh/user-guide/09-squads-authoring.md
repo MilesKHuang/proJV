@@ -34,7 +34,7 @@ myskill/
 | 提示词文件 | 由 `agents[].prompt` 指定，相对 squad 文件夹 |
 | verb 工具 | `tools/` 下每个 `*.json`；文件名随意，**`name` 字段才是关键** |
 | 安装 | 复制到 `<exeDir>/projv_files/squads/<文件夹>`（Windows 就是 `proJV_tui.exe` 旁边） |
-| 发现 | `/skill` 或 `/skill list` |
+| 发现 | `/squad` 或 `/squad` |
 | 运行 | `/skill myskill <题目>`、`/myskill <题目>`，或主 agent 的 `run_squad` |
 | 停止 | `Esc` 在下一个动作/步骤/轮边界取消 |
 
@@ -62,7 +62,7 @@ myskill/
 | 键 | 类型 | 默认 | 允许值 / 范围 | 含义 |
 |---|---|---|---|---|
 | `name` | string | -（**必填**） | 与文件夹同名 | squad 名 = 斜杠命令 |
-| `description` | string | `""` | 自由文本 | 一行说明，`/skill list` 显示 |
+| `description` | string | `""` | 自由文本 | 一行说明，`/squad` 显示 |
 | `tools` | string[] | `[]` | 注册表里的工具名 | 所有 agent 共享的能力白名单 |
 | `agents` | object[] | -（**必填**） | 见下 | 阵容 |
 | `max_rounds` | int | `8` | ≥1 | 轮数硬上限 |
@@ -141,7 +141,7 @@ myskill/
 | `{{round_context}}` | 上一轮的投票摘要 |
 | `{{residual_concerns}}` | 每条异议一行 |
 | `{{round_outputs}}` | 本轮所有 `emit: message` 的文本，带角色前缀 |
-| `{{skills_dir}}` | squads 目录绝对路径 |
+| `{{squads_dir}}` | squads 目录绝对路径 |
 | `{{X.current}}` | 本轮写入的 slot `X` |
 | `{{X.prev}}` | **上一轮结束时**的 slot `X` |
 | `{{变量名}}` | 动作 `vars` 里的值 |
@@ -361,13 +361,13 @@ lead 的提示词里必须原话写上：**如果你用叙述结束、既没调 
 
 | 步骤 | 怎么做 | 通过标准 |
 |---|---|---|
-| 能加载 | `/skill list` 能看到，然后随便给个题目跑一次 | 聊天里没有 `[skill]` 错误行 |
+| 能加载 | `/squad` 能看到，然后随便给个题目跑一次 | 聊天里没有 `[squad]` 错误行 |
 | 无错字 | 看开跑头几秒 | 没有 `[squad] config: unknown key` 警告 |
 | 提示词存在 | 每个 `agents[].prompt` 文件都在文件夹里 | 不会以空提示词启动 |
 | verb 存在 | 动作里用到的每个 `tool` 都在 `tools/*.json` 的 `name` 里 | agent 第一回合就调得动 |
 | 行为正确 | `tests/unit/test_skill_<名字>.cpp`，用 `setResponder` / `setResponderMulti` / `setResponderText`，不联网、不需要 Key | 断言动作顺序、数票、停止规则 |
 | 已注册 | 把测试文件加进 `tests/CMakeLists.txt` 的 `TEST_SOURCES`（**不是 glob**） | `ctest` 会跑它 |
-| 成本 | `projv_files/logs/skill_metrics.log`：每回合一行（agent、verb、迭代数、结果字节、`report`/`NO_REPORT`） | 迭代数远低于 `max_tool_iters`；没有 `NO_REPORT` |
+| 成本 | `projv_files/logs/squad_metrics.log`：每回合一行（agent、verb、迭代数、结果字节、`report`/`NO_REPORT`） | 迭代数远低于 `max_tool_iters`；没有 `NO_REPORT` |
 
 ---
 
@@ -408,7 +408,7 @@ lead 的提示词里必须原话写上：**如果你用叙述结束、既没调 
 
 1. **引擎只发事件。** 除非 agent 自己写，否则什么都没落盘。
 2. **squad 内部没有审批门。** 主 agent 的删除审批对话框管不到子代理的 `exec_shell`；只能在提示词里硬约束（只跑构建/测试、只在项目目录内、不 push、不删目录）。
-3. **动作失败会被当成异议。** 异常或空回复在投票里变成 `[high]`，所以一次瞬时 API 错误就可能阻断收敛。运行长期不收敛时先看 `skill_metrics.log`。
+3. **动作失败会被当成异议。** 异常或空回复在投票里变成 `[high]`，所以一次瞬时 API 错误就可能阻断收敛。运行长期不收敛时先看 `squad_metrics.log`。
 4. **模板写错是静默的**（§5）。
 5. **派发只有一层深**；driver 不能被派发。
 6. **撞到 `max_rounds` 不算错误**——进度行会写 `Done (round cap reached)`，`on_converge` 照跑，所以坏掉的停止规则看起来像"慢成功"。

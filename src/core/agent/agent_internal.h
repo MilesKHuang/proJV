@@ -44,6 +44,11 @@ static constexpr const char* SESSION_CLEARED = "Session cleared.";
 
 static constexpr const char* WISH_SYSTEM_PREFIX = "[WISH] ";
 
+// How often the turn thread may publish a status snapshot (design 01, 4.2.2).
+// One frame at 60 Hz: a front-end cannot show more than that, and the publish is a
+// copy of every string in the status -- hundreds per second is pure allocation.
+static constexpr int64_t kStatusPublishIntervalMs = 16;
+
 // The four helpers below are defined inline here (they were file-local in the
 // single-file version, and two of them sat in an anonymous namespace), so every
 // translation unit sees exactly one definition.

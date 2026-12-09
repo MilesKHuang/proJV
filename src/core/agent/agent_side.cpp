@@ -19,25 +19,53 @@
 #include <unordered_map>
 #include "core/agent/agent_internal.h"
 
+void Agent::publishStatus(bool force) {
+    // One publish per frame: a publish allocates and copies the whole status, and a
+    // streaming turn generates one candidate publish per token -- hundreds per
+    // second against a reader that looks once per frame. The clock check costs
+    // nothing and needs no per-token counter, no thread-local state and no extra
+    // knob in any front-end.
+    using clock = std::chrono::steady_clock;
+    const int64_t now =
+        std::chrono::duration_cast<std::chrono::milliseconds>(clock::now().time_since_epoch())
+            .count();
+    if (!force &&
+        now - lastPublishMs_.load(std::memory_order_relaxed) < kStatusPublishIntervalMs)
+        return;
+    lastPublishMs_.store(now, std::memory_order_relaxed);
+    status_.store(std::make_shared<const AgentStatus>(statusDraft_), std::memory_order_release);
+}
+
+void Agent::publishIdleStatus() {
+    // The second writer: newTurn()/clearSession() run on the control thread while no
+    // turn is in flight, so they must NOT read or write `statusDraft_` -- the turn
+    // thread owns it. They publish a fresh Idle snapshot instead, and whatever the
+    // turn thread stored before is simply replaced.
+    AgentStatus idle;
+    idle.state = AgentState::Idle;
+    idle.statusMessage = "Ready";
+    status_.store(std::make_shared<const AgentStatus>(std::move(idle)), std::memory_order_release);
+}
+
 void Agent::updateSnapshot() {
-    std::lock_guard<std::mutex> lk(snapshotMutex_);
     switch (phase_.load()) {
     case AgentPhase::Idle:
-        status_.state = AgentState::Idle;
+        statusDraft_.state = AgentState::Idle;
         break;
     case AgentPhase::Streaming:
-        status_.state = AgentState::Thinking;
+        statusDraft_.state = AgentState::Thinking;
         break;
     case AgentPhase::ExecutingTools:
-        status_.state = AgentState::ExecutingTool;
+        statusDraft_.state = AgentState::ExecutingTool;
         break;
     case AgentPhase::AwaitApproval:
-        status_.state = AgentState::AwaitingApproval;
+        statusDraft_.state = AgentState::AwaitingApproval;
         break;
     case AgentPhase::Error:
-        status_.state = AgentState::Error;
+        statusDraft_.state = AgentState::Error;
         break;
     }
+    publishStatus(true);
 }
 
 bool Agent::awaitApproval(const ToolCall& call) {

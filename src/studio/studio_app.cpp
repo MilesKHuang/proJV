@@ -1707,7 +1707,7 @@ void App::loadDemoChat() {
     auto roleMsg = [&](const std::string& role, const std::string& kind, const std::string& text) {
         Message m =
             Message::Assistant("**[" + role + (kind == "vote" ? " vote" : "") + "]** " + text);
-        m.skillRunId = run;
+        m.squadRunId = run;
         push(std::move(m));
     };
     roleMsg("Analyst", "message",

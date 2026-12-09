@@ -151,16 +151,15 @@ void Agent::setPhase(AgentPhase p, const std::string& msgIn) {
             msg = "thinking";
             break;
         case AgentPhase::ExecutingTools: {
-            std::lock_guard<std::mutex> lk(snapshotMutex_);
-            msg = status_.currentToolName.empty() ? "tool" : ("tool: " + status_.currentToolName);
+            const auto st = loadStatus();
+            msg = st->currentToolName.empty() ? "tool" : ("tool: " + st->currentToolName);
             break;
         }
         case AgentPhase::AwaitApproval:
             msg = approvalSummary();
             break;
         case AgentPhase::Error: {
-            std::lock_guard<std::mutex> lk(snapshotMutex_);
-            std::string e = status_.errorMessage;
+            std::string e = loadStatus()->errorMessage;
             const size_t nl = e.find('\n');
             if (nl != std::string::npos) e = e.substr(0, nl);
             msg = e.empty() ? "error" : oneLine(e);
@@ -229,13 +228,17 @@ void Agent::newTurn() {
     toolResults_.clear();
     currentContent_.clear();
     currentReasoning_.clear();
+    // Same second-writer rule as clearSession(): publish an Idle snapshot, never
+    // touch `statusDraft_` (the turn thread owns it).
+    publishIdleStatus();
 }
 
 AgentStatus Agent::getStatus() const {
-    std::lock_guard<std::mutex> lk(snapshotMutex_);
-    AgentStatus out = status_;
-    // Read outside the snapshot lock's scope in spirit: the flag is atomic and the
-    // status line wants the freshest value, not the one from the last update.
+    // One atomic load, no lock: the pointer is a frozen snapshot, so the copy below
+    // cannot tear even while the turn thread publishes a newer one.
+    AgentStatus out = *loadStatus();
+    // The flag is atomic and the status line wants the freshest value, not the one
+    // from the last publish.
     out.cancelling = cancelRequested_.load(std::memory_order_acquire);
     return out;
 }
@@ -266,15 +269,10 @@ void Agent::clearSession() {
         std::lock_guard<std::mutex> lk(todoMutex);
         todoData = TodoData{};
     }
-    {
-        std::lock_guard<std::mutex> lk(snapshotMutex_);
-        status_.state = AgentState::Idle;
-        status_.statusMessage = "Ready";
-        status_.streamingText.clear();
-        status_.reasoningText.clear();
-        status_.toolProgressCurrent = status_.toolProgressTotal = 0;
-        status_.currentToolName.clear();
-    }
+    // The second status writer (design 01, 4.2.2): /clear runs on the control
+    // thread with no turn in flight, so it publishes a fresh Idle snapshot and
+    // leaves the turn thread's draft alone.
+    publishIdleStatus();
 }
 
 bool Agent::replaceEnvironmentBlock(const std::string& text) {

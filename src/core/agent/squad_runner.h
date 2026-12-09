@@ -1,5 +1,5 @@
-// SKILL_ENGINE -- blackboard interpreter (see SKILL_ENGINE.md v1.1, section 4.3/4.4).
-// Owns a pool of SubAgents, runs a JSON-configured program round by round,
+// SQUAD ENGINE -- blackboard interpreter (see SQUAD_ENGINE.md v1.1, section 4.3/4.4).
+// Owns a pool of role Agents, runs a JSON-configured program round by round,
 // merges results into named slots / votes, and emits unified events.
 #pragma once
 #include "client/models.h"

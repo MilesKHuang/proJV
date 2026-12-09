@@ -38,7 +38,7 @@ never throw; keep the description honest about limits.
 3. Verb tools live in `skills/<name>/tools/*.json`.
 4. Test: `tests/unit/test_skill_*.cpp` with scripted responders - set a
    responder for **every** agent, otherwise the test hits the real API.
-5. Confirm: `/skill list`, then `/<name> <topic>`.
+5. Confirm: `/squad`, then `/<name> <topic>`.
 
 Remember: only agents listed in `round_steps` / `on_converge` may dispatch;
 `tools` is shared by every agent in the squad.

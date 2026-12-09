@@ -38,7 +38,7 @@
 3. 动作工具放 `skills/<名字>/tools/*.json`。
 4. 测试：`tests/unit/test_skill_*.cpp` 用脚本化 responder —— **每个** agent 都要设，
    漏一个就会走真实 API。
-5. 确认：`/skill list`，然后 `/<名字> <主题>`。
+5. 确认：`/squad`，然后 `/<名字> <主题>`。
 
 注意：只有 `round_steps` / `on_converge` 里出现的角色能派活；`tools` 是编排里所有
 角色共享的。
