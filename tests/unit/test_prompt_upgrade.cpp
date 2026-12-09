@@ -225,3 +225,18 @@ TEST_CASE("prompt upgrade: another role's file never gets the daily rewrite") {
     // Same sentence, different file name: no branch claims it, so it stays.
     CHECK(upgradeSeededPrompt("reviewer.md", body) == body);
 }
+
+TEST_CASE("prompt upgrade: the seed stops telling the model about the retired /clear") {
+    // Design 02, 3.7: the command is gone, so a seed line that names it makes the model
+    // tell the user to type something the binary does not have. One anchored line, so a
+    // role the user rewrote keeps its own wording.
+    const std::string old =
+        "# role\n\n- activation:\n- prompts/*.md -> next F3 (new chat) or /clear.\n"
+        "- theme/*.json -> needs a restart.\n";
+    const std::string now = upgradeSeededPrompt("assistant.md", old);
+    CHECK(now.find("/clear") == std::string::npos);
+    CHECK(now.find("- prompts/*.md -> next F3 (new chat).") != std::string::npos);
+    CHECK(now.find("- theme/*.json -> needs a restart.") != std::string::npos);
+    // Idempotent: the anchor is gone from the upgraded text.
+    CHECK(upgradeSeededPrompt("assistant.md", now) == now);
+}

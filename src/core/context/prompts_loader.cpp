@@ -242,6 +242,16 @@ static std::string upgradeAssistantText(std::string content) {
         debugLogf("[Prompts] assistant.md: replacing the 0.8.0 four-part answer shape");
         return PROMPT_DEFAULT_ASSISTANT;
     }
+    // The seed told the model that editing a prompt takes effect "next F3 or /clear".
+    // /clear is gone (design 02, 3.7), and a prompt line that names a command the
+    // binary no longer has makes the model tell the user to type it. One anchored
+    // line, replaced in place, so a role the user rewrote keeps its own wording.
+    static const std::string kClearLine = "- prompts/*.md -> next F3 (new chat) or /clear.";
+    static const std::string kNoClearLine = "- prompts/*.md -> next F3 (new chat).";
+    if (const size_t at = content.find(kClearLine); at != std::string::npos) {
+        content.replace(at, kClearLine.size(), kNoClearLine);
+        debugLogf("[Prompts] assistant.md: dropped the retired /clear from the seed line");
+    }
     return upgradeStyleText(std::move(content));
 }
 
