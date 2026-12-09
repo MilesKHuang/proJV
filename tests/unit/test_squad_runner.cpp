@@ -70,7 +70,7 @@ bool hasEvent(const std::vector<std::string>& ev, const std::string& s) {
 
 } // namespace
 
-TEST_CASE("skill: round-1 unanimous matches golden bytes + events") {
+TEST_CASE("squad: round-1 unanimous matches golden bytes + events") {
     ensureSysUtil();
 
     std::vector<std::string> cap[3];
@@ -120,7 +120,7 @@ TEST_CASE("skill: round-1 unanimous matches golden bytes + events") {
     CHECK(hasEvent(events, "Leonard|document|# EXEC"));
 }
 
-TEST_CASE("skill: round-2 repeat matches golden bytes") {
+TEST_CASE("squad: round-2 repeat matches golden bytes") {
     ensureSysUtil();
 
     std::vector<std::string> cap[3];
@@ -173,7 +173,7 @@ TEST_CASE("skill: round-2 repeat matches golden bytes") {
     CHECK(sr.lastRounds() == 2);
 }
 
-TEST_CASE("skill: persistent dissent stops at the round cap and still emits a doc") {
+TEST_CASE("squad: persistent dissent stops at the round cap and still emits a doc") {
     ensureSysUtil();
     int sc = 0, pc = 0, lc = 0;
     auto role = [](int* counter, const char* pfx) {
@@ -199,7 +199,7 @@ TEST_CASE("skill: persistent dissent stops at the round cap and still emits a do
     CHECK_FALSE(sr.lastDoc().empty()); // doc is still produced at the cap
 }
 
-TEST_CASE("skill: identical integrator statement twice triggers early stop") {
+TEST_CASE("squad: identical integrator statement twice triggers early stop") {
     ensureSysUtil();
     auto role = [](const std::string& tool, const std::vector<Message>&) {
         if (tool == "bigbang_turn") return turnCall("CONST"); // constant -> loop detect

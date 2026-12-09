@@ -368,7 +368,7 @@ The lead's prompt must say, in as many words: **if you finish by narrating inste
 | No typos | watch the first seconds of the run | no `[squad] config: unknown key` warnings |
 | Prompts exist | every `agents[].prompt` file is in the folder | the run does not start with an empty prompt |
 | Verbs exist | every `tool` used in an action is a `tools/*.json` `name` | the agent can call it on turn one |
-| Behaviour | `tests/unit/test_skill_<name>.cpp` using `setResponder` / `setResponderMulti` / `setResponderText` - no network, no API key | asserts the order of actions, the vote counting and the stop rule |
+| Behaviour | `tests/unit/test_squad_<name>.cpp` using `setResponder` / `setResponderMulti` / `setResponderText` - no network, no API key | asserts the order of actions, the vote counting and the stop rule |
 | Registration | add the test file to `TEST_SOURCES` in `tests/CMakeLists.txt` (**not a glob**) | `ctest` runs it |
 | Cost | `projv_files/logs/squad_metrics.log`: one tab-separated line per turn (agent, verb, iterations, result bytes, `report` / `NO_REPORT`) | iterations stay well below `max_tool_iters`; no `NO_REPORT` |
 

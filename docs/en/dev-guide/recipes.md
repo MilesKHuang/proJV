@@ -36,7 +36,7 @@ never throw; keep the description honest about limits.
    `tools`, `max_rounds`, `max_parallel`, `thinking`, `stop_when`.
 2. Edit the prompt `.md` files, one per agent.
 3. Verb tools live in `skills/<name>/tools/*.json`.
-4. Test: `tests/unit/test_skill_*.cpp` with scripted responders - set a
+4. Test: `tests/unit/test_squad_*.cpp` with scripted responders - set a
    responder for **every** agent, otherwise the test hits the real API.
 5. Confirm: `/squad`, then `/<name> <topic>`.
 
@@ -96,8 +96,8 @@ Remember: only agents listed in `round_steps` / `on_converge` may dispatch;
    `mergeAction` (slots/votes).
 3. One role's loop: `SubAgent::turn` (`sub_agent.cpp`) - tool dispatch, the
    nudge, concurrency of `request_agent` groups.
-4. Tests: `test_squad_runner.cpp` for the interpreter, `test_skill_parallel.cpp`
-   for dispatch, `test_skill_thinking.cpp` for the wire format.
+4. Tests: `test_squad_runner.cpp` for the interpreter, `test_squad_parallel.cpp`
+   for dispatch, `test_squad_thinking.cpp` for the wire format.
 5. Keep the invariants: UI callbacks only after a join; one turn per agent;
    every tool call gets a result.
 

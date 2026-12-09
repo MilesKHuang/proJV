@@ -167,9 +167,9 @@ the code disagree, the code wins.
 - **Read together with.** `tools/registry.h`, `client/deepseek.h`,
   `squads/*/config.json`, `projv_files/squads/_authoring/squad-authoring.md` (the shipped
   authoring guide; no `config.json`, so `listSquads()` never lists it).
-- **Tests.** `test_squad_runner.cpp`, `test_skill_engine.cpp`,
-  `test_skill_swarm.cpp`, `test_skill_parallel.cpp`, `test_skill_thinking.cpp`,
-  `test_skill_monica.cpp`.
+- **Tests.** `test_squad_runner.cpp`, `test_squad_engine.cpp`,
+  `test_squad_swarm.cpp`, `test_squad_parallel.cpp`, `test_squad_thinking.cpp`,
+  `test_squad_monica.cpp`.
 
 ## 8. Storage and config
 

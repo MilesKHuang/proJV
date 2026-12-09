@@ -36,7 +36,7 @@
    `max_rounds`、`max_parallel`、`thinking`、`stop_when`。
 2. 改提示词 `.md`，一个角色一份。
 3. 动作工具放 `skills/<名字>/tools/*.json`。
-4. 测试：`tests/unit/test_skill_*.cpp` 用脚本化 responder —— **每个** agent 都要设，
+4. 测试：`tests/unit/test_squad_*.cpp` 用脚本化 responder —— **每个** agent 都要设，
    漏一个就会走真实 API。
 5. 确认：`/squad`，然后 `/<名字> <主题>`。
 
@@ -92,8 +92,8 @@
 2. 执行：`SquadRunner::executeSteps`（动作、并行、取消）、`mergeAction`（槽位/投票）。
 3. 单个角色的循环：`SubAgent::turn`（`sub_agent.cpp`）—— 工具分发、漏调补救、
    `request_agent` 分组并发。
-4. 测试：`test_squad_runner.cpp` 测解释器，`test_skill_parallel.cpp` 测派活，
-   `test_skill_thinking.cpp` 测请求体。
+4. 测试：`test_squad_runner.cpp` 测解释器，`test_squad_parallel.cpp` 测派活，
+   `test_squad_thinking.cpp` 测请求体。
 5. 守住不变量：UI 回调只在 join 之后；一个 agent 同时只有一个 turn；
    每个工具调用都必须有结果。
 

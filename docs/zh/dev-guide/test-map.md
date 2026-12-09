@@ -17,10 +17,12 @@
 
 覆盖: agent, skills, context, session, runtime, mcp, daily routine.
 
-51 files.
+53 files.
 
 - `unit/test_agent_request.cpp`
 - `unit/test_agent_role.cpp`
+- `unit/test_agent_status.cpp`
+- `unit/test_agent_archetypes.cpp`
 - `unit/test_readonly_tools.cpp`
 - `unit/test_readonly_agent.cpp`
 - `unit/test_agents_md.cpp`
@@ -49,16 +51,16 @@
 - `unit/test_session_title.cpp`
 - `unit/test_shared_context.cpp`
 - `unit/test_skill_index.cpp`
-- `unit/test_skill_budget.cpp`
-- `unit/test_skill_deliverable.cpp`
-- `unit/test_skill_engine.cpp`
-- `unit/test_skill_monica.cpp`
-- `unit/test_skill_parallel.cpp`
-- `unit/test_skill_rounds.cpp`
+- `unit/test_squad_budget.cpp`
+- `unit/test_squad_deliverable.cpp`
+- `unit/test_squad_engine.cpp`
+- `unit/test_squad_monica.cpp`
+- `unit/test_squad_parallel.cpp`
+- `unit/test_squad_rounds.cpp`
 - `unit/test_squad_runner.cpp`
-- `unit/test_skill_sop.cpp`
-- `unit/test_skill_swarm.cpp`
-- `unit/test_skill_thinking.cpp`
+- `unit/test_squad_sop.cpp`
+- `unit/test_squad_swarm.cpp`
+- `unit/test_squad_thinking.cpp`
 - `unit/test_squad_trigger.cpp`
 - `unit/test_snapshot.cpp`
 - `unit/test_storage_diff.cpp`

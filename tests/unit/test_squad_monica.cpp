@@ -163,7 +163,7 @@ TEST_CASE("monica: one supervisor reply dispatches to several workers, then DONE
     CHECK(finished);
 }
 
-TEST_CASE("skill: a 'DONE' answer in the final step is retried, then reported") {
+TEST_CASE("squad: a 'DONE' answer in the final step is retried, then reported") {
     // Exactly what happened with monica: the supervisor answered DONE in the
     // on_converge step too, so the user got a "finished" with no deliverable.
     ensureSysUtil();
@@ -201,7 +201,7 @@ TEST_CASE("skill: a 'DONE' answer in the final step is retried, then reported") 
     CHECK(warned); // and it says so instead of returning silently
 }
 
-TEST_CASE("skill: a real report in the final step is not retried") {
+TEST_CASE("squad: a real report in the final step is not retried") {
     ensureSysUtil();
     const std::string root = PROJV_EXAMPLE_SQUADS_DIR;
 
@@ -233,7 +233,7 @@ TEST_CASE("skill: a real report in the final step is not retried") {
     }
 }
 
-TEST_CASE("skill: a stale cancel flag is reported, not silently swallowed") {
+TEST_CASE("squad: a stale cancel flag is reported, not silently swallowed") {
     // The real failure: ESC / F3 / F5 / /clear latch ToolRegistry's cancel flag, and
     // a user-invoked squad never calls Agent::newTurn() to clear it. Every step was
     // skipped and run() returned with zero events -- the user saw nothing at all.
@@ -254,7 +254,7 @@ TEST_CASE("skill: a stale cancel flag is reported, not silently swallowed") {
     CHECK(events[0].find("cancelled before the first round") != std::string::npos);
 }
 
-TEST_CASE("skill: a clean start runs with no probe hits") {
+TEST_CASE("squad: a clean start runs with no probe hits") {
     ensureSysUtil();
     const std::string root = PROJV_EXAMPLE_SQUADS_DIR;
 

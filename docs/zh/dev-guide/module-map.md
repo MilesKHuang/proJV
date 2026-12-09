@@ -120,9 +120,9 @@
 - **一起看。** `tools/registry.h`、`client/deepseek.h`、`squads/*/config.json`、
   `projv_files/squads/_authoring/squad-authoring.md`（随包写作指南；没有 `config.json`，所以
   `listSquads()` 永远不会把它当成可运行编排）。
-- **测试。** `test_squad_runner.cpp`、`test_skill_engine.cpp`、
-  `test_skill_swarm.cpp`、`test_skill_parallel.cpp`、`test_skill_thinking.cpp`、
-  `test_skill_monica.cpp`。
+- **测试。** `test_squad_runner.cpp`、`test_squad_engine.cpp`、
+  `test_squad_swarm.cpp`、`test_squad_parallel.cpp`、`test_squad_thinking.cpp`、
+  `test_squad_monica.cpp`。
 
 ## 8. 存储与配置
 

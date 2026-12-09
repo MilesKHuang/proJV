@@ -57,7 +57,7 @@ bool anyEventContains(const std::vector<std::string>& events, const std::string&
 
 } // namespace
 
-TEST_CASE("skill: a dispatch-only round still reports its round number") {
+TEST_CASE("squad: a dispatch-only round still reports its round number") {
     ensureSys();
     std::vector<std::string> events;
     SquadRunner::Callbacks cbs;
@@ -87,7 +87,7 @@ TEST_CASE("skill: a dispatch-only round still reports its round number") {
     CHECK(anyEventContains(events, "Round 1/"));
 }
 
-TEST_CASE("skill: a round WITH narration still gets its round line, once") {
+TEST_CASE("squad: a round WITH narration still gets its round line, once") {
     ensureSys();
     std::vector<std::string> events;
     SquadRunner::Callbacks cbs;

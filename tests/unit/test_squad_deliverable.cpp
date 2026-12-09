@@ -102,7 +102,7 @@ TEST_SUITE("skill deliverable") {
 
     TEST_CASE("the legacy slot/equals form still parses") {
         // Squads that do not use the flag must keep working unchanged.
-        const std::string path = "test_skill_deliverable_legacy.json";
+        const std::string path = "test_squad_deliverable_legacy.json";
         {
             std::ofstream f(path, std::ios::binary | std::ios::trunc);
             f << R"({"name":"legacy","description":"x","max_rounds":2,

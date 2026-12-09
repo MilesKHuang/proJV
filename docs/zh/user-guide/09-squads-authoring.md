@@ -365,7 +365,7 @@ lead 的提示词里必须原话写上：**如果你用叙述结束、既没调 
 | 无错字 | 看开跑头几秒 | 没有 `[squad] config: unknown key` 警告 |
 | 提示词存在 | 每个 `agents[].prompt` 文件都在文件夹里 | 不会以空提示词启动 |
 | verb 存在 | 动作里用到的每个 `tool` 都在 `tools/*.json` 的 `name` 里 | agent 第一回合就调得动 |
-| 行为正确 | `tests/unit/test_skill_<名字>.cpp`，用 `setResponder` / `setResponderMulti` / `setResponderText`，不联网、不需要 Key | 断言动作顺序、数票、停止规则 |
+| 行为正确 | `tests/unit/test_squad_<名字>.cpp`，用 `setResponder` / `setResponderMulti` / `setResponderText`，不联网、不需要 Key | 断言动作顺序、数票、停止规则 |
 | 已注册 | 把测试文件加进 `tests/CMakeLists.txt` 的 `TEST_SOURCES`（**不是 glob**） | `ctest` 会跑它 |
 | 成本 | `projv_files/logs/squad_metrics.log`：每回合一行（agent、verb、迭代数、结果字节、`report`/`NO_REPORT`） | 迭代数远低于 `max_tool_iters`；没有 `NO_REPORT` |
 
