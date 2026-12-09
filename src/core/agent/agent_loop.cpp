@@ -227,7 +227,11 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
             }
 
             // One call: the approval slot, then the one execution funnel.
-            auto runOne = [&](int i) -> ToolResult {
+            // `rejected` is the APPROVAL answer and nothing else: a tool may report
+            // itself cancelled (a registry cancel -- a short-lived helper Agent's
+            // destructor raises one), and that is not the user refusing anything.
+            auto runOne = [&](int i, bool& rejected) -> ToolResult {
+                rejected = false;
                 const ToolCall& call = pendingToolCalls_[static_cast<size_t>(i)];
                 ToolResult r;
                 r.toolCallId = call.id;
@@ -264,6 +268,7 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                     }
                     if (policyNeedsApproval(verdict, command)) {
                         if (!awaitApproval(call)) {
+                            rejected = true;
                             r.isCancelled = true; // the caller drops the whole batch
                             return r;
                         }
@@ -288,7 +293,12 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                              "tool: " + pendingToolCalls_[static_cast<size_t>(i)].name);
                 }
                 try {
-                    toolResults_[static_cast<size_t>(i)] = runOne(i);
+                    bool rejected = false;
+                    toolResults_[static_cast<size_t>(i)] = runOne(i, rejected);
+                    if (rejected) {
+                        wasRejected = true;
+                        break;
+                    }
                 } catch (const std::exception& e) {
                     ToolResult& r = toolResults_[static_cast<size_t>(i)];
                     r.content = std::string("[error] ") + e.what();
@@ -298,14 +308,14 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                     r.content = "[error] unknown exception";
                     r.isError = true;
                 }
-                if (toolResults_[static_cast<size_t>(i)].isCancelled) {
-                    // The user refused this call: the whole batch is dropped and the
-                    // model is told, then the turn continues with a fresh exchange.
-                    wasRejected = !cancelRequested_.load();
-                    wasCancelled = cancelRequested_.load();
+                // A tool that says it was cancelled is not a refusal. Only the agent's
+                // own cancel flag ends the turn (ESC, /clear, a new turn): a helper
+                // Agent dying inside a tool raises the registry's flag, and reading
+                // that as "the user rejected" wrote a false row into the transcript.
+                if (cancelRequested_.load()) {
+                    wasCancelled = true;
                     break;
                 }
-                if (cancelRequested_.load()) wasCancelled = true;
             }
 
             if (wasRejected) {
@@ -356,8 +366,9 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                     workers.emplace_back([&, kv] {
                         for (int i : kv.second) {
                             ToolResult r;
+                            bool rejected = false;
                             try {
-                                r = runOne(i);
+                                r = runOne(i, rejected);
                             } catch (const std::exception& e) {
                                 r.content = std::string("[error] ") + e.what();
                                 r.isError = true;
@@ -365,6 +376,10 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                                 r.content = "[error] unknown exception";
                                 r.isError = true;
                             }
+                            // A dispatch group runs only for a report turn, whose
+                            // approval path is Auto: a rejection cannot come from here,
+                            // and a registry cancel is not one either.
+                            (void)rejected;
                             std::lock_guard<std::mutex> lk(writeMutex);
                             toolResults_[static_cast<size_t>(i)] = r;
                         }

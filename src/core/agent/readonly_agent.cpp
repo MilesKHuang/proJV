@@ -1,6 +1,7 @@
 #include "core/agent/readonly_agent.h"
 
 #include "core/agent/agent.h"
+#include "core/agent/agent_archetypes.h"
 #include "core/agent/readonly_tools.h"
 #include "core/tool/registry.h"
 
@@ -53,7 +54,16 @@ std::string ask(DeepSeekClient& client, ToolRegistry& tools, const std::string& 
     params.maxToolIters = maxIters;
     params.depth = 1; // a dispatched helper may not dispatch further
     params.mayWrite = false;
-    return agent->runRoleTurn(question, params).text;
+    agent_archetype::apply(*agent, agent_archetype::Kind::Worker);
+    const std::string out = agent->runRoleTurn(question, params).text;
+    // The helper is thrown away at the end of this call, and ~Agent() cancels what it
+    // holds -- including the registry, which belongs to the CALLER's session. Left
+    // alone, every finished helper would leave the caller's tool table marked
+    // cancelled, and the caller's turn would look like the user had refused a tool.
+    // The caller's own cancel flag is unaffected: that is the one that ends a turn.
+    agent.reset();
+    tools.resetCancel();
+    return out;
 }
 
 } // namespace readonly_agent

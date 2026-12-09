@@ -6,6 +6,9 @@
 #include "core/tool/tool_paths.h"
 #include "json.hpp"
 
+#include <chrono>
+#include <thread>
+
 // runRoleTurn is the port of SubAgent::turn() onto Agent (design 12, stage 2b). It
 // has no caller yet, so this test is the only thing that proves the port works
 // before the runner switches types: if the swap goes red later, the port is not the
@@ -258,4 +261,93 @@ TEST_CASE("role turn: a role publishes no status while its text still accumulate
     CHECK(r.text == std::string("the whole report, in prose"));
     CHECK(stateDuringTurn == AgentState::Idle); // publishing stayed off
     CHECK(textDuringTurn.empty());              // and nothing leaked into the snapshot
+}
+
+TEST_CASE("role turn: a tool that cancels itself is not a user refusal") {
+    // A helper Agent dying inside a tool raises the shared registry's cancel flag.
+    // The turn loop used to read that as "the user rejected the tool": it dropped the
+    // whole batch and wrote "[User rejected the following tool call(s)]" into the
+    // transcript. The fan-out tool does exactly that on every call -- each helper is a
+    // short-lived Agent over the caller's registry -- so every dispatch looked refused.
+    DeepSeekClient client;
+    ToolRegistry tools;
+    ToolDefinition d;
+    d.name = "breaker";
+    d.description = "raises the registry's cancel flag, like a dying helper Agent";
+    tools.registerTool(d, [&tools](const std::string&) -> std::string {
+        tools.cancelAll();
+        return "ran";
+    });
+    Agent agent(client, tools);
+    agent.setRoleName("worker");
+    agent.setRoleTools({d}, {"breaker"}, 3);
+
+    int round = 0;
+    agent.setRoleResponderMulti([&round](const std::string&, const std::vector<Message>&) {
+        ++round;
+        if (round == 1) return std::vector<ToolCall>{makeCall("breaker", {})};
+        return std::vector<ToolCall>{makeCall("emit", {{"summary", "reported"}})};
+    });
+
+    TurnParams params;
+    params.submitTool = "emit";
+    params.maxToolIters = 3;
+    const TurnResult r = agent.runRoleTurn("go", params);
+
+    CHECK(r.text.find("reported") != std::string::npos);
+    bool sawRejected = false;
+    for (const auto& m : agent.getSession().getContextMessages())
+        if (m.content.find("User rejected") != std::string::npos) sawRejected = true;
+    CHECK_FALSE(sawRejected);
+}
+
+TEST_CASE("role turn: refusing the approval drops the batch and says so") {
+    // The other direction of the same wire: a real refusal must still produce the row
+    // AND must not run the command.
+    DeepSeekClient client;
+    ToolRegistry tools;
+    ToolDefinition d;
+    d.name = "exec_shell";
+    d.description = "test double: the command never runs";
+    bool ran = false;
+    tools.registerTool(d, [&ran](const std::string&) -> std::string {
+        ran = true;
+        return "ran";
+    });
+    Agent agent(client, tools);
+    agent.setRoleName("worker");
+    agent.setRoleTools({d}, {"exec_shell"}, 3);
+    // The declaration a main/daily turn has: approvals are answered by a person.
+    TurnPolicy policy{ApprovalPath::Dialog, false, false, true};
+    agent.setTurnPolicy(policy);
+
+    int round = 0;
+    agent.setRoleResponderMulti([&round](const std::string&, const std::vector<Message>&) {
+        ++round;
+        if (round == 1)
+            return std::vector<ToolCall>{makeCall("exec_shell", {{"command", "rm -rf build"}})};
+        return std::vector<ToolCall>{makeCall("emit", {{"summary", "after refusal"}})};
+    });
+
+    std::thread approver([&agent] {
+        for (int i = 0; i < 5000; ++i) {
+            if (agent.pendingApproval()) {
+                agent.approveTool(0); // 0 == refuse
+                return;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        }
+    });
+    TurnParams params;
+    params.submitTool = "emit";
+    params.maxToolIters = 3;
+    const TurnResult r = agent.runRoleTurn("go", params);
+    approver.join();
+
+    CHECK_FALSE(ran); // a refused command never reaches the registry
+    CHECK(r.text.find("after refusal") != std::string::npos); // the turn survives
+    bool sawRejected = false;
+    for (const auto& m : agent.getSession().getContextMessages())
+        if (m.content.find("User rejected") != std::string::npos) sawRejected = true;
+    CHECK(sawRejected);
 }
