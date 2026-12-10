@@ -228,6 +228,15 @@ the rects do not intersect and that the field always keeps at least one row.
   keyboard back to the field on the same frame, and Esc on a popup returns it too.
   "You can always keep typing" is an acceptance item, not an intention.
 
+The last point is the one the design calls easiest to get wrong, so it is not left as
+a handful of booleans inside the draw call: `src/studio/design/focus.{h,cpp}` holds the
+rule (`Focus` + `askKeyboard` + `fieldActive` + `lineConsumed`), ImGui-free, and
+`test_studio_design.cpp` walks the whole sequence -- a click on a capsule, the selector
+opening and closing, a dialog opening and closing, a path pushed in, Enter sending the
+line -- asserting that the field asks for the keyboard on exactly the frames it should
+and on no others. A field that re-asks every frame cannot be clicked away from and
+Escape would never leave it, which is the other half of the same test.
+
 ## Modals
 
 Eleven: the TUI's ten plus the launcher -- approval, config, help, quit, welcome,

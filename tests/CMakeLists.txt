@@ -115,6 +115,7 @@ set(STUDIO_TESTS
     ${SRC_DIR}/studio/design/chrome.cpp
     ${SRC_DIR}/studio/design/file_tree.cpp
     ${SRC_DIR}/studio/design/fit.cpp
+    ${SRC_DIR}/studio/design/focus.cpp
     ${SRC_DIR}/studio/design/gauges.cpp
     ${SRC_DIR}/studio/design/layout.cpp
     ${SRC_DIR}/studio/design/path_text.cpp

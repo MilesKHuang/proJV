@@ -33,6 +33,7 @@
 #include "imgui_internal.h"
 
 #include "studio/design/chrome.h"
+#include "studio/design/focus.h"
 #include "studio/design/tokens.h"
 #include "studio/studio_app.h"
 #include "studio/studio_theme.h"
@@ -111,16 +112,12 @@ void drawPrompt(App& app, const Frame& f) {
     // field's own frame is what marks the typing area.
     ui::card(box, m, false);
 
-    // Focus policy. The field asks once; it takes the keyboard back when the user
-    // clicks a spot nothing claimed, returns from a dialog, has just sent a line, or
-    // clicks any control of the strip.
-    static bool wantFocus = true;
-    static bool wasModal = false;
-    if (wasModal && !modalOpen) wantFocus = true;
-    wasModal = modalOpen;
-    if (!modalOpen && !wantFocus && ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
-        !ImGui::IsAnyItemActive())
-        wantFocus = true;
+    // Focus policy, in one place (design/focus.h): the field asks once, and takes the
+    // keyboard back whenever a control, a selector or a dialog handed it over. The
+    // rule is design 03, 5.4's acceptance item, and it is unit-tested as arithmetic.
+    static design::Focus focus;
+    const bool clickUnclaimed =
+        !modalOpen && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::IsAnyItemActive();
     bool barClicked = false;
 
     // ---- the control strip ------------------------------------------------
@@ -211,8 +208,8 @@ void drawPrompt(App& app, const Frame& f) {
                                                                  : actions::Icon::Squad;
             const float iconW = tokens::typePx(m, Type::Small) + pillPad * 0.5f;
             const float crossW = tokens::typePx(m, Type::Small);
-            const float want = iconW + ui::measure(m, pill.label, Type::Small, false) + crossW +
-                               4.0f * pillPad;
+            const float want =
+                iconW + ui::measure(m, pill.label, Type::Small, false) + crossW + 4.0f * pillPad;
             const float w = std::min(want, std::max(0.0f, bar.right() - x));
             if (w < 8.0f) break;
             const layout::Rect chip{x, pillY, w, pillH};
@@ -260,22 +257,25 @@ void drawPrompt(App& app, const Frame& f) {
     // show the new buffer is to drop the active id for one frame and take the
     // keyboard back: the field then reloads from App::inputText() with the caret at
     // the end. ImGui 1.93 has no public "replace the active buffer" call.
-    if (app.takePromptReload()) {
-        ImGui::ClearActiveID();
-        wantFocus = true;
-    }
-    // A click on the strip hands the keyboard back on the same frame:
-    // SetKeyboardFocusHere is read by the NEXT input item submitted, which is this.
-    if (barClicked) wantFocus = true;
+    const bool reloaded = app.takePromptReload();
+    if (reloaded) ImGui::ClearActiveID();
     // A popup's lifetime belongs to ImGui: Escape, a click outside and a chosen row
-    // all close it. Mirror that into the app's flag and take the keyboard back when
-    // it closes, whichever of those it was -- "the selector closed and now I cannot
-    // type" is the exact failure design 03, 5.4 tells us to test.
+    // all close it. Mirror that into the app's flag; the policy then hands the
+    // keyboard back on the frame it closes, whichever of those it was -- "the
+    // selector closed and now I cannot type" is the exact failure design 03, 5.4
+    // tells us to test.
     const bool popupOpen = ImGui::IsPopupOpen("##insert") || ImGui::IsPopupOpen("##wish");
     if (!popupOpen && app.insertOpen()) app.toggleInsert();
-    static bool wasPopup = false;
-    if (wasPopup && !popupOpen) wantFocus = true;
-    wasPopup = popupOpen;
+    design::FocusEvents ev;
+    ev.modalOpen = modalOpen;
+    ev.selectorOpen = app.insertOpen();
+    ev.popupOpen = popupOpen;
+    ev.controlClicked = barClicked;
+    ev.textPushed = reloaded;
+    ev.clickUnclaimed = clickUnclaimed;
+    // SetKeyboardFocusHere is read by the NEXT input item submitted, which is the
+    // field right below.
+    const bool askKeyboard = design::askKeyboard(focus, ev);
 
     ImGui::PushStyleColor(ImGuiCol_FrameBg, p.surface);
     ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, p.surface);
@@ -296,7 +296,7 @@ void drawPrompt(App& app, const Frame& f) {
     const ImGuiInputTextFlags flags =
         ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CtrlEnterForNewLine |
         ImGuiInputTextFlags_WordWrap | ImGuiInputTextFlags_EscapeClearsAll;
-    if (!modalOpen && wantFocus && !app.insertOpen()) ImGui::SetKeyboardFocusHere();
+    if (askKeyboard) ImGui::SetKeyboardFocusHere();
     ui::pushType(m, Type::Mono, true);
     // The daily view is a real conversation too: its scheduled lines arrive from
     // routine.json, and a line typed here goes into the same session. Disabled only
@@ -308,7 +308,7 @@ void drawPrompt(App& app, const Frame& f) {
     const bool edited = ImGui::IsItemEdited();
     const bool active = ImGui::IsItemActive();
     ui::popType();
-    if (active) wantFocus = false;
+    design::fieldActive(focus, active);
 
     ImGui::PopStyleVar(3);
     ImGui::PopStyleColor(7);
@@ -407,7 +407,7 @@ void drawPrompt(App& app, const Frame& f) {
         // Enter deactivates the field (that is what "validated" means in ImGui); a
         // composer that needs a click before the next line is a composer that gets
         // used once.
-        wantFocus = true;
+        design::lineConsumed(focus);
     }
 }
 

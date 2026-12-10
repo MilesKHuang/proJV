@@ -11,6 +11,7 @@
 #include "studio/design/chrome.h"
 #include "studio/design/fit.h"
 #include "studio/design/file_tree.h"
+#include "studio/design/focus.h"
 #include "studio/design/gauges.h"
 #include "studio/design/layout.h"
 #include "studio/design/path_text.h"
@@ -425,6 +426,97 @@ TEST_CASE("chrome: the composer's control strip and text field never overlap") {
     CHECK(near(split.text.y, 6.0f + 32.0f + 3.0f));
     CHECK(near(split.text.h, 100.0f - 6.0f - 32.0f - 3.0f - 6.0f));
     CHECK(near(split.text.w, 588.0f));
+}
+
+// ---- the composer's keyboard (design 03, 5.4) ---------------------------
+
+TEST_CASE("focus: after every operation the field can still be typed in") {
+    // The design calls this its easiest thing to get wrong, and its acceptance item
+    // is one sentence: "open any selector, drop a pill, and you can still type in the
+    // field". The decision is arithmetic (design/focus.h), so the whole sequence is
+    // pinned here -- what ImGui does with SetKeyboardFocusHere afterwards is ImGui's
+    // own contract.
+    using studio::design::askKeyboard;
+    using studio::design::fieldActive;
+    using studio::design::Focus;
+    using studio::design::FocusEvents;
+
+    // A fresh window asks once, and stops as soon as the field owns the keyboard. A
+    // field that re-asks every frame cannot be clicked away from, and Escape would
+    // never leave it.
+    Focus fresh;
+    const FocusEvents idle; // nothing happens this frame
+    CHECK(askKeyboard(fresh, idle));
+    fieldActive(fresh, true);
+    CHECK_FALSE(askKeyboard(fresh, idle));
+
+    // A click on a strip control (a capsule, insert, the wand, a chip) hands the
+    // keyboard back: the click was a choice, not a place to stay.
+    Focus clicked;
+    askKeyboard(clicked, idle);
+    fieldActive(clicked, true);
+    FocusEvents click;
+    click.controlClicked = true;
+    CHECK(askKeyboard(clicked, click));
+
+    // Text pushed in from the file panel or a "/" fill: the reload dropped the active
+    // id, so somebody has to take the keyboard back -- even though the field believed
+    // it had it.
+    Focus pushed;
+    askKeyboard(pushed, idle);
+    fieldActive(pushed, true);
+    FocusEvents path;
+    path.textPushed = true;
+    CHECK(askKeyboard(pushed, path));
+
+    // The selector opens: the keyboard is its own, so the field does not steal it,
+    // this frame nor the next. When it closes -- Escape, a click outside, a chosen
+    // row -- the field asks again on that very frame, and then goes quiet.
+    Focus selector;
+    askKeyboard(selector, idle);
+    fieldActive(selector, true);
+    FocusEvents open;
+    open.selectorOpen = true;
+    open.popupOpen = true;
+    CHECK_FALSE(askKeyboard(selector, open));
+    CHECK_FALSE(askKeyboard(selector, open));
+    CHECK(askKeyboard(selector, idle)); // closed
+    fieldActive(selector, true);
+    CHECK_FALSE(askKeyboard(selector, idle));
+
+    // A dialog is the same contract on a larger scale: no focus while it is up, and
+    // the frame it closes is the frame the field asks again.
+    Focus modal;
+    FocusEvents dialog;
+    dialog.modalOpen = true;
+    CHECK_FALSE(askKeyboard(modal, dialog));
+    CHECK_FALSE(askKeyboard(modal, dialog));
+    CHECK(askKeyboard(modal, idle));
+    // Even a control click while the dialog is up does not pull the keyboard out of
+    // it: the ask is held for the release frame.
+    Focus behindDialog;
+    FocusEvents both;
+    both.modalOpen = true;
+    both.controlClicked = true;
+    CHECK_FALSE(askKeyboard(behindDialog, both));
+
+    // A click that no item claimed is the caret being placed where it landed. The
+    // caller sets the flag only when nothing was active, so the field's own box never
+    // counts -- otherwise every click on the chat would yank the caret back.
+    Focus placed;
+    askKeyboard(placed, idle);
+    fieldActive(placed, true);
+    FocusEvents elsewhere;
+    elsewhere.clickUnclaimed = true;
+    CHECK(askKeyboard(placed, elsewhere));
+
+    // Enter sends the line: the next thing the user does is type, so the keyboard is
+    // handed back rather than left in whatever state "validated" put the item in.
+    Focus sent;
+    askKeyboard(sent, idle);
+    fieldActive(sent, true);
+    studio::design::lineConsumed(sent);
+    CHECK(askKeyboard(sent, idle));
 }
 
 TEST_CASE("actions: a toggle and the role chip say what state they are in") {

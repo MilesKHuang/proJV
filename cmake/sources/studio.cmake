@@ -10,6 +10,7 @@ set(PROJV_STUDIO_SOURCES
     ${STUDIO_DIR}/design/chrome.cpp
     ${STUDIO_DIR}/design/file_tree.cpp
     ${STUDIO_DIR}/design/fit.cpp
+    ${STUDIO_DIR}/design/focus.cpp
     ${STUDIO_DIR}/design/gauges.cpp
     ${STUDIO_DIR}/design/layout.cpp
     ${STUDIO_DIR}/design/path_text.cpp
