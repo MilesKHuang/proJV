@@ -132,8 +132,17 @@ inline Spec readonlyWorkerSpec(const ToolPaths& roots, int maxIters = 4) {
         if (!r.path.empty() && r.path != s.workspace) s.extraRoots.push_back(r.path);
     s.toolWhitelist = readonly_tools::names();
     s.defaultMaxIters = maxIters;
-    // systemPrompt stays empty: the short-answer wording still lives in
-    // readonly_agent.cpp and moves here when that file disappears (Phase 4).
+    // The helper's whole instruction, here and not at the call site: the two must not
+    // drift, and every caller wants the same one (design "Agent 工厂化", §4).
+    s.systemPrompt =
+        "You are a read-only helper. You may read files, list directories, search files "
+        "and content, and search or fetch the web. You cannot write, edit or run "
+        "anything, and you have no background tasks.\n"
+        "\n"
+        "Answer the question you are given and stop. Be short: the answer goes back into "
+        "another agent's context, so a paragraph that repeats the question is waste. "
+        "Cite what you read as path:line. If something is not there, say so plainly -- "
+        "that is a finding, not a failure.";
     return s;
 }
 

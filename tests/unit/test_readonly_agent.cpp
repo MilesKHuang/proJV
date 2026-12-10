@@ -21,7 +21,6 @@
 
 #include "client/deepseek.h"
 #include "core/agent/agent.h"
-#include "core/agent/readonly_agent.h"
 #include "core/tool/registry.h"
 
 #include <string>
@@ -43,7 +42,7 @@ TEST_CASE("readonly probe: a bare Agent no longer registers into the table it is
     const std::string mainBefore = main.copyTodoData().pendingTodo;
     REQUIRE(mainBefore.find("Build") != std::string::npos);
 
-    // A helper built the way readonly_agent::ask() builds one -- an ordinary Agent on
+    // A helper built the way the fan-out builds one -- an ordinary Agent on
     // the same registry -- and NOT installed: it must change nothing. The tool is
     // still main's, so the call lands in main's checklist and never in the helper's.
     {

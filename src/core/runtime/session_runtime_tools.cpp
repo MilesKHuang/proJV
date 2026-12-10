@@ -1,7 +1,8 @@
 // The assembly point: every tool is registered here, and this is the only core file that includes
 // tools/.
 #include "core/runtime/session_runtime.h"
-#include "core/agent/readonly_agent.h"
+#include "core/agent/agent_archetypes.h"
+#include "core/agent/readonly_tools.h"
 #include "core/store/config.h"
 #include "core/context/context_assembler.h"
 #include "core/context/image_input.h"
@@ -31,6 +32,35 @@
 #include <utility>
 #include "platform/app/paths.h"
 namespace fs = std::filesystem;
+
+namespace {
+
+// One task of a fan-out batch (design "Agent 工厂化", §4: `readonly_agent` is gone).
+// What the deleted wrapper did is three lines of factory call plus the forwarding
+// builder: the helper gets its OWN table and boundary, its tools are the session's
+// implementations, and it is read-only by spec, not by convention.
+std::string askReadOnly(DeepSeekClient& client, ToolRegistry& session, const ToolPaths& roots,
+                        const std::string& question, int maxIters = 4) {
+    agent_archetype::Spec spec = agent_archetype::readonlyWorkerSpec(roots, maxIters);
+    const agent_archetype::ToolBuilders builders = [&session](ToolRegistry& own,
+                                                             const agent_archetype::Spec&) {
+        for (const ToolDefinition& d : session.getToolDefinitions()) {
+            if (!readonly_tools::has(d.name)) continue;
+            const std::string name = d.name;
+            own.registerTool(d, [&session, name](const std::string& args) {
+                return session.execute(name, args);
+            });
+        }
+    };
+    agent_archetype::AgentHandle helper = agent_archetype::create(client, spec, builders);
+    TurnParams params;
+    params.maxToolIters = maxIters;
+    params.depth = 1;      // a dispatched helper may not dispatch further
+    params.mayWrite = false; // and it may not write: the boundary enforces it
+    return helper.agent->runRoleTurn(question, params).text;
+}
+
+} // namespace
 
 void SessionRuntime::setupTools() {
     // Two roots, not one: the workspace is the launch directory (every file tool,
@@ -148,8 +178,7 @@ void SessionRuntime::setupTools() {
                             answers[i] = "[cancelled] this batch was stopped before this task ran";
                             continue;
                         }
-                        answers[i] =
-                            readonly_agent::ask(helperClient, tools_, toolPaths(), tasks[i].prompt);
+                        answers[i] = askReadOnly(helperClient, tools_, toolPaths(), tasks[i].prompt);
                     }
                 });
             }
