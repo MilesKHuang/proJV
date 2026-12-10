@@ -50,7 +50,7 @@ class Sink {
                                   const std::string& at) = 0;
     virtual void clearState() = 0;
 
-    // --- reads (the four an agent actually needs) -----------------------------
+    // --- reads (the five an agent actually needs) -----------------------------
     virtual bool isOpen() const = 0;
     virtual std::string sessionId() const = 0;
     virtual State state() const = 0;
