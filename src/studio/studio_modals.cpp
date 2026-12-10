@@ -103,10 +103,11 @@ float bodyRows(const std::string& modal, const view_model::Screen& s) {
     if (modal == "mcp") return static_cast<float>(s.mcp.rows.size()) + 3.0f;
     if (modal == "open") return static_cast<float>(s.open.rows.size()) + 2.0f;
     if (modal == "model") return static_cast<float>(s.modelList.rows.size()) + 2.0f;
-    // Three rows of theme cards, plus the editor when it is the layer on show. A
-    // dialog twice the height of its content is the "unfinished" look this whole
-    // pass is about, so the count is the content, not a guess.
-    if (modal == "palette") return s.paletteEdit ? 22.0f : 9.0f;
+    // One screen, two halves: the theme cards and -- always -- the colour editor under
+    // them. It used to be sized for the layer on show (9 rows of cards, or 22 with the
+    // editor), which is why "always show the editor" first drew half of it outside the
+    // dialog: the shell was still sized for the cards alone.
+    if (modal == "palette") return 22.0f;
     if (modal == "approval")
         return 5.0f + static_cast<float>(s.approval.targets.size()) +
                static_cast<float>(s.approval.moreTargets > 0 ? 1 : 0);
@@ -275,11 +276,15 @@ void bodyThemeEditor(App& app, const Metrics& m, const Palette& p);
 // would be the same picture N times and would tell the reader nothing.
 void bodyPalette(App& app, const Metrics& m, const Palette& p) {
     const view_model::ListPanel& list = app.screen().themeList;
-    const float width = ImGui::GetContentRegionAvail().x;
+    // The padding IS the gap between the cards (design 03's first rule): a top area
+    // whose margin differs from its gaps reads as a grid that fell against the edge.
+    const float gap = tokens::spacePx(m, Space::Sm);
+    const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x - 2.0f * gap);
     const float cardW = 132.0f * m.factor;
     const float cardH = 62.0f * m.factor;
-    const float gap = tokens::spacePx(m, Space::Sm);
     const int perRow = std::max(1, static_cast<int>((width + gap) / (cardW + gap)));
+    ImGui::SetCursorScreenPos(
+        ImVec2(ImGui::GetCursorScreenPos().x + gap, ImGui::GetCursorScreenPos().y + gap));
     const ImVec2 start = ImGui::GetCursorScreenPos();
     for (int i = 0; i < static_cast<int>(list.rows.size()); ++i) {
         const int col = i % perRow;
@@ -303,13 +308,14 @@ void bodyPalette(App& app, const Metrics& m, const Palette& p) {
             &ThemeColors::phaseError};
         const float sw = std::max(8.0f, (cardW - 3.0f * gap) * 0.25f);
         for (int k = 0; k < 4; ++k) {
-            const Rect sq{card.x + gap + static_cast<float>(k) * (sw + gap * 0.5f),
-                          card.y + gap, sw, sw};
+            const Rect sq{card.x + gap + static_cast<float>(k) * (sw + gap * 0.5f), card.y + gap,
+                          sw, sw};
             ui::fillRound(sq, studio_theme::fromHex(tc.*(fields[k])),
                           tokens::radiusPx(m, Radius::Xs));
         }
-        ui::textAt(m, Rect{card.x + gap, card.y + gap + sw + gap * 0.5f, cardW - 3.0f * gap,
-                           cardH - sw - 3.0f * gap},
+        ui::textAt(m,
+                   Rect{card.x + gap, card.y + gap + sw + gap * 0.5f, cardW - 3.0f * gap,
+                        cardH - sw - 3.0f * gap},
                    ui::fitLine(m, list.rows[static_cast<size_t>(i)], cardW - 3.0f * gap,
                                Type::Small, false),
                    active ? p.accent : p.text, Type::Small, false, 0.0f, 0.0f);
@@ -318,12 +324,13 @@ void bodyPalette(App& app, const Metrics& m, const Palette& p) {
     }
     const int rows = (static_cast<int>(list.rows.size()) + perRow - 1) / perRow;
     ImGui::SetCursorScreenPos(
-        ImVec2(start.x, start.y + static_cast<float>(rows) * (cardH + gap)));
+        ImVec2(start.x, start.y + static_cast<float>(rows) * (cardH + gap) + gap));
     ui::hint(m, list.hint);
-    if (!app.paletteEdit()) {
-        ui::hint(m, "F7 opens the colour editor for the active theme");
-        return;
-    }
+    // The colour editor is ALWAYS here. It used to appear the moment a card was picked
+    // (F7 opened the panel on that layer), so choosing a theme made a whole block of
+    // controls pop into existence under the pointer -- the panel rebuilt itself under
+    // the click that was meant to pick a colour, if we are honest with ourselves. One screen, two
+    // halves: pick above, adjust below.
     ui::divider(m);
     bodyThemeEditor(app, m, p);
 }
@@ -360,8 +367,7 @@ void bodyThemeEditor(App& app, const Metrics& m, const Palette& p) {
     const float labelY = editBox.y + headH + tokens::spacePx(m, Space::Sm);
     ui::textAt(m, Rect{editBox.x, labelY, editBox.w, smallH}, "Hex", p.textDim, Type::Small, false,
                0.0f, 0.0f);
-    ImGui::SetCursorScreenPos(
-        ImVec2(editBox.x, labelY + smallH + tokens::spacePx(m, Space::Xs)));
+    ImGui::SetCursorScreenPos(ImVec2(editBox.x, labelY + smallH + tokens::spacePx(m, Space::Xs)));
     ui::field(m, "##hex", &app.themeHex(), "#RRGGBB", false,
               std::min(160.0f * m.factor, editBox.w));
     ImGui::Dummy(ImVec2(1.0f, tokens::spacePx(m, Space::Sm)));

@@ -121,6 +121,9 @@ void drawPrompt(App& app, const Frame& f) {
     bool barClicked = false;
 
     // ---- the control strip ------------------------------------------------
+    // The state is drawn at the strip's right end (below), so everything the strip
+    // lays out stops before it: capsules and chips can never slide underneath.
+    const float stripRight = std::max(bar.x, bar.right() - f.composerStatusW);
     float x = bar.x;
     const float h = std::min(bar.h, m.controlH);
     const float y = bar.y + (bar.h - h) * 0.5f;
@@ -148,12 +151,12 @@ void drawPrompt(App& app, const Frame& f) {
         }
         x += roleW + gap;
 
-        if (x < bar.right()) {
+        if (x < stripRight) {
             const std::string modelLabel = actions::label(actions::Id::Model, st);
             const float modelW =
                 std::min(std::max(70.0f * m.factor,
                                   ui::measure(m, modelLabel, Type::Small, false) + h + 3.0f * gap),
-                         std::max(0.0f, bar.right() - x));
+                         std::max(0.0f, stripRight - x));
             if (capsule(m, layout::Rect{x, y, modelW, h}, actions::Icon::Model, modelLabel, false,
                         actions::tooltip(actions::Id::Model, st).c_str())) {
                 barClicked = true;
@@ -167,7 +170,7 @@ void drawPrompt(App& app, const Frame& f) {
         // purpose -- it is typed, and turning it into a chip adds a click and
         // removes nothing.
         const float cell = h;
-        if (x + cell <= bar.right()) {
+        if (x + cell <= stripRight) {
             if (ui::fabButton(m, layout::Rect{x, y, cell, cell}, actions::Icon::Insert,
                               app.insertOpen(), "insert a squad or a skill")) {
                 barClicked = true;
@@ -210,7 +213,7 @@ void drawPrompt(App& app, const Frame& f) {
             const float crossW = tokens::typePx(m, Type::Small);
             const float want =
                 iconW + ui::measure(m, pill.label, Type::Small, false) + crossW + 4.0f * pillPad;
-            const float w = std::min(want, std::max(0.0f, bar.right() - x));
+            const float w = std::min(want, std::max(0.0f, stripRight - x));
             if (w < 8.0f) break;
             const layout::Rect chip{x, pillY, w, pillH};
             const float radius = std::min(pillH * 0.5f, tokens::radiusPx(m, Radius::Md));
@@ -248,6 +251,29 @@ void drawPrompt(App& app, const Frame& f) {
             }
             x += w + gap;
         }
+    }
+
+    // The state, right-aligned in the strip's reserved end: spinner (when the turn is
+    // running) then the word, in the state's own colour. It sits on the same row as
+    // the capsules, which is what lets the prompt below be the full width.
+    if (f.composerStatusW > 0.0f && bar.h > 0.0f) {
+        const std::string& word = s.statusText;
+        const float textW =
+            std::min(ui::measure(m, word, Type::Body, false),
+                     std::max(0.0f, f.composerStatusW - (s.statusSpinner ? h : 0.0f)));
+        const float rightX = bar.right();
+        const layout::Rect wordBox{rightX - textW, y, textW, h};
+        float leftX = wordBox.x;
+        if (s.statusSpinner) {
+            const layout::Rect spin{wordBox.x - h, y, h, h};
+            ui::spinner(m, spin, p.accent);
+            leftX = spin.x;
+        }
+        // The state's own colour: the same field the status column used, so "Running"
+        // is the running colour and "Error" is the error colour.
+        ui::textAt(m, wordBox, ui::fitLine(m, word, textW, Type::Body, false),
+                   studio_theme::fieldNamed(s.statusColor), Type::Body, false, 1.0f, 0.5f);
+        (void)leftX;
     }
 
     // ---- the text field ---------------------------------------------------

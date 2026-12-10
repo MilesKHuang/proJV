@@ -61,14 +61,9 @@ Frame g_frame;
 // size it is three pixels of ink. One turn per 72 frames, and the phase comes from
 // the frame count (not the wall clock), so a screenshot run stays reproducible.
 void drawSpinner(const Metrics& m, const layout::Rect& box, ImU32 colour) {
-    if (box.w < 6.0f || box.h < 6.0f) return;
-    ImDrawList* dl = ImGui::GetWindowDrawList();
-    const float r = std::max(2.0f, std::min(box.w, box.h) * 0.26f);
-    const ImVec2 c{box.x + box.w * 0.5f, box.y + box.h * 0.5f};
-    const float turn = 6.2831853f * static_cast<float>(ImGui::GetFrameCount() % 72) / 72.0f;
-    dl->PathClear();
-    dl->PathArcTo(c, r, turn, turn + 4.4f, 18); // ~70% of a circle, the gap is the motion
-    dl->PathStroke(colour, ImDrawFlags_None, std::max(1.0f, m.hairline * 2.0f));
+    // One implementation, in ui/: the composer's strip draws the same arc next to the
+    // state word, and two copies would drift the moment either is touched.
+    ui::spinner(m, box, colour);
 }
 
 ImU32 fld(const std::string& name) {
@@ -1020,66 +1015,31 @@ void drawChatRail(App& app, const Frame& f) {
 
 // ---- footer --------------------------------------------------------------
 
-void drawStatusLine(App& app, const Frame& f) {
+// The turn's own figures -- how long this has been running, how fast it is producing.
+// They used to sit under the state in a column beside the prompt, which cost the prompt
+// ~180 px at all times. They belong with the other figures, on the service bar, right
+// aligned so they never push the segments around.
+void drawStatusFigures(App& app, const Frame& f) {
     const Metrics& m = f.metrics;
     const Palette p = ui::palette();
-    const view_model::Screen& s = app.screen();
-    layout::Rect box = f.statusLine;
-    if (box.w < 16.0f) return;
-    // The column beside the prompt holds two lines: the state on top, the turn's
-    // own figures (or the squad pill) under it. Both are right-aligned to the
-    // prompt's right edge, so a long "Running: read_file (2/5)" grows leftwards
-    // into free space instead of pushing the box around.
-    // One line (the state) unless there is something for the second one to say, in
-    // which case "Idle" sits at the top of a two-line stack instead of floating in
-    // the middle of a box twice its height.
     const std::string work = app.workSummary();
-    const bool hasSecond = !s.squadStatus.empty() || !work.empty();
-    const float lineH = hasSecond ? std::max(1.0f, box.h * 0.5f) : box.h;
-    const layout::Rect top{box.x, box.y, box.w, lineH};
-    const layout::Rect bottom{box.x, box.y + lineH, box.w, box.h - lineH};
-
-    const float spinnerW = s.statusSpinner ? tokens::spacePx(m, Space::Md) : 0.0f;
-    // A full step between the arc and the word: at an Xs gap the ring touched the
-    // first glyph.
-    const float gapX = s.statusSpinner ? tokens::spacePx(m, Space::Sm) : 0.0f;
-    float x = top.x;
-    if (s.statusSpinner) {
-        drawSpinner(m, layout::Rect{x, top.y, spinnerW, top.h}, p.accent);
-        x += spinnerW + gapX;
+    if (work.empty() || f.statusFigures.empty()) return;
+    const std::string receipt = app.receipt();
+    const float tier = tokens::linePx(m, Type::Small);
+    (void)tier;
+    float right = f.statusFigures.right() - tokens::spacePx(m, Space::Md);
+    if (!receipt.empty()) {
+        // The receipt keeps the far end; the figures sit to its left.
+        const float rw =
+            std::min(ui::measure(m, receipt, Type::Small, false), f.statusFigures.w * 0.5f);
+        right -= rw + tokens::spacePx(m, Space::Md);
     }
-    // Body, with Small only as the fallback for a line too long to fit: the footer
-    // is read at a glance, and 13.5 px of grey was reported as too small twice.
-    const Type tiers[2] = {Type::Body, Type::Small};
-    // Left-aligned inside its column: right-aligning pushed "Idle" to the far edge
-    // of the window, a hand's width away from the box it describes.
-    // From `x`, i.e. after the spinner: starting at the column's own left edge drew
-    // "Idle" underneath the arc.
-    ui::fittedText(m, layout::Rect{x, top.y, std::max(1.0f, top.right() - x), top.h}, s.statusText,
-                   fld(s.statusColor), tiers, 2, false, 0.0f);
-
-    if (!s.squadStatus.empty()) {
-        const std::string pill = "[squad] " + s.squadStatus;
-        const float w = std::min(bottom.w, ui::measure(m, pill, Type::Caption, false) +
-                                               2.0f * tokens::spacePx(m, Space::Sm));
-        const float h = std::min(bottom.h, tokens::linePx(m, Type::Caption) +
-                                               2.0f * tokens::spacePx(m, Space::Xs));
-        const layout::Rect pillBox{bottom.right() - w, bottom.y + (bottom.h - h) * 0.5f, w, h};
-        ui::badge(
-            m, pillBox,
-            ui::fitLine(m, pill, pillBox.w - tokens::spacePx(m, Space::Md), Type::Caption, false),
-            ui::contrastOn(p.warning), p.warning);
-        return;
-    }
-    // How long this has been running and how fast it is producing. Studio clock
-    // (the view model reads none), so it is drawn here, not derived into the
-    // snapshot.
-    if (!work.empty() && hasSecond) {
-        const float w = std::min(bottom.w, ui::measure(m, work, Type::Small, false));
-        ui::textAt(m, layout::Rect{bottom.x, bottom.y, w, bottom.h},
-                   ui::fitLine(m, work, w, Type::Small, false), p.textDim, Type::Small, false, 0.0f,
-                   0.5f);
-    }
+    const float w = std::min(ui::measure(m, work, Type::Small, false),
+                             std::max(0.0f, right - f.statusFigures.x));
+    if (w <= 0.0f) return;
+    ui::textAt(m, layout::Rect{right - w, f.statusFigures.y, w, f.statusFigures.h},
+               ui::fitLine(m, work, w, Type::Small, false), p.textDim, Type::Small, false, 1.0f,
+               0.5f);
 }
 
 void drawQueued(App& app, const Frame& f) {
@@ -1257,11 +1217,18 @@ Frame computeFrame(App& app, const Metrics& m) {
     // column gave ~185 px to a box whose usual content is the word "Idle", and the
     // prompt paid for it. Clamped so a long "Running: read_file (2/5)" cannot eat
     // the prompt, and so the box does not twitch on every character.
-    const float statusWant =
-        ui::measure(m, s.statusText, Type::Body, false) + 3.0f * tokens::spacePx(m, Space::Md);
-    const float statusColW = std::max(
-        96.0f * m.factor, std::min(statusWant, std::min(220.0f * m.factor, footerW * 0.42f)));
-    const float promptW = std::max(120.0f, footerW - statusColW - gap);
+    // The prompt is the full footer width: its width must not depend on how long the
+    // state word happens to be, or the field changes size when a tool runs. The state
+    // moves into the control strip's right end instead (same row as the capsules), and
+    // the turn's figures go to the service bar.
+    const float promptW = footerW;
+    // The strip reserves this much on its right for the state: one spinner, one word,
+    // and the same padding the capsules use. Measured, then clamped so a long
+    // "Running: read_file (2/5)" cannot eat the strip.
+    const float statusWant = (s.statusSpinner ? m.controlH : 0.0f) +
+                             ui::measure(m, s.statusText, Type::Body, false) +
+                             2.0f * tokens::spacePx(m, Space::Sm);
+    f.composerStatusW = std::max(0.0f, std::min(statusWant, footerW * 0.40f));
     f.composerRows = composerRowCount(app.inputText(), m, promptW);
     const float promptRowH = tokens::typePx(m, Type::Mono);
     // The control strip is a row of its own ABOVE the field (design 03, 5.4): the
@@ -1366,8 +1333,10 @@ Frame computeFrame(App& app, const Metrics& m) {
     // column beside it: the two share one row, so the footer is two bands instead
     // of three, and the prompt gets the taller box the extra row buys.
     f.composer = layout::Rect{f.footer.x, y, promptW, composerH};
-    f.statusLine =
-        layout::Rect{f.footer.x + promptW + gap, y, f.footer.w - promptW - gap, composerH};
+    // No status column any more: the state lives in the strip (drawn by the composer)
+    // and the figures on the service bar.
+    f.statusLine = layout::Rect{};
+    f.statusFigures = layout::Rect{f.footer.x, y + composerH + gap, f.footer.w, statusBarH};
     y += composerH + gap;
     f.statusBar = layout::Rect{f.footer.x, y, f.footer.w, statusBarH};
     // --- the floating "/" menu, anchored above the composer ----------------
@@ -1509,6 +1478,10 @@ void drawFrame(App& app) {
     // Re-applied every frame: a runtime theme switch recolours the text but would
     // leave every frame, button, header and scrollbar on the startup palette
     // (the "theme colours are broken" report). It is a few dozen writes.
+    // One display frame of any running theme blend, before the style is pushed: the
+    // ImGui colours and every studio_theme::field() call then read the same frame's
+    // values, so nothing is a frame behind during a switch.
+    ThemeManager::instance().tickFade();
     studio_theme::applyStyle();
     const Metrics m = ui::metricsFor(app.dpiScale());
     studio_theme::applyMetrics(m);
@@ -1541,7 +1514,7 @@ void drawFrame(App& app) {
         // frame, and anything drawn earlier in the same row is covered by it.
         drawQueued(app, g_frame);
         drawPrompt(app, g_frame);
-        drawStatusLine(app, g_frame);
+        drawStatusFigures(app, g_frame);
         drawStatusBar(app, g_frame);
         drawOverlayLayers(app, g_frame);
         drawSlash(app, g_frame);

@@ -173,6 +173,11 @@ bool iconButton(const Metrics& m, const Rect& box, const std::string& glyph);
 // twice as big rather than a blurred one.
 void icon(const Metrics& m, const Rect& box, actions::Icon id, ImU32 color);
 
+// The busy arc: ~70% of a circle whose gap is the motion, one turn per 72 frames. The
+// phase comes from the frame count, not the wall clock, so a screenshot run is
+// reproducible. Drawn, never a terminal glyph: "|/-\" at Caption size is three pixels.
+void spinner(const Metrics& m, const Rect& box, ImU32 colour);
+
 // The square `icon` draws in for a given parent box: side = iconSize, never larger
 // than 0.6 of the parent, centred. Exposed because a caller that paints a
 // background behind an icon must use the same square (the hit area may be bigger).
@@ -190,8 +195,7 @@ bool fabButton(const Metrics& m, const Rect& box, actions::Icon id, bool on, con
 
 // The same icon inside a plain square cell: no circle, hover fill only. The left
 // column's three buttons use it -- they are row controls, not floating targets.
-bool iconButton(const Metrics& m, const Rect& box, actions::Icon id,
-                const char* tooltip = nullptr);
+bool iconButton(const Metrics& m, const Rect& box, actions::Icon id, const char* tooltip = nullptr);
 // A square ghost button holding one text glyph (a close cross, a chevron).
 bool iconButton(const Metrics& m, const Rect& box, const std::string& glyph);
 

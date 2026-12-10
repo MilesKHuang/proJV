@@ -1358,7 +1358,10 @@ void App::palettePick(int index) {
 }
 
 void App::applyTheme(const std::string& name) {
-    if (ThemeManager::instance().switchTo(name)) themeStatus_ = "theme: " + name;
+    // Animated: a theme is a whole window repaint, and an instant one reads as a
+    // flicker (reported). 12 display frames is about 0.4 s at the window's 30 fps --
+    // long enough to follow the change, short enough not to feel like a transition.
+    if (ThemeManager::instance().animateTo(name, 12)) themeStatus_ = "theme: " + name;
 }
 
 // ---- actions -------------------------------------------------------------

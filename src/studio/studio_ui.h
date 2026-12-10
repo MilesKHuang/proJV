@@ -57,7 +57,12 @@ struct Frame {
     layout::Rect chat;
     layout::Rect dock;
     layout::Rect footer;
+    // Empty since the state moved into the composer's strip: kept so the callers that
+    // still ask "is there a status column" get a definite no rather than a stale rect.
     layout::Rect statusLine;
+    // Where the turn's figures (elapsed, tok/s) are drawn: the right end of the
+    // service bar, so the prompt can be the full footer width.
+    layout::Rect statusFigures;
     layout::Rect queued;
     layout::Rect composer;
     layout::Rect statusBar;
@@ -103,6 +108,9 @@ struct Frame {
     // that places them, and a unit test asserts it.
     layout::Rect composerBar;
     layout::Rect composerText;
+    // The strip reserves this much of its right end for the state (spinner + word), so
+    // the capsules and chips can never be drawn under it.
+    float composerStatusW = 0.0f;
 };
 
 } // namespace studio

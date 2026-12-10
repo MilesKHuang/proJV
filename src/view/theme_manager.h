@@ -15,8 +15,14 @@ class ThemeManager {
     static ThemeManager& instance();
 
     void init(const std::string& themeDir, const std::string& preferredName = "");
-    const ThemeColors& current() const { return current_; }
+    const ThemeColors& current() const { return displayed_; }
     bool switchTo(const std::string& name);
+    // Switch, but blend the colours over `frames` display frames instead of repainting
+    // in one. `current()` keeps returning the colours being shown, so every reader --
+    // surfaces, text, ImGui style -- moves together; call `tickFade()` once per frame.
+    bool animateTo(const std::string& name, int frames);
+    // One display frame of the blend. Cheap and idempotent when no fade is running.
+    void tickFade();
     void applyCustom(const ThemeColors& tc);
     bool exportToFile(const std::string& filename) const;
     const std::vector<std::string>& installedNames() const { return installedNames_; }
@@ -34,9 +40,16 @@ class ThemeManager {
 
   private:
     ThemeManager() = default;
-    ThemeColors current_;
+    ThemeColors current_;   // the theme as configured (what a fade heads for)
+    ThemeColors displayed_; // what is on screen right now (== current_ unless fading)
+    ThemeColors fadeFrom_;
+    int fadeLeft_ = 0;
+    int fadeFrames_ = 0;
     std::string themeDir_;
     std::vector<std::string> installedNames_;
     std::vector<ThemeColors> installedThemes_;
     void scanThemeDir();
+    // Assign current_ from a name, without touching what is displayed and without
+    // notifying: the two switch entry points differ only in what they do after it.
+    bool load(const std::string& name);
 };

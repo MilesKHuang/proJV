@@ -556,5 +556,16 @@ bool endScroll(bool follow) {
     return atBottom;
 }
 
+void spinner(const Metrics& m, const Rect& box, ImU32 colour) {
+    if (box.w < 6.0f || box.h < 6.0f) return;
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float r = std::max(2.0f, std::min(box.w, box.h) * 0.26f);
+    const ImVec2 c{box.x + box.w * 0.5f, box.y + box.h * 0.5f};
+    const float turn = 6.2831853f * static_cast<float>(ImGui::GetFrameCount() % 72) / 72.0f;
+    dl->PathClear();
+    dl->PathArcTo(c, r, turn, turn + 4.4f, 18); // ~70% of a circle, the gap is the motion
+    dl->PathStroke(colour, ImDrawFlags_None, std::max(1.0f, m.hairline * 2.0f));
+}
+
 } // namespace ui
 } // namespace studio

@@ -332,10 +332,16 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
                    "", app.tree().rootError(), p);
 
     // Toolbar: parent directory, the path (Enter re-roots), "+" a session here, refresh.
+    // One inset on both ends and one gap between the four cells: the row used to start
+    // flush against the panel edge and end flush against the other, so the first icon
+    // looked glued to the border while the field floated inside. A toolbar whose
+    // margins differ from its gaps is the "made in five minutes" look.
     const float ctlH = m.controlH;
     const float iconW = ctlH;
     const float gap = tokens::spacePx(m, Space::Xs);
-    const Rect bar{panel.body.x, panel.body.y, panel.body.w, ctlH};
+    const float inset = tokens::spacePx(m, Space::Md);
+    const Rect bar{panel.body.x + inset, panel.body.y, std::max(1.0f, panel.body.w - 2.0f * inset),
+                   ctlH};
     if (bar.h <= 0.0f) return;
     // Line icons, not "..", "+" and "R": those were the last letters in the window,
     // and next to the rail they read as a different product (design 03, section 3).
@@ -412,15 +418,15 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
             const float r = tokens::typePx(m, Type::Caption) * 0.30f;
             const float th = std::max(1.0f, m.hairline);
             if (row.expanded) {
-                dl->AddLine(ImVec2(c.x - r, c.y - r * 0.5f), ImVec2(c.x, c.y + r * 0.5f),
-                            p.textDim, th);
-                dl->AddLine(ImVec2(c.x, c.y + r * 0.5f), ImVec2(c.x + r, c.y - r * 0.5f),
-                            p.textDim, th);
+                dl->AddLine(ImVec2(c.x - r, c.y - r * 0.5f), ImVec2(c.x, c.y + r * 0.5f), p.textDim,
+                            th);
+                dl->AddLine(ImVec2(c.x, c.y + r * 0.5f), ImVec2(c.x + r, c.y - r * 0.5f), p.textDim,
+                            th);
             } else {
-                dl->AddLine(ImVec2(c.x - r * 0.5f, c.y - r), ImVec2(c.x + r * 0.5f, c.y),
-                            p.textDim, th);
-                dl->AddLine(ImVec2(c.x + r * 0.5f, c.y), ImVec2(c.x - r * 0.5f, c.y + r),
-                            p.textDim, th);
+                dl->AddLine(ImVec2(c.x - r * 0.5f, c.y - r), ImVec2(c.x + r * 0.5f, c.y), p.textDim,
+                            th);
+                dl->AddLine(ImVec2(c.x + r * 0.5f, c.y), ImVec2(c.x - r * 0.5f, c.y + r), p.textDim,
+                            th);
             }
         }
         const Rect nameBox{labelBox.x + indent, labelBox.y,
