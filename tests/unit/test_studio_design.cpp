@@ -16,6 +16,7 @@
 #include "studio/design/layout.h"
 #include "studio/design/path_text.h"
 #include "studio/design/tokens.h"
+#include "studio/design/toolbar.h"
 #include "studio/design/work_clock.h"
 #include "platform/system/isystem_stats.h"
 #include "view/speaker_slots.h"
@@ -857,4 +858,49 @@ TEST_CASE("system stats: CPU percent uses the whole machine, like Task Manager")
     CHECK(cpuPercentBetween(0.0, 10.0, 1.0, 1) == doctest::Approx(100.0));
     // A nonsense core count is treated as one core, not as a division by zero.
     CHECK(cpuPercentBetween(0.0, 1.0, 1.0, 0) == doctest::Approx(100.0));
+}
+// ---- the toolbar row: four elements, one geometry -------------------------
+
+TEST_CASE("toolbar: squares fixed, field grows, one centre line, equal margins") {
+    // The Files toolbar was wrong three times, each time as arithmetic at the draw call.
+    // The rule is four rects, so it lives in a function and is pinned here.
+    using studio::design::splitToolbarRow;
+    for (float width : {240.0f, 400.0f, 900.0f, 2000.0f}) {
+        const studio::layout::Rect parent{10.0f, 20.0f, width, 32.0f};
+        const float side = 32.0f;
+        const float gap = 8.0f;
+        const studio::design::ToolbarRow row = splitToolbarRow(parent, 4, side, gap);
+        REQUIRE(row.cells.size() == 4);
+        // 2. the three icons are fixed squares
+        for (int i : {0, 2, 3}) {
+            CHECK(near(row.cells[static_cast<size_t>(i)].w, side));
+            CHECK(near(row.cells[static_cast<size_t>(i)].h, side));
+        }
+        // 1. all four share one centre line
+        const float centre = parent.y + parent.h * 0.5f;
+        for (const auto& c : row.cells)
+            CHECK(near(c.y + c.h * 0.5f, centre));
+        // 4. one gap between neighbours, the same margin at both ends
+        CHECK(near(row.cells[0].x - parent.x, gap));
+        CHECK(near(row.cells[1].x - row.cells[0].right(), gap));
+        CHECK(near(row.cells[2].x - row.cells[1].right(), gap));
+        CHECK(near(row.cells[3].x - row.cells[2].right(), gap));
+        CHECK(near(parent.right() - row.cells[3].right(), gap));
+        // 2. the field takes exactly what is left (four elements have five gaps: two
+        // ends and three between)
+        const float expected = width - 3.0f * side - 5.0f * gap;
+        CHECK(near(row.cells[1].w, expected));
+    }
+}
+
+TEST_CASE("toolbar: a row too narrow for its field still keeps its squares") {
+    // A control never shrinks below its token: the field gives up its width first, to a
+    // floor of one pixel, and the squares stay square.
+    using studio::design::splitToolbarRow;
+    const studio::layout::Rect parent{0.0f, 0.0f, 40.0f, 32.0f};
+    const studio::design::ToolbarRow row = splitToolbarRow(parent, 4, 32.0f, 8.0f);
+    REQUIRE(row.cells.size() == 4);
+    CHECK(near(row.cells[0].w, 32.0f));
+    CHECK(near(row.cells[3].w, 32.0f));
+    CHECK(row.cells[1].w >= 1.0f);
 }

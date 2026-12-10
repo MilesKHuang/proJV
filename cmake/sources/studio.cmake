@@ -17,6 +17,7 @@ set(PROJV_STUDIO_SOURCES
     ${STUDIO_DIR}/design/text_runs.cpp
     ${STUDIO_DIR}/design/text_select.cpp
     ${STUDIO_DIR}/design/tokens.cpp
+    ${STUDIO_DIR}/design/toolbar.cpp
     ${STUDIO_DIR}/design/work_clock.cpp
     ${STUDIO_DIR}/png_writer.cpp
     ${STUDIO_DIR}/studio_app.cpp

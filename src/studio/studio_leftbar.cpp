@@ -28,6 +28,7 @@
 #include "studio/design/chrome.h"
 #include "studio/design/path_text.h"
 #include "studio/design/tokens.h"
+#include "studio/design/toolbar.h"
 #include "platform/system/isystem_stats.h"
 #include "studio/studio_app.h"
 #include "studio/studio_theme.h"
@@ -331,52 +332,47 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
                         panel.head.h},
                    "", app.tree().rootError(), p);
 
-    // Toolbar: parent directory, the path (Enter re-roots), "+" a session here, refresh.
-    // One inset on both ends and one gap between the four cells: the row used to start
-    // flush against the panel edge and end flush against the other, so the first icon
-    // looked glued to the border while the field floated inside. A toolbar whose
-    // margins differ from its gaps is the "made in five minutes" look.
-    const float ctlH = m.controlH;
-    // One cell geometry for the three icons: the glyph's own square plus the Xs padding
-    // the icon draws with, centred on the field's height. A controlH square around an
-    // iconSize glyph made every visible gap twice the one the arithmetic promised.
-    const float iconW = m.iconSize + 2.0f * tokens::spacePx(m, Space::Xs);
-    const float gap = tokens::spacePx(m, Space::Xs);
-    const float inset = tokens::spacePx(m, Space::Md);
-    const Rect bar{panel.body.x + inset, panel.body.y, std::max(1.0f, panel.body.w - 2.0f * inset),
-                   ctlH};
-    if (bar.h <= 0.0f) return;
-    const float iconY = bar.y + (ctlH - iconW) * 0.5f;
+    // Toolbar: parent directory | path (Enter re-roots) | + a session here | refresh.
+    // The four rects come from `design::splitToolbarRow` -- fixed squares, one growing
+    // field, one centre line, one margin at both ends. It was arithmetic written here for
+    // three rounds, and each round got one of those four rules wrong; the function has a
+    // unit test, so the fourth round cannot.
+    const float cell = m.controlH;
+    const float gap = tokens::spacePx(m, Space::Sm);
+    const studio::design::ToolbarRow row =
+        studio::design::splitToolbarRow(panel.body, 4, cell, gap);
+    if (row.cells.size() != 4) return;
+    const Rect up = row.cells[0];
+    const Rect fieldBox = row.cells[1];
+    const Rect plus = row.cells[2];
+    const Rect refresh = row.cells[3];
+
     // Line icons, not "..", "+" and "R": those were the last letters in the window,
     // and next to the rail they read as a different product (design 03, section 3).
-    if (ui::iconButton(m, Rect{bar.x, iconY, iconW, iconW}, actions::Icon::Up)) {
+    if (ui::iconButton(m, up, actions::Icon::Up)) {
         app.setTreeRoot(std::filesystem::path(app.tree().root()).parent_path().string());
     } else if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("parent directory");
     }
-    const float rightIcons = 2.0f * iconW + 2.0f * gap;
-    const Rect fieldBox{bar.x + iconW + gap, bar.y,
-                        std::max(20.0f, bar.w - iconW - gap - rightIcons), ctlH};
     static std::string rootEdit;
     if (rootEdit != app.tree().root()) rootEdit = app.tree().root();
     ImGui::SetCursorScreenPos(ImVec2(fieldBox.x, fieldBox.y));
     if (ui::field(m, "##root", &rootEdit, "workspace path", false, fieldBox.w))
         app.setTreeRoot(rootEdit);
-    if (ui::iconButton(m, Rect{fieldBox.right() + gap, iconY, iconW, iconW}, actions::Icon::Plus)) {
+    if (ui::iconButton(m, plus, actions::Icon::Plus)) {
         app.startPaneHere(app.tree().root());
     } else if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("start a session in this folder");
     }
-    if (ui::iconButton(m, Rect{fieldBox.right() + gap + iconW + gap, iconY, iconW, iconW},
-                       actions::Icon::Refresh)) {
+    if (ui::iconButton(m, refresh, actions::Icon::Refresh)) {
         app.tree().refresh();
         app.setReceipt("tree refreshed");
     } else if (ImGui::IsItemHovered()) {
         ImGui::SetTooltip("re-read the open folders");
     }
 
-    const Rect body{panel.body.x, bar.bottom() + gap, panel.body.w,
-                    std::max(0.0f, panel.body.bottom() - bar.bottom() - gap)};
+    const Rect body{panel.body.x, fieldBox.bottom() + gap, panel.body.w,
+                    std::max(0.0f, panel.body.bottom() - fieldBox.bottom() - gap)};
     if (body.empty()) return;
     if (app.tree().root().empty()) {
         ui::textAt(m, body, "no workspace", p.textDim, Type::Small, false, 0.0f, 0.0f);

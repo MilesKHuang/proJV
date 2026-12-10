@@ -127,6 +127,7 @@ set(STUDIO_TESTS
     ${SRC_DIR}/studio/design/text_runs.cpp
     ${SRC_DIR}/studio/design/text_select.cpp
     ${SRC_DIR}/studio/design/tokens.cpp
+    ${SRC_DIR}/studio/design/toolbar.cpp
     ${SRC_DIR}/studio/design/work_clock.cpp
 )
 
