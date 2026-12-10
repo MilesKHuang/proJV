@@ -535,7 +535,11 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
         lastFinishReason_.clear();
         streamPromptTokens_ = streamCompletionTokens_ = 0;
 
-        if (report && !budgetNudged && reserve > 0 && iter - 1 >= maxIters - reserve) {
+        // `reserve` exists to keep a call for the submit verb. A turn with no verb has
+        // nothing to reserve, but it still needs the warning: without it the helper
+        // explores until the budget is gone and the caller gets "[no report]".
+        const int warningAt = verb.empty() ? 1 : reserve;
+        if (report && !budgetNudged && warningAt > 0 && iter - 1 >= maxIters - warningAt) {
             budgetNudged = true;
             // With a verb, "call it now". Without one (a read-only helper's whitelist
             // holds no verb), asking for an empty tool name is worse than saying nothing:
@@ -774,7 +778,13 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
             }
             // A report turn: prose with no submit call is nudged once, then taken as
             // the report -- a model that answers in prose still answered.
-            if (!nudged && streamErrorMsg_.empty() && iter < maxIters) {
+            //
+            // A turn with NO verb has nothing to nudge towards: the read-only helper's
+            // whitelist holds no submit tool, so "please call the '' tool" named an empty
+            // name, cost an iteration and drew a complaint from the model ("there is no
+            // tool with an empty name") instead of an answer. For that shape the prose
+            // below IS the report, first time.
+            if (!verb.empty() && !nudged && streamErrorMsg_.empty() && iter < maxIters) {
                 nudged = true;
                 addPersistedMessage(Message::Assistant(currentContent_));
                 addPersistedMessage(

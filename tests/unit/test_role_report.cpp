@@ -73,3 +73,39 @@ TEST_CASE("report turn: with a verb, the marker still names the tool it wanted")
     const bool namesTool = r.text.find("'emit'") != std::string::npos;
     CHECK(namesTool);
 }
+
+TEST_CASE("report turn: with no verb, the first prose answer is the report") {
+    // The read-only helper's shape. It used to be nudged with "please call the '' tool",
+    // which named nothing: the model complained about an empty tool name and the turn
+    // burned iterations it did not have.
+    DeepSeekClient client;
+    ToolRegistry tools;
+    Agent agent(client, tools);
+    agent.installStateTools();
+    agent.setRoleName("reader");
+    agent.setRoleTools({}, {"read_file"}, 4);
+    int calls = 0;
+    agent.setRoleResponderMulti([&calls](const std::string&, const std::vector<Message>&) {
+        ++calls;
+        return std::vector<ToolCall>{}; // prose only
+    });
+    agent.setRoleResponderText([](const std::string&, const std::vector<Message>&) {
+        return std::string("a.txt has three lines");
+    });
+
+    TurnParams params;
+    params.maxToolIters = 4;
+    params.submitTool = std::string(); // no verb
+    const TurnResult r = agent.runRoleTurn("what is in a.txt?", params);
+    CHECK(r.end == TurnEnd::Stopped);
+    const bool answered = r.text.find("three lines") != std::string::npos;
+    CHECK(answered);
+    const bool oneExchange = calls == 1;
+    CHECK(oneExchange);
+    // And nothing in the transcript asks for a nameless tool.
+    bool askedEmpty = false;
+    for (const Message& m : agent.getSession().getContextMessages())
+        if (m.content.find("call the '' tool") != std::string::npos) askedEmpty = true;
+    const bool clean = !askedEmpty;
+    CHECK(clean);
+}
