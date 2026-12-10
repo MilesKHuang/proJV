@@ -24,6 +24,9 @@ $bin = Join-Path $base "bin"
 $ws = Join-Path $base "ws"
 $port = 8795
 $outDir = Join-Path $base "run"
+# The REFERENCE copies live in the repository (tests\baseline): keeping them under
+# build\ meant a clean build deleted them and every check reported "record first".
+$ref = Join-Path $root "tests\baseline"
 
 New-Item -ItemType Directory -Force -Path $bin, $ws, $outDir | Out-Null
 
@@ -146,9 +149,9 @@ foreach ($t in "engine", "tools", "client", "view", "studio") {
 $names = "event_stream.jsonl", "view_model.json", "request_shape.jsonl", "counts.txt"
 if ($record) {
     Get-ChildItem -Path $outDir -File | ForEach-Object {
-        Copy-Item $_.FullName (Join-Path (Join-Path $base "expected") $_.Name) -Force
+        Copy-Item $_.FullName (Join-Path $ref $_.Name) -Force
     }
-    Write-Output "recorded baselines -> build\baseline\expected"
+    Write-Output "recorded baselines -> tests\baseline"
     foreach ($n in $names) {
         $p = Join-Path $outDir $n
         $size = if (Test-Path $p) { (Get-Item $p).Length } else { 0 }
@@ -159,7 +162,7 @@ if ($record) {
 
 $failed = 0
 foreach ($n in $names) {
-    $want = Join-Path $base "expected\$n"
+    $want = Join-Path $ref $n
     $got = Join-Path $outDir $n
     if (-not (Test-Path $want)) { Write-Output "MISSING  $n (record first)"; $failed++; continue }
     $a = (Get-FileHash $want -Algorithm SHA256).Hash

@@ -1,0 +1,268 @@
+{
+  "agents": {
+    "empty": true,
+    "rows": []
+  },
+  "approval": {
+    "buttons": [],
+    "command": "",
+    "explain": "",
+    "intro": "",
+    "more_targets": 0,
+    "show_always": false,
+    "targets": [],
+    "title": "",
+    "undo": "",
+    "visible": false
+  },
+  "chat": {
+    "rows": [],
+    "streaming": {
+      "content": "",
+      "content_head": "",
+      "earlier_omitted": false,
+      "has_content": false,
+      "has_reasoning": false,
+      "reasoning_body": "",
+      "reasoning_head": "",
+      "visible": false
+    }
+  },
+  "config": {
+    "buttons": [],
+    "fields": [],
+    "hint": "",
+    "title": "",
+    "visible": false
+  },
+  "dock": true,
+  "engine": {
+    "busy": true,
+    "model": "deepseek-v4-flash",
+    "phase": "ExecutingTools",
+    "phase_color": "phaseExecutingTools",
+    "prompt_files": 1,
+    "queued": Q,
+    "role": "assistant",
+    "role_index": 0,
+    "spinner": 0,
+    "workspace": "D:\\ws\\proJV\\build\\baseline\\bin\\projv_files\\daily"
+  },
+  "help": {
+    "buttons": [],
+    "hint": "",
+    "rows": [],
+    "title": "",
+    "visible": false
+  },
+  "input": {
+    "composed": "",
+    "cursor": 0,
+    "pills": [],
+    "placeholder": "message the daily assistant - Enter sends; its scheduled runs keep going",
+    "text": ""
+  },
+  "keycaps": [
+    {
+      "color": "key",
+      "text": "F1"
+    },
+    {
+      "color": "label",
+      "text": "help"
+    },
+    {
+      "color": "key",
+      "text": "F2"
+    },
+    {
+      "color": "label",
+      "text": "cfg"
+    },
+    {
+      "color": "key",
+      "text": "F3"
+    },
+    {
+      "color": "label",
+      "text": "new"
+    },
+    {
+      "color": "key",
+      "text": "F4"
+    },
+    {
+      "color": "label",
+      "text": "open"
+    },
+    {
+      "color": "key",
+      "text": "F5"
+    },
+    {
+      "color": "label",
+      "text": "mcp"
+    },
+    {
+      "color": "key",
+      "text": "F6"
+    },
+    {
+      "color": "label",
+      "text": "theme"
+    },
+    {
+      "color": "key",
+      "text": "F7"
+    },
+    {
+      "color": "label",
+      "text": "edit"
+    },
+    {
+      "color": "key",
+      "text": "F8"
+    },
+    {
+      "color": "label",
+      "text": "reveal"
+    },
+    {
+      "color": "key",
+      "text": "F9"
+    },
+    {
+      "color": "label",
+      "text": "dock"
+    },
+    {
+      "color": "key",
+      "text": "F10"
+    },
+    {
+      "color": "label",
+      "text": "model"
+    },
+    {
+      "color": "key",
+      "text": "↑↓"
+    },
+    {
+      "color": "label",
+      "text": "scroll"
+    },
+    {
+      "color": "key",
+      "text": "Enter"
+    },
+    {
+      "color": "label",
+      "text": "send"
+    },
+    {
+      "color": "key",
+      "text": "Esc"
+    },
+    {
+      "color": "label",
+      "text": "quit?"
+    }
+  ],
+  "mcp": {
+    "buttons": [],
+    "error": "",
+    "hint": "",
+    "purpose": "",
+    "rows": [],
+    "selected": 0,
+    "visible": false
+  },
+  "modal": "none",
+  "model": {
+    "hint": "",
+    "rows": [],
+    "selected": 0,
+    "title": "",
+    "visible": false
+  },
+  "open": {
+    "hint": "",
+    "rows": [],
+    "selected": 0,
+    "title": "",
+    "visible": false
+  },
+  "quit": {
+    "body": "",
+    "buttons": [],
+    "title": "",
+    "visible": false
+  },
+  "slash": {
+    "above": 0,
+    "below": 0,
+    "first": 0,
+    "open": false,
+    "rows": [],
+    "selected": 0
+  },
+  "status_bar": [
+    {
+      "color": "statusModelName",
+      "text": "deepseek-v4-flash"
+    },
+    {
+      "color": "statusTokenCount",
+      "text": " tok: 0+0"
+    },
+    {
+      "color": "statusMsgCount",
+      "text": " msgs: 3"
+    },
+    {
+      "color": "statusWorkspace",
+      "text": " [ws: D:\\ws\\proJV\\build\\baseline\\bin\\projv_files\\daily]"
+    }
+  ],
+  "status_line": {
+    "color": "statusIdle",
+    "spinner": true,
+    "squad": "",
+    "text": "Idle"
+  },
+  "tasks": {
+    "empty": true,
+    "rows": []
+  },
+  "theme": {
+    "hint": "",
+    "rows": [],
+    "selected": 0,
+    "title": "",
+    "visible": false
+  },
+  "theme_editor": {
+    "buttons": [],
+    "field": "",
+    "fields": [],
+    "hex": "",
+    "hint": "",
+    "selected": 0,
+    "title": "",
+    "visible": false
+  },
+  "todo": {
+    "empty": true,
+    "rows": [],
+    "title": "TODO"
+  },
+  "version": "0.8.8",
+  "welcome": {
+    "body": "",
+    "button": "",
+    "hint": "",
+    "key_label": "",
+    "title": "",
+    "visible": false
+  }
+}
