@@ -3,6 +3,7 @@
 #include "core/context/prompts.h"
 #include "core/runtime/help_text.h"
 #include "core/agent/wish_tool.h"
+#include "core/agent/compactor.h"
 #include "json.hpp"
 #include "common/debug_log.h"
 #include "core/store/snapshot.h"
@@ -234,31 +235,13 @@ Agent::CompactionResult Agent::compactSession(bool force) {
         if (!tc.empty()) input += tc + "\n\n";
     }
     input += session.buildCompactionInput(plan);
-    if (input.size() < 200) {
-        debugLogWarnf("[Compact] skipped: compaction input too small (%zu bytes)", input.size());
-        return CompactionResult::Skipped;
-    }
-    ChatRequest req;
-    req.model = model_;
-    req.messages.push_back(Message::System(loadPromptFile("compactor.md")));
-    req.messages.push_back(Message::User(input));
-    req.stream = false;
-    req.maxTokens = configMaxTokens;
-    req.temperature = 0.0;
-    std::string err;
-    ChatResponse resp = client.sendMessage(req, &err);
-    if (!err.empty() || resp.messages.empty()) {
-        debugLogWarnf("[Compact] LLM call failed: %s",
-                      err.empty() ? "empty response" : err.c_str());
-        // A real failure, not a decision: the caller must keep the history and
-        // report it, never quietly drop the messages it could not summarise.
-        return CompactionResult::Failed;
-    }
-    std::string s = resp.messages.back().content;
-    if (s.size() < 50) {
-        debugLogWarnf("[Compact] summary too short (%zu bytes)", s.size());
-        return CompactionResult::Failed;
-    }
+    // The model call is a stateless function (design "Agent 工厂化", §5.3.1): it owns
+    // no session and no storage, so it cannot drop history by accident. What follows --
+    // apply, cursor, database row -- stays here, because those need the knowledge the
+    // function must not have.
+    const std::string s =
+        compactor::summarize(client, model_, loadPromptFile("compactor.md"), input, configMaxTokens);
+    if (s.empty()) return CompactionResult::Failed;
     const int64_t cursor = session.applyCompaction(plan, s);
     // The state row records what was summarized (design 02, 3.3). Written here, in the
     // one place a summary is ever applied, so no caller can forget it -- and the

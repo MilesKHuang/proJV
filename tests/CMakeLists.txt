@@ -9,6 +9,7 @@
 
 set(ENGINE_TESTS
     unit/test_agent_request.cpp
+    unit/test_compactor.cpp
     unit/test_agent_role.cpp
     unit/test_agent_status.cpp
     unit/test_agent_archetypes.cpp
