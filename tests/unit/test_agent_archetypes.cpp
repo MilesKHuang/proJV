@@ -85,3 +85,84 @@ TEST_CASE("archetypes: an undeclared agent still runs the entry point's own row"
     CHECK(asMain.plugins);
     CHECK_FALSE(asMain.reportProtocol);
 }
+
+// ---- the factory's input (design "Agent 工厂化", Phase 1) ---------------------
+
+TEST_CASE("spec: a preset carries its own boundary, not a session's") {
+    // The plan's §5.2.1 in one assertion: two agents may live inside one session and
+    // still have different file boundaries, because the boundary travels in the Spec
+    // instead of being captured once by every tool at registration.
+    ToolPaths a("D:/work/alpha");
+    a.addRoot("D:/work/alpha/projv_files", true);
+    ToolPaths b("D:/work/beta");
+    b.addRoot("D:/work/beta/projv_files", true);
+
+    const agent_archetype::Spec sa = agent_archetype::readonlyWorkerSpec(a);
+    const agent_archetype::Spec sb = agent_archetype::readonlyWorkerSpec(b);
+    // Compared against what ToolPaths reports, not against the literal above: the
+    // roots are lexically normalised (separators, drive case), and pinning the
+    // normalised spelling would make this a test of the platform, not of the spec.
+    const bool workspaceFollows = sa.workspace == a.workspace() && sb.workspace == b.workspace();
+    CHECK(workspaceFollows);
+    const bool different = sa.workspace != sb.workspace;
+    CHECK(different);
+    // The extra roots are the OTHER roots, not a copy of the workspace itself.
+    const bool oneExtra = sa.extraRoots.size() == 1;
+    CHECK(oneExtra);
+    const bool extraIsTheOther = oneExtra && sa.extraRoots[0] == a.roots().back().path;
+    CHECK(extraIsTheOther);
+}
+
+TEST_CASE("spec: the read-only preset is a worker with the read-only whitelist") {
+    ToolPaths roots("D:/work/alpha");
+    const agent_archetype::Spec s = agent_archetype::readonlyWorkerSpec(roots);
+
+    // Never Main, never Supervisor: it cannot dispatch further.
+    const bool isWorker = s.kind == Kind::Worker;
+    CHECK(isWorker);
+    const bool cannotDispatch = !agent_archetype::decl(s.kind).mayDispatch;
+    CHECK(cannotDispatch);
+    // Its whitelist IS the read-only table, not a copy that could drift from it.
+    const bool sameList = s.toolWhitelist == readonly_tools::names();
+    CHECK(sameList);
+    const bool notEmpty = !s.toolWhitelist.empty();
+    CHECK(notEmpty);
+    // A short cap, as the helper has today: one question, a few tools, done.
+    const bool shortCap = s.defaultMaxIters >= 1 && s.defaultMaxIters <= 8;
+    CHECK(shortCap);
+    // No writes are granted by the spec; a worker's writes are bound by its scope.
+    const bool noWrites = s.writeFiles.empty();
+    CHECK(noWrites);
+}
+
+TEST_CASE("spec: the squad worker preset keeps the batch's write scope") {
+    ToolPaths roots("D:/work/alpha");
+    const agent_archetype::Spec s =
+        agent_archetype::squadWorkerSpec(roots, {"D:/work/alpha/src/a.cpp"}, 3);
+
+    const bool isWorker = s.kind == Kind::Worker;
+    CHECK(isWorker);
+    const bool oneFile = s.writeFiles.size() == 1;
+    CHECK(oneFile);
+    const bool scoped = oneFile && s.writeFiles[0] == "D:/work/alpha/src/a.cpp";
+    CHECK(scoped);
+    const bool threeIters = s.defaultMaxIters == 3;
+    CHECK(threeIters);
+    // A squad worker's tools are its roster's, so it does not pin the read-only list.
+    const bool rosterDecides = s.toolWhitelist.empty();
+    CHECK(rosterDecides);
+}
+
+TEST_CASE("spec: a default spec is a worker with nothing pinned") {
+    // The defaults are the caution: an empty whitelist means "the kind's full set",
+    // so a spec built and forgotten is a worker, not a main agent with a session.
+    const agent_archetype::Spec s;
+    const bool isWorker = s.kind == Kind::Worker;
+    CHECK(isWorker);
+    const bool nothingPinned = s.toolWhitelist.empty() && s.workspace.empty();
+    CHECK(nothingPinned);
+    const bool noReport = !s.reportProtocol;
+    CHECK(noReport);
+    const bool kindDefaultIters = s.defaultMaxIters == 0; // 0 = the kind's own row
+    CHECK(kindDefaultIters);
+}

@@ -21,6 +21,12 @@
 #pragma once
 
 #include "core/agent/agent.h"
+#include "core/agent/readonly_tools.h"
+#include "core/tool/tool_paths.h"
+
+#include <functional>
+#include <string>
+#include <vector>
 
 namespace agent_archetype {
 
@@ -77,6 +83,64 @@ inline void apply(Agent& a, Kind k) {
         a.setRoleThinking(true);
         a.setRoleMaxIters(d.defaultMaxIters);
     }
+}
+
+// ---- the factory's input (design "Agent 工厂化", Phase 1) --------------------
+//
+// `Decl` says what a KIND may do. `Spec` says what ONE agent is, on top of its kind:
+// where its files live, which tools it gets, which prompt it carries. The two are
+// separate on purpose -- a kind is shared by every instance, a spec belongs to one.
+//
+// The boundary fields are the substance of the plan's §5.2.1: today `ToolPaths` is
+// built once per session and captured by the tools, so every agent inside a session
+// shares one boundary. A Spec carries its own `workspace/extraRoots/writeFiles`, and
+// `Agent::create` will build a private `ToolPaths` from them -- "different workspace"
+// then means "different agent", not "different session".
+struct Spec {
+    Kind kind = Kind::Worker;
+    // --- the file boundary this agent's tools are built with -------------------
+    std::string workspace;               // the root its relative paths use
+    std::vector<std::string> extraRoots; // further roots (projv_files, shared)
+    std::vector<std::string> writeFiles; // optional: narrow writes to these files
+    // --- behaviour that belongs to the instance -------------------------------
+    std::vector<std::string> toolWhitelist; // empty = the kind's full set
+    std::string systemPrompt;               // "" = the kind's own
+    int defaultMaxIters = 0;                // 0 = the kind's row
+    bool reportProtocol = false;            // the entry point still decides for main
+};
+
+// The physical tool registration, injected by the assembly point. `core` may not
+// include `tools/` (check_deps), so the factory asks for it instead of calling it.
+class ToolRegistry;
+using ToolBuilders = std::function<void(ToolRegistry&, const Spec&)>;
+
+// The read-only helper's spec (readonly_agent.cpp today): a worker with the read-only
+// whitelist, no writes, depth 1 and a short iteration cap. The roots come from the
+// caller so the helper's boundary is the dispatcher's, not a copy of a global.
+inline Spec readonlyWorkerSpec(const ToolPaths& roots, int maxIters = 4) {
+    Spec s;
+    s.kind = Kind::Worker;
+    s.workspace = roots.workspace();
+    for (const ToolRoot& r : roots.roots())
+        if (!r.path.empty() && r.path != s.workspace) s.extraRoots.push_back(r.path);
+    s.toolWhitelist = readonly_tools::names();
+    s.defaultMaxIters = maxIters;
+    // systemPrompt stays empty: the short-answer wording still lives in
+    // readonly_agent.cpp and moves here when that file disappears (Phase 4).
+    return s;
+}
+
+// A squad worker's spec: a worker that may write, inside the batch's file scope.
+inline Spec squadWorkerSpec(const ToolPaths& roots, std::vector<std::string> writeFiles,
+                            int maxIters = 0) {
+    Spec s;
+    s.kind = Kind::Worker;
+    s.workspace = roots.workspace();
+    for (const ToolRoot& r : roots.roots())
+        if (!r.path.empty() && r.path != s.workspace) s.extraRoots.push_back(r.path);
+    s.writeFiles = std::move(writeFiles);
+    s.defaultMaxIters = maxIters;
+    return s;
 }
 
 } // namespace agent_archetype
