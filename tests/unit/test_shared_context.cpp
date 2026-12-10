@@ -22,6 +22,7 @@ TEST_CASE("shared context: empty session yields an empty digest") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     CHECK(agent.summarizeConversationForSharing().empty());
 }
 
@@ -29,7 +30,7 @@ TEST_CASE("shared context: the digest carries the request and the TODO, not the 
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
-
+    agent.installStateTools();
     agent.startTurn("make the parser complete");
     tools.execute("update_todo", R"({"action":"init","tasks":"1. lexer\n2. parser"})");
 
@@ -44,6 +45,7 @@ TEST_CASE("shared context: a huge single message is capped, not pasted whole") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     // 40 KB of "history": the digest must not carry it verbatim.
     agent.addPersistedMessage(Message::User(std::string(40000, 'x')));
 
@@ -56,6 +58,7 @@ TEST_CASE("shared context: summarising does not modify the session") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     agent.startTurn("hello");
     agent.addPersistedMessage(Message::User(std::string(20000, 'y')));
     const size_t before = agent.getSession().messageCount();

@@ -1,21 +1,22 @@
-// proJV tests -- the read-only helper's ownership probe (the factory plan, §2.2).
+// proJV tests -- the read-only helper's ownership probe (the factory plan, §2.2 and §5.4).
 //
 // The plan in docs/archive/03_agent_factory.md stands on five symptoms it measured
-// once. This file carries the one that can be reproduced deterministically and safely:
-// an Agent registers update_todo / wish_decide on the ToolRegistry it is handed, so a
-// helper built the way readonly_agent::ask() builds one -- an ordinary Agent over the
-// SAME registry -- re-points those handlers at its own state. After that, the tool the
-// main agent calls writes the helper's checklist, not the main agent's.
+// once. The one that can be reproduced deterministically is the tool table: an Agent
+// registers update_todo / wish_decide into whatever ToolRegistry it is handed, so a
+// helper built over the SAME table can take those tools away from the agent that owned
+// it.
+//
+// Since the factory landed (Phase 1) the constructor no longer registers anything --
+// the assembly point calls installStateTools() on a table only that agent holds. This
+// file pins both halves of that:
+//
+//   * the safe default: two agents on one table, neither installing, steal nothing;
+//   * the hazard is now OPT-IN: an agent that installs into a shared table takes
+//     update_todo over, which is why the factory never hands out a shared one.
 //
 // It deliberately stops before the post-destruction half of the symptom: calling a
 // handler that points into a destroyed Agent is undefined behaviour, and a test that
-// provokes UB is a test that fails on somebody else's machine. The fix the plan
-// prescribes (a private registry per agent) removes both halves at once.
-//
-// Since the factory landed (Phase 1), no production site takes this path any more:
-// `readonly_agent::ask`, the squad's roles and the session's main agent all go through
-// `agent_archetype::create`. The case stays as the statement of what the bare
-// constructor still allows -- the constructor is public, so the hazard is public.
+// provokes UB is a test that fails on somebody else's machine.
 #include "doctest.h"
 
 #include "client/deepseek.h"
@@ -33,27 +34,48 @@ std::string initArgs(const std::string& tasks) {
 
 } // namespace
 
-TEST_CASE("readonly probe: a helper on the shared registry takes update_todo over") {
+TEST_CASE("readonly probe: a bare Agent no longer registers into the table it is given") {
     DeepSeekClient client;
     ToolRegistry reg;
-
-    // The main agent owns the registry first, as it does in a real session: it
-    // registers update_todo bound to its own todoData and wish_ (agent.cpp:64-65).
     Agent main(client, reg);
+    main.installStateTools(); // the assembly point's job, done by hand here
     reg.execute("update_todo", initArgs("1. Build\\n2. Test"));
     const std::string mainBefore = main.copyTodoData().pendingTodo;
     REQUIRE(mainBefore.find("Build") != std::string::npos);
 
-    // A helper, built the way readonly_agent::ask() builds one: an ordinary Agent
-    // handed the same registry. Its constructor re-registers the same two tools.
+    // A helper built the way readonly_agent::ask() builds one -- an ordinary Agent on
+    // the same registry -- and NOT installed: it must change nothing. The tool is
+    // still main's, so the call lands in main's checklist and never in the helper's.
     {
         Agent helper(client, reg);
         reg.execute("update_todo", initArgs("1. Helper only"));
+        const bool stillMainWrites =
+            main.copyTodoData().pendingTodo.find("Helper only") != std::string::npos;
+        CHECK(stillMainWrites);
+        const bool helperEmpty = helper.copyTodoData().pendingTodo.empty();
+        CHECK(helperEmpty);
+    }
+}
 
-        // The handler now belongs to the helper...
-        CHECK(helper.copyTodoData().pendingTodo.find("Helper only") != std::string::npos);
-        // ...and the main agent's checklist -- the one the model is answering for --
-        // did not move, even though it asked the same tool.
-        CHECK(main.copyTodoData().pendingTodo == mainBefore);
+TEST_CASE("readonly probe: installing into a shared table is the hazard, and it is opt-in") {
+    DeepSeekClient client;
+    ToolRegistry reg;
+    Agent main(client, reg);
+    main.installStateTools();
+    reg.execute("update_todo", initArgs("1. Build\\n2. Test"));
+    const std::string mainBefore = main.copyTodoData().pendingTodo;
+    REQUIRE(mainBefore.find("Build") != std::string::npos);
+
+    // The old behaviour, now spelled out by the caller: this is exactly what the
+    // factory avoids by giving every agent its own table.
+    {
+        Agent helper(client, reg);
+        helper.installStateTools();
+        reg.execute("update_todo", initArgs("1. Helper only"));
+        const bool helperHasIt =
+            helper.copyTodoData().pendingTodo.find("Helper only") != std::string::npos;
+        CHECK(helperHasIt);
+        const bool mainUntouched = main.copyTodoData().pendingTodo == mainBefore;
+        CHECK(mainUntouched);
     }
 }

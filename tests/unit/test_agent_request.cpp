@@ -26,7 +26,8 @@ void driveTodo(ToolRegistry& tools, const std::string& args) {
 TEST_CASE("R2: clearSession clears overview/TODO/briefs/user-request context") {
     DeepSeekClient client;
     ToolRegistry tools;
-    Agent agent(client, tools); // constructor calls registerTodoTool
+    Agent agent(client, tools); // the assembly point installs the state tools
+    agent.installStateTools();
 
     // 1) Produce an archived overview: init -> update -> done
     agent.startTurn("fix the build");
@@ -92,7 +93,7 @@ TEST_CASE("R2: cleared TodoData produces no injected system messages") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
-
+    agent.installStateTools();
     agent.startTurn("do a task");
     driveTodo(tools, R"({"action":"init","tasks":"1. Task"})");
     driveTodo(tools, R"({"action":"done"})");

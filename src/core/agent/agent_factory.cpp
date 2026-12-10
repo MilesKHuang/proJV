@@ -26,6 +26,10 @@ namespace {
 // Everything both overloads do once a table exists.
 void wire(AgentHandle& h, DeepSeekClient& client, const Spec& spec) {
     h.agent = std::make_unique<Agent>(client, *h.table);
+    // The agent's own state tools go in here, once, on a table only this agent holds.
+    // The constructor no longer does it (see agent.h): that is what let a helper built
+    // over a shared table take update_todo away from the agent that owned it.
+    h.agent->installStateTools();
     apply(*h.agent, spec.kind);
     // The two per-instance strings: who it is on the dock, and the prompt it carries.
     if (!spec.roleName.empty()) h.agent->setRoleName(spec.roleName);

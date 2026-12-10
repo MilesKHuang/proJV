@@ -33,7 +33,7 @@ TEST_CASE("wish: the two tools exist only while a wish is active") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
-
+    agent.installStateTools();
     // Both are registered -- filtering, not registration, hides them.
     CHECK(hasTool(tools.getToolDefinitions(), "wish_decide"));
     CHECK(hasTool(tools.getToolDefinitions(), "wish_block"));
@@ -54,7 +54,7 @@ TEST_CASE("wish: startWish records the objective and resets the counters") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
-
+    agent.installStateTools();
     agent.startWish("ship a working CLI");
     const Wish w = agent.wishSnapshot();
     CHECK(w.active);
@@ -69,6 +69,7 @@ TEST_CASE("wish: wish_decide appends a decision and counts it") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     agent.startWish("build the importer");
 
     const std::string r = tools.execute(
@@ -87,7 +88,7 @@ TEST_CASE("wish: both tools refuse to run when no wish is active") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
-
+    agent.installStateTools();
     const std::string a = tools.execute("wish_decide", R"({"decision":"x"})");
     const std::string b = tools.execute("wish_block", R"({"reason":"y"})");
     CHECK(a.find("Error: /wish is not active") != std::string::npos);
@@ -99,6 +100,7 @@ TEST_CASE("wish: wish_block records the reason and becomes a stop reason") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     agent.startWish("deploy it");
 
     const std::string r = tools.execute("wish_block", R"({"reason":"no API key for the host"})");
@@ -113,6 +115,7 @@ TEST_CASE("wish: an idle pass counts, a pass with any tool call does not") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     agent.startWish("refactor the loader");
 
     // Pass 1: no tool call at all -> idle.
@@ -133,6 +136,7 @@ TEST_CASE("wish: the pass ceiling stops the loop") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     agent.startWish("a very long wish");
     driveTodo(tools, R"({"action":"init","tasks":"1. never finish this"})");
 
@@ -149,6 +153,7 @@ TEST_CASE("wish: todo done is the definition of done") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     agent.startWish("add the export button");
 
     driveTodo(tools, R"({"action":"init","tasks":"1. add button"})");
@@ -171,6 +176,7 @@ TEST_CASE("wish: a wish with no TODO yet is not immediately 'done'") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     agent.startWish("anything");
 
     const Wish first = agent.endWishPass(); // no tool call in pass 1
@@ -183,6 +189,7 @@ TEST_CASE("wish: clearSession drops the wish state and the decisions") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     agent.startWish("something");
     tools.execute("wish_decide", R"({"decision":"pick A"})");
     driveTodo(tools, R"({"action":"init","tasks":"1. step one"})");

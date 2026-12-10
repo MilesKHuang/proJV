@@ -61,9 +61,17 @@ std::vector<std::string> splitJsonArray(const std::string& text) {
 // ============================================================================
 
 Agent::Agent(DeepSeekClient& client, ToolRegistry& tools) : client(client), toolRegistry(tools) {
-    registerTodoTool(tools, &todoData, &todoMutex);
-    registerWishTools(tools, &todoData, &todoMutex, &wish_, &wishMutex_);
+    // The tools are NOT registered here (design "Agent 工厂化", §5.4): a constructor
+    // that installs them into whatever table it was handed is what let a helper take
+    // update_todo/wish_decide away from the agent that owned that table. The factory
+    // calls installStateTools() on the agent's OWN table; a caller that shares a table
+    // has to say so.
     contextBudget = Session::computeContextBudget(effectiveContextWindow(), configMaxTokens);
+}
+
+void Agent::installStateTools() {
+    registerTodoTool(toolRegistry, &todoData, &todoMutex);
+    registerWishTools(toolRegistry, &todoData, &todoMutex, &wish_, &wishMutex_);
 }
 
 Agent::~Agent() {

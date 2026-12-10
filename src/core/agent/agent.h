@@ -44,6 +44,13 @@ class Agent {
     Agent(DeepSeekClient& client, ToolRegistry& tools);
     ~Agent();
 
+    // Put this agent's own state tools (update_todo, wish_decide/wish_block) into the
+    // table it was built with. The factory calls this once, on a table nobody else
+    // holds (design "Agent 工厂化", §5.4); a caller that hands Agent a SHARED table
+    // has to call it too -- and then it owns the consequence, which is that the tools
+    // now point at this agent's state for everyone using that table.
+    void installStateTools();
+
     void setStorage(Storage* s) { storage = s; }
     // The workspace's snapshot store (see snapshot.h): one per workspace, shared
     // by every session in it. kNoStore leaves /undo off and nothing else.

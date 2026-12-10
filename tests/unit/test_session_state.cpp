@@ -49,6 +49,7 @@ TEST_CASE("session state: a reload starts at the compaction cursor and rebuilds 
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     agent.setStorage(&s);
     agent.loadFromStorage();
 
@@ -80,6 +81,7 @@ TEST_CASE("session state: a session that was never compacted loads every row") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     agent.setStorage(&s);
     agent.loadFromStorage();
 
@@ -104,6 +106,7 @@ TEST_CASE("session state: the TODO and the running wish come back with the sessi
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     agent.setStorage(&s);
     agent.loadFromStorage();
 
@@ -134,6 +137,7 @@ TEST_CASE("session state: starting and ending a wish writes the row at once") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     agent.setStorage(&s);
 
     agent.startWish("tidy the tree");
@@ -169,6 +173,7 @@ TEST_CASE("session state: a tool round's TODO reaches the row before the next ca
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
+    agent.installStateTools();
     agent.setStorage(&s);
 
     // update_todo is registered by the Agent's constructor against its own TodoData.
@@ -183,6 +188,7 @@ TEST_CASE("session state: a tool round's TODO reaches the row before the next ca
 
     // And a reload of that row gives the same checklist back.
     Agent other(client, tools);
+    other.installStateTools();
     other.setStorage(&s);
     other.loadFromStorage();
     CHECK(other.copyTodoData().pendingTodo.find("write the tests") != std::string::npos);
