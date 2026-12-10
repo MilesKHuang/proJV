@@ -179,14 +179,16 @@ std::string composeInput(const InputView& in) {
         out += head;
     }
     size_t begin = 0;
-    while (begin < in.text.size() && (in.text[begin] == ' ' || in.text[begin] == '\t')) ++begin;
+    while (begin < in.text.size() && (in.text[begin] == ' ' || in.text[begin] == '\t'))
+        ++begin;
     const std::string body = in.text.substr(begin);
     if (!out.empty() && !body.empty()) out += ' ';
     out += body;
     return out;
 }
 
-std::string formatSessionRow(const SessionInfo& info) {    if (!info.title.empty()) return info.title;
+std::string formatSessionRow(const SessionInfo& info) {
+    if (!info.title.empty()) return info.title;
     // No title: a session written before titles existed, or one whose first answer
     // never came back. The file name is the identity, so show it without the path
     // and without the extension.
@@ -196,6 +198,30 @@ std::string formatSessionRow(const SessionInfo& info) {    if (!info.title.empty
         name.resize(name.size() - 3);
     return name;
 }
+
+namespace {
+
+// A pending-todo line arrives as a markdown list item: "- [x] read the design".
+// The bullet and the checkbox ARE the state, and a front-end that draws the state
+// as an icon must not print the mark as well (design 03, 4.2: replace the status
+// text with a status icon, not add one to it).
+std::string todoLabel(const std::string& line) {
+    size_t i = line.find_first_not_of(" \t");
+    if (i == std::string::npos) return std::string();
+    // An unordered-list bullet, when the model wrote one.
+    if ((line[i] == '-' || line[i] == '*' || line[i] == '+') && i + 1 < line.size() &&
+        line[i + 1] == ' ')
+        i += 2;
+    // The checkbox: "[x]", "[X]", "[*]", "[ ]".
+    if (i + 2 < line.size() && line[i] == '[' && line[i + 2] == ']' &&
+        (line[i + 1] == 'x' || line[i + 1] == 'X' || line[i + 1] == '*' || line[i + 1] == ' ')) {
+        i += 3;
+        if (i < line.size() && line[i] == ' ') ++i;
+    }
+    return line.substr(i);
+}
+
+} // namespace
 
 std::vector<TodoRow> todoRows(const std::string& pendingTodo) {
     std::vector<TodoRow> rows;
@@ -215,6 +241,7 @@ std::vector<TodoRow> todoRows(const std::string& pendingTodo) {
             r.kind = "open";
         else
             r.kind = "pending";
+        r.label = todoLabel(line);
         rows.push_back(std::move(r));
         if (nl == pendingTodo.size()) break;
         pos = nl + 1;

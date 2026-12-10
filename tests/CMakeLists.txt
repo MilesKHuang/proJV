@@ -111,6 +111,7 @@ set(STUDIO_TESTS
     unit/test_studio_select.cpp
     ${SRC_DIR}/studio/png_writer.cpp
     ${SRC_DIR}/studio/design/actions.cpp
+    ${SRC_DIR}/studio/design/agents.cpp
     ${SRC_DIR}/studio/design/chrome.cpp
     ${SRC_DIR}/studio/design/file_tree.cpp
     ${SRC_DIR}/studio/design/fit.cpp

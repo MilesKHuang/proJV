@@ -3,9 +3,9 @@
 
 #include "core/runtime/help_text.h"
 #include "core/store/snapshot.h"
-#include "view/speaker_slots.h"
 #include "core/context/token_estimate.h"
 #include "common/debug_log.h"
+#include "studio/design/agents.h"
 #include "studio/design/path_text.h"
 #include "platform/process/iprocess_runner.h"
 #include "platform/desktop/idesktop.h"
@@ -653,20 +653,8 @@ void App::fillSource() {
 
     // Agent strip: the same cells the TUI lays out, from the same snapshot.
     if (runtime_) {
-        for (const auto& a : runtime_->squadAgentStatuses()) {
-            view_model::AgentRow row;
-            row.name = a.displayName;
-            row.tag = "[" + view_model::truncateToCols(a.displayName, 10) + "]";
-            row.idle = a.activity == AgentActivity::Idle;
-            row.activity =
-                row.idle ? "idle" : (a.activity == AgentActivity::Error ? "error" : "working");
-            row.slot = static_cast<int>(speaker_slots::paletteSlot(a.displayName));
-            std::string detail = view_model::lastNarrationLine(a.statusMessage);
-            if (detail.empty()) detail = row.idle ? std::string() : (row.activity + "...");
-            const int room = row.unitCols - static_cast<int>(row.tag.size()) - 2;
-            if (room > 0) row.detail = view_model::truncateToCols(detail, room);
-            s.agents.push_back(std::move(row));
-        }
+        for (const auto& a : runtime_->squadAgentStatuses())
+            s.agents.push_back(design::agentRow(a));
         for (const auto& row : demoAgentRows_) s.agents.push_back(row);
         for (const auto& row : demoTaskRows_) s.tasks.push_back(row);
         for (const auto& t : runtime_->taskSnapshots()) {

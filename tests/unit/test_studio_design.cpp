@@ -7,6 +7,7 @@
 #include "doctest.h"
 
 #include "studio/design/actions.h"
+#include "studio/design/agents.h"
 #include "studio/design/chrome.h"
 #include "studio/design/fit.h"
 #include "studio/design/file_tree.h"
@@ -16,6 +17,7 @@
 #include "studio/design/tokens.h"
 #include "studio/design/work_clock.h"
 #include "platform/system/isystem_stats.h"
+#include "view/speaker_slots.h"
 
 #include <algorithm>
 #include <chrono>
@@ -452,6 +454,51 @@ TEST_CASE("actions: a toggle and the role chip say what state they are in") {
     // A tooltip leads with the shortcut the button stands for.
     CHECK(studio::actions::tooltip(Id::Dock, st).rfind("F9", 0) == 0);
     CHECK(studio::actions::tooltip(Id::Role, st).rfind("Tab", 0) == 0);
+}
+
+// ---- a published role status, as one card --------------------------------
+
+TEST_CASE("agents: a role status becomes one card, and the crown travels with it") {
+    // Design 03, 4.1: the role card is pure display, and the ONE piece of hierarchy
+    // the window draws is the supervisor badge. The fact comes from the backend
+    // (SquadRunner::drivers_ -> AgentStatus::supervisor). This pins that it reaches
+    // the row: for one build it did not, and the crown could only ever appear on the
+    // demo rows while a real driver squad ran without one.
+    AgentStatus st;
+    st.displayName = "Stark";
+    st.activity = AgentActivity::Working;
+    st.statusMessage = "round 1\nscouting the field: 9 sources";
+    st.supervisor = true;
+    const view_model::AgentRow lead = studio::design::agentRow(st);
+    CHECK(lead.name == "Stark");
+    CHECK(lead.tag == "[Stark]");
+    CHECK(lead.activity == "working");
+    CHECK_FALSE(lead.idle);
+    CHECK(lead.isSupervisor);
+    // The caption is the narration TAIL, not the whole status block.
+    CHECK(lead.detail == "scouting the field: 9 sources");
+    // The accent colour is the name hashed into the theme's speaker slots: the same
+    // field the role's bubbles are painted from.
+    CHECK(lead.slot == static_cast<int>(speaker_slots::paletteSlot("Stark")));
+
+    // A worker of the same squad: same shape, no badge. A script-driven squad has no
+    // drivers at all, so every one of its cards looks like this.
+    st.displayName = "Penny";
+    st.supervisor = false;
+    st.activity = AgentActivity::Idle;
+    st.statusMessage.clear();
+    const view_model::AgentRow worker = studio::design::agentRow(st);
+    CHECK_FALSE(worker.isSupervisor);
+    CHECK(worker.idle);
+    CHECK(worker.activity == "idle");
+    CHECK(worker.detail.empty()); // an idle role has nothing to caption
+
+    // An error is its own state, and a working role that has not spoken yet says so:
+    // an empty second line on a busy card reads as one that failed to load.
+    st.activity = AgentActivity::Error;
+    CHECK(studio::design::agentRow(st).activity == "error");
+    st.activity = AgentActivity::Working;
+    CHECK(studio::design::agentRow(st).detail == "working...");
 }
 
 // ---- the file tree's model ----------------------------------------------

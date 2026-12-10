@@ -154,6 +154,11 @@ struct TaskRow {
 struct TodoRow {
     std::string text;
     std::string kind; // pending | done | inprogress | open
+    // `text` without the list bullet and the checkbox it leads with ("- [x] ").
+    // The state is what the front-end draws as an ICON now (design 03, 4.2), so
+    // leaving the mark in the text would print it twice on one row. The TUI keeps
+    // drawing `text` -- a terminal has no icon to put in its place.
+    std::string label;
 };
 
 struct Segment {

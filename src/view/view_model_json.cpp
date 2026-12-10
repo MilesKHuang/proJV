@@ -145,7 +145,7 @@ std::string toJson(const Screen& s) {
     }
     nlohmann::json todo = nlohmann::json::array();
     for (const auto& r : s.todo)
-        todo.push_back({{"text", r.text}, {"kind", r.kind}});
+        todo.push_back({{"text", r.text}, {"label", r.label}, {"kind", r.kind}});
 
     nlohmann::json slash = nlohmann::json::array();
     for (const auto& r : s.slashRows) {

@@ -577,6 +577,16 @@ void drawChat(App& app, const Frame& f) {
 
     if (open) {
         if (req != 0) ui::scrollBy(-static_cast<float>(req) * tokens::linePx(m, Type::Body));
+        // The role cards float over this card, so the transcript gives up their height
+        // at the TOP of its scroll content. Section 4.1 wants them out of the layout
+        // (a squad starting must not shove the conversation down), but "no band" is
+        // not the same as "over the text": the first line of a conversation is where
+        // a reader starts, and a card sitting on it is a line nobody read.
+        if (!f.agentStrip.empty()) {
+            const float clear = f.agentStrip.bottom() + tokens::spacePx(m, Space::Sm) -
+                                ImGui::GetCursorScreenPos().y;
+            if (clear > 0.0f) ImGui::Dummy(ImVec2(1.0f, clear));
+        }
         const float avail = ImGui::GetContentRegionAvail().x;
         const float colW = std::min(avail, m.readingMax);
         // A centred reading column: full-bleed text across a 4K window is
@@ -711,7 +721,8 @@ void drawDock(App& app, const Frame& f) {
                 // The text keeps its hanging indent: a wrapped task line stays
                 // aligned under its first character.
                 ImGui::Indent(bullet);
-                studio_md::drawPlain(row.text, ImGui::GetContentRegionAvail().x, col);
+                studio_md::drawPlain(row.label.empty() ? row.text : row.label,
+                                     ImGui::GetContentRegionAvail().x, col);
                 ImGui::Unindent(bullet);
             }
         }
@@ -726,7 +737,12 @@ void drawDock(App& app, const Frame& f) {
             for (const auto& t : s.tasks) {
                 const ImVec2 at = ImGui::GetCursorScreenPos();
                 const float pad = tokens::spacePx(m, Space::Sm);
-                ui::icon(m, layout::Rect{at.x, at.y, lamp, lamp}, actions::Icon::Lamp, p.accent);
+                // A background task is always running (only Running ones travel), so
+                // its lamp turns exactly the way a working role's does: same spinner,
+                // same colour, same place. That is the whole of "one visual language"
+                // (design 03, 4.3) -- a still dot next to a spinning card was two
+                // families of object in one dock.
+                drawSpinner(m, layout::Rect{at.x, at.y, lamp, lamp}, p.accent);
                 const float nameW = std::min(ui::measure(m, t.tag, Type::Small, false) + pad,
                                              std::max(0.0f, inner.w - lamp - pad));
                 ui::textAt(m, layout::Rect{at.x + lamp + pad, at.y, nameW, lamp}, t.tag, p.text,

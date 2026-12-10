@@ -37,6 +37,7 @@
 #include "studio/studio_app.h"
 #include "studio/studio_theme.h"
 #include "studio/studio_ui.h"
+#include "view/speaker_slots.h"
 #include "view/theme_manager.h"
 #include "studio/ui/ui.h"
 
@@ -53,8 +54,14 @@ char g_buf[8192];
 // A capsule: an icon, a label, the same look for both per-input choices (role,
 // model), so the strip reads as one row of controls rather than two widgets that
 // happen to be next to each other.
+//
+// `tint` overrides the icon's colour. It exists for the role capsule: a role has an
+// identity colour of its own (its name hashed into the theme's speaker slots, the
+// same field its bubbles are painted from), and that colour IS the capsule's
+// meaning -- there is no on/off state to show for "who am I". Pass 0 (the default)
+// for a capsule whose colour is its state, like the two toggles' siblings.
 bool capsule(const tokens::Metrics& m, const layout::Rect& box, actions::Icon id,
-             const std::string& label, bool on, const char* tooltip) {
+             const std::string& label, bool on, const char* tooltip, ImU32 tint = 0) {
     const ui::Palette p = ui::palette();
     ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
     ui::pushWidgetId("capsule_" + label, box);
@@ -66,7 +73,8 @@ bool capsule(const tokens::Metrics& m, const layout::Rect& box, actions::Icon id
     ui::fillRound(box, hovered ? p.hover : p.inputBg, radius);
     ui::stroke(box, p.border, m.hairline, radius);
     const float pad = tokens::spacePx(m, Space::Xs);
-    ui::icon(m, layout::Rect{box.x + pad, box.y, box.h, box.h}, id, on ? p.accent : p.textDim);
+    const ImU32 ink = tint != 0 ? tint : (on ? p.accent : p.textDim);
+    ui::icon(m, layout::Rect{box.x + pad, box.y, box.h, box.h}, id, ink);
     const float room = std::max(0.0f, box.w - box.h - pad);
     ui::textAt(m, layout::Rect{box.x + box.h, box.y, room, box.h},
                ui::fitLine(m, label, room, Type::Small, false), p.text, Type::Small, false, 0.0f,
@@ -126,8 +134,18 @@ void drawPrompt(App& app, const Frame& f) {
             std::min(std::max(90.0f * m.factor,
                               ui::measure(m, roleLabel, Type::Small, false) + h + 3.0f * gap),
                      bar.w);
-        if (capsule(m, layout::Rect{x, y, roleW, h}, actions::Icon::Role, roleLabel,
-                    st.promptFiles > 1, actions::tooltip(actions::Id::Role, st).c_str())) {
+        // The capsule wears the role's OWN colour (design 03, 5.1): the role name
+        // hashed into the theme's speaker slots, which is the field its bubbles are
+        // painted from -- so the capsule and the conversation agree about who is
+        // speaking, and a theme switch recolours both for free.
+        ImU32 roleTint = 0;
+        if (!st.role.empty()) {
+            const ThemeColors& tc = ThemeManager::instance().current();
+            roleTint = studio_theme::fromHex(
+                tc.*speaker_slots::paletteField(speaker_slots::paletteSlot(st.role)));
+        }
+        if (capsule(m, layout::Rect{x, y, roleW, h}, actions::Icon::Role, roleLabel, false,
+                    actions::tooltip(actions::Id::Role, st).c_str(), roleTint)) {
             barClicked = true;
             app.switchPromptNext();
         }

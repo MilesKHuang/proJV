@@ -122,7 +122,10 @@ of the chat card:
   scrollbar: the scroll region ends just left of it (a bar with a button parked on it
   costs a drag), which moves the reading column by half a rail's width;
 - the **cards** are a shelf in the top-left, at most two rows, the rest counted as
-  `+K`; a squad starting no longer pushes the conversation down.
+  `+K`; a squad starting no longer pushes the conversation down. The transcript gives
+  up the shelf's height at the TOP of its scroll content instead (`drawChat`), so a
+  card never sits on the first line of the conversation: "out of the layout" is not
+  the same as "over the text".
 
 Child windows are what make this work: graphics painted by the parent are covered by
 the scroll region, which is a child submitted earlier, while children stack in
@@ -139,6 +142,37 @@ so a focused text field cannot swallow Tab or the F-keys. Arrows scroll the chat
 while the prompt holds one row; once the prompt is two rows tall or more, Up/Down
 belong to the caret instead (a field that scrolls the transcript *and* moves the
 caret with one keypress is two things moving at once).
+
+## State is an icon, not a sentence (design 03, section 4)
+
+Status used to be a row of words in the dock and a strip of text in the header. It is
+now one mark per row, always in the same four theme fields:
+
+| Where | The mark | Field |
+|---|---|---|
+| TODO: done | a tick | `todoDone` |
+| TODO: in progress | a ring with a dot (a three-quarter arc read as the letter C, measured) | `todoInProgress` |
+| TODO: open / not started | an empty ring | `todoOpen` / `todoPending` |
+| a role card: working | a spinner in the role's own colour | the role's speaker slot |
+| a role card: idle / error | a dot | `textDim` / `danger` |
+| a background task | the same spinner, since every one of them is running | `accent` |
+
+The markdown mark a TODO row is written with (`- [x] `) is stripped into
+`TodoRow::label` for the front-end that draws the icon -- otherwise one row says
+"done" twice, once as a tick and once as a `[x]` -- while the TUI keeps drawing
+`TodoRow::text`, which still carries it. Background tasks are drawn in the role
+cards' own language (spinner, `bg#N`, the line it last said), so "waiting on something
+in the background" looks like "waiting on a role", which is what it is.
+
+A role card's supervisor badge is the ONE hierarchy the window draws, and it is a
+backend fact: `SquadRunner::drivers_` publishes `AgentStatus::supervisor`, and
+`studio::design::agentRow` copies it into `AgentRow::isSupervisor`. That mapping lives
+in `src/studio/design/agents.{h,cpp}` -- ImGui-free, with a unit test -- because the
+build where the copy was missing ran a driver squad with no crown at all, and the
+badge could only ever appear on the demo rows.
+
+The role capsule in the composer wears the role's own colour: its name hashed into the
+theme's speaker slots, the same field its bubbles are painted from.
 
 ## Design language: one set of numbers for the whole window
 
@@ -332,16 +366,30 @@ pane. Five panes, the reference window's own limit. Consequences worth stating:
   folder's context menu, or `+ New` in the Sessions panel, which uses the tree's
   root). The path field in the toolbar is the way to reach any other folder.
 
-### The header is a table, not a hand-written list
+### The action table is data, and every row has one home
 
 The buttons used to be six literals at the draw call, and the responsive pass
 DROPPED the ones that did not fit: "the buttons do not correspond to what the TUI
 can do" was literally true, and it got worse the narrower the window was. Now
-`src/studio/design/actions.h` holds one row per documented key, `actions::pack` wraps
-them into rows instead of hiding them, and the frame grows by exactly the rows it
-needs. `tests/unit/test_studio_design.cpp` asserts that the set of shortcuts in
-that table equals the reference manual's key map, so a key added to the product
-without a button fails the test run instead of the user's expectation.
+`src/studio/design/actions.h` holds one row per documented key, with the line icon it
+is drawn as and the `Group` that owns it. A group's place is fixed, so no window
+width can hide a function behind a wrap any more:
+
+| Group | Rows | Where it is drawn |
+|---|---|---|
+| `Content` | New / Sessions / Reasoning / Dock | the rail beside the transcript |
+| `System` | Theme / MCP / Config / Help | the top-right corner of the header |
+| `Input` | Role / Model | the composer's control strip, as capsules |
+| `Layer` | ThemeEditor (`F7`) | the visual system panel's second layer |
+
+Reasoning and Dock are the only rows that draw a state: accent when on, muted when
+off (`ui::fabButton`). Every other row is an action, and an icon that lit up when
+clicked would claim a switch that does not exist.
+
+`tests/unit/test_studio_design.cpp` asserts that the set of shortcuts in that table
+equals the reference manual's key map, that every row names a line icon, and that the
+four groups hold every row exactly once (the old header drew Role twice, as a chip and
+as a button, and the reader could not tell which one was authoritative).
 
 ## Parity testing
 

@@ -340,6 +340,26 @@ TEST_CASE("view_model: todo rows are classified by their mark") {
     CHECK(todoRows("").empty());
 }
 
+TEST_CASE("view_model: a todo row's label drops the mark the icon replaces") {
+    // Design 03, 4.2: the state becomes an ICON in the dock. The markdown mark that
+    // said the same thing stays in `text` for the TUI (a terminal has no icon), and
+    // `label` is what a front-end with an icon draws -- otherwise one row says "done"
+    // twice: a tick and a "[x]".
+    const auto r = todoRows("- [x] read the design\n- [*] port the rail\n- [ ] measure the split"
+                            "\n- take a screenshot\nno mark at all");
+    REQUIRE(r.size() == 5);
+    CHECK(r[0].text == "- [x] read the design"); // the TUI's line is untouched
+    CHECK(r[0].label == "read the design");
+    CHECK(r[1].label == "port the rail");
+    CHECK(r[2].label == "measure the split");
+    CHECK(r[3].label == "take a screenshot"); // a bullet with no checkbox
+    CHECK(r[3].kind == "pending");
+    CHECK(r[4].label == "no mark at all"); // nothing to strip, nothing lost
+    // A mark with no bullet, an upper-case one and an indented one read the same way.
+    CHECK(todoRows("[X] upper-case done")[0].label == "upper-case done");
+    CHECK(todoRows("   - [ ] indented")[0].label == "indented");
+}
+
 TEST_CASE("view_model: truncateToCols counts a CJK glyph as two columns") {
     // Clipped text always gets the TUI's ".." suffix (main_tui.cpp's rule).
     CHECK(truncateToCols("abcdef", 3) == "abc..");

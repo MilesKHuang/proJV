@@ -112,7 +112,8 @@ Ctrl+C 永不退出。
 - **rail**：右上角一列圆形按钮。它**不**盖住滚动条：滚动区在它左边就结束（滚动条是控件，
   按钮压上去等于吃掉一次拖动），代价是阅读栏左移半个 rail 宽；
 - **工牌**：左上角一块带底色的"搁板"，最多两行，超出的折成 `+K`；squad 开始时对话
-  不会整体下移。
+  不会整体下移。对话内容的**顶部**让出搁板的高度（`drawChat`），所以卡片不会压住
+  第一行正文——"不占版面"和"压在文字上"是两件事。
 
 为什么非得用子窗口：父窗口自己画的图形会被**先提交的子窗口**（滚动区）盖住，而子窗口
 之间按提交顺序叠放，所以后提交的浮层既在正文之上，又能照常接收点击。浮层之外的拖选、
@@ -121,6 +122,33 @@ Enter/Shift+Enter 是 studio 唯一多出来的键——终端里输入行只有
 会折行；Shift+Enter 与 Ctrl+Enter 换行，Enter 校验发送
 （`ImGuiInputTextFlags_CtrlEnterForNewLine`）。输入行只有一行时方向键滚动聊天；
 一旦输入框有两行以上，Up/Down 归光标——一次按键同时滚聊天和移光标是两件事在动。
+
+## 状态是图标，不是一句话（设计 03, 第 4 节）
+
+状态曾经是 dock 里的一串文字、header 里的一条文字带。现在每行一个标记，颜色只用主题
+里已有的四个字段：
+
+| 位置 | 标记 | 取色字段 |
+|---|---|---|
+| TODO 已完成 | 勾 | `todoDone` |
+| TODO 进行中 | 圆环里一个点（四分之三圆弧在截图里读成字母 C，所以换成环+点） | `todoInProgress` |
+| TODO 未开始 | 空心圆环 | `todoOpen` / `todoPending` |
+| 角色卡：工作 | 旋转弧，用该角色自己的颜色 | 角色的 speaker slot |
+| 角色卡：空闲／出错 | 圆点 | `textDim` / `danger` |
+| 后台任务 | 同一个旋转弧（在跑的才进这一行） | `accent` |
+
+TODO 行原文带 markdown 勾选框（`- [x] `），画图标的前端改用 `TodoRow::label`（已剥掉
+标记）——否则同一行会把"完成"说两遍，一遍是勾、一遍是 `[x]`；TUI 仍然画
+`TodoRow::text`，标记还在里面。后台任务用角色卡那一套语言（旋转弧、`bg#N`、最后一行
+输出），"在等后台"和"在等某个角色"因此看起来是同一件事，本来就该是。
+
+角色卡上的 supervisor 皇冠是窗口里**唯一**的层级表达，而且它是后端事实：
+`SquadRunner::drivers_` 把 `AgentStatus::supervisor` 发出来，
+`studio::design::agentRow` 把它抄进 `AgentRow::isSupervisor`。这段映射住在
+`src/studio/design/agents.{h,cpp}`（不依赖 ImGui，有单测）——因为漏掉这次拷贝的那一版，
+driver 型 squad 跑起来根本没有皇冠，角标只可能在 demo 数据里出现。
+
+输入区左侧的角色胶囊用角色自己的颜色：名字哈希到主题的 speaker slot，与它的气泡同色。
 
 ## 设计语言：一套数字，全窗口共用
 
@@ -223,7 +251,8 @@ Esc 关闭除审批以外的全部——破坏性命令要一个明确答复。�
 window
 ├── header    只有 wordmark + 忙碌转轮，右端四个系统图标
 ├── body      Row [ 左栏(固定 26%) | 聊天区(Grow) | dock(Fixed) ]   dock 可用 F9 关闭
-│   └── 左栏    Col [ Sessions（内容高度） | 手柄 | Files（吃掉剩余） ]   Files 标题上的箭头折叠整列
+│   ├── 左栏    Col [ Sessions（内容高度） | 手柄 | Files（吃掉剩余） ]   Files 标题上的箭头折叠整列
+│   └── 浮层    对话区右侧常驻竖排圆钮（New/Sessions/Reasoning/Dock）；左上角角色工牌货架（最多两行，其余 +K）
 ├── composer  控件条（角色／模型胶囊、插入、许愿、pill）+ 下方的输入框，两块矩形永不交叠
 ├── footer    状态行、排队行、服务栏
 └── slash     锚在输入框上方的 "/" 菜单浮层
@@ -233,13 +262,26 @@ window
 行字，都会改变结果。这就是窗口缩放不再"慢一帧"、也不再需要 `static float
 bottomHeight` 的原因——那类上一帧残留状态在这个文件里已经一个不剩。
 
-### 头部是一张表，不是手写清单
+### 动作表是数据，每行只有一个家
 
 按钮曾经是绘制点上写死的六个字面量，而"响应式"那一段会把放不下的直接**丢掉**：
 "按钮和 TUI 能做的事对不上"是字面意义上的事实，窗口越窄越对不上。现在
-`src/studio/design/actions.h` 里是"每个文档化的键一行"，`actions::pack` 放不下就换行
-而不是隐藏，区块高度随行数长。`tests/unit/test_studio_design.cpp` 断言表里的快捷键
-集合等于参考手册的键位表：给产品加了键却忘了按钮，失败的是测试，而不是用户的期待。
+`src/studio/design/actions.h` 里是"每个文档化的键一行"，每行写明它用哪个线条图标、
+属于哪个 `Group`。分组的位置是固定的，所以窗口再窄也不可能把功能藏进一次换行里：
+
+| 分组 | 行 | 画在哪 |
+|---|---|---|
+| `Content` | New / Sessions / Reasoning / Dock | 对话区右侧的竖排圆钮 |
+| `System` | Theme / MCP / Config / Help | 标题区最右上角 |
+| `Input` | Role / Model | 输入区的控件条，画成胶囊 |
+| `Layer` | ThemeEditor（`F7`） | 视觉系统面板的第二层 |
+
+Reasoning 与 Dock 是唯一两个画状态的：开＝accent，关＝弱化色（`ui::fabButton`）。
+其余每一行都是动作，点一下就亮的图标等于宣称有一个并不存在的开关。
+
+`tests/unit/test_studio_design.cpp` 断言表里的快捷键集合等于参考手册的键位表、每行都
+写了线条图标、且四个分组正好各持有每一行一次（旧 header 把 Role 画了两遍——一个 chip
+加一个按钮——读者分不清哪个才算数）。
 
 ### 左栏：会话与文件
 

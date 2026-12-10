@@ -3,6 +3,10 @@ set(PROJV_STUDIO_SOURCES
     # than a second MessageBeep that can drift from it.
     ${SRC_DIR}/tui/terminal.cpp
     ${STUDIO_DIR}/design/actions.cpp
+    # A published role status as one card: the mapping design 03, section 4.1 needs
+    # the supervisor badge to travel through, kept out of the draw path so it is
+    # testable.
+    ${STUDIO_DIR}/design/agents.cpp
     ${STUDIO_DIR}/design/chrome.cpp
     ${STUDIO_DIR}/design/file_tree.cpp
     ${STUDIO_DIR}/design/fit.cpp

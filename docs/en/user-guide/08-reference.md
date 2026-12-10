@@ -33,6 +33,14 @@ nor `R` acts on a server. The display-only keys (`F1`, `F6`-`F9`) stay live. The
 window (studio) refuses the same actions and puts the same sentence in its status
 line.
 
+In the window the same table has three homes, and every entry is an icon: the four
+conversation actions (New, Sessions, Reasoning, Dock) are the static column of round
+buttons on the right of the transcript, the four system ones (visual system, MCP,
+Config, Help) are the icons in the top-right corner, and Role and Model are the two
+capsules above the text field. Hovering any of them shows its shortcut and what it
+does in the current state. `F6` opens the visual system on its theme cards, `F7` on
+the colour editor of the active theme -- one panel, two layers.
+
 ## Commands
 
 | Command | Action |
