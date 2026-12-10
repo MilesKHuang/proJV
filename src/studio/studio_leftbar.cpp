@@ -362,6 +362,11 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
     // three rounds, and each round got one of those four rules wrong; the function has a
     // unit test, so the fourth round cannot.
     const float cell = m.controlH;
+    // The icon squares are SMALLER than the row: a 41 px square around a 21 px glyph left
+    // 10 px of dead space on each side, so the space between two icons measured twice the
+    // space between an icon and the field -- the two trailing glyphs read as detached
+    // ("left right, scattered"). The row keeps its full height; only the squares shrink.
+    const float cellSide = 28.0f * m.factor;
     const float gap = tokens::spacePx(m, Space::Sm);
     // The parent this takes is a BAND one cell tall, not the whole panel body: the
     // splitter centres its cells on the parent's middle, so handing it the body put the
@@ -372,7 +377,8 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
     // further right than every row under it -- the "left right do not line up" report.
     const float scrollW = ImGui::GetStyle().ScrollbarSize;
     const Rect rowBand{panel.body.x, panel.body.y, std::max(1.0f, panel.body.w - scrollW), cell};
-    const studio::design::ToolbarRow row = studio::design::splitToolbarRow(rowBand, 4, cell, gap);
+    const studio::design::ToolbarRow row =
+        studio::design::splitToolbarRow(rowBand, 4, cellSide, gap);
     if (row.cells.size() != 4) return;
     const Rect up = row.cells[0];
     const Rect fieldBox = row.cells[1];
@@ -403,7 +409,7 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
         ImGui::SetTooltip("re-read the open folders");
     }
 
-    const Rect body{panel.body.x, fieldBox.bottom() + gap, panel.body.w,
+    const Rect body{panel.body.x, fieldBox.bottom() + gap, std::max(1.0f, panel.body.w - scrollW),
                     std::max(0.0f, panel.body.bottom() - fieldBox.bottom() - gap)};
     if (body.empty()) return;
     if (app.tree().root().empty()) {

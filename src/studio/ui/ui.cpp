@@ -418,8 +418,14 @@ bool field(const Metrics& m, const char* id, std::string* text, const char* hint
            float width) {
     if (!text) return false;
     const Palette p = palette();
-    const float lineH = tokens::linePx(m, Type::Body);
-    const float padY = std::max(0.0f, (m.controlH - lineH) * 0.5f - m.hairline);
+    pushType(m, Type::Body, false);
+    // The frame fills a control-height slot exactly. It used to be sized from
+    // `linePx(Body)` while the text was drawn at the pushed font's size, so the two
+    // disagreed and a 41 px cell got a 28 px frame pinned to its TOP edge -- the field
+    // read as 6 px higher than the icons beside it, and nothing could centre it after it
+    // had been drawn. GetFontSize() is the size the text will really use.
+    const float textH = ImGui::GetFontSize();
+    const float padY = std::max(0.0f, (m.controlH - textH) * 0.5f - m.hairline);
 
     ImGui::PushStyleColor(ImGuiCol_FrameBg, p.inputBg);
     ImGui::PushStyleColor(ImGuiCol_FrameBgHovered, p.hover);
@@ -431,9 +437,15 @@ bool field(const Metrics& m, const char* id, std::string* text, const char* hint
     ImGui::PushStyleVar(ImGuiStyleVar_FrameRounding, tokens::radiusPx(m, Radius::Sm));
     ImGui::PushStyleVar(ImGuiStyleVar_FramePadding, ImVec2(tokens::spacePx(m, Space::Md), padY));
     ImGui::PushStyleVar(ImGuiStyleVar_FrameBorderSize, m.hairline);
-    pushType(m, Type::Body, false);
 
     ImGui::SetNextItemWidth(width < 0.0f ? -1.0f : width);
+    // Share the slot's centre line even when the frame ends up a hair shorter than the
+    // slot: half of the difference above, half below. GetFrameHeight() is what ImGui will
+    // really draw (font height + 2 * padding); my own sum of the same terms was 2 px off,
+    // because the border is drawn INSIDE the frame and never added to its height.
+    const float frameH = ImGui::GetFrameHeight();
+    const ImVec2 at = ImGui::GetCursorScreenPos();
+    ImGui::SetCursorScreenPos(ImVec2(at.x, at.y + (m.controlH - frameH) * 0.5f));
     ImGuiInputTextFlags flags =
         ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_EscapeClearsAll;
     if (password) flags |= ImGuiInputTextFlags_Password;
