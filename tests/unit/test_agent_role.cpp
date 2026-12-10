@@ -227,6 +227,16 @@ TEST_CASE("role turn: the send gate applies to a role, and a refusal is the repo
     const TurnResult r = agent.runRoleTurn("say it", params);
     CHECK(r.end == TurnEnd::Failed);
     CHECK(r.text.find("send limit") != std::string::npos);
+    // The refusal comes from the 95% branch, after it tried to compress: the note the
+    // gate leaves in the history is the proof that the branch ran, and it is the same
+    // `ensureRequestFits` main uses, with the compactor riding inside it (design 01,
+    // 4.2 -- "compaction is the gate's own remedy" -- and 4.6 -- a role inherits it).
+    // Before the loops were shared this branch did not exist on the role path at all,
+    // so a 90-round worker died as a hard 400.
+    bool sawCompactNote = false;
+    for (const auto& m : agent.getSession().getContextMessages())
+        if (m.content.rfind("[context] Compression", 0) == 0) sawCompactNote = true;
+    CHECK(sawCompactNote);
 }
 
 TEST_CASE("role turn: a role publishes no status while its text still accumulates") {
