@@ -88,7 +88,7 @@ float measure(const Metrics& m, const std::string& s, Type tier, bool mono) {
 // ---- palette --------------------------------------------------------------
 
 Palette palette() {
-    const ThemeColors& T = ThemeManager::instance().current();
+    const ThemeColors& T = ThemeManager::instance().displayed();
     const ImU32 window = studio_theme::fromHex(T.windowBg);
     const ImU32 accent = studio_theme::fromHex(T.phaseStreaming);
 

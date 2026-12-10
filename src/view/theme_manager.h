@@ -15,7 +15,12 @@ class ThemeManager {
     static ThemeManager& instance();
 
     void init(const std::string& themeDir, const std::string& preferredName = "");
-    const ThemeColors& current() const { return displayed_; }
+    // The theme as configured: what a save writes, what the editor edits.
+    const ThemeColors& current() const { return current_; }
+    // What is on screen right now: the same thing, unless a switch is fading. DRAWING
+    // reads this one, and only drawing -- reading it to persist a colour is how the
+    // editor once saved a mid-blend value.
+    const ThemeColors& displayed() const { return displayed_; }
     bool switchTo(const std::string& name);
     // Switch, but blend the colours over `frames` display frames instead of repainting
     // in one. `current()` keeps returning the colours being shown, so every reader --

@@ -104,7 +104,7 @@ ImU32 fromHex(const std::string& hex, float alpha) {
 
 ImU32 field(const std::string ThemeColors::*member, float alpha) {
     if (!member) return IM_COL32(255, 0, 255, 255);
-    return fromHex(ThemeManager::instance().current().*member, alpha);
+    return fromHex(ThemeManager::instance().displayed().*member, alpha);
 }
 
 ImU32 fieldNamed(const std::string& name, float alpha) {
@@ -170,7 +170,7 @@ ImU32 mix(ImU32 a, ImU32 b, float t) {
 }
 
 void applyStyle() {
-    const ThemeColors& T = ThemeManager::instance().current();
+    const ThemeColors& T = ThemeManager::instance().displayed();
     ImGuiStyle& st = ImGui::GetStyle();
     ImVec4* c = st.Colors;
     const auto set = [&](ImGuiCol idx, const std::string& hex, float a = 1.0f) {

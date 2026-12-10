@@ -280,9 +280,12 @@ void bodyPalette(App& app, const Metrics& m, const Palette& p) {
     // whose margin differs from its gaps reads as a grid that fell against the edge.
     const float gap = tokens::spacePx(m, Space::Sm);
     const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x - 2.0f * gap);
-    const float cardW = 132.0f * m.factor;
-    const float cardH = 62.0f * m.factor;
-    const int perRow = std::max(1, static_cast<int>((width + gap) / (cardW + gap)));
+    const float cardH = 74.0f * m.factor;
+    // The cards STRETCH to fill the row: a fixed 132 px card left a strip of dead space
+    // on the right of a wide dialog (and an even wider one on the last row), which is
+    // exactly the "what is this blank for" question a grid should never raise.
+    const int perRow = std::max(1, static_cast<int>((width + gap) / (132.0f * m.factor + gap)));
+    const float cardW = (width - static_cast<float>(perRow - 1) * gap) / static_cast<float>(perRow);
     ImGui::SetCursorScreenPos(
         ImVec2(ImGui::GetCursorScreenPos().x + gap, ImGui::GetCursorScreenPos().y + gap));
     const ImVec2 start = ImGui::GetCursorScreenPos();
@@ -306,19 +309,33 @@ void bodyPalette(App& app, const Metrics& m, const Palette& p) {
         const std::string ThemeColors::*fields[4] = {
             &ThemeColors::windowBg, &ThemeColors::bubbleAssistantBg, &ThemeColors::phaseStreaming,
             &ThemeColors::phaseError};
-        const float sw = std::max(8.0f, (cardW - 3.0f * gap) * 0.25f);
+        // The four swatches as one centred block: they started at the card's padding and
+        // stopped short of the other side, so the block sat visibly left of centre once
+        // the cards stretched to fill the row.
+        const float swInner = gap * 0.5f;
+        // The swatch side is the SMALLEST of what the width allows and what the card's
+        // height leaves after the name: stretching the cards made the width-derived
+        // swatch taller than the card, and the name under it was clipped in half.
+        const float nameH = tokens::linePx(m, Type::Small);
+        const float swByWidth = (cardW - 2.0f * gap - 3.0f * swInner) * 0.25f;
+        const float swByHeight = cardH - 2.0f * gap - nameH - tokens::spacePx(m, Space::Xs);
+        const float sw = std::max(8.0f, std::min(swByWidth, swByHeight));
+        const float swBlock = 4.0f * sw + 3.0f * swInner;
+        const float swX = card.x + (cardW - swBlock) * 0.5f;
         for (int k = 0; k < 4; ++k) {
-            const Rect sq{card.x + gap + static_cast<float>(k) * (sw + gap * 0.5f), card.y + gap,
-                          sw, sw};
+            const Rect sq{swX + static_cast<float>(k) * (sw + swInner), card.y + gap, sw, sw};
             ui::fillRound(sq, studio_theme::fromHex(tc.*(fields[k])),
                           tokens::radiusPx(m, Radius::Xs));
         }
+        // The name sits centred under the swatches, on the same axis as the block: a
+        // left-aligned caption under a centred block reads as two different layouts in
+        // one card.
         ui::textAt(m,
-                   Rect{card.x + gap, card.y + gap + sw + gap * 0.5f, cardW - 3.0f * gap,
+                   Rect{card.x + gap, card.y + gap + sw + gap * 0.5f, cardW - 2.0f * gap,
                         cardH - sw - 3.0f * gap},
-                   ui::fitLine(m, list.rows[static_cast<size_t>(i)], cardW - 3.0f * gap,
+                   ui::fitLine(m, list.rows[static_cast<size_t>(i)], cardW - 2.0f * gap,
                                Type::Small, false),
-                   active ? p.accent : p.text, Type::Small, false, 0.0f, 0.0f);
+                   active ? p.accent : p.text, Type::Small, false, 0.5f, 0.0f);
         if (clicked) app.palettePick(i);
         if (hovered) ImGui::SetTooltip("switch to %s", list.rows[static_cast<size_t>(i)].c_str());
     }

@@ -81,7 +81,7 @@ std::vector<float> measureCharX(const std::string& plain) {
 
 ImU32 runColor(markdown_text::Style style, ImU32 plainOverride) {
     if (plainOverride) return plainOverride;
-    const ThemeColors& T = ThemeManager::instance().current();
+    const ThemeColors& T = ThemeManager::instance().displayed();
     switch (style) {
     case markdown_text::Style::H1:
         return studio_theme::fromHex(T.mdH1);

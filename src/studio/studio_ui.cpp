@@ -73,7 +73,7 @@ ImU32 fld(const std::string& name) {
 // A chat row's card colour, straight from the theme's bubble fields: the same
 // values the TUI paints its blocks with.
 ImU32 bubbleBg(const view_model::ChatRow& row) {
-    const ThemeColors& T = ThemeManager::instance().current();
+    const ThemeColors& T = ThemeManager::instance().displayed();
     if (row.kind == "user") return studio_theme::fromHex(T.bubbleUserBg);
     if (row.kind == "assistant" || row.kind == "speaker" || row.kind == "thinking")
         return studio_theme::fromHex(T.bubbleAssistantBg);
@@ -119,7 +119,7 @@ namespace {
 // ---- diff ----------------------------------------------------------------
 
 void drawDiffUnified(const std::string& diff, float width) {
-    const ThemeColors& T = ThemeManager::instance().current();
+    const ThemeColors& T = ThemeManager::instance().displayed();
     const ImU32 add = studio_theme::fromHex(T.todoDone);
     const ImU32 del = studio_theme::fromHex(T.statusError);
     const ImU32 hunk = studio_theme::field(&ThemeColors::textDisabled);
@@ -182,7 +182,7 @@ void drawDiffSplit(const std::string& diff, int widthChars, float charW) {
         drawDiffUnified(diff, static_cast<float>(widthChars) * charW);
         return;
     }
-    const ThemeColors& T = ThemeManager::instance().current();
+    const ThemeColors& T = ThemeManager::instance().displayed();
     const ImU32 add = studio_theme::fromHex(T.todoDone);
     const ImU32 del = studio_theme::fromHex(T.statusError);
     const ImU32 gut = studio_theme::field(&ThemeColors::textDisabled);
@@ -779,7 +779,7 @@ void drawRoleCard(const Metrics& m, const layout::Rect& box, const view_model::A
     const layout::Rect in = box.inset(pad, pad, pad, pad);
     (void)lineH;
     const ImU32 slotCol =
-        studio_theme::fromHex(ThemeManager::instance().current().*
+        studio_theme::fromHex(ThemeManager::instance().displayed().*
                               speaker_slots::paletteField(static_cast<size_t>(a.slot)));
     // The lamp is the state: accent while working (in the role's own colour, so two
     // working roles are still two different lamps), muted when idle, danger on an

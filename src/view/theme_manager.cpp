@@ -163,6 +163,11 @@ bool ThemeManager::switchTo(const std::string& name) {
 
 void ThemeManager::applyCustom(const ThemeColors& tc) {
     current_ = tc;
+    // An edit is applied at once; only a theme SWITCH is animated. A fade left running
+    // here would draw the old colours for a dozen frames after the user moved a slider,
+    // which reads as "the edit did nothing".
+    fadeLeft_ = 0;
+    displayed_ = current_;
     if (onThemeChanged) onThemeChanged(current_.name);
 }
 

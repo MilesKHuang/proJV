@@ -140,7 +140,7 @@ void drawPrompt(App& app, const Frame& f) {
         // speaking, and a theme switch recolours both for free.
         ImU32 roleTint = 0;
         if (!st.role.empty()) {
-            const ThemeColors& tc = ThemeManager::instance().current();
+            const ThemeColors& tc = ThemeManager::instance().displayed();
             roleTint = studio_theme::fromHex(
                 tc.*speaker_slots::paletteField(speaker_slots::paletteSlot(st.role)));
         }

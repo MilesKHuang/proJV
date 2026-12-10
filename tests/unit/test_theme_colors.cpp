@@ -38,9 +38,10 @@ TEST_CASE("theme_colors: fromJson falls back for missing fields") {
 
 // ---- the theme fade ------------------------------------------------------
 
-TEST_CASE("theme: an animated switch blends over the frames it was given") {
+TEST_CASE("theme: an animated switch blends what is DISPLAYED over the frames given") {
     // The studio asks for this on every theme pick (a whole-window repaint in one frame
-    // reads as a flicker). The contract: the choice is immediate, what is DRAWN lags.
+    // reads as a flicker). The contract has two halves: what is DRAWN lags by `frames`,
+    // and what the theme IS changes at once -- the colour editor reads the second.
     ThemeManager& tm = ThemeManager::instance();
     REQUIRE(tm.switchTo("Obsidian"));
     const std::string from = tm.current().windowBg;
@@ -48,18 +49,42 @@ TEST_CASE("theme: an animated switch blends over the frames it was given") {
     REQUIRE(from != to);
 
     REQUIRE(tm.animateTo("Light", 4));
-    // Frame 0 after the call: still showing where the window already was.
-    CHECK(tm.current().windowBg == from);
+    // Frame 0 after the call: still showing where the window already was; the theme
+    // itself is already the chosen one.
+    CHECK(tm.displayed().windowBg == from);
+    CHECK(tm.current().windowBg == to);
     tm.tickFade();
     tm.tickFade();
-    const std::string mid = tm.current().windowBg;
+    const std::string mid = tm.displayed().windowBg;
     CHECK(mid != from);
     CHECK(mid != to);
     tm.tickFade();
     tm.tickFade();
-    CHECK(tm.current().windowBg == to);
+    CHECK(tm.displayed().windowBg == to);
 
     // The instant path is what the TUI uses: one call, no ticks, no stale colours.
     REQUIRE(tm.switchTo("Obsidian"));
-    CHECK(tm.current().windowBg == from);
+    CHECK(tm.displayed().windowBg == from);
+}
+
+TEST_CASE("theme: an edit applies at once and ends any fade in progress") {
+    // The bug this pins: the editor fills its hex box from current(). When current()
+    // briefly meant "what is drawn", picking a theme then pressing Apply/Save wrote a
+    // MID-BLEND colour into the theme -- the panel changed colour under the click and
+    // the saved theme was no longer the one on the card.
+    ThemeManager& tm = ThemeManager::instance();
+    REQUIRE(tm.switchTo("Obsidian"));
+    const std::string obsidian = tm.current().windowBg;
+    REQUIRE(tm.animateTo("Light", 4));
+    tm.tickFade();
+    tm.tickFade();
+    CHECK(tm.displayed().windowBg != obsidian); // a fade really is running
+
+    ThemeColors edited = tm.current();
+    edited.windowBg = "#123456";
+    tm.applyCustom(edited);
+    CHECK(tm.current().windowBg == "#123456");
+    CHECK(tm.displayed().windowBg == "#123456"); // no leftover blend
+    // Leave the singleton on a stock theme for the other cases in this file.
+    REQUIRE(tm.switchTo("Obsidian"));
 }

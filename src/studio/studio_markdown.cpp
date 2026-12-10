@@ -27,7 +27,7 @@ bool isSpace(char c) {
 }
 
 ImU32 styleColor(Style st) {
-    const ThemeColors& T = ThemeManager::instance().current();
+    const ThemeColors& T = ThemeManager::instance().displayed();
     switch (st) {
     case Style::H1:
         return studio_theme::fromHex(T.mdH1);
