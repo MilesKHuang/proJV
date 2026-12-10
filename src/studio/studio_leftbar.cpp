@@ -366,7 +366,10 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
     // 10 px of dead space on each side, so the space between two icons measured twice the
     // space between an icon and the field -- the two trailing glyphs read as detached
     // ("left right, scattered"). The row keeps its full height; only the squares shrink.
-    const float cellSide = 28.0f * m.factor;
+    // ONE control height for the row, from the token set: the field frame and the three
+    // icon squares are the same box, so they share a centre line at any window size or
+    // DPI -- no per-size number here.
+    const float cellSide = m.controlH;
     const float gap = tokens::spacePx(m, Space::Sm);
     // The parent this takes is a BAND one cell tall, not the whole panel body: the
     // splitter centres its cells on the parent's middle, so handing it the body put the
