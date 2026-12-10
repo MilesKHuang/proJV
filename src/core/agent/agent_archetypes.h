@@ -107,10 +107,14 @@ struct Spec {
     std::vector<std::string> writeFiles; // optional: narrow writes to these files
     // --- behaviour that belongs to the instance -------------------------------
     std::vector<std::string> toolWhitelist; // empty = the kind's full set
-    std::string roleName;                   // roster identity ("reader"), "" = unnamed
-    std::string systemPrompt;               // "" = the kind's own
-    int defaultMaxIters = 0;                // 0 = the kind's row
-    bool reportProtocol = false;            // the entry point still decides for main
+    // The exact schemas this agent shows the model. Empty = everything its table
+    // holds. A squad worker needs this: its table carries the session's tools, but
+    // the request may only offer the roster's verbs.
+    std::vector<ToolDefinition> toolDefs;
+    std::string roleName;        // roster identity ("reader"), "" = unnamed
+    std::string systemPrompt;    // "" = the kind's own
+    int defaultMaxIters = 0;     // 0 = the kind's row
+    bool reportProtocol = false; // the entry point still decides for main
 };
 
 // The physical tool registration, injected by the assembly point. `core` may not

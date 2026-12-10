@@ -221,7 +221,7 @@ void SquadRunner::cancel() {
     // the run had already released.
     std::lock_guard<std::mutex> lk(snapMutex_);
     for (auto& kv : agents_)
-        if (kv.second) kv.second->cancel();
+        if (kv.second.agent) kv.second.agent->cancel();
 }
 
 // Boundary probe: called between actions, steps and rounds. A probe hit is
@@ -332,17 +332,54 @@ void SquadRunner::loadAgents() {
         // Forgetting it here made every role call the API with an empty key (401).
         auto client = std::make_unique<DeepSeekClient>();
         client->setConfig(cfg_);
-        auto sa = std::make_unique<Agent>(*client, tools_ ? *tools_ : noTools_);
-        // The declaration first (design 01, 4.3): a role that appears in the program
-        // drives the flow and is a supervisor; everyone else is a worker. The fixed
-        // half (approval path, publishing, plugins, report protocol) comes from that
-        // row, and everything below overrides the per-agent values on top of it.
+        // Every role gets its OWN table (design "Agent 工厂化", Phase 1). They used to
+        // share the session's, so each worker's constructor re-registered
+        // update_todo/wish_decide on it -- the last worker won -- and the same table
+        // was written by every lane during construction.
         const bool isDriver = drivers.count(ag.id) != 0;
-        agent_archetype::apply(*sa, isDriver ? agent_archetype::Kind::Supervisor
-                                             : agent_archetype::Kind::Worker);
+        const agent_archetype::Kind kind =
+            isDriver ? agent_archetype::Kind::Supervisor : agent_archetype::Kind::Worker;
+
+        // The roster's verbs: what the model may see and call. Built before the agent
+        // so the factory can put exactly these schemas into the request.
+        std::vector<ToolDefinition> defs;
+        for (const auto& kv : jsonDefs)
+            defs.push_back(kv.second);
+        for (const auto& t : squadTools) {
+            if (regDefs.count(t)) defs.push_back(regDefs[t]);
+        }
+        if (config_.dynamicDispatch && isDriver && agent_archetype::decl(kind).mayDispatch) {
+            ToolDefinition ra;
+            ra.name = "request_agent";
+            ra.description =
+                "Ask another agent (by id) and get its raw reply. Calls to different "
+                "agents in one reply run concurrently; calls to the same agent run in order.";
+            ra.parameters = {{"agent_id", "string", "target agent id", true},
+                             {"message", "string", "your request to that agent", true}};
+            defs.push_back(ra);
+        }
+
+        agent_archetype::Spec spec;
+        spec.kind = kind;
+        spec.roleName = ag.displayName;
+        spec.toolWhitelist = squadTools;
+        spec.toolDefs = defs;
+        spec.defaultMaxIters = config_.maxToolIters;
+        spec.reportProtocol = true;
+        // The tools themselves are the session's; the table they land in is not.
+        const agent_archetype::ToolBuilders builders = [this](ToolRegistry& own,
+                                                              const agent_archetype::Spec&) {
+            ToolRegistry& src = tools_ ? *tools_ : noTools_;
+            for (const ToolDefinition& d : src.getToolDefinitions()) {
+                const std::string name = d.name;
+                own.registerTool(
+                    d, [&src, name](const std::string& args) { return src.execute(name, args); });
+            }
+        };
+        agent_archetype::AgentHandle handle = agent_archetype::create(*client, spec, builders);
+        Agent* sa = handle.agent.get();
+        // The two seeds a role turn starts from, in this order.
         sa->setRoleIdentity(ag.id, ag.displayName);
-        // The role prompt and the shared context are both System messages in the
-        // role's own conversation -- the two seeds a role turn starts from.
         sa->setRoleSystemPrompt(prompt);
         sa->setRoleSystemPrompt(sharedContext_);
         sa->setModel(cfg_.model);
@@ -361,29 +398,10 @@ void SquadRunner::loadAgents() {
             auto tit = textResponders_.find(ag.id);
             if (tit != textResponders_.end()) sa->setRoleResponderText(tit->second);
         }
-        // Every verb tool is available to every agent (squad-local, no conflict
-        // with capability tools). This lets request_agent workers -- which have
-        // no explicit action in the program -- still have a verb to answer with.
-        // Schema list = the same filtered set as the whitelist above, so what the
-        // model is shown and what it may call can never disagree.
-        std::vector<ToolDefinition> defs;
-        for (const auto& kv : jsonDefs)
-            defs.push_back(kv.second);
-        for (const auto& t : squadTools) {
-            if (regDefs.count(t)) defs.push_back(regDefs[t]);
-        }
-
-        const agent_archetype::Decl& d = agent_archetype::decl(
-            isDriver ? agent_archetype::Kind::Supervisor : agent_archetype::Kind::Worker);
+        // The interceptor is agent state, not table state: the schema went in above,
+        // before the factory built the agent.
+        const agent_archetype::Decl& d = agent_archetype::decl(kind);
         if (config_.dynamicDispatch && isDriver && d.mayDispatch) {
-            ToolDefinition ra;
-            ra.name = "request_agent";
-            ra.description =
-                "Ask another agent (by id) and get its raw reply. Calls to different "
-                "agents in one reply run concurrently; calls to the same agent run in order.";
-            ra.parameters = {{"agent_id", "string", "target agent id", true},
-                             {"message", "string", "your request to that agent", true}};
-            defs.push_back(ra);
             sa->setToolInterceptor(
                 "request_agent",
                 [this](const std::string&, const std::string& args) -> std::string {
@@ -398,12 +416,11 @@ void SquadRunner::loadAgents() {
                 });
         }
 
-        sa->setRoleTools(std::move(defs), squadTools, config_.maxToolIters);
         {
             std::lock_guard<std::mutex> lk(snapMutex_);
             displayNames_[ag.id] = ag.displayName;
             clients_[ag.id] = std::move(client);
-            agents_[ag.id] = std::move(sa);
+            agents_[ag.id] = std::move(handle);
         }
     }
 }

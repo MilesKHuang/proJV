@@ -3,6 +3,7 @@
 // merges results into named slots / votes, and emits unified events.
 #pragma once
 #include "client/models.h"
+#include "core/agent/agent_archetypes.h"
 #include "core/agent/squad_config.h"
 #include "core/tool/registry.h"
 
@@ -130,7 +131,11 @@ class SquadRunner {
     // declaration order, ~Agent() calls cancel() (which touches its client by
     // reference), so an Agent must die before the client it points at.
     std::map<std::string, std::unique_ptr<DeepSeekClient>> clients_;
-    std::map<std::string, std::unique_ptr<Agent>> agents_;
+    // One handle per role: the agent AND the table it owns (design "Agent 工厂化",
+    // Phase 1). The map used to hold a bare unique_ptr<Agent>, which required the
+    // registry to live somewhere else -- and that somewhere was the session's, shared
+    // by every worker.
+    std::map<std::string, agent_archetype::AgentHandle> agents_;
     // Stands in for a missing registry: the tests build a runner with `nullptr`
     // because every tool call is answered by a responder.
     ToolRegistry noTools_;

@@ -42,7 +42,8 @@ AgentHandle create(DeepSeekClient& client, const Spec& spec, const ToolBuilders&
     if (!spec.toolWhitelist.empty()) {
         const int iters =
             spec.defaultMaxIters > 0 ? spec.defaultMaxIters : decl(spec.kind).defaultMaxIters;
-        h.agent->setRoleTools(h.tools->getToolDefinitions(), spec.toolWhitelist, iters);
+        h.agent->setRoleTools(spec.toolDefs.empty() ? h.tools->getToolDefinitions() : spec.toolDefs,
+                              spec.toolWhitelist, iters);
     } else if (spec.defaultMaxIters > 0) {
         h.agent->setRoleMaxIters(spec.defaultMaxIters);
     }

@@ -487,7 +487,7 @@ std::string SquadRunner::display(const std::string& agentId) const {
 Agent* SquadRunner::agentById(const std::string& id) {
     std::lock_guard<std::mutex> lk(snapMutex_);
     auto it = agents_.find(id);
-    return it == agents_.end() ? nullptr : it->second.get();
+    return it == agents_.end() ? nullptr : it->second.agent.get();
 }
 
 std::vector<AgentStatus> SquadRunner::agentStatuses() const {
@@ -498,7 +498,7 @@ std::vector<AgentStatus> SquadRunner::agentStatuses() const {
         // The role's own status, in the main agent's type: one dock cell per agent,
         // one type for the whole tree.
         AgentStatus s;
-        if (kv.second) s = kv.second->roleStatus();
+        if (kv.second.agent) s = kv.second.agent->roleStatus();
         s.id = kv.first;
         // The one hierarchical fact the UI draws (a crown on the card). Read under
         // the same lock as the table of agents, so a snapshot cannot claim a
