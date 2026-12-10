@@ -3,6 +3,8 @@
 #include "common/shell_output.h"
 #include "core/runtime/task_registry.h"
 #include "core/tool/registry.h"
+#include "core/tool/tool_paths.h"
+#include "core/tool/workspace_lock.h"
 #include "common/json_utils.h"
 #include "platform/process/iprocess_runner.h"
 #include <cstdlib>
@@ -57,6 +59,13 @@ void registerShellTool(ToolRegistry& registry, const ToolPaths& paths, IProcessR
             std::string cmd = extractStringArg(args, "command");
             std::string stdinContent = extractStringArg(args, "stdin");
             if (cmd.empty()) return "Error: Missing 'command' argument";
+            // A read-only turn may not run anything (design "Agent 工厂化", §5.5): a
+            // shell command writes whatever the user can, so holding the tool in a
+            // turn that promised not to write would make the promise a lie. The
+            // whitelist usually excludes it; this is the boundary saying so itself.
+            if (readOnlyTurn())
+                return "Error: this turn is read-only, so no shell command can run. "
+                       "Report what you found instead.";
             // background: no runner, no stdin, no output shaping here --
             // the task writes to its own file and task_output shapes it.
             if (extractBoolArg(args, "background", false)) {
@@ -95,6 +104,14 @@ void registerShellTool(ToolRegistry& registry, const ToolPaths& paths, IProcessR
             cfg.stdinContent = stdinContent;
             cfg.timeoutMs = timeoutMs;
 
+            // One destructive (or build/test) command per workspace at a time (design
+            // "Agent 工厂化", §5.7). Two agents in the SAME workspace can otherwise
+            // build and delete at the same moment, and neither tool can see the other;
+            // read-only commands are not held, so parallelism outside this class is
+            // untouched. Different workspaces use different mutexes and never wait.
+            std::unique_lock<std::mutex> wsLock;
+            if (workspace_lock::needsWorkspaceLock(cmd))
+                wsLock = workspace_lock::acquire(paths.workspace());
             ProcessResult result = procRunner->Run(cfg);
 
             if (result.timedOut) {

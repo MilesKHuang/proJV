@@ -511,7 +511,8 @@ std::vector<AgentStatus> SquadRunner::agentStatuses() const {
     return out;
 }
 
-std::string SquadRunner::handleRequestAgent(const std::string& id, const std::string& msg) {
+std::string SquadRunner::handleRequestAgent(const std::string& id, const std::string& msg,
+                                            const std::vector<std::string>& files) {
     if (id.empty()) return "[error] request_agent needs an 'agent_id'";
     if (drivers_.count(id)) return "[error] cannot dispatch to a driver agent ('" + id + "')";
     Agent* ag = agentById(id);
@@ -525,6 +526,10 @@ std::string SquadRunner::handleRequestAgent(const std::string& id, const std::st
     rp.maxFanout = config_.maxFanout;     // how many one reply may carry
     rp.submitTool = verb;
     rp.forceSubmit = false;
+    // The dispatcher names the files this worker may write (design "Agent 工厂化",
+    // §5.5): before this, `TurnParams::writeFiles` had a consumer and no producer, so
+    // the batch scope could never be narrower than the whole workspace.
+    rp.writeFiles = files;
     const std::string result = ag->runRoleTurn(msg, rp).text;
     appendSquadMetric(id, verb, ag->roleLastIterations(), result.size(), ag->roleLastWasReport());
     return result;

@@ -15,6 +15,7 @@ set(ENGINE_TESTS
     unit/test_readonly_tools.cpp
     unit/test_readonly_agent.cpp
     unit/test_agents_md.cpp
+    unit/test_readonly_turn.cpp
     unit/test_approval_policy.cpp
     unit/test_absorb_tool.cpp
     unit/test_capabilities.cpp
@@ -70,7 +71,7 @@ set(TOOLS_TESTS
     unit/test_tool_paths.cpp
     unit/test_web_api.cpp
     unit/test_workspace_paths.cpp
-)
+    unit/test_workspace_lock.cpp)
 
 set(CLIENT_TESTS
     unit/test_api_errors.cpp

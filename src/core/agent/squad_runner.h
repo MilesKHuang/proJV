@@ -109,7 +109,8 @@ class SquadRunner {
     std::string residualConcerns() const;
     std::string voteLine(const VoteResult& vr) const;
     std::string display(const std::string& agentId) const;
-    std::string handleRequestAgent(const std::string& id, const std::string& msg);
+    std::string handleRequestAgent(const std::string& id, const std::string& msg,
+                                   const std::vector<std::string>& files);
     Agent* agentById(const std::string& id);
 
     // True when cancel was requested locally or by the injected probe.

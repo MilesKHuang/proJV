@@ -355,7 +355,12 @@ void SquadRunner::loadAgents() {
                 "Ask another agent (by id) and get its raw reply. Calls to different "
                 "agents in one reply run concurrently; calls to the same agent run in order.";
             ra.parameters = {{"agent_id", "string", "target agent id", true},
-                             {"message", "string", "your request to that agent", true}};
+                             {"message", "string", "your request to that agent", true},
+                             {"files", "array",
+                              "optional: the only files this worker may write "
+                              "(absolute or workspace-relative). Omit to let it write "
+                              "anywhere the workspace allows.",
+                              false}};
             defs.push_back(ra);
         }
 
@@ -406,13 +411,20 @@ void SquadRunner::loadAgents() {
                 "request_agent",
                 [this](const std::string&, const std::string& args) -> std::string {
                     std::string id, msg;
+                    std::vector<std::string> files;
                     try {
                         auto j = nlohmann::json::parse(args);
                         id = j.value("agent_id", std::string(""));
                         msg = j.value("message", std::string(""));
+                        // Structured dispatch (design "Agent 工厂化", §5.5): the
+                        // dispatcher may name the files this worker is allowed to
+                        // write. Absent means "the whole workspace", as before.
+                        if (j.contains("files") && j["files"].is_array())
+                            for (const auto& f : j["files"])
+                                if (f.is_string()) files.push_back(f.get<std::string>());
                     } catch (...) {
                     }
-                    return handleRequestAgent(id, msg);
+                    return handleRequestAgent(id, msg, files);
                 });
         }
 

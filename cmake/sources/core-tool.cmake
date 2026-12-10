@@ -1,4 +1,6 @@
 set(PROJV_CORE_TOOL_SOURCES
+    ${SRC_DIR}/core/tool/workspace_lock.cpp
+    ${SRC_DIR}/core/tool/workspace_lock.h
     ${SRC_DIR}/core/tool/delete_guard.cpp
     ${SRC_DIR}/core/tool/delete_guard.h
     ${SRC_DIR}/core/tool/diff_capture.cpp

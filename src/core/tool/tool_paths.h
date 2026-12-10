@@ -90,3 +90,12 @@ void clearWriteScope();
 bool writeScopeActive();
 bool writeScopeAllows(const std::string& resolvedPath);
 std::string describeWriteScope();
+
+// --- per-thread read-only turn (design "Agent 工厂化", §5.5 / Phase 7) --------
+//
+// A turn dispatched with `mayWrite = false` (a read-only helper, a research lane)
+// must not be able to write even if it holds a write tool: the boundary refuses it,
+// not the whitelist. Same thread-local shape as the write scope, and off by default,
+// so every other turn behaves exactly as before.
+void setReadOnlyTurn(bool readOnly);
+bool readOnlyTurn();

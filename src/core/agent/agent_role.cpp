@@ -82,6 +82,14 @@ TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& para
     } scopeGuard{!params.writeFiles.empty()};
     if (!params.writeFiles.empty()) setWriteScope(params.writeFiles);
 
+    // A turn that may not write says so at the boundary (design "Agent 工厂化", §5.5):
+    // every write tool asks ToolPaths first, so the refusal does not depend on the
+    // caller's whitelist being right -- and a tool the whitelist forgot is covered too.
+    struct ReadOnlyGuard {
+        ~ReadOnlyGuard() { setReadOnlyTurn(false); }
+    } readOnlyGuard;
+    setReadOnlyTurn(!params.mayWrite);
+
     session.addMessage(Message::User(message));
 
     // The declaration decides how it behaves (approval, publishing, plugins); the

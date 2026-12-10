@@ -150,6 +150,14 @@ std::string ToolPaths::resolve(const std::string& rawPath, bool forWrite,
                "').\nWritable roots: " + describe() +
                "\nRead it if you need its content; never try to write it again.";
     }
+    // A turn that declared `mayWrite = false` (a read-only helper, a research lane):
+    // the boundary itself refuses the write, so the promise does not depend on which
+    // tools the caller happened to whitelist (design "Agent 工厂化", §5.5 and Phase 7).
+    if (forWrite && readOnlyTurn()) {
+        return std::string(kWorkspaceViolationPrefix) + " Path '" + rawPath +
+               "' cannot be written: this turn is read-only."
+               "\nReport what you found; a write needs a turn that permits one.";
+    }
     // The batch's own write scope, if this thread has one (design 12, 4.3). After
     // the root check, so the model hears about the real boundary first; before
     // success, so the scope is never advisory.
@@ -166,6 +174,15 @@ std::string ToolPaths::resolve(const std::string& rawPath, bool forWrite,
 
 namespace {
 thread_local std::vector<std::string> g_writeScope;
+thread_local bool g_readOnlyTurn = false;
+} // namespace
+
+void setReadOnlyTurn(bool readOnly) {
+    g_readOnlyTurn = readOnly;
+}
+
+bool readOnlyTurn() {
+    return g_readOnlyTurn;
 }
 
 void setWriteScope(std::vector<std::string> absolutePaths) {
