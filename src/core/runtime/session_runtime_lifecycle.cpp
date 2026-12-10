@@ -330,7 +330,10 @@ void SessionRuntime::doWork() {
         emit(start);
         const bool ok = runSquadBlocking(squadRun->name, squadRun->topic, squadRun->rawInput);
         events::Event end(events::Kind::TurnEnd, nextSeq());
-        end.reason = ok ? "skill_done" : "skill_cancelled";
+        // A squad run's end reason, and it says squad: this event is emitted by the
+        // squad path, and "skill_done" was the naming bleed design 01, 3.4 (D1) had
+        // left over -- a skill is a prompt injection with no run to finish.
+        end.reason = ok ? "squad_done" : "squad_cancelled";
         emit(end);
         return;
     }
