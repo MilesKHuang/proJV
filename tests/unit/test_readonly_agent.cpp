@@ -11,6 +11,11 @@
 // handler that points into a destroyed Agent is undefined behaviour, and a test that
 // provokes UB is a test that fails on somebody else's machine. The fix the plan
 // prescribes (a private registry per agent) removes both halves at once.
+//
+// Since the factory landed (Phase 1), no production site takes this path any more:
+// `readonly_agent::ask`, the squad's roles and the session's main agent all go through
+// `agent_archetype::create`. The case stays as the statement of what the bare
+// constructor still allows -- the constructor is public, so the hazard is public.
 #include "doctest.h"
 
 #include "client/deepseek.h"

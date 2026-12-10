@@ -154,7 +154,8 @@ inline Spec squadWorkerSpec(const ToolPaths& roots, std::vector<std::string> wri
 // The table comes first in the struct because the agent references it -- the handle is
 // the owner, and that ownership is the whole difference from `new Agent(client, tools)`.
 struct AgentHandle {
-    std::unique_ptr<ToolRegistry> tools; // this agent's own table
+    std::unique_ptr<ToolRegistry> tools; // this agent's own table, when it has one
+    ToolRegistry* table = nullptr;       // the table it uses: `tools` or a borrowed one
     ToolPaths paths;                     // this agent's own file boundary
     std::unique_ptr<Agent> agent;
 };
@@ -164,5 +165,12 @@ struct AgentHandle {
 // construction sites in the repo still call the constructor directly; moving them
 // here is the next step (Phase 1 of the plan).
 AgentHandle create(DeepSeekClient& client, const Spec& spec, const ToolBuilders& builders);
+
+// The main agent's shape (plan §5.2: "main 引用 tools_"): the session owns the table
+// -- MCP syncs into it, the capability map describes it -- and the agent borrows it.
+// The handle's `tools` stays null, so destroying the handle never frees the session's
+// registry.
+AgentHandle create(DeepSeekClient& client, const Spec& spec, ToolRegistry& borrowed,
+                   const ToolBuilders& builders = {});
 
 } // namespace agent_archetype

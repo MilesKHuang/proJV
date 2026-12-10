@@ -10,29 +10,22 @@
 //
 // `create()` turns both into per-agent state: the handle owns the table, the table's
 // tools are registered against the boundary built from the Spec, and the agent is
-// wired to that table and nothing else. The three construction sites move here next;
-// this file changes no behaviour on its own.
+// wired to that table and nothing else.
+//
+// The plan's §5.2 keeps one exception: the MAIN agent borrows the session's table,
+// because MCP syncs into it and the capability map describes it. That is the overload
+// below -- same wiring, the handle just does not own the registry.
 #include "core/agent/agent_archetypes.h"
 
 #include "core/tool/registry.h"
 
 namespace agent_archetype {
 
-AgentHandle create(DeepSeekClient& client, const Spec& spec, const ToolBuilders& builders) {
-    AgentHandle h;
-    // The boundary is rebuilt from the spec, not copied from the session: two agents
-    // from two specs cannot end up enforcing the same roots by accident.
-    if (!spec.workspace.empty()) h.paths.addRoot(spec.workspace, true);
-    for (const std::string& root : spec.extraRoots)
-        h.paths.addRoot(root, true);
+namespace {
 
-    // The table belongs to the handle, and therefore to this agent. `builders` is the
-    // assembly point's chance to register the physical tools; it is a callback because
-    // core may not include tools/ (check_deps).
-    h.tools = std::make_unique<ToolRegistry>();
-    if (builders) builders(*h.tools, spec);
-
-    h.agent = std::make_unique<Agent>(client, *h.tools);
+// Everything both overloads do once a table exists.
+void wire(AgentHandle& h, DeepSeekClient& client, const Spec& spec) {
+    h.agent = std::make_unique<Agent>(client, *h.table);
     apply(*h.agent, spec.kind);
     // The two per-instance strings: who it is on the dock, and the prompt it carries.
     if (!spec.roleName.empty()) h.agent->setRoleName(spec.roleName);
@@ -42,7 +35,7 @@ AgentHandle create(DeepSeekClient& client, const Spec& spec, const ToolBuilders&
     if (!spec.toolWhitelist.empty()) {
         const int iters =
             spec.defaultMaxIters > 0 ? spec.defaultMaxIters : decl(spec.kind).defaultMaxIters;
-        h.agent->setRoleTools(spec.toolDefs.empty() ? h.tools->getToolDefinitions() : spec.toolDefs,
+        h.agent->setRoleTools(spec.toolDefs.empty() ? h.table->getToolDefinitions() : spec.toolDefs,
                               spec.toolWhitelist, iters);
     } else if (spec.defaultMaxIters > 0) {
         h.agent->setRoleMaxIters(spec.defaultMaxIters);
@@ -50,6 +43,40 @@ AgentHandle create(DeepSeekClient& client, const Spec& spec, const ToolBuilders&
     // Kept as the "where you are" line the loop prints when a tool goes outside the
     // roots; the enforcement itself is the ToolPaths the tools captured.
     if (!spec.workspace.empty()) h.agent->setWorkspacePath(spec.workspace);
+}
+
+// The boundary is rebuilt from the spec, not copied from the session: two agents from
+// two specs cannot end up enforcing the same roots by accident.
+ToolPaths boundaryFrom(const Spec& spec) {
+    ToolPaths paths;
+    if (!spec.workspace.empty()) paths.addRoot(spec.workspace, true);
+    for (const std::string& root : spec.extraRoots)
+        paths.addRoot(root, true);
+    return paths;
+}
+
+} // namespace
+
+AgentHandle create(DeepSeekClient& client, const Spec& spec, const ToolBuilders& builders) {
+    AgentHandle h;
+    h.paths = boundaryFrom(spec);
+    // The table belongs to the handle, and therefore to this agent. `builders` is the
+    // assembly point's chance to register the physical tools; it is a callback because
+    // core may not include tools/ (check_deps).
+    h.tools = std::make_unique<ToolRegistry>();
+    h.table = h.tools.get();
+    if (builders) builders(*h.tools, spec);
+    wire(h, client, spec);
+    return h;
+}
+
+AgentHandle create(DeepSeekClient& client, const Spec& spec, ToolRegistry& borrowed,
+                   const ToolBuilders& builders) {
+    AgentHandle h;
+    h.paths = boundaryFrom(spec);
+    h.table = &borrowed; // borrowed: `tools` stays null, so the handle frees nothing
+    if (builders) builders(borrowed, spec);
+    wire(h, client, spec);
     return h;
 }
 

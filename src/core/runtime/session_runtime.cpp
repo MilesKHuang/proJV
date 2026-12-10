@@ -95,7 +95,16 @@ bool SessionRuntime::initialize() {
     // turn can read it; the content is empty until update_memory writes an item.
     memory::ensureMemoryFile();
 
-    agent_ = new Agent(client_, tools_);
+    // The main agent is built by the factory like every other one (design "Agent
+    // 工厂化", Phase 1). It is the plan's one borrowing case (§5.2): the session owns
+    // the table -- MCP syncs into it, the capability map describes it -- so the handle
+    // holds a reference and frees nothing.
+    agent_archetype::Spec mainSpec;
+    mainSpec.kind =
+        capabilities_.dailyRoot ? agent_archetype::Kind::Daily : agent_archetype::Kind::Main;
+    mainSpec.workspace = paths_.workspace();
+    mainHandle_ = agent_archetype::create(client_, mainSpec, tools_);
+    agent_ = mainHandle_.agent.get();
     agent_->setSnapshotStore(snapshotStore_);
     agent_->onTokenUsage = [this](int p, int c) {
         totalPromptTokens_.fetch_add(p, std::memory_order_relaxed);
@@ -177,11 +186,10 @@ bool SessionRuntime::initialize() {
     });
     agent_->setRequestParams(config_.maxTokens, config_.temperature);
     agent_->setReasoningEffort(config_.reasoningEffort);
-    // The declaration this pane runs under (design 01, 4.3): the resident daily pane
-    // approves nothing -- nobody is there to answer a dialog -- while every other
-    // session asks the user. Both keep publishing and the plugin steps.
-    agent_archetype::apply(*agent_, capabilities_.dailyRoot ? agent_archetype::Kind::Daily
-                                                            : agent_archetype::Kind::Main);
+    // The declaration this pane runs under: the resident daily pane approves nothing --
+    // nobody is there to answer a dialog -- while every other session asks the user.
+    // Both keep publishing and the plugin steps. (The kind was applied when the factory
+    // built the agent; see above.)
     agent_->setApprovalMode(config_.approvalMode);
     agent_->setPersistentGrants(config_.approvalGrants);
     // ALWAYS -> write it into config.toml. Core has no config access; the runtime
@@ -546,7 +554,9 @@ void SessionRuntime::shutdown() {
     // and every server's worker thread is joined here (never detached).
     if (mcpManager_) mcpManager_->shutdownAll();
     tools_.setProcessRunner(nullptr); // detach before main deletes the runner
-    delete agent_;
+    // The handle owns the agent now; dropping it is the delete. The table itself is
+    // the session's (`tools_`), so it stays.
+    mainHandle_ = agent_archetype::AgentHandle{};
     agent_ = nullptr;
     // Explicitly close the DB and checkpoint the WAL on exit.
     storage_.closeDatabase();

@@ -165,7 +165,8 @@ class SessionRuntime {
     // insert selector both list these, so the list leaves by one door instead of two
     // scans that can disagree (a skill installed mid-run shows up in neither).
     const std::vector<skill_index::Doc>& skillDocs() const { return skillDocs_; }
-    std::vector<std::string> installedSquads() const;    std::string squadStatus() const;
+    std::vector<std::string> installedSquads() const;
+    std::string squadStatus() const;
     std::vector<AgentStatus> squadAgentStatuses() const;
     // Saved sessions, newest first. `title` is the database's (may be empty);
     // view_model::formatSessionRow decides what a picker shows, so the TUI and the
@@ -273,6 +274,9 @@ class SessionRuntime {
     std::atomic<bool> toolsReloadRequested_{false};
     Storage storage_;
     Agent* agent_ = nullptr;
+    // The main agent's handle (design "Agent 工厂化", Phase 1): the agent is built by
+    // the factory, and this is what owns it. The table it borrows is `tools_`, below.
+    agent_archetype::AgentHandle mainHandle_;
     IProcessRunner* procRunner_ = nullptr;
     // Declared BEFORE taskRegistry_ on purpose: the registry's monitor thread
     // calls the finish hook, so the slot it writes into must outlive that thread.
