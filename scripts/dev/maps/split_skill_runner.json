@@ -1,9 +1,0 @@
-{
- "out": {
-  "squad_runner_run.cpp": ["isTrivialDeliverableImpl", "firstLineImpl", "run",
-                           "executeSteps", "mergeAction", "stopRule", "whenMatches",
-                           "fill", "roundOutputs", "voteSummary", "residualConcerns",
-                           "voteLine", "display", "agentById", "agentStatuses",
-                           "handleRequestAgent"]
- }
-}

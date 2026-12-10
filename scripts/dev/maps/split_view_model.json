@@ -1,6 +1,0 @@
-{
- "out": {
-  "view_model_json.cpp": ["chatRowJson", "segmentsJson", "rowsJson", "approvalJson",
-                          "configJson", "mcpJson", "listJson", "toJson"]
- }
-}
