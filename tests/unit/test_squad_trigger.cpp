@@ -5,7 +5,7 @@
 #include "doctest.h"
 
 #include "core/agent/squad_runner.h"
-#include "core/agent/squad_trigger.h"
+#include "core/runtime/squad_trigger.h"
 #include "core/store/config.h"
 #include "platform/process/isystem_util.h"
 #include "json.hpp"

@@ -5,7 +5,7 @@
 // trains the user to click through dialogs without reading them.
 #include "doctest.h"
 
-#include "core/agent/delete_guard.h"
+#include "core/tool/delete_guard.h"
 
 #include <string>
 #include <vector>

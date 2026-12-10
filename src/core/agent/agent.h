@@ -4,7 +4,7 @@
 #include "core/context/session.h"
 #include "core/store/storage.h"
 #include "core/store/snapshot.h"
-#include "core/agent/delete_guard.h"
+#include "core/tool/delete_guard.h"
 #include "client/deepseek.h"
 #include "core/tool/registry.h"
 #include "core/context/todo.h"

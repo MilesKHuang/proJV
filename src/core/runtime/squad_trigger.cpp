@@ -1,5 +1,5 @@
 // proJV -- "/<squad> <topic>" trigger resolution (see squad_trigger.h).
-#include "core/agent/squad_trigger.h"
+#include "core/runtime/squad_trigger.h"
 
 #include <cctype>
 

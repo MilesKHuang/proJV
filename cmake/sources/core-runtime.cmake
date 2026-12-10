@@ -1,4 +1,6 @@
 set(PROJV_CORE_RUNTIME_SOURCES
+    ${SRC_DIR}/core/runtime/squad_trigger.cpp
+    ${SRC_DIR}/core/runtime/squad_trigger.h
     ${SRC_DIR}/core/runtime/daily_routine.cpp
     ${SRC_DIR}/core/runtime/events.h
     ${SRC_DIR}/core/runtime/help_text.cpp

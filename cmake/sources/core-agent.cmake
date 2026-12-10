@@ -13,15 +13,11 @@ set(PROJV_CORE_AGENT_SOURCES
     ${SRC_DIR}/core/agent/readonly_agent.h
     ${SRC_DIR}/core/agent/readonly_tools.h
     ${SRC_DIR}/core/agent/agent.h
-    ${SRC_DIR}/core/agent/delete_guard.cpp
-    ${SRC_DIR}/core/agent/delete_guard.h
     ${SRC_DIR}/core/agent/squad_config.h
     ${SRC_DIR}/core/agent/squad_runner.cpp
     ${SRC_DIR}/core/agent/squad_runner_run.cpp
     ${SRC_DIR}/core/agent/squad_runner.h
     ${SRC_DIR}/core/agent/squad_text.h
-    ${SRC_DIR}/core/agent/squad_trigger.cpp
-    ${SRC_DIR}/core/agent/squad_trigger.h
     ${SRC_DIR}/core/agent/wish.h
     ${SRC_DIR}/core/agent/wish_tool.cpp
     ${SRC_DIR}/core/agent/wish_tool.h

@@ -13,7 +13,7 @@
 #include "core/context/image_input.h"
 #include "core/context/prompts.h"
 #include "core/context/project_context.h"
-#include "core/agent/squad_trigger.h"
+#include "core/runtime/squad_trigger.h"
 #include "core/agent/agent_archetypes.h"
 #include "core/store/snapshot.h"
 #include "platform/app/terminal_status.h"
