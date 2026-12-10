@@ -67,7 +67,7 @@ void Agent::emergencyShrink() {
 }
 
 bool Agent::historyOverSendCeiling(size_t historyTokens, size_t availableInput) {
-    if (availableInput == 0) return false; // a window we cannot reason about
+    if (availableInput == 0) return false;                       // a window we cannot reason about
     const size_t sendMax = availableInput - availableInput / 20; // 95%, same as the gate
     return historyTokens >= sendMax;
 }
@@ -86,9 +86,8 @@ bool Agent::compactHistoryIfNeeded() {
         checkpointSent_ = false;
     }
     contextTokensDirty_ = true;
-    debugLogf("[Compact] history-first: %s (budget %zu)", r == CompactionResult::Done ? "compacted"
-                                                                                     : "kept",
-              avail);
+    debugLogf("[Compact] history-first: %s (budget %zu)",
+              r == CompactionResult::Done ? "compacted" : "kept", avail);
     return r == CompactionResult::Done;
 }
 
@@ -239,15 +238,15 @@ Agent::CompactionResult Agent::compactSession(bool force) {
     // no session and no storage, so it cannot drop history by accident. What follows --
     // apply, cursor, database row -- stays here, because those need the knowledge the
     // function must not have.
-    const std::string s =
-        compactor::summarize(client, model_, loadPromptFile("compactor.md"), input, configMaxTokens);
+    const std::string s = compactor::summarize(client, model_, loadPromptFile("compactor.md"),
+                                               input, configMaxTokens);
     if (s.empty()) return CompactionResult::Failed;
     const int64_t cursor = session.applyCompaction(plan, s);
     // The state row records what was summarized (design 02, 3.3). Written here, in the
     // one place a summary is ever applied, so no caller can forget it -- and the
     // summarized message rows stay in the database; the cursor is what a later load
     // starts from.
-    if (storage && storage->isOpen()) {
+    if (sink_ && sink_->isOpen()) {
         // A live session's messages carry id 0 in memory (the row is written by a queued
         // insert), so applyCompaction() cannot name the last row it covered and the
         // cursor would be 0 -- which on reload loads EVERYTHING back on top of the
@@ -255,15 +254,14 @@ Agent::CompactionResult Agent::compactSession(bool force) {
         // is (the rows we did not summarize) from the end.
         int64_t effective = cursor;
         if (effective <= 0) {
-            const int unsummarized =
-                static_cast<int>(session.messageCount()) -
-                static_cast<int>(plan.summarizeIndices.size());
-            effective = storage->messageIdBeforeTail(unsummarized);
+            const int unsummarized = static_cast<int>(session.messageCount()) -
+                                     static_cast<int>(plan.summarizeIndices.size());
+            effective = sink_->messageIdBeforeTail(unsummarized);
             debugLogf("[Compact] cursor from the database: %lld (in memory it was %lld, "
                       "%d row(s) kept)",
                       (long long)effective, (long long)cursor, unsummarized);
         }
-        storage->setCompactState(effective, s, nowIso8601());
+        sink_->commitCompaction(effective, s, nowIso8601());
     }
     debugLogf("[Compact] applied: summarized %zu messages -> summary %zu bytes (cursor %lld)",
               plan.summarizeIndices.size(), s.size(), static_cast<long long>(cursor));

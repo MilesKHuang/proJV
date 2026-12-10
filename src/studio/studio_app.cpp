@@ -655,8 +655,10 @@ void App::fillSource() {
     if (runtime_) {
         for (const auto& a : runtime_->squadAgentStatuses())
             s.agents.push_back(design::agentRow(a));
-        for (const auto& row : demoAgentRows_) s.agents.push_back(row);
-        for (const auto& row : demoTaskRows_) s.tasks.push_back(row);
+        for (const auto& row : demoAgentRows_)
+            s.agents.push_back(row);
+        for (const auto& row : demoTaskRows_)
+            s.tasks.push_back(row);
         for (const auto& t : runtime_->taskSnapshots()) {
             if (t.state != bg_task::State::Running) continue;
             view_model::TaskRow row;
@@ -998,8 +1000,8 @@ void App::toggleInsert() {
 void App::insertChoose(int index) {
     if (index < 0 || index >= static_cast<int>(insertRows_.size())) return;
     const InsertRow& row = insertRows_[static_cast<size_t>(index)];
-    setPill(row.kind, row.name, row.kind == "skill" ? "[skill: " + row.name + "]"
-                                                    : "[" + row.name + "]");
+    setPill(row.kind, row.name,
+            row.kind == "skill" ? "[skill: " + row.name + "]" : "[" + row.name + "]");
     insertOpen_ = false;
 }
 
@@ -1818,11 +1820,10 @@ void App::loadDemoChat() {
 }
 
 void App::demoTodo() {
-    demoTodo_ =
-        "- [x] read docs/archive/03_GUI_IMPROVE.md\n"
-        "- [*] port the rail beside the transcript\n"
-        "- [ ] measure the composer split at 200% DPI\n"
-        "- take a screenshot of the dock\n";
+    demoTodo_ = "- [x] read docs/archive/03_GUI_IMPROVE.md\n"
+                "- [*] port the rail beside the transcript\n"
+                "- [ ] measure the composer split at 200% DPI\n"
+                "- take a screenshot of the dock\n";
 }
 
 void App::demoTask() {

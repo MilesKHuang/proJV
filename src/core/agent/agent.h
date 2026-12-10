@@ -2,7 +2,7 @@
 #include "core/agent/agent_types.h"
 #include "client/models.h"
 #include "core/context/session.h"
-#include "core/store/storage.h"
+#include "core/agent/persist_sink.h"
 #include "core/store/snapshot.h"
 #include "core/tool/delete_guard.h"
 #include "client/deepseek.h"
@@ -51,7 +51,11 @@ class Agent {
     // now point at this agent's state for everyone using that table.
     void installStateTools();
 
-    void setStorage(Storage* s) { storage = s; }
+    // The only door to the database (design "Agent 工厂化", §5.3). The runtime owns
+    // a Storage-backed sink; a dispatched helper gets a no-op one, so "a helper
+    // cannot write to the session's database" is structural, not a promise.
+    void setSink(persist::Sink* s) { sink_ = s; }
+    persist::Sink* sink() const { return sink_; }
     // The workspace's snapshot store (see snapshot.h): one per workspace, shared
     // by every session in it. kNoStore leaves /undo off and nothing else.
     void setSnapshotStore(snapshot::Store s) { snapshotStore_ = s; }
@@ -464,7 +468,7 @@ class Agent {
 
     DeepSeekClient& client;
     ToolRegistry& toolRegistry;
-    Storage* storage = nullptr;
+    persist::Sink* sink_ = nullptr;
     snapshot::Store snapshotStore_ = snapshot::kNoStore;
     Session session;
 

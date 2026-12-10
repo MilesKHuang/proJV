@@ -40,7 +40,7 @@ void SessionRuntime::reinitConversation() {
     // lifecycle is defined by what the database does -- New Session is a new file,
     // and /clear no longer exists to mean "same file, empty memory").
     if (storage_.isOpen()) storage_.closeDatabase();
-    agent_->setStorage(nullptr);
+    agent_->setSink(nullptr);
     totalPromptTokens_.store(0, std::memory_order_relaxed);
     totalCompletionTokens_.store(0, std::memory_order_relaxed);
     agent_->clearSession();
@@ -58,7 +58,8 @@ void SessionRuntime::reinitConversation() {
     // a pointer per skill, never the bodies (a body would ride every request again).
     if (!usedSkills_.empty()) {
         std::string block = "[Skills] active:";
-        for (const auto& s : usedSkills_) block += "\n- " + s;
+        for (const auto& s : usedSkills_)
+            block += "\n- " + s;
         block += "\nRe-read that file before relying on its details.";
         agent_->setTurnSkillBlock(block);
     }
@@ -90,10 +91,10 @@ bool SessionRuntime::useSessionFile(const std::string& dbPath) {
     if (!storage_.createDatabase(dbPath)) {
         debugLogWarnf("[Runtime] cannot create the session database '%s'", dbPath.c_str());
         if (!oldPath.empty()) storage_.openDatabase(oldPath);
-        agent_->setStorage(&storage_);
+        agent_->setSink(&sink_);
         return false;
     }
-    agent_->setStorage(&storage_);
+    agent_->setSink(&sink_);
     debugLogInfof("[Runtime] session database: %s", dbPath.c_str());
     restoreFixedPrefix(prefix);
     if (onSessionReset) onSessionReset();
@@ -139,7 +140,7 @@ void SessionRuntime::switchToDialog(const std::string& dbPath) {
             storage_.createDatabase(sessionsDir_ + "/recovery.db");
         }
     }
-    agent_->setStorage(&storage_);
+    agent_->setSink(&sink_);
     try {
         agent_->loadFromStorage();
     } catch (const std::exception& e) {

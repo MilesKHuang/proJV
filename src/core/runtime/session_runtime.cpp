@@ -32,7 +32,7 @@
 
 namespace fs = std::filesystem;
 
-SessionRuntime::SessionRuntime() = default;
+SessionRuntime::SessionRuntime() : sink_(&storage_) {}
 
 SessionRuntime::~SessionRuntime() {
     shutdown();
@@ -241,7 +241,7 @@ bool SessionRuntime::initialize() {
         strftime(tsBuf, sizeof(tsBuf), "%Y%m%d_%H%M%S", &local);
         const std::string dbPath = sessionsDir_ + "/session_" + tsBuf + ".db";
         if (storage_.createDatabase(dbPath)) {
-            agent_->setStorage(&storage_);
+            agent_->setSink(&sink_);
             debugLogf("[Runtime] Lazy-created database: %s", dbPath.c_str());
             for (const auto& msg : agent_->getSession().getContextMessages()) {
                 if (msg.role == "system") storage_.insertMessage(msg);

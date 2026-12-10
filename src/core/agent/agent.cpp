@@ -36,7 +36,8 @@ namespace {
 // list" are different, and a JSON array keeps both without a second column.
 std::string joinJsonArray(const std::vector<std::string>& items) {
     nlohmann::json a = nlohmann::json::array();
-    for (const auto& s : items) a.push_back(s);
+    for (const auto& s : items)
+        a.push_back(s);
     return a.dump();
 }
 
@@ -81,9 +82,9 @@ Agent::~Agent() {
 void Agent::addPersistedMessage(const Message& msg) {
     session.addMessage(msg);
     contextTokensDirty_ = true;
-    if (storage && storage->isOpen()) {
+    if (sink_ && sink_->isOpen()) {
         Message copy = msg;
-        auto write = [st = storage, c = std::move(copy)]() mutable { st->insertMessage(c); };
+        auto write = [s = sink_, c = std::move(copy)]() mutable { s->appendMessage(c); };
         if (enqueueWrite)
             enqueueWrite(std::move(write));
         else
@@ -92,12 +93,12 @@ void Agent::addPersistedMessage(const Message& msg) {
 }
 
 void Agent::loadFromStorage() {
-    if (!storage || !storage->isOpen()) return;
+    if (!sink_ || !sink_->isOpen()) return;
     // Design 02, 3.3: the load point is the compaction cursor, not row 0. Everything
     // before the cursor is still in the database (audit, /undo) but already
     // summarized, so it must not come back into memory.
-    const Storage::State st = storage->state();
-    std::vector<Message> msgs = storage->queryMessages(st.compactUptoId);
+    const persist::State st = sink_->state();
+    std::vector<Message> msgs = sink_->messagesSince(st.compactUptoId);
     // The summary is not a message row; it lives in the state row and is rebuilt here,
     // right after the fixed system prefix -- the same place applyCompaction() put it,
     // so the KV prefix cache sees the same shape.
@@ -109,7 +110,8 @@ void Agent::loadFromStorage() {
                      "is loaded whole");
     } else if (!st.compactSummary.empty()) {
         size_t sysCount = 0;
-        while (sysCount < msgs.size() && msgs[sysCount].role == "system") ++sysCount;
+        while (sysCount < msgs.size() && msgs[sysCount].role == "system")
+            ++sysCount;
         msgs.insert(msgs.begin() + static_cast<std::ptrdiff_t>(sysCount),
                     Message::System(Session::compactionMessage(st.compactSummary)));
     }
@@ -144,11 +146,11 @@ void Agent::loadFromStorage() {
 }
 
 void Agent::persistStateRow() {
-    if (!storage || !storage->isOpen()) return;
+    if (!sink_ || !sink_->isOpen()) return;
     {
         std::lock_guard<std::mutex> lk(todoMutex);
-        storage->setTodoState(todoData.pendingTodo, joinJsonArray(todoData.overviewSummary),
-                              joinJsonArray(todoData.decisions), todoData.activeUserPrompt);
+        sink_->commitTodo(todoData.pendingTodo, joinJsonArray(todoData.overviewSummary),
+                          joinJsonArray(todoData.decisions), todoData.activeUserPrompt);
     }
     std::string wishJson;
     {
@@ -166,12 +168,13 @@ void Agent::persistStateRow() {
             wishJson = j.dump();
         }
     }
-    if (!wishJson.empty()) storage->setWishState(wishJson);
+    if (!wishJson.empty()) sink_->commitWish(wishJson);
 }
 
 std::string joinJsonArray(const std::vector<std::string>& items) {
     nlohmann::json a = nlohmann::json::array();
-    for (const auto& s : items) a.push_back(s);
+    for (const auto& s : items)
+        a.push_back(s);
     return a.dump();
 }
 
@@ -214,8 +217,8 @@ void Agent::startTurn(const std::string& text, std::vector<ImageAttachment> imag
 }
 
 std::string Agent::sessionId() const {
-    if (storage) {
-        const std::string id = storage->sessionId();
+    if (sink_ && sink_->isOpen()) {
+        const std::string id = sink_->sessionId();
         if (!id.empty()) return id;
     }
     // No database yet (lazy creation): one stable id per process, so /undo
@@ -385,7 +388,7 @@ void Agent::clearSession() {
     // The state row is part of the session (design 02, 3.4): a new conversation starts
     // with no compaction cursor, no TODO and no wish. The title stays -- it names the
     // file.
-    if (storage && storage->isOpen()) storage->clearState();
+    if (sink_ && sink_->isOpen()) sink_->clearState();
 }
 
 bool Agent::replaceEnvironmentBlock(const std::string& text) {
@@ -617,7 +620,7 @@ void Agent::repairSession() {
 // ========== Misc ==========
 
 std::vector<Message> Agent::getNewMessagesSince(int64_t id) const {
-    return (storage && storage->isOpen()) ? storage->queryMessages(id) : std::vector<Message>{};
+    return (sink_ && sink_->isOpen()) ? sink_->messagesSince(id) : std::vector<Message>{};
 }
 
 void Agent::setModel(const std::string& m) {

@@ -9,6 +9,7 @@
 
 #include "client/deepseek.h"
 #include "core/agent/agent.h"
+#include "core/agent/storage_sink.h"
 #include "core/store/storage.h"
 #include "core/tool/registry.h"
 
@@ -30,7 +31,8 @@ fs::path freshDb(const std::string& tag) {
 
 std::string allText(const Session& s) {
     std::string out;
-    for (const auto& m : s.getContextMessages()) out += m.content + "\n---\n";
+    for (const auto& m : s.getContextMessages())
+        out += m.content + "\n---\n";
     return out;
 }
 
@@ -42,7 +44,8 @@ TEST_CASE("session state: a reload starts at the compaction cursor and rebuilds 
     REQUIRE(s.createDatabase(path.string()));
     // Five turns on disk; the first three are the ones a compaction summarized.
     int64_t cursor = 0;
-    for (int i = 1; i <= 5; ++i) cursor = s.insertMessage(Message::User("turn " + std::to_string(i)));
+    for (int i = 1; i <= 5; ++i)
+        cursor = s.insertMessage(Message::User("turn " + std::to_string(i)));
     REQUIRE(cursor == 5);
     REQUIRE(s.setCompactState(3, "the first three turns decided X", "2026-12-09T21:00:00"));
 
@@ -50,7 +53,8 @@ TEST_CASE("session state: a reload starts at the compaction cursor and rebuilds 
     ToolRegistry tools;
     Agent agent(client, tools);
     agent.installStateTools();
-    agent.setStorage(&s);
+    persist::StorageSink sink_agent(&s);
+    agent.setSink(&sink_agent);
     agent.loadFromStorage();
 
     const auto msgs = agent.getSession().getContextMessages();
@@ -82,7 +86,8 @@ TEST_CASE("session state: a session that was never compacted loads every row") {
     ToolRegistry tools;
     Agent agent(client, tools);
     agent.installStateTools();
-    agent.setStorage(&s);
+    persist::StorageSink sink_agent(&s);
+    agent.setSink(&sink_agent);
     agent.loadFromStorage();
 
     const auto msgs = agent.getSession().getContextMessages();
@@ -107,7 +112,8 @@ TEST_CASE("session state: the TODO and the running wish come back with the sessi
     ToolRegistry tools;
     Agent agent(client, tools);
     agent.installStateTools();
-    agent.setStorage(&s);
+    persist::StorageSink sink_agent(&s);
+    agent.setSink(&sink_agent);
     agent.loadFromStorage();
 
     const TodoData todo = agent.copyTodoData();
@@ -138,8 +144,8 @@ TEST_CASE("session state: starting and ending a wish writes the row at once") {
     ToolRegistry tools;
     Agent agent(client, tools);
     agent.installStateTools();
-    agent.setStorage(&s);
-
+    persist::StorageSink sink_agent(&s);
+    agent.setSink(&sink_agent);
     agent.startWish("tidy the tree");
     CHECK(s.state().wishState.find("tidy the tree") != std::string::npos);
 
@@ -174,8 +180,8 @@ TEST_CASE("session state: a tool round's TODO reaches the row before the next ca
     ToolRegistry tools;
     Agent agent(client, tools);
     agent.installStateTools();
-    agent.setStorage(&s);
-
+    persist::StorageSink sink_agent(&s);
+    agent.setSink(&sink_agent);
     // update_todo is registered by the Agent's constructor against its own TodoData.
     const std::string out = tools.execute(
         "update_todo", R"({"action":"init","tasks":"- build the base\n- write the tests"})");
@@ -189,7 +195,8 @@ TEST_CASE("session state: a tool round's TODO reaches the row before the next ca
     // And a reload of that row gives the same checklist back.
     Agent other(client, tools);
     other.installStateTools();
-    other.setStorage(&s);
+    persist::StorageSink sink_other(&s);
+    other.setSink(&sink_other);
     other.loadFromStorage();
     CHECK(other.copyTodoData().pendingTodo.find("write the tests") != std::string::npos);
     s.closeDatabase();
@@ -206,7 +213,8 @@ TEST_CASE("session state: the live-session cursor is found from the database's r
     REQUIRE(s.createDatabase(path.string()));
 
     std::vector<int64_t> ids;
-    for (int i = 0; i < 10; ++i) ids.push_back(s.insertMessage(Message::User("row " + std::to_string(i))));
+    for (int i = 0; i < 10; ++i)
+        ids.push_back(s.insertMessage(Message::User("row " + std::to_string(i))));
 
     // 3 rows kept after the cursor -> the 7th row (index 6).
     CHECK(s.messageIdBeforeTail(3) == ids[6]);
@@ -218,7 +226,8 @@ TEST_CASE("session state: the live-session cursor is found from the database's r
     CHECK(s.messageIdBeforeTail(-4) == ids[9]);
 
     // And a reload really starts after that row.
-    REQUIRE(s.setCompactState(s.messageIdBeforeTail(3), "the summary so far", "2026-01-01T00:00:00"));
+    REQUIRE(
+        s.setCompactState(s.messageIdBeforeTail(3), "the summary so far", "2026-01-01T00:00:00"));
     const Storage::State st = s.state();
     REQUIRE(st.compactUptoId == ids[6]);
     const std::vector<Message> kept = s.queryMessages(st.compactUptoId);

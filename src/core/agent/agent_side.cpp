@@ -98,7 +98,7 @@ void Agent::cancelWish() {
         wish_.clear();
     }
     // An ended wish is a fact of the row too: a restart must not resume it.
-    if (storage && storage->isOpen()) storage->setWishState(std::string());
+    if (sink_ && sink_->isOpen()) sink_->commitWish(std::string());
 }
 
 Wish Agent::wishSnapshot() const {

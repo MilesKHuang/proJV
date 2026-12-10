@@ -21,6 +21,7 @@
 #include "client/models.h"
 #include "core/store/config.h"
 #include "core/context/skill_index.h"
+#include "core/agent/storage_sink.h"
 #include "core/store/storage.h"
 #include "core/agent/agent.h"
 #include "core/runtime/events.h"
@@ -104,8 +105,7 @@ class SessionRuntime {
     // and each squad worker's private table -- which is where that worker gets its own
     // process runner (design "Agent 工厂化", §5.2.2). Public because the squad runner
     // is handed this as a callback; only this translation unit may name tools/.
-    void registerCapabilityTools(ToolRegistry& reg, const ToolPaths& paths,
-                                 IProcessRunner* runner);
+    void registerCapabilityTools(ToolRegistry& reg, const ToolPaths& paths, IProcessRunner* runner);
     // Everything TuiApp::initialize() used to do, minus the theme, the terminal
     // status channel and the model list refresh trigger.
     bool initialize();
@@ -280,6 +280,10 @@ class SessionRuntime {
     std::unique_ptr<mcp::Manager> mcpManager_;
     std::atomic<bool> toolsReloadRequested_{false};
     Storage storage_;
+    // The one Sink every agent in this session writes through (design
+    // "Agent 工厂化", §5.3). Rebound, not rebuilt, when the session file
+    // changes: an agent is reused across panes.
+    persist::StorageSink sink_;
     Agent* agent_ = nullptr;
     // The main agent's handle (design "Agent 工厂化", Phase 1): the agent is built by
     // the factory, and this is what owns it. The table it borrows is `tools_`, below.

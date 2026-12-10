@@ -6,6 +6,9 @@ set(PROJV_CORE_AGENT_SOURCES
     ${SRC_DIR}/core/agent/agent_archetypes.h
     ${SRC_DIR}/core/agent/agent_factory.cpp
     ${SRC_DIR}/core/agent/compactor.cpp
+    ${SRC_DIR}/core/agent/persist_sink.h
+    ${SRC_DIR}/core/agent/storage_sink.cpp
+    ${SRC_DIR}/core/agent/storage_sink.h
     ${SRC_DIR}/core/agent/compactor.h
     ${SRC_DIR}/core/agent/agent_request.cpp
     ${SRC_DIR}/core/agent/agent_side.cpp
