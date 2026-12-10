@@ -153,7 +153,6 @@ class SquadRunner {
     std::map<std::string, agent_archetype::AgentHandle> agents_;
     // Stands in for a missing registry: the tests build a runner with `nullptr`
     // because every tool call is answered by a responder.
-    ToolRegistry noTools_;
     mutable std::mutex snapMutex_; // guards agents_ / displayNames_ for agentStatuses()
     std::map<std::string, Responder> responders_;
     std::map<std::string, MultiResponder> multiResponders_;

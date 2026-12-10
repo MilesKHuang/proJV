@@ -388,7 +388,8 @@ void SquadRunner::loadAgents() {
                     childTools_(own, agent_archetype::boundaryOf(sp), runner);
                     return;
                 }
-                ToolRegistry& src = tools_ ? *tools_ : noTools_;
+                if (!tools_) return; // no session table: nothing to forward
+                ToolRegistry& src = *tools_;
                 for (const ToolDefinition& d : src.getToolDefinitions()) {
                     const std::string name = d.name;
                     own.registerTool(d, [&src, name](const std::string& args) {
