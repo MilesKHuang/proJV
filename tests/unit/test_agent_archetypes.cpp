@@ -213,3 +213,27 @@ TEST_CASE("factory: an update_todo call through one agent's table stays there") 
     const bool secondIsEmpty = second.agent->copyTodoData().pendingTodo.empty();
     CHECK(secondIsEmpty);
 }
+
+// ---- Phase 3: an agent can own its processes ----------------------------------
+
+TEST_CASE("factory: a spec that owns its processes gets its own runner") {
+    // The plan's §5.2.2 / R6b: one lane's cancel must not reach another lane's shell.
+    // That needs a runner per agent, and the property to pin is that two agents from
+    // two specs do not share one.
+    DeepSeekClient client;
+    ToolPaths roots("D:/work/alpha");
+
+    agent_archetype::Spec plain = agent_archetype::readonlyWorkerSpec(roots);
+    agent_archetype::AgentHandle withoutRunner = agent_archetype::create(client, plain, {});
+    const bool noRunner = withoutRunner.runner == nullptr;
+    CHECK(noRunner);
+
+    agent_archetype::Spec owning = agent_archetype::readonlyWorkerSpec(roots);
+    owning.ownsProcess = true;
+    agent_archetype::AgentHandle first = agent_archetype::create(client, owning, {});
+    agent_archetype::AgentHandle second = agent_archetype::create(client, owning, {});
+    REQUIRE(first.runner != nullptr);
+    REQUIRE(second.runner != nullptr);
+    const bool differentRunners = first.runner.get() != second.runner.get();
+    CHECK(differentRunners);
+}

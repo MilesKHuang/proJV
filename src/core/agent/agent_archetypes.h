@@ -30,6 +30,7 @@
 #include <vector>
 
 class ToolRegistry; // global: the factory hands each agent its own table
+class IProcessRunner;
 
 namespace agent_archetype {
 
@@ -115,11 +116,17 @@ struct Spec {
     std::string systemPrompt;    // "" = the kind's own
     int defaultMaxIters = 0;     // 0 = the kind's row
     bool reportProtocol = false; // the entry point still decides for main
+    // Give this agent its own IProcessRunner (design §5.2.2 / R6b). A squad worker
+    // must have one: sharing the session's means one lane's cancel kills another
+    // lane's shell.
+    bool ownsProcess = false;
 };
 
 // The physical tool registration, injected by the assembly point. `core` may not
 // include `tools/` (check_deps), so the factory asks for it instead of calling it.
-using ToolBuilders = std::function<void(ToolRegistry&, const Spec&)>;
+// `runner` is this agent's own process runner when the spec asked for one, else
+// null. A builder that registers exec_shell must use it, never the session's.
+using ToolBuilders = std::function<void(ToolRegistry&, const Spec&, IProcessRunner*)>;
 
 // The read-only helper's spec (readonly_agent.cpp today): a worker with the read-only
 // whitelist, no writes, depth 1 and a short iteration cap. The roots come from the
@@ -163,7 +170,19 @@ inline Spec squadWorkerSpec(const ToolPaths& roots, std::vector<std::string> wri
 // The table comes first in the struct because the agent references it -- the handle is
 // the owner, and that ownership is the whole difference from `new Agent(client, tools)`.
 struct AgentHandle {
-    std::unique_ptr<ToolRegistry> tools; // this agent's own table, when it has one
+    // Out of line: `runner` is a unique_ptr to a forward-declared type, so the
+    // destructor can only be instantiated where IProcessRunner is complete.
+    AgentHandle();
+    ~AgentHandle();
+    AgentHandle(AgentHandle&&) noexcept;
+    AgentHandle& operator=(AgentHandle&&) noexcept;
+    AgentHandle(const AgentHandle&) = delete;
+    AgentHandle& operator=(const AgentHandle&) = delete;
+
+    // Declared first on purpose: members are destroyed in reverse order, so the runner
+    // outlives the table whose tools captured it.
+    std::unique_ptr<IProcessRunner> runner; // this agent's own process runner, if any
+    std::unique_ptr<ToolRegistry> tools;    // this agent's own table, when it has one
     ToolRegistry* table = nullptr;       // the table it uses: `tools` or a borrowed one
     ToolPaths paths;                     // this agent's own file boundary
     std::unique_ptr<Agent> agent;
@@ -174,6 +193,11 @@ struct AgentHandle {
 // construction sites in the repo still call the constructor directly; moving them
 // here is the next step (Phase 1 of the plan).
 AgentHandle create(DeepSeekClient& client, const Spec& spec, const ToolBuilders& builders);
+
+// The boundary a spec describes. Public because a builder that registers a worker's
+// tools needs the SAME roots the factory gave that worker -- one implementation, so
+// the table and the boundary cannot disagree.
+ToolPaths boundaryOf(const Spec& spec);
 
 // The main agent's shape (plan §5.2: "main 引用 tools_"): the session owns the table
 // -- MCP syncs into it, the capability map describes it -- and the agent borrows it.

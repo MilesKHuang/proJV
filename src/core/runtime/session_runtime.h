@@ -99,6 +99,13 @@ class SessionRuntime {
     // them, so a refusal is visible before the click instead of after.
     const ToolPaths& toolPaths() const { return paths_; }
 
+    // Register the capability tools (files, shell, web, memory) into `reg`, against
+    // `paths` and `runner`. One implementation, two callers: the session's own table,
+    // and each squad worker's private table -- which is where that worker gets its own
+    // process runner (design "Agent 工厂化", §5.2.2). Public because the squad runner
+    // is handed this as a callback; only this translation unit may name tools/.
+    void registerCapabilityTools(ToolRegistry& reg, const ToolPaths& paths,
+                                 IProcessRunner* runner);
     // Everything TuiApp::initialize() used to do, minus the theme, the terminal
     // status channel and the model list refresh trigger.
     bool initialize();

@@ -42,8 +42,10 @@ namespace {
 std::string askReadOnly(DeepSeekClient& client, ToolRegistry& session, const ToolPaths& roots,
                         const std::string& question, int maxIters = 4) {
     agent_archetype::Spec spec = agent_archetype::readonlyWorkerSpec(roots, maxIters);
-    const agent_archetype::ToolBuilders builders = [&session](ToolRegistry& own,
-                                                             const agent_archetype::Spec&) {
+    const agent_archetype::ToolBuilders builders = [&session](
+                                                       ToolRegistry& own,
+                                                       const agent_archetype::Spec&,
+                                                       IProcessRunner*) {
         for (const ToolDefinition& d : session.getToolDefinitions()) {
             if (!readonly_tools::has(d.name)) continue;
             const std::string name = d.name;
@@ -61,6 +63,33 @@ std::string askReadOnly(DeepSeekClient& client, ToolRegistry& session, const Too
 }
 
 } // namespace
+
+// The capability tools -- the ones that touch files, processes and the web. One
+// implementation, two callers: the session's own table (with the session's paths and
+// runner), and each squad worker's private table (with that worker's paths and ITS
+// runner, design "Agent 工厂化" §5.2.2). Registering them twice from two places is how
+// the two tables would drift.
+void SessionRuntime::registerCapabilityTools(ToolRegistry& reg, const ToolPaths& paths,
+                                            IProcessRunner* runner) {
+    registerShellTool(reg, paths, runner, &taskRegistry_);
+    registerTaskOutputTool(reg, &taskRegistry_);
+    registerFileTools(reg, paths);
+    registerFormatTool(reg, paths, runner, config_.clangFormatPath);
+    registerMdFileTool(reg, paths);
+    registerEditFileTool(reg, paths);
+    registerFileSearchTool(reg, paths);
+    // absorb_report: the daily pane's one report-removing operation. Registered
+    // only for the resident pane -- that pane owns projv_files/daily and is the
+    // only session that writes reports, and it is the one place where nobody can
+    // answer an approval dialog. Every other session keeps its destructive work on
+    // exec_shell, where delete_guard asks first.
+    if (capabilities_.absorbReport)
+        registerAbsorbTool(reg, (fs::path(getProjvDir()) / "daily" / "reports").string());
+    // update_memory: the one cross-session memory file. Registered here (not in
+    // the TUI) so every front-end and every call site of this function sees the
+    // same tool table.
+    memory::registerMemoryTool(reg, paths);
+}
 
 void SessionRuntime::setupTools() {
     // Two roots, not one: the workspace is the launch directory (every file tool,
@@ -91,24 +120,7 @@ void SessionRuntime::setupTools() {
         }
     }
 
-    registerShellTool(tools_, paths_, procRunner_, &taskRegistry_);
-    registerTaskOutputTool(tools_, &taskRegistry_);
-    registerFileTools(tools_, paths_);
-    registerFormatTool(tools_, paths_, procRunner_, config_.clangFormatPath);
-    registerMdFileTool(tools_, paths_);
-    registerEditFileTool(tools_, paths_);
-    registerFileSearchTool(tools_, paths_);
-    // absorb_report: the daily pane's one report-removing operation. Registered
-    // only for the resident pane -- that pane owns projv_files/daily and is the
-    // only session that writes reports, and it is the one place where nobody can
-    // answer an approval dialog. Every other session keeps its destructive work on
-    // exec_shell, where delete_guard asks first.
-    if (capabilities_.absorbReport)
-        registerAbsorbTool(tools_, (fs::path(getProjvDir()) / "daily" / "reports").string());
-    // update_memory: the one cross-session memory file. Registered here (not in
-    // the TUI) so every front-end and every squad sub-agent that gets this
-    // registry sees the same tool table.
-    memory::registerMemoryTool(tools_, paths_);
+    registerCapabilityTools(tools_, paths_, procRunner_);
 
     // The read-only fan-out (design 01, sections 6 and 7): ONE tool for "look these
     // up without filling this conversation". Each task gets its own read-only helper

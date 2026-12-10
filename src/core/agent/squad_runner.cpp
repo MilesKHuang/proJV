@@ -371,16 +371,24 @@ void SquadRunner::loadAgents() {
         spec.toolDefs = defs;
         spec.defaultMaxIters = config_.maxToolIters;
         spec.reportProtocol = true;
-        // The tools themselves are the session's; the table they land in is not.
-        const agent_archetype::ToolBuilders builders = [this](ToolRegistry& own,
-                                                              const agent_archetype::Spec&) {
-            ToolRegistry& src = tools_ ? *tools_ : noTools_;
-            for (const ToolDefinition& d : src.getToolDefinitions()) {
-                const std::string name = d.name;
-                own.registerTool(
-                    d, [&src, name](const std::string& args) { return src.execute(name, args); });
-            }
-        };
+        // This worker runs its own child processes (design §5.2.2): one agent's cancel
+        // must not reach another agent's shell.
+        spec.ownsProcess = childTools_ != nullptr;
+        const agent_archetype::ToolBuilders builders =
+            [this](ToolRegistry& own, const agent_archetype::Spec& sp, IProcessRunner* runner) {
+                if (childTools_) {
+                    // The assembly point registers the capability tools against this
+                    // worker's own boundary and its own runner.
+                    childTools_(own, agent_archetype::boundaryOf(sp), runner);
+                    return;
+                }
+                ToolRegistry& src = tools_ ? *tools_ : noTools_;
+                for (const ToolDefinition& d : src.getToolDefinitions()) {
+                    const std::string name = d.name;
+                    own.registerTool(
+                        d, [&src, name](const std::string& args) { return src.execute(name, args); });
+                }
+            };
         agent_archetype::AgentHandle handle = agent_archetype::create(*client, spec, builders);
         Agent* sa = handle.agent.get();
         // The two seeds a role turn starts from, in this order.

@@ -96,6 +96,13 @@ class SquadRunner {
     static std::vector<std::string> listSquads(const std::string& squadsDir);
     static void ensureDefaultSquads(const std::string& squadsDir);
 
+    // How a worker's tool table is filled (design "Agent 工厂化", §5.2.2). The
+    // assembly point supplies this: only that layer may name tools/, and it registers
+    // each worker's shell against THAT worker's own process runner -- which is what
+    // stops one lane's cancel from killing another lane's child.
+    using ChildTools = std::function<void(ToolRegistry&, const ToolPaths&, IProcessRunner*)>;
+    void setChildTools(ChildTools builder) { childTools_ = std::move(builder); }
+
   private:
     void loadAgents();
     void executeSteps(const std::vector<SquadStep>& steps, int round);
@@ -112,7 +119,6 @@ class SquadRunner {
     std::string handleRequestAgent(const std::string& id, const std::string& msg,
                                    const std::vector<std::string>& files);
     Agent* agentById(const std::string& id);
-
     // True when cancel was requested locally or by the injected probe.
     // Promotes a probe hit into a full cancel() (flag + sub-agent abort).
     bool checkCancel();
@@ -136,6 +142,7 @@ class SquadRunner {
     // Phase 1). The map used to hold a bare unique_ptr<Agent>, which required the
     // registry to live somewhere else -- and that somewhere was the session's, shared
     // by every worker.
+    ChildTools childTools_;
     std::map<std::string, agent_archetype::AgentHandle> agents_;
     // Stands in for a missing registry: the tests build a runner with `nullptr`
     // because every tool call is answered by a responder.

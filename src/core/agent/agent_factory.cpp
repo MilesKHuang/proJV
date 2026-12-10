@@ -18,8 +18,15 @@
 #include "core/agent/agent_archetypes.h"
 
 #include "core/tool/registry.h"
+#include "platform/process/iprocess_runner.h"
+#include "platform/process/isystem_util.h"
 
 namespace agent_archetype {
+
+AgentHandle::AgentHandle() = default;
+AgentHandle::~AgentHandle() = default;
+AgentHandle::AgentHandle(AgentHandle&&) noexcept = default;
+AgentHandle& AgentHandle::operator=(AgentHandle&&) noexcept = default;
 
 namespace {
 
@@ -61,15 +68,21 @@ ToolPaths boundaryFrom(const Spec& spec) {
 
 } // namespace
 
+ToolPaths boundaryOf(const Spec& spec) {
+    return boundaryFrom(spec);
+}
 AgentHandle create(DeepSeekClient& client, const Spec& spec, const ToolBuilders& builders) {
     AgentHandle h;
     h.paths = boundaryFrom(spec);
     // The table belongs to the handle, and therefore to this agent. `builders` is the
     // assembly point's chance to register the physical tools; it is a callback because
     // core may not include tools/ (check_deps).
+    // The runner first: the tools this agent's builders register capture it, so it has
+    // to exist before they run and to outlive them (it does -- see AgentHandle).
+    if (spec.ownsProcess) h.runner = std::unique_ptr<IProcessRunner>(CreateProcessRunner());
     h.tools = std::make_unique<ToolRegistry>();
     h.table = h.tools.get();
-    if (builders) builders(*h.tools, spec);
+    if (builders) builders(*h.tools, spec, h.runner.get());
     wire(h, client, spec);
     return h;
 }
@@ -79,7 +92,8 @@ AgentHandle create(DeepSeekClient& client, const Spec& spec, ToolRegistry& borro
     AgentHandle h;
     h.paths = boundaryFrom(spec);
     h.table = &borrowed; // borrowed: `tools` stays null, so the handle frees nothing
-    if (builders) builders(borrowed, spec);
+    if (spec.ownsProcess) h.runner = std::unique_ptr<IProcessRunner>(CreateProcessRunner());
+    if (builders) builders(borrowed, spec, h.runner.get());
     wire(h, client, spec);
     return h;
 }
