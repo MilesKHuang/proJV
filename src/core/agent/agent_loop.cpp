@@ -512,10 +512,15 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
             roleLastIters_ = maxIters;
             roleLastMarker_ = false;
             result.end = TurnEnd::IterationsExhausted;
-            // The marker has to say why and which tool it wanted: a caller reading
-            // "[no report]" alone cannot tell a silent model from an exhausted budget.
-            result.text = "[no report] '" + roleName_ + "' ran out of tool budget (" +
-                          std::to_string(maxIters) + " iterations) and never called '" + verb + "'";
+            // The marker has to say why, and which tool it wanted: "[no report]" alone
+            // cannot tell a silent model from an exhausted budget. A report turn with no
+            // submit verb is a real shape -- a read-only helper answers in prose, its
+            // whitelist holds no verb to call -- so that case must not print an empty
+            // name, which read as a broken tool ('') and told the model nothing.
+            const std::string who = roleName_.empty() ? std::string("the helper") : roleName_;
+            result.text = "[no report] '" + who + "' ran out of tool budget (" +
+                          std::to_string(maxIters) + " iterations) and never answered";
+            if (!verb.empty()) result.text += " via '" + verb + "'";
             done = true;
             break;
         }
@@ -532,10 +537,19 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
 
         if (report && !budgetNudged && reserve > 0 && iter - 1 >= maxIters - reserve) {
             budgetNudged = true;
+            // With a verb, "call it now". Without one (a read-only helper's whitelist
+            // holds no verb), asking for an empty tool name is worse than saying nothing:
+            // it reads as a broken tool and the model keeps exploring until the budget is
+            // gone -- which is exactly how a helper ran out at 4 iterations and returned
+            // an empty report.
+            const std::string left = std::to_string(maxIters - (iter - 1));
             addPersistedMessage(Message::User(
-                "Tool budget nearly exhausted (" + std::to_string(maxIters - (iter - 1)) +
-                " call(s) left of " + std::to_string(maxIters) +
-                "). Stop exploring and call the '" + verb + "' tool now with what you have."));
+                "Tool budget nearly exhausted (" + left + " call(s) left of " +
+                std::to_string(maxIters) + "). " +
+                (verb.empty()
+                     ? std::string("Stop exploring and answer in prose now, with what "
+                                   "you already have.")
+                     : "Stop exploring and call the '" + verb + "' tool now with what you have.")));
         }
 
         // Step 2a (design 02, section 3.6): pressure is measured on the HISTORY before

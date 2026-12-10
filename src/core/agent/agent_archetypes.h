@@ -139,6 +139,11 @@ inline Spec readonlyWorkerSpec(const ToolPaths& roots, int maxIters = 4) {
         if (!r.path.empty() && r.path != s.workspace) s.extraRoots.push_back(r.path);
     s.toolWhitelist = readonly_tools::names();
     s.defaultMaxIters = maxIters;
+    // Named, so an exhausted budget says who ran out instead of '' (the report the
+    // fan-out's caller reads first). No submit verb on purpose: this whitelist holds
+    // read-only tools only, so the helper answers in prose -- the loop knows that shape
+    // and asks for prose instead of an empty tool name.
+    s.roleName = "reader";
     // The helper's whole instruction, here and not at the call site: the two must not
     // drift, and every caller wants the same one (design "Agent 工厂化", §4).
     s.systemPrompt =
@@ -183,8 +188,8 @@ struct AgentHandle {
     // outlives the table whose tools captured it.
     std::unique_ptr<IProcessRunner> runner; // this agent's own process runner, if any
     std::unique_ptr<ToolRegistry> tools;    // this agent's own table, when it has one
-    ToolRegistry* table = nullptr;       // the table it uses: `tools` or a borrowed one
-    ToolPaths paths;                     // this agent's own file boundary
+    ToolRegistry* table = nullptr;          // the table it uses: `tools` or a borrowed one
+    ToolPaths paths;                        // this agent's own file boundary
     std::unique_ptr<Agent> agent;
 };
 
