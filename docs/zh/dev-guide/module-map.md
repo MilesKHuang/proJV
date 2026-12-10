@@ -194,6 +194,14 @@
 - **测试。** `tests/unit/test_session_runtime.cpp`（事件契约）与
   `tests/e2e/run_e2e.ps1`（真实 `TuiApp` 跑在运行时之上，对接假 API）。
 
+  假 API（`tests/e2e/fake_server.py`）必须同时建模客户端发的**两种**请求形状：
+  流式（`stream: true`，回 SSE）与非流式（`stream: false`，回
+  `choices[0].message.content`）。压实走的是非流式那条（`agent_request.cpp` 给摘要请求
+  设 `stream = false`），所以只会说 SSE 的假服务器会让每次压实都返回 `Failed`；而闸门
+  对这种失败的处理是正确的——把这一回合按住并说明原因。症状看起来像产品缺陷
+  （"压实从来不救长跑"），实际全在测试设施里：修之前实测 220 回合有 99 次拒发，修之后
+  只有 1 次。
+
 ## 12. studio 前端
 
 - **职责。** 把同一个会话画进窗口。它拥有布局、输入，以及窗口有而终端没有的两份

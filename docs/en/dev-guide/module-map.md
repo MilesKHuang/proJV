@@ -251,6 +251,16 @@ the code disagree, the code wins.
 - **Tests.** `tests/unit/test_session_runtime.cpp` (event contract) and
   `tests/e2e/run_e2e.ps1` (the real `TuiApp` over the runtime, against a fake API).
 
+  The fake API (`tests/e2e/fake_server.py`) has to model BOTH request shapes the
+  client sends: streaming (`stream: true`, an SSE body) and non-streaming
+  (`stream: false`, `choices[0].message.content`). Compaction is the non-streaming
+  one (`agent_request.cpp` sets `stream = false` for the summariser), so a fake that
+  only speaks SSE makes every compaction come back `Failed` -- and the send gate then
+  does the correct thing with a failed compaction, which is to hold the turn back and
+  say so. The symptom looks like a product defect ("compaction never rescues a long
+  run") and is entirely in the harness: measured 99 of 220 turns refused before the
+  fix, 1 after.
+
 ## 12. The studio front-end
 
 - **Responsibility.** Draw the same session in a window. It owns layout, input and
