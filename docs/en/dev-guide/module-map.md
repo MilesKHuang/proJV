@@ -95,6 +95,50 @@ the code disagree, the code wins.
 - **Tests.** `test_agent_request.cpp`, `test_turn_end.cpp`,
   `test_reasoning_content.cpp`, `test_prompt_*`, `test_wish.cpp`.
 
+### Who owns what (the factory, and what is legitimately shared)
+
+One Agent type, one turn loop, and a factory that is the only way in
+(`agent_archetype::create`, `src/core/agent/agent_factory.cpp`). A `Spec` says what one
+agent is -- its kind, its file boundary (`workspace/extraRoots/writeFiles`), its tool
+whitelist and the exact schemas it shows the model. `create` returns an `AgentHandle`
+that owns that agent and, unless the table is borrowed, its own `ToolRegistry`; the
+agent's own state tools (`update_todo`, `wish_decide`, `wish_block`) are installed into
+that table once, by the factory, never by the constructor.
+
+**Every agent has its own table and its own boundary.** That is what removed the class
+of bug where a helper built over the session's table took those three tools away from
+the agent that owned them -- `test_readonly_agent.cpp` pins both halves (the safe
+default, and the hazard when a caller opts into a shared table).
+
+Three things are shared on purpose, and only these:
+
+| Shared | Why it must be one instance | What an agent gets instead |
+|---|---|---|
+| `mcp::Manager` | one connection per server; a second manager forks the servers twice | a handle |
+| `TaskRegistry` | background tasks are the session's processes, and the dock lists them | a handle |
+| `Storage` | one writer per database file, or the audit trail interleaves | a handle (main/daily borrow the session's table as well) |
+
+Everything else belongs to the instance: the client, the process runner, the tool
+table, the session, todo/wish state. `writeScope` and `diff_capture` are thread-local
+on purpose -- roles run concurrently and share nothing but their own thread.
+
+**A workspace has three layers of protection**, in this order:
+
+1. **bind** -- `create(spec)` builds the agent's `ToolPaths` from its spec, so the tools
+   it holds enforce that agent's roots, not the session's;
+2. **isolate** -- two agents with different workspaces cannot see each other's files at
+   all; that is the normal case for panes and for dispatched helpers;
+3. **serialise** -- when agents DO share a workspace, destructive and build/test shell
+   commands take one mutex per workspace (`core/tool/workspace_lock`). Read-only
+   commands never take it, so parallelism is untouched, and a dispatcher never has to
+   know any of this.
+
+A turn may also be read-only (`TurnParams::mayWrite = false`): the boundary refuses
+every write for its duration, and `exec_shell` refuses to run at all. A dispatch can
+narrow that further with `request_agent{files: [...]}`, which becomes the batch's write
+scope -- the model is then told which files it may touch instead of being trusted with
+the workspace.
+
 ## 5. API client
 
 - **Responsibility.** Serialize a request, stream SSE, retry, cancel, and format

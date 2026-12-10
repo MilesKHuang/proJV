@@ -70,6 +70,44 @@
 
 - **许愿模式。** `src/core/agent/wish.h` 就是全部状态（目标、pass 数、空转轮数、已记录决定、是否被 block）。`wish_decide` / `wish_block`（`src/core/agent/wish_tool.cpp`）始终注册，由 `Agent::getFilteredToolDefinitions()` 在没开 wish 时从请求里过滤掉——运行时注册/注销会在第二个线程写 `ToolRegistry` 的裸 map。`TuiApp::runAgentTurnLoop` 在 wish 激活且 TODO 未清空时继续循环，停止条件：TODO 清空（前提是曾经见过清单）、连续两轮空转、模型调 `wish_block`、50 个 pass、或 `/wish cancel`。
 
+### 谁拥有什么（工厂，以及哪些东西是合法共享的）
+
+一个 Agent 类型、一条回合循环，工厂是唯一入口（`agent_archetype::create`，
+`src/core/agent/agent_factory.cpp`）。`Spec` 说明一个 agent 是什么——种类、文件边界
+（`workspace/extraRoots/writeFiles`）、工具白名单、以及它展示给模型的 schema。
+`create` 返回 `AgentHandle`：它拥有这个 agent，并在没有"借用"时拥有它自己的
+`ToolRegistry`；agent 自己的状态工具（`update_todo`、`wish_decide`、`wish_block`）由
+工厂一次性装进那张表，**构造函数不再注册任何东西**。
+
+**每个 agent 都有自己的表与自己的边界。** 这一条消掉的是一整类 bug：一个在会话表上
+构造的 helper，会把上面那三个工具从原本拥有它们的 agent 手里拿走。
+`test_readonly_agent.cpp` 同时钉住两半——安全默认，以及调用方主动选择共享表时的旧危险。
+
+**只有三样东西是刻意共享的：**
+
+| 共享物 | 为什么必须唯一 | agent 拿到什么 |
+|---|---|---|
+| `mcp::Manager` | 每个 server 一条连接；第二个 manager 会把 server fork 两遍 | 句柄 |
+| `TaskRegistry` | 后台任务是会话的进程，dock 列的就是它们 | 句柄 |
+| `Storage` | 一个数据库文件一个写者，否则审计流会交错 | 句柄（main/daily 连工具表也是借会话的） |
+
+其余全部属于实例：client、进程 runner、工具表、会话、todo/wish 状态。
+`writeScope` 与 `diff_capture` 刻意是 thread_local——角色并发跑，彼此不共享任何东西。
+
+**一个 workspace 有三层保护，顺序固定：**
+
+1. **绑定**——`create(spec)` 按 spec 造这个 agent 的 `ToolPaths`，它手里的工具因此执行
+   的是**这个 agent 的**根，不是会话的；
+2. **隔离**——不同 workspace 的 agent 根本看不到对方的文件；pane 与派发的 helper 都是
+   这种情况；
+3. **串行**——当真共用同一个 workspace 时，破坏性与 build/test 类 shell 命令按 workspace
+   取一把锁（`core/tool/workspace_lock`）。只读命令从不取锁，所以并行不受影响，而派发器
+   完全不需要知道这件事。
+
+一个回合也可以是只读的（`TurnParams::mayWrite = false`）：该回合内边界拒绝任何写入，
+`exec_shell` 直接拒绝运行。派发还能再收窄：`request_agent{files: [...]}` 会变成这个批次的
+写范围，模型因此被告知"你可以动这几个文件"，而不是被信任为"可以动整个 workspace"。
+
 ## 5. API 客户端
 
 - **职责。** 序列化请求、SSE 流式、重试、取消，以及官方 Search / Fetch 结果的格式化。
