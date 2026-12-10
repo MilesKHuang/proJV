@@ -135,7 +135,8 @@ bool SessionRuntime::submit(const std::string& text) {
                 // back must still know which skills were injected. Agent writes the
                 // compaction/TODO/wish columns, this writes used_skills.
                 nlohmann::json arr = nlohmann::json::array();
-                for (const auto& s : usedSkills_) arr.push_back(s);
+                for (const auto& s : usedSkills_)
+                    arr.push_back(s);
                 if (storage_.isOpen()) storage_.setUsedSkills(arr.dump());
             }
 
@@ -168,7 +169,6 @@ bool SessionRuntime::submit(const std::string& text) {
             return true;
         }
     }
-
 
     // Other quick commands handled by the backend (/help /undo /restore).
     if (agent_->handleQuickCommand(trimmed)) return false;

@@ -226,8 +226,7 @@ void drawDiffSplit(const std::string& diff, int widthChars, float charW) {
         ImGui::NewLine();
     }
     if (total > static_cast<int>(rows.size())) {
-        studio_md::drawHint("... (" +
-                            std::to_string(total - static_cast<int>(rows.size())) +
+        studio_md::drawHint("... (" + std::to_string(total - static_cast<int>(rows.size())) +
                             " more rows, full diff in session db)");
     }
 }
@@ -802,8 +801,8 @@ void drawRoleCard(const Metrics& m, const layout::Rect& box, const view_model::A
         ui::icon(m, layout::Rect{in.x, nameY, lamp, nameH}, actions::Icon::Lamp, lampCol);
     }
     float x = in.x + lamp + gap;
-    const float nameW = std::min(ui::measure(m, a.name, Type::Small, false) + gap,
-                                 std::max(0.0f, in.right() - x));
+    const float nameW =
+        std::min(ui::measure(m, a.name, Type::Small, false) + gap, std::max(0.0f, in.right() - x));
     ui::textAt(m, layout::Rect{x, nameY, nameW, nameH}, a.name, p.text, Type::Small, false, 0.0f,
                0.0f);
     x += nameW;
@@ -813,8 +812,8 @@ void drawRoleCard(const Metrics& m, const layout::Rect& box, const view_model::A
         ui::icon(m, layout::Rect{x, nameY, lamp, nameH}, actions::Icon::Crown, p.accent);
     }
     if (!a.detail.empty() && in.h > nameH) {
-        const layout::Rect caption{in.x + lamp + gap, in.y + nameH, std::max(0.0f, in.w - lamp - gap),
-                                   std::max(1.0f, in.h - nameH)};
+        const layout::Rect caption{in.x + lamp + gap, in.y + nameH,
+                                   std::max(0.0f, in.w - lamp - gap), std::max(1.0f, in.h - nameH)};
         ui::textAt(m, caption, ui::fitLine(m, a.detail, caption.w, Type::Caption, false), p.textDim,
                    Type::Caption, false, 0.0f, 0.0f);
     }
@@ -844,8 +843,8 @@ void drawAgentStrip(App& app, const Frame& f) {
         const int col = static_cast<int>(i) % per;
         const int row = static_cast<int>(i) / per;
         const layout::Rect cell{origin.x + static_cast<float>(col) * (f.agentCellW + gap),
-                                origin.y + static_cast<float>(row) * (m.cardH + gap),
-                                f.agentCellW, m.cardH};
+                                origin.y + static_cast<float>(row) * (m.cardH + gap), f.agentCellW,
+                                m.cardH};
         if (i < shown) {
             drawRoleCard(m, cell, s.agents[i]);
         } else {
@@ -918,7 +917,9 @@ actions::State actionState(const App& app) {
 
 namespace {
 
-actions::State headerState(const App& app) { return actionState(app); }
+actions::State headerState(const App& app) {
+    return actionState(app);
+}
 
 // The four system icons, right-aligned: Theme (the visual system, former Theme +
 // Colors) / MCP / Config / Help. Low frequency, global, always in the same place
@@ -1392,14 +1393,13 @@ Frame computeFrame(App& app, const Metrics& m) {
         f.railSide = side;
         const float railW = side + 2.0f * m.gridGap;
         const float stack = 4.0f * side + 3.0f * m.gridGap + 2.0f * m.gridGap;
-        f.chatRail = layout::Rect{f.chat.right() - m.gridGap - railW, f.chat.y + m.gridGap, railW,
-                                  stack};
+        f.chatRail =
+            layout::Rect{f.chat.right() - m.gridGap - railW, f.chat.y + m.gridGap, railW, stack};
 
         // --- the cards: a grid, one cell width for every row of every column, the same
         // gap horizontally and vertically, and the panel's padding equal to that gap.
         // "+K" is a CELL of the grid, so the rows cannot end up with different columns.
-        const float cardsW =
-            std::max(120.0f, f.chat.w - 2.0f * m.gridGap - railW - m.gridGap);
+        const float cardsW = std::max(120.0f, f.chat.w - 2.0f * m.gridGap - railW - m.gridGap);
         const float gap = m.gridGap;
         const int per = std::max(1, static_cast<int>((cardsW + gap) / (m.cardW + gap)));
         size_t shown = s.agents.size();
