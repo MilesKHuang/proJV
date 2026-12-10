@@ -1980,8 +1980,6 @@ void App::tick() {
         // It is fed OUTPUT tokens only, and only while they move: the old figure
         // divided prompt+completion by the turn's length, so the first second of a
         // 30k-token context read as "30000 tok/s".
-        // --demo-chat pretends a turn is running: the clock has to run too, or the
-        // summary it feeds has nothing to show.
         const bool busyNow = pane.rt->isBusy() || (demoBusy_ && &pane == &active());
         if (busyNow) {
             // The baseline is "no output yet"; the samples come from fillSource, which
@@ -2010,6 +2008,18 @@ void App::tick() {
             notifyPending_ = true;
         }
         pane.wasBusy = busyNow;
+    }
+
+    // --demo-chat pretends a turn is running, and the clock it feeds is started INSIDE
+    // the per-pane loop above -- which a demo run never enters (the daily view is not a
+    // pane). Without this the elapsed / tok-s summary was empty in every screenshot, and
+    // the draw-order bug behind "the figures disappeared" could not be reproduced here.
+    if (demoBusy_ && panes_.empty()) {
+        if (!dailyView_.clock.running) work_clock::begin(dailyView_.clock, monotonicMs(), 0);
+        static int demoTokenTick = 0;
+        work_clock::noteTokens(dailyView_.clock, monotonicMs(), (++demoTokenTick) * 7);
+        const double demoRate = work_clock::tokensPerSecond(dailyView_.clock, monotonicMs());
+        if (demoRate > 0.0) dailyView_.heldRate = demoRate;
     }
 
     // An approval request appears and disappears on its own: follow the agent's
@@ -2214,7 +2224,9 @@ const ToolPaths& App::toolPaths() const {
 }
 
 std::string App::workSummary() const {
-    if (panes_.empty() || !runtime_) return std::string();
+    if (!runtime_) return std::string();
+    // `active()` is the daily view when no pane is open, and it carries the same clock:
+    // guarding on panes_ meant the daily assistant could never show how long it ran.
     const Pane& pane = active();
     // A pane that has never run a turn has nothing to report. Once it has, the two
     // numbers survive the turn's end: the length comes from the frozen finalElapsedMs

@@ -699,7 +699,10 @@ void drawDock(App& app, const Frame& f) {
                     mark = actions::Icon::Check;
                 } else if (inProgress) {
                     color = &ThemeColors::todoInProgress;
-                } else if (row.kind == "open") {
+                } else {
+                    // "open" and "pending" are the same thing to a reader -- not started.
+                    // Two shades drew two different kinds of row, and one of them read as
+                    // a heavier mark at the same size.
                     color = &ThemeColors::todoOpen;
                 }
                 const ImU32 col = studio_theme::field(color);
@@ -1025,18 +1028,27 @@ void drawStatusFigures(App& app, const Frame& f) {
     const std::string work = app.workSummary();
     if (work.empty() || f.statusFigures.empty()) return;
     const std::string receipt = app.receipt();
-    const float tier = tokens::linePx(m, Type::Small);
-    (void)tier;
-    float right = f.statusFigures.right() - tokens::spacePx(m, Space::Md);
+    const view_model::Screen& s = app.screen();
+    const float gap = tokens::spacePx(m, Space::Sm);
+    const float edge = tokens::spacePx(m, Space::Md);
+    // Where the bar's own segments end: the figures may not run into them, so the walk
+    // below repeats the bar's arithmetic instead of trusting "there will be room".
+    float used = f.statusFigures.x + edge;
+    for (size_t i = 0; i < s.statusBar.size(); ++i) {
+        const float w = ui::measure(m, s.statusBar[i].text, Type::Small, false);
+        used += (i > 0 ? ui::measure(m, "  |  ", Type::Small, false) : 0.0f) + w + gap * 0.5f;
+    }
+    float right = f.statusFigures.right() - edge;
     if (!receipt.empty()) {
         // The receipt keeps the far end; the figures sit to its left.
         const float rw =
             std::min(ui::measure(m, receipt, Type::Small, false), f.statusFigures.w * 0.5f);
-        right -= rw + tokens::spacePx(m, Space::Md);
+        right -= rw + edge;
     }
-    const float w = std::min(ui::measure(m, work, Type::Small, false),
-                             std::max(0.0f, right - f.statusFigures.x));
-    if (w <= 0.0f) return;
+    const float room = std::max(0.0f, right - used - gap);
+    // A figure squeezed below a few characters says nothing; the bar's segments win.
+    if (room < 40.0f * m.factor) return;
+    const float w = std::min(ui::measure(m, work, Type::Small, false), room);
     ui::textAt(m, layout::Rect{right - w, f.statusFigures.y, w, f.statusFigures.h},
                ui::fitLine(m, work, w, Type::Small, false), p.textDim, Type::Small, false, 1.0f,
                0.5f);
@@ -1514,8 +1526,11 @@ void drawFrame(App& app) {
         // frame, and anything drawn earlier in the same row is covered by it.
         drawQueued(app, g_frame);
         drawPrompt(app, g_frame);
-        drawStatusFigures(app, g_frame);
+        // The bar paints its own background and its own segments, so the figures that
+        // share its right end come AFTER it -- drawn first, they were covered by the
+        // fill and simply disappeared (reported within the hour).
         drawStatusBar(app, g_frame);
+        drawStatusFigures(app, g_frame);
         drawOverlayLayers(app, g_frame);
         drawSlash(app, g_frame);
     }
