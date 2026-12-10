@@ -161,6 +161,9 @@ class Agent {
     std::string roleFirstToolName() const {
         return roleToolDefs_.empty() ? std::string() : roleToolDefs_.front().name;
     }
+    // The schemas a report turn shows the model. Read-only view: the point of the list
+    // is that it equals what the role may call, and a test has to be able to see it.
+    const std::vector<ToolDefinition>& roleToolDefs() const { return roleToolDefs_; }
     void addRoleUserNudge(const std::string& text) { session.addMessage(Message::User(text)); }
 
     // Host-side interception of a tool call (design 12, stage 1).

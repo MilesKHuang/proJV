@@ -371,6 +371,12 @@ void SquadRunner::loadAgents() {
         spec.toolDefs = defs;
         spec.defaultMaxIters = config_.maxToolIters;
         spec.reportProtocol = true;
+        // The worker's boundary is the session's (design "Agent 工厂化", §5.2.1): the
+        // spec carries it, so the tools registered below enforce the same roots the
+        // session does, and `Agent::setWorkspacePath` names the right folder.
+        spec.workspace = childPaths_.workspace();
+        for (const ToolRoot& r : childPaths_.roots())
+            if (!r.path.empty() && r.path != spec.workspace) spec.extraRoots.push_back(r.path);
         // This worker runs its own child processes (design §5.2.2): one agent's cancel
         // must not reach another agent's shell.
         spec.ownsProcess = childTools_ != nullptr;
@@ -385,8 +391,9 @@ void SquadRunner::loadAgents() {
                 ToolRegistry& src = tools_ ? *tools_ : noTools_;
                 for (const ToolDefinition& d : src.getToolDefinitions()) {
                     const std::string name = d.name;
-                    own.registerTool(
-                        d, [&src, name](const std::string& args) { return src.execute(name, args); });
+                    own.registerTool(d, [&src, name](const std::string& args) {
+                        return src.execute(name, args);
+                    });
                 }
             };
         agent_archetype::AgentHandle handle = agent_archetype::create(*client, spec, builders);

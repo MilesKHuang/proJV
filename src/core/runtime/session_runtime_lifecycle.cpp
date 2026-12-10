@@ -639,10 +639,11 @@ bool SessionRuntime::runSquadBlocking(const std::string& name, const std::string
     // the only layer that may name tools/, so it lends the squad the registrar, and the
     // factory gives every worker its own runner. One lane's cancel can no longer reach
     // another lane's shell.
-    runner->setChildTools([this](ToolRegistry& reg, const ToolPaths& paths,
-                                 IProcessRunner* proc) {
-        registerCapabilityTools(reg, paths, proc);
-    });
+    runner->setChildTools(
+        [this](ToolRegistry& reg, const ToolPaths& paths, IProcessRunner* proc) {
+            registerCapabilityTools(reg, paths, proc);
+        },
+        paths_);
 
     SquadRunner* r = runner.get();
     {

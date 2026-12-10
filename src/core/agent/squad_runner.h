@@ -101,7 +101,13 @@ class SquadRunner {
     // each worker's shell against THAT worker's own process runner -- which is what
     // stops one lane's cancel from killing another lane's child.
     using ChildTools = std::function<void(ToolRegistry&, const ToolPaths&, IProcessRunner*)>;
-    void setChildTools(ChildTools builder) { childTools_ = std::move(builder); }
+    // The session's roots, handed over with the registrar: a worker's tools must be
+    // built against the SAME boundary the session uses. Without it `boundaryOf(spec)`
+    // is empty, and an empty ToolPaths allows everything (tool_paths.h).
+    void setChildTools(ChildTools builder, const ToolPaths& paths) {
+        childTools_ = std::move(builder);
+        childPaths_ = paths;
+    }
 
   private:
     void loadAgents();
@@ -143,6 +149,7 @@ class SquadRunner {
     // registry to live somewhere else -- and that somewhere was the session's, shared
     // by every worker.
     ChildTools childTools_;
+    ToolPaths childPaths_;
     std::map<std::string, agent_archetype::AgentHandle> agents_;
     // Stands in for a missing registry: the tests build a runner with `nullptr`
     // because every tool call is answered by a responder.

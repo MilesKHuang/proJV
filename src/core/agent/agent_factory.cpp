@@ -17,6 +17,8 @@
 // below -- same wiring, the handle just does not own the registry.
 #include "core/agent/agent_archetypes.h"
 
+#include <algorithm>
+
 #include "core/tool/registry.h"
 #include "platform/process/iprocess_runner.h"
 #include "platform/process/isystem_util.h"
@@ -46,8 +48,23 @@ void wire(AgentHandle& h, DeepSeekClient& client, const Spec& spec) {
     if (!spec.toolWhitelist.empty()) {
         const int iters =
             spec.defaultMaxIters > 0 ? spec.defaultMaxIters : decl(spec.kind).defaultMaxIters;
-        h.agent->setRoleTools(spec.toolDefs.empty() ? h.table->getToolDefinitions() : spec.toolDefs,
-                              spec.toolWhitelist, iters);
+        // The schemas the model is shown must be the ones it may call. With an explicit
+        // list (a squad's verbs + its roster) the caller decided; otherwise the table's
+        // list is narrowed to the whitelist -- a read-only helper must not be offered
+        // update_todo/wish_decide, which its own whitelist then refuses. Before this it
+        // was shown the whole table, wish tools included, and every request carried a
+        // tool it could never call.
+        std::vector<ToolDefinition> shown =
+            spec.toolDefs.empty() ? h.table->getToolDefinitions() : spec.toolDefs;
+        if (spec.toolDefs.empty()) {
+            std::vector<ToolDefinition> narrowed;
+            for (const ToolDefinition& d : shown)
+                if (std::find(spec.toolWhitelist.begin(), spec.toolWhitelist.end(), d.name) !=
+                    spec.toolWhitelist.end())
+                    narrowed.push_back(d);
+            shown = std::move(narrowed);
+        }
+        h.agent->setRoleTools(std::move(shown), spec.toolWhitelist, iters);
     } else if (spec.defaultMaxIters > 0) {
         h.agent->setRoleMaxIters(spec.defaultMaxIters);
     }

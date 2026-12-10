@@ -237,3 +237,44 @@ TEST_CASE("factory: a spec that owns its processes gets its own runner") {
     const bool differentRunners = first.runner.get() != second.runner.get();
     CHECK(differentRunners);
 }
+
+TEST_CASE("factory: a helper is shown only what its whitelist lets it call") {
+    // The report that started this: a read-only helper listed update_todo, wish_decide
+    // and wish_block among its tools. Its own whitelist refuses all three -- so the
+    // request was advertising tools it could never call, and the wish pair was shown
+    // outside wish mode, which the main path filters.
+    DeepSeekClient client;
+    ToolPaths roots("D:/work/alpha");
+    agent_archetype::Spec spec = agent_archetype::readonlyWorkerSpec(roots);
+    const agent_archetype::ToolBuilders builders =
+        [](ToolRegistry& reg, const agent_archetype::Spec&, IProcessRunner*) {
+            ToolDefinition read;
+            read.name = "read_file";
+            ToolDefinition write;
+            write.name = "write_file";
+            reg.registerTool(read, [](const std::string&) { return std::string("ok"); });
+            reg.registerTool(write, [](const std::string&) { return std::string("ok"); });
+        };
+    agent_archetype::AgentHandle h = agent_archetype::create(client, spec, builders);
+
+    // update_todo / wish_decide are on the table (the factory put them there) ...
+    bool tableHasTodo = false;
+    for (const ToolDefinition& d : h.tools->getToolDefinitions())
+        if (d.name == "update_todo") tableHasTodo = true;
+    CHECK(tableHasTodo);
+
+    // ... and none of them, nor write_file, is offered to the model.
+    bool offersRead = false, offersTodo = false, offersWish = false, offersWrite = false;
+    for (const ToolDefinition& d : h.agent->roleToolDefs())
+        if (d.name == "read_file")
+            offersRead = true;
+        else if (d.name == "update_todo")
+            offersTodo = true;
+        else if (d.name == "wish_decide")
+            offersWish = true;
+        else if (d.name == "write_file")
+            offersWrite = true;
+    CHECK(offersRead);
+    const bool onlyWhitelisted = !offersTodo && !offersWish && !offersWrite;
+    CHECK(onlyWhitelisted);
+}
