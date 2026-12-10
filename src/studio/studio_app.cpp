@@ -2015,10 +2015,14 @@ void App::tick() {
     // pane). Without this the elapsed / tok-s summary was empty in every screenshot, and
     // the draw-order bug behind "the figures disappeared" could not be reproduced here.
     if (demoBusy_ && panes_.empty()) {
-        if (!dailyView_.clock.running) work_clock::begin(dailyView_.clock, monotonicMs(), 0);
-        static int demoTokenTick = 0;
-        work_clock::noteTokens(dailyView_.clock, monotonicMs(), (++demoTokenTick) * 7);
-        const double demoRate = work_clock::tokensPerSecond(dailyView_.clock, monotonicMs());
+        // A SYNTHETIC clock, not the wall clock: the view-model baseline is a text
+        // comparison, and a real elapsed time made it differ on every run. 100 ms per
+        // frame and 7 tokens per frame give stable, plausible figures.
+        static int demoFrames = 0;
+        const long long nowMs = static_cast<long long>(++demoFrames) * 100;
+        if (!dailyView_.clock.running) work_clock::begin(dailyView_.clock, 0, 0);
+        work_clock::noteTokens(dailyView_.clock, nowMs, demoFrames * 7);
+        const double demoRate = work_clock::tokensPerSecond(dailyView_.clock, nowMs);
         if (demoRate > 0.0) dailyView_.heldRate = demoRate;
     }
 

@@ -880,15 +880,17 @@ TEST_CASE("toolbar: squares fixed, field grows, one centre line, equal margins")
         const float centre = parent.y + parent.h * 0.5f;
         for (const auto& c : row.cells)
             CHECK(near(c.y + c.h * 0.5f, centre));
-        // 4. one gap between neighbours, the same margin at both ends
-        CHECK(near(row.cells[0].x - parent.x, gap));
+        // 4. one gap between neighbours, and NO margin of its own: the parent is the
+        // row's box, so the first cell starts on its left edge and the last ends on its
+        // right one (an outer gap doubled the caller's margin and left the trailing
+        // icons floating inside the panel).
+        CHECK(near(row.cells[0].x - parent.x, 0.0f));
         CHECK(near(row.cells[1].x - row.cells[0].right(), gap));
         CHECK(near(row.cells[2].x - row.cells[1].right(), gap));
         CHECK(near(row.cells[3].x - row.cells[2].right(), gap));
-        CHECK(near(parent.right() - row.cells[3].right(), gap));
-        // 2. the field takes exactly what is left (four elements have five gaps: two
-        // ends and three between)
-        const float expected = width - 3.0f * side - 5.0f * gap;
+        CHECK(near(parent.right() - row.cells[3].right(), 0.0f));
+        // 2. the field takes exactly what is left (four elements, three gaps)
+        const float expected = width - 3.0f * side - 3.0f * gap;
         CHECK(near(row.cells[1].w, expected));
     }
 }

@@ -58,9 +58,15 @@ struct Panel {
 Panel splitPanel(const Metrics& m, const Rect& box) {
     Panel out;
     if (box.empty()) return out;
-    const float pad = tokens::spacePx(m, Space::Sm);
+    // ONE margin for all four edges, and one gap between the title and the body. The
+    // panel used to use the small step for its own edge and no gap at all under the
+    // title, so the title row and the toolbar row touched while the panel's outer margin
+    // was half the size -- "up, down, left, right" all disagreed. Outer margin = Md,
+    // inner gaps = Sm: that ordering is what makes a column read as one grid.
+    const float pad = tokens::spacePx(m, Space::Md);
+    const float inner = tokens::spacePx(m, Space::Sm);
     out.head = Rect{box.x + pad, box.y + pad, std::max(1.0f, box.w - 2.0f * pad), m.rowH};
-    const float bodyY = out.head.bottom();
+    const float bodyY = out.head.bottom() + inner;
     out.body = Rect{box.x + pad, bodyY, std::max(1.0f, box.w - 2.0f * pad),
                     std::max(0.0f, box.bottom() - bodyY - pad)};
     return out;
@@ -320,16 +326,34 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
     const Panel panel = splitPanel(m, box);
 
     // The title carries the collapse chevron: a click folds the whole column to its
-    // strip, for the frames where the transcript should have the width.
-    const std::string title = app.leftOpen() ? "v  Files" : ">  Files";
-    const float titleW = ui::measure(m, title, Type::Small, false) + tokens::spacePx(m, Space::Md);
-    const Rect titleBox{panel.head.x, panel.head.y, std::min(titleW, panel.head.w), panel.head.h};
-    if (ui::listRowAt(m, titleBox, title, false, false, Type::Small))
+    // strip, for the frames where the transcript should have the width. The chevron is a
+    // TRIANGLE, not a "v"/">" -- a letter standing in for a shape is the one thing design
+    // 03 rules out, and it also made the title's ink start 3 px right of every other row.
+    const float chev = std::min(m.iconSize, panel.head.h);
+    const Rect chevBox{panel.head.right() - chev, panel.head.y, chev, chev};
+    const Rect titleBox{panel.head.x, panel.head.y,
+                        std::max(1.0f, panel.head.w - chev - tokens::spacePx(m, Space::Sm)),
+                        panel.head.h};
+    if (ui::listRowAt(m, titleBox, "Files", false, false, Type::Small))
         app.setLeftOpen(!app.leftOpen());
+    {
+        // The marker itself: down when the column is open, right when it is folded.
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const float cx = chevBox.x + chevBox.w * 0.5f;
+        const float cy = chevBox.y + chevBox.h * 0.5f;
+        const float r = tokens::typePx(m, Type::Small) * 0.28f;
+        const ImU32 col = p.textDim;
+        if (app.leftOpen())
+            dl->AddTriangleFilled(ImVec2(cx - r, cy - r * 0.6f), ImVec2(cx + r, cy - r * 0.6f),
+                                  ImVec2(cx, cy + r * 0.7f), col);
+        else
+            dl->AddTriangleFilled(ImVec2(cx - r * 0.6f, cy - r), ImVec2(cx - r * 0.6f, cy + r),
+                                  ImVec2(cx + r * 0.7f, cy), col);
+    }
     if (!app.leftOpen()) return;
     drawPanelTitle(m,
-                   Rect{panel.head.x + titleW, panel.head.y, std::max(1.0f, panel.head.w - titleW),
-                        panel.head.h},
+                   Rect{panel.head.x + titleBox.w, panel.head.y,
+                        std::max(1.0f, panel.head.w - titleBox.w), panel.head.h},
                    "", app.tree().rootError(), p);
 
     // Toolbar: parent directory | path (Enter re-roots) | + a session here | refresh.
@@ -343,7 +367,11 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
     // splitter centres its cells on the parent's middle, so handing it the body put the
     // row in the vertical centre of a 1000 px panel -- the empty space above the toolbar
     // was the rest of the "band" it thought it had been given.
-    const Rect rowBand{panel.body.x, panel.body.y, panel.body.w, cell};
+    // The band stops where the ROWS stop, not where the card does: the tree scrolls, so
+    // its rows give up the scrollbar's width, and a toolbar that ignored that ended 14 px
+    // further right than every row under it -- the "left right do not line up" report.
+    const float scrollW = ImGui::GetStyle().ScrollbarSize;
+    const Rect rowBand{panel.body.x, panel.body.y, std::max(1.0f, panel.body.w - scrollW), cell};
     const studio::design::ToolbarRow row = studio::design::splitToolbarRow(rowBand, 4, cell, gap);
     if (row.cells.size() != 4) return;
     const Rect up = row.cells[0];
