@@ -4,10 +4,10 @@ set(PROJV_CORE_AGENT_SOURCES
     ${SRC_DIR}/core/agent/agent_types.h
     ${SRC_DIR}/core/agent/agent_internal.h
     ${SRC_DIR}/core/agent/agent_archetypes.h
+    ${SRC_DIR}/core/agent/agent_factory.cpp
     ${SRC_DIR}/core/agent/agent_request.cpp
     ${SRC_DIR}/core/agent/agent_side.cpp
-    ${SRC_DIR}/core/agent/agent.cpp
-    ${SRC_DIR}/core/agent/agent_role.cpp
+    ${SRC_DIR}/core/agent/agent.cpp    ${SRC_DIR}/core/agent/agent_role.cpp
     ${SRC_DIR}/core/agent/readonly_tools.cpp
     ${SRC_DIR}/core/agent/readonly_agent.cpp
     ${SRC_DIR}/core/agent/readonly_agent.h

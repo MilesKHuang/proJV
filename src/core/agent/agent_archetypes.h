@@ -25,8 +25,11 @@
 #include "core/tool/tool_paths.h"
 
 #include <functional>
+#include <memory>
 #include <string>
 #include <vector>
+
+class ToolRegistry; // global: the factory hands each agent its own table
 
 namespace agent_archetype {
 
@@ -111,7 +114,6 @@ struct Spec {
 
 // The physical tool registration, injected by the assembly point. `core` may not
 // include `tools/` (check_deps), so the factory asks for it instead of calling it.
-class ToolRegistry;
 using ToolBuilders = std::function<void(ToolRegistry&, const Spec&)>;
 
 // The read-only helper's spec (readonly_agent.cpp today): a worker with the read-only
@@ -142,5 +144,20 @@ inline Spec squadWorkerSpec(const ToolPaths& roots, std::vector<std::string> wri
     s.defaultMaxIters = maxIters;
     return s;
 }
+
+// What `create()` hands back: the agent and the two things that now belong to it.
+// The table comes first in the struct because the agent references it -- the handle is
+// the owner, and that ownership is the whole difference from `new Agent(client, tools)`.
+struct AgentHandle {
+    std::unique_ptr<ToolRegistry> tools; // this agent's own table
+    ToolPaths paths;                     // this agent's own file boundary
+    std::unique_ptr<Agent> agent;
+};
+
+// The factory. Builds the boundary from `spec`, registers the tools through
+// `builders` against that boundary, and hands the agent its own table. The three
+// construction sites in the repo still call the constructor directly; moving them
+// here is the next step (Phase 1 of the plan).
+AgentHandle create(DeepSeekClient& client, const Spec& spec, const ToolBuilders& builders);
 
 } // namespace agent_archetype

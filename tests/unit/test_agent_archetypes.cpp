@@ -166,3 +166,50 @@ TEST_CASE("spec: a default spec is a worker with nothing pinned") {
     const bool kindDefaultIters = s.defaultMaxIters == 0; // 0 = the kind's own row
     CHECK(kindDefaultIters);
 }
+// ---- the factory (design "Agent 工厂化", Phase 1) -----------------------------
+
+TEST_CASE("factory: two agents from two specs have their own table and boundary") {
+    // The two things that used to be shared, in one case: the tool table (so a helper
+    // could take update_todo over -- test_readonly_agent.cpp's probe) and the file
+    // boundary (so "may write here" meant "this session may write here").
+    DeepSeekClient client;
+    ToolPaths rootsA("D:/work/alpha");
+    ToolPaths rootsB("D:/work/beta");
+
+    const agent_archetype::Spec sa = agent_archetype::readonlyWorkerSpec(rootsA);
+    const agent_archetype::Spec sb = agent_archetype::readonlyWorkerSpec(rootsB);
+    agent_archetype::AgentHandle ha = agent_archetype::create(client, sa, {});
+    agent_archetype::AgentHandle hb = agent_archetype::create(client, sb, {});
+
+    REQUIRE(ha.agent != nullptr);
+    REQUIRE(hb.agent != nullptr);
+    REQUIRE(ha.tools != nullptr);
+    REQUIRE(hb.tools != nullptr);
+
+    // Two tables, not one: this is what the probe found missing.
+    const bool differentTables = ha.tools.get() != hb.tools.get();
+    CHECK(differentTables);
+    // ...and two boundaries, each built from its own spec.
+    const bool differentWorkspaces = ha.paths.workspace() != hb.paths.workspace();
+    CHECK(differentWorkspaces);
+}
+
+TEST_CASE("factory: an update_todo call through one agent's table stays there") {
+    // The probe in test_readonly_agent.cpp shows two Agentes on ONE registry stealing
+    // each other's checklist. Through the factory each has its own table, so the same
+    // call reaches exactly the agent it was made for -- symptom 5, removed.
+    DeepSeekClient client;
+    ToolPaths roots("D:/work/alpha");
+    const agent_archetype::Spec spec = agent_archetype::squadWorkerSpec(roots, {}, 3);
+    agent_archetype::AgentHandle first = agent_archetype::create(client, spec, {});
+    agent_archetype::AgentHandle second = agent_archetype::create(client, spec, {});
+
+    const std::string init = "{\"action\":\"init\",\"tasks\":\"1. Build\\n2. Test\"}";
+    first.tools->execute("update_todo", init);
+
+    const bool firstHasIt =
+        first.agent->copyTodoData().pendingTodo.find("Build") != std::string::npos;
+    CHECK(firstHasIt);
+    const bool secondIsEmpty = second.agent->copyTodoData().pendingTodo.empty();
+    CHECK(secondIsEmpty);
+}
