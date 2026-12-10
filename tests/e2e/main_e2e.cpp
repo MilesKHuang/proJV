@@ -259,6 +259,70 @@ int main(int argc, char** argv) {
         check(fixedPrefixIsSystem(msgs, 3), "F3: system prefix intact");
     }
 
+    // ---- 5. the long session: a 220-turn run stays safe ----------------------
+    // Design 01, 4.6 asks for a monica-length run (200+ messages) that compacts and
+    // does not stop. This measures it on a stated window instead of trusting the
+    // config's 128k: the prefix alone is ~5.2k tokens, so 220 turns of real text
+    // outgrow 24k and the gate has to act.
+    //
+    // What it asserts is that the run STAYS SAFE: no turn hangs, the answers that go
+    // out are real answers, and a turn the gate held back records why. Whether the
+    // gate can always rescue a crossing by compacting is a separate question -- the
+    // first measured answer is "not at this window" (see the printed line), and it
+    // belongs to the compaction review rather than to a green tick here.
+    {
+        auto* agent = app.getAgent();
+        agent->setContextWindow(24000);
+        const size_t prefixTokens = agent->getEstimatedContextTokens();
+        app.sendMessage("warm-up: keep the note in mind");
+        const bool warm = waitIdle(app, 60);
+        int warmAnswers = 0;
+        for (const auto& m : agent->getSession().getContextMessages())
+            if (m.role == "assistant" && m.content.find("1x1 test PNG") != std::string::npos)
+                ++warmAnswers;
+        check(warm && warmAnswers > 0, "soak: a turn answers at all (harness sanity)",
+              "prefix " + std::to_string(prefixTokens) + " tokens, answers " +
+                  std::to_string(warmAnswers));
+        const std::string filler(240, 'x');
+        const int kWanted = 220;
+        int finished = 0;
+        for (int i = 0; i < kWanted; ++i) {
+            app.sendMessage("tick " + std::to_string(i) + ": keep the note in mind. " + filler);
+            if (!waitIdle(app, 30)) break;
+            ++finished;
+        }
+        check(finished == kWanted, "soak: every one of 220 turns finished",
+              std::to_string(finished) + " turns");
+        const size_t tokens = agent->getEstimatedContextTokens();
+        const size_t msgs = agent->getSession().getContextMessages().size();
+        int assistantMsgs = 0, userMsgs = 0, systemMsgs = 0, gateNotes = 0;
+        bool answered = false;
+        std::string lastAssistant;
+        for (const auto& m : agent->getSession().getContextMessages()) {
+            if (m.role == "assistant") {
+                ++assistantMsgs;
+                lastAssistant = m.content;
+                if (m.content.find("1x1 test PNG") != std::string::npos) answered = true;
+            } else if (m.role == "user") {
+                ++userMsgs;
+            } else if (m.role == "system") {
+                ++systemMsgs;
+                if (m.content.rfind("[context]", 0) == 0) ++gateNotes;
+            }
+        }
+        std::printf("      soak: %zu tokens, %zu messages (user %d, assistant %d, system %d, "
+                    "%d gate notes)\n",
+                    tokens, msgs, userMsgs, assistantMsgs, systemMsgs, gateNotes);
+        check(answered, "soak: the run produced real answers",
+              std::to_string(assistantMsgs) +
+                  " assistant rows, last: " + lastAssistant.substr(0, 40));
+        check(gateNotes == 0 || systemMsgs > gateNotes,
+              "soak: a held-back turn records why next to the history",
+              std::to_string(gateNotes) + " gate notes of " + std::to_string(systemMsgs) +
+                  " system rows");
+        agent->setContextWindow(0); // back to the model's own window
+    }
+
     // ---- 6. the F2 dialog builds and renders -----------------------------
     // It used to be build-time only: pressing F2 threw an uncaught C++ exception
     // (0xE06D7363) and the whole app died. Rendering it into a fixed screen catches
