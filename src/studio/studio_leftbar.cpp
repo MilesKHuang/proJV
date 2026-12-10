@@ -339,8 +339,12 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
     // unit test, so the fourth round cannot.
     const float cell = m.controlH;
     const float gap = tokens::spacePx(m, Space::Sm);
-    const studio::design::ToolbarRow row =
-        studio::design::splitToolbarRow(panel.body, 4, cell, gap);
+    // The parent this takes is a BAND one cell tall, not the whole panel body: the
+    // splitter centres its cells on the parent's middle, so handing it the body put the
+    // row in the vertical centre of a 1000 px panel -- the empty space above the toolbar
+    // was the rest of the "band" it thought it had been given.
+    const Rect rowBand{panel.body.x, panel.body.y, panel.body.w, cell};
+    const studio::design::ToolbarRow row = studio::design::splitToolbarRow(rowBand, 4, cell, gap);
     if (row.cells.size() != 4) return;
     const Rect up = row.cells[0];
     const Rect fieldBox = row.cells[1];

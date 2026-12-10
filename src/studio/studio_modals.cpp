@@ -356,7 +356,12 @@ void bodyThemeEditor(App& app, const Metrics& m, const Palette& p) {
     const view_model::ThemeEditorPanel& te = app.screen().themeEditor;
     const float width = ImGui::GetContentRegionAvail().x;
     const float listW = std::min(220.0f * m.factor, width * 0.42f);
-    const float height = std::max(80.0f, ImGui::GetContentRegionAvail().y);
+    // The editor gets what is left, but never so much that the DIALOG starts scrolling:
+    // 74 fields made the list taller than the window and the body scrolled as well, so
+    // the panel had two scrollbars and the hex box drifted off the bottom. The list
+    // scrolls inside this height instead.
+    const float height =
+        std::max(120.0f * m.factor, std::min(ImGui::GetContentRegionAvail().y, 320.0f * m.factor));
     const ImVec2 at = ImGui::GetCursorScreenPos();
 
     const Rect listBox{at.x, at.y, listW, height};

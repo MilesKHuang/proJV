@@ -18,7 +18,10 @@
 
 namespace studio::design {
 
-// `parent` is the row's own rect (already inset by the caller's page margin). `squares`
+// `parent` is the ROW's own band: one cell tall, already inset by the caller's margin.
+// Passing a taller box is the caller's bug -- the cells are centred on the parent's
+// middle, so a whole panel body puts the row in the middle of the panel (that happened,
+// and the empty band above the toolbar is what a reader sees). `squares`
 // is how many fixed cells there are; the growing field sits between the first and the
 // rest, so `squares >= 1` and the field is cell index 1 when squares >= 2.
 struct ToolbarRow {
