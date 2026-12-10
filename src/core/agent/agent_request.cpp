@@ -305,27 +305,13 @@ std::string Agent::summarizeConversationForSharing() {
     // Small session: the digest IS the summary, no API call needed.
     if (local.size() < 6000) return local;
 
-    // 3. Ask the model, with the compactor's own prompt. Read-only: nothing is
-    //    applied to the session, so a squad run can never rewrite the conversation.
-    ChatRequest req;
-    req.model = model_;
-    req.messages.push_back(Message::System(loadPromptFile("compactor.md")));
-    req.messages.push_back(Message::User(local));
-    req.stream = false;
-    req.maxTokens = std::min(configMaxTokens, 2048);
-    req.temperature = 0.0;
-    std::string err;
-    const ChatResponse resp = client.sendMessage(req, &err);
-    if (!err.empty() || resp.messages.empty()) {
-        debugLogWarnf("[Agent] shared-context summary failed (%s); using the local digest",
-                      err.empty() ? "empty response" : err.c_str());
-        return local;
-    }
-    const std::string s = resp.messages.back().content;
-    if (s.size() < 50) {
-        debugLogWarnf("[Agent] shared-context summary too short (%zu bytes); using the local "
-                      "digest",
-                      s.size());
+    // 3. Ask the model, with the compactor's own prompt -- through the same stateless
+    //    function the A class uses (design "Agent 工厂化", §5.3.1). Read-only: nothing
+    //    is applied to the session, so a squad run can never rewrite the conversation.
+    const std::string s = compactor::summarize(client, model_, loadPromptFile("compactor.md"),
+                                               local, std::min(configMaxTokens, 2048));
+    if (s.empty()) {
+        debugLogWarn("[Agent] shared-context summary unavailable; using the local digest");
         return local;
     }
     debugLogf("[Agent] shared context: %zu bytes of transcript -> %zu byte summary", local.size(),
