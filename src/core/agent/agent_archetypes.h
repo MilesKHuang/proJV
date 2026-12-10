@@ -107,6 +107,7 @@ struct Spec {
     std::vector<std::string> writeFiles; // optional: narrow writes to these files
     // --- behaviour that belongs to the instance -------------------------------
     std::vector<std::string> toolWhitelist; // empty = the kind's full set
+    std::string roleName;                   // roster identity ("reader"), "" = unnamed
     std::string systemPrompt;               // "" = the kind's own
     int defaultMaxIters = 0;                // 0 = the kind's row
     bool reportProtocol = false;            // the entry point still decides for main

@@ -34,6 +34,9 @@ AgentHandle create(DeepSeekClient& client, const Spec& spec, const ToolBuilders&
 
     h.agent = std::make_unique<Agent>(client, *h.tools);
     apply(*h.agent, spec.kind);
+    // The two per-instance strings: who it is on the dock, and the prompt it carries.
+    if (!spec.roleName.empty()) h.agent->setRoleName(spec.roleName);
+    if (!spec.systemPrompt.empty()) h.agent->setRoleSystemPrompt(spec.systemPrompt);
     // A whitelist is a role's whole permission model; without one the agent keeps the
     // table it was given, which is what a main/daily agent wants.
     if (!spec.toolWhitelist.empty()) {

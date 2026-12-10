@@ -148,7 +148,8 @@ void SessionRuntime::setupTools() {
                             answers[i] = "[cancelled] this batch was stopped before this task ran";
                             continue;
                         }
-                        answers[i] = readonly_agent::ask(helperClient, tools_, tasks[i].prompt);
+                        answers[i] =
+                            readonly_agent::ask(helperClient, tools_, toolPaths(), tasks[i].prompt);
                     }
                 });
             }

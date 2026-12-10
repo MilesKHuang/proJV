@@ -9,7 +9,7 @@
 class Agent;
 class DeepSeekClient;
 class ToolRegistry;
-
+class ToolPaths;
 // The read-only helper the main agent can dispatch a question to (design 12, 3c).
 //
 // Off by default: nothing calls this until the host registers a tool for it. The
@@ -31,7 +31,11 @@ using Responder = std::function<ToolCall(const std::string&, const std::vector<M
 // There is no single-question TOOL any more (design 01, section 6): the tool is
 // `dispatch_agents`, which runs a batch, and a lone question is a batch of one task.
 // This function is the batch's per-task primitive, not a second entry point.
-std::string ask(DeepSeekClient& client, ToolRegistry& tools, const std::string& question,
-                int maxIters = 4);
+//
+// `roots` is the boundary the helper inherits from its dispatcher: since the factory
+// (design "Agent 工厂化", Phase 1) each helper carries its own ToolPaths built from
+// it, instead of capturing the session's.
+std::string ask(DeepSeekClient& client, ToolRegistry& tools, const ToolPaths& roots,
+                const std::string& question, int maxIters = 4);
 
 } // namespace readonly_agent

@@ -4,19 +4,11 @@
 #include "core/agent/agent_archetypes.h"
 #include "core/agent/readonly_tools.h"
 #include "core/tool/registry.h"
+#include "core/tool/tool_paths.h"
 
 namespace readonly_agent {
 
 namespace {
-
-// The definitions the helper is allowed to see: exactly its whitelist, taken from
-// the session's registry so the two can never disagree.
-std::vector<ToolDefinition> defsFor(const ToolRegistry& tools) {
-    std::vector<ToolDefinition> out;
-    for (const auto& d : tools.getToolDefinitions())
-        if (readonly_tools::has(d.name)) out.push_back(d);
-    return out;
-}
 
 const char* kPrompt =
     "You are a read-only helper. You may read files, list directories, search files "
@@ -30,29 +22,39 @@ const char* kPrompt =
 
 } // namespace
 
-std::string ask(DeepSeekClient& client, ToolRegistry& tools, const std::string& question,
-                int maxIters) {
-    // setRoleTools once, here: the iteration cap is this call's, so re-setting it
-    // over make()'s default would be a second write of the same field.
-    auto agent = std::make_unique<Agent>(client, tools);
-    agent->setRoleName("reader");
-    agent->setRoleSystemPrompt(kPrompt);
-    agent->setRoleThinking(true);
-    agent->setRoleTools(defsFor(tools), readonly_tools::names(), maxIters);
+std::string ask(DeepSeekClient& client, ToolRegistry& tools, const ToolPaths& roots,
+                const std::string& question, int maxIters) {
+    // The helper now gets its OWN table and its OWN boundary (design "Agent 工厂化",
+    // Phase 1). Before this it was built on the caller's registry, which cost two
+    // things the caller had to work around:
+    //   * its constructor re-registered update_todo/wish_decide on the caller's table,
+    //     so the main agent's checklist stopped moving (test_readonly_agent.cpp pins
+    //     that defect, and the fix is this file no longer doing it);
+    //   * its destructor tripped the caller's cancel flag through the shared table, so
+    //     every finished helper looked like a refused tool until the flag was reset.
+    // The tools themselves still come from the caller's table -- they are the session's
+    // tools -- but the helper's copy of the table is its own, and it captures the
+    // boundary the caller gave it.
+    agent_archetype::Spec spec = agent_archetype::readonlyWorkerSpec(roots, maxIters);
+    spec.roleName = "reader";
+    spec.systemPrompt = kPrompt;
+    const agent_archetype::ToolBuilders builders = [&tools](ToolRegistry& own,
+                                                            const agent_archetype::Spec& s) {
+        for (const ToolDefinition& d : tools.getToolDefinitions()) {
+            if (!readonly_tools::has(d.name)) continue;
+            const std::string name = d.name;
+            own.registerTool(
+                d, [&tools, name](const std::string& args) { return tools.execute(name, args); });
+        }
+        (void)s;
+    };
+
+    agent_archetype::AgentHandle helper = agent_archetype::create(client, spec, builders);
     TurnParams params;
     params.maxToolIters = maxIters;
     params.depth = 1; // a dispatched helper may not dispatch further
     params.mayWrite = false;
-    agent_archetype::apply(*agent, agent_archetype::Kind::Worker);
-    const std::string out = agent->runRoleTurn(question, params).text;
-    // The helper is thrown away at the end of this call, and ~Agent() cancels what it
-    // holds -- including the registry, which belongs to the CALLER's session. Left
-    // alone, every finished helper would leave the caller's tool table marked
-    // cancelled, and the caller's turn would look like the user had refused a tool.
-    // The caller's own cancel flag is unaffected: that is the one that ends a turn.
-    agent.reset();
-    tools.resetCancel();
-    return out;
+    return helper.agent->runRoleTurn(question, params).text;
 }
 
 } // namespace readonly_agent
