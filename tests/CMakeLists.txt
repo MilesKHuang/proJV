@@ -26,6 +26,7 @@ set(ENGINE_TESTS
     unit/test_config.cpp
     unit/test_ctrlc_guard.cpp
     unit/test_daily_driver.cpp
+    unit/test_daily_scheduler.cpp
     unit/test_delete_guard.cpp
     unit/test_diff_capture.cpp
     unit/test_help_text.cpp
@@ -44,6 +45,9 @@ set(ENGINE_TESTS
     unit/test_session_runtime.cpp
     unit/test_session_title.cpp
     unit/test_session_state.cpp
+    unit/test_sdk.cpp
+    unit/test_sdk_glue.cpp
+    unit/test_sdk_tool_paths.cpp
     unit/test_shared_context.cpp
     unit/test_skill_index.cpp
     unit/test_squad_budget.cpp
@@ -63,6 +67,7 @@ set(ENGINE_TESTS
     unit/test_todo_tool.cpp
     unit/test_token_estimate.cpp
     unit/test_turn_params.cpp
+    unit/test_turn_driver.cpp
     unit/test_turn_end.cpp
     unit/test_view_image.cpp
     unit/test_worker_wait.cpp
