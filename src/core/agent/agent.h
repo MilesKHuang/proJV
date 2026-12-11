@@ -87,6 +87,24 @@ class Agent {
     void setTurnSkillBlock(const std::string& block) { turnSkillBlock_ = block; }
 
     void approveTool(int action);
+    // Who answers "may this command run" when the policy asks (design 01 SDK, 3.6).
+    // Called on the TURN thread, synchronously: the turn is blocked until it returns,
+    // so a host must not do UI work here -- answer and return. Unset (the TUI, the
+    // studio, every test that drives approveTool) keeps the dialog rendezvous below,
+    // byte for byte.
+    std::function<bool(const ApprovalRequest&)> onApprovalRequest;
+    // Scripted reply for the MAIN turn (design 01 SDK, "no key" strategy). A role turn
+    // already had one (setRoleResponderText); the main path had none, so an example or
+    // a test without an API key could not run a single turn. Empty = the real stream.
+    // The text is what the assistant says; the calls are what it asks to run, so an
+    // example can exercise a tool and its approval, not just prose.
+    struct ScriptedReply {
+        std::string text;
+        std::vector<ToolCall> calls;
+    };
+    void setTurnResponder(std::function<ScriptedReply(const std::vector<Message>&)> cb) {
+        turnResponder_ = std::move(cb);
+    }
     // --- role mode (design 12, stage 2b; one class since design 01) -------
     // A role is this same class with a private conversation, a local tool table and
     // a submit tool. Nothing here reads or writes the main turn's state: a role turn
@@ -542,6 +560,7 @@ class Agent {
     std::function<std::vector<ToolCall>(const std::string&, const std::vector<Message>&)>
         roleMultiResponder_;
     std::function<std::string(const std::string&, const std::vector<Message>&)> roleTextResponder_;
+    std::function<ScriptedReply(const std::vector<Message>&)> turnResponder_;
 
     std::string currentContent_;
     std::string currentReasoning_;

@@ -24,7 +24,7 @@ import re
 import sys
 
 INCLUDE_RE = re.compile(r'^\s*#\s*include\s+"([^"]+)"')
-MODULES = ('common', 'client', 'core', 'platform', 'tools', 'tui', 'view', 'studio')
+MODULES = ('common', 'client', 'core', 'platform', 'tools', 'tui', 'view', 'studio', 'sdk')
 
 ALLOWED = {
     'common': set(),
@@ -33,6 +33,11 @@ ALLOWED = {
     'core': {'common', 'client', 'platform'},
     'tools': {'common', 'client', 'platform', 'core'},
     'view': {'common', 'client', 'platform', 'core'},
+    # sdk -- the embedding surface (design "SDK / HarnessCore"). It sits on the
+    # engine like view/ does: it may name core, client, platform and common, and it
+    # may NOT name tools/ or view/ (the assembly inside SessionRuntime does the tool
+    # registration; the SDK must not reach around it).
+    'sdk': {'common', 'client', 'platform', 'core'},
     'tui': set(MODULES) - {'tui'},
     'studio': set(MODULES) - {'studio'},
 }

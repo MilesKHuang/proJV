@@ -30,6 +30,7 @@
 #include "core/runtime/task_registry.h"
 #include "core/agent/turn_requests.h"
 #include "core/runtime/worker_wait.h"
+#include "core/runtime/turn_driver.h"
 #include "core/tool/registry.h"
 #include "core/tool/tool_paths.h"
 #include "core/store/session_info.h"
@@ -55,6 +56,75 @@ class SessionRuntime {
   public:
     SessionRuntime();
     ~SessionRuntime();
+
+    // --- the SDK assembly surface (design "SDK / HarnessCore") -------------
+    //
+    // Everything in this block must be set BEFORE initialize(): initialize() reads
+    // it once and builds paths_, the tool table and the agent from it (W3). None of
+    // it changes what a front-end does -- a front-end sets nothing here, and then
+    // every value below falls back to exactly the path or policy it had.
+
+    // Where the parts of the install live. `configured == false` (the default, and
+    // what the TUI and the studio leave it at) derives every path from the exe, as
+    // it always did. `configured == true` means "use exactly these, and an empty
+    // field is a subsystem that is OFF" -- which is what makes an embedded session
+    // independent of the directory the host binary happens to sit in (W5).
+    struct Directories {
+        bool configured = false;
+        std::string root;       // the projv_files folder itself: the writable install
+                                // root, and the path named in [ENVIRONMENT]
+        std::string prompts;    // role prompt files; "" = no prompts, empty system prompt
+        std::string squads;     // squad folders; "" = no squads
+        std::string skills;     // skill folders; "" = none indexed
+        std::string pytool;     // python tool folders; "" = none registered
+        std::string sessions;   // session databases; "" = none created
+        std::string mcpFile;    // mcp.json; "" = no MCP manager at all
+        std::string memoryFile; // memory.md; "" = no memory block, no update_memory
+    };
+    void setDirectories(Directories d) { dirs_ = std::move(d); }
+    const Directories& directories() const { return dirs_; }
+    // false = nothing is written to a session database: the agent is handed
+    // persist::NullSink, no database is lazily created and no sessions directory is
+    // made (W4). A turn still runs and still emits its events -- the conversation
+    // just lives in memory.
+    void setPersistToDisk(bool on) { persistToDisk_ = on; }
+
+    // /undo for this session. False leaves snapshotStore_ = kNoStore: no baseline
+    // scan, no per-turn copy. The SDK's default.
+    void setSnapshotsEnabled(bool on) { snapshotsEnabled_ = on; }
+
+    // Which built-in tools the table carries. Off/partial is applied while the table
+    // is built, so the capability map and the request prefix really lose them.
+    enum class BuiltinTools { All, ReadOnly, None };
+    void setBuiltinTools(BuiltinTools k) { builtin_ = k; }
+    // A host capability: a plain function the model can call. Not a plugin -- it is
+    // registered into THIS session's table by the host that owns the process (§6.3).
+    struct CustomTool {
+        ToolDefinition def;
+        ToolExecutor run;
+    };
+    void setCustomTools(std::vector<CustomTool> tools) { customTools_ = std::move(tools); }
+    // Scripted replies for a squad's workers, by agent id (design "SDK", 2.1 "no key"
+    // strategy). The engine's own tests drive a squad this way; here it is reachable
+    // from an embedding host, so "the whole chain runs without an API key" covers the
+    // squad phase too and not just the main turn. Empty (the app) changes nothing.
+    using SquadResponder =
+        std::function<ToolCall(const std::string& verb, const std::vector<Message>& session)>;
+    using SquadTextResponder =
+        std::function<std::string(const std::string& verb, const std::vector<Message>& session)>;
+    void setSquadResponders(std::vector<std::pair<std::string, SquadResponder>> responders,
+                            std::vector<std::pair<std::string, SquadTextResponder>> text = {});
+    // Where a squad worker's tools come from (design "SDK", 6.3):
+    //   false (default) -- path A: each worker's table is rebuilt at its own boundary,
+    //                      so it does NOT inherit this session's customTools;
+    //   true            -- path B: the workers forward this session's table, so they do.
+    // A product choice, not a hidden switch: a host that supplies one tool table wants
+    // B, and the app wants A.
+    void setShareToolsWithChildren(bool on) { shareToolsWithChildren_ = on; }
+
+    // The SDK's way in: take the AppConfig that was handed over and do NOT read
+    // config.toml (W5/E1). initialize() is the app's way in and still reads it.
+    bool initializeWithConfig(const AppConfig& cfg);
 
     // Platform layer: one process runner for the whole process (see
     // iprocess_runner.h). Must be set before initialize().
@@ -123,6 +193,15 @@ class SessionRuntime {
 
     // Same as run(), on a worker thread; onTurnComplete fires when it returns.
     void startAsync();
+
+    // One conversation turn, blocking, WITHOUT the slash-command layer (W1): the
+    // text goes into the turn as a user message, so a question that starts with '/'
+    // is a question. Returns the assistant prose of the whole turn, concatenated
+    // across its rounds (a turn that called tools has text before and after them).
+    // Empty when the turn failed, produced no text, or was refused -- `askError()`
+    // says which.
+    std::string ask(const std::string& text, std::vector<ImageAttachment> images = {});
+    const std::string& askError() const { return askError_; }
 
     // Start an installed squad as its own phase ("/<squad> <topic>").
     void startSquad(const std::string& name, const std::string& topic,
@@ -217,6 +296,17 @@ class SessionRuntime {
     void setTerminalStatusEnabled(bool on) { terminalStatusEnabled_ = on; }
 
   private:
+    bool initializeCore();
+    // The path of one install part: what the caller configured, else the classic
+    // derivation from the exe. One function per part, so "configured" is decided in
+    // one place and a new consumer cannot invent a third rule.
+    std::string promptsDir() const;
+    std::string squadsDirPath() const;
+    std::string skillsDirPath() const;
+    std::string pytoolDirPath() const;
+    std::string mcpFilePath() const;
+    std::string memoryFilePath() const;
+    std::string installRoot() const;
     void setupTools();
     std::string activePromptContent() const;
     void injectFixedBlocks();
@@ -234,6 +324,23 @@ class SessionRuntime {
     void applyConfigToAgent();
     void reinitConversation();
     void runTurnLoop();
+    // --- the turn chain (design "SDK", 7.0; turn_driver.h) -----------------
+    //
+    // One driver per reason a turn continues, walked in Order order by runTurnLoop.
+    // Each is a straight move of one `if` block that used to sit inline, so the
+    // behaviour is identical by construction and the four baselines are the proof.
+    // Adding a sixth reason = one more method + one more row in driverChain().
+    using DriverDecision = turn_driver::Decision;
+    struct DriverStep {
+        turn_driver::Order order;
+        DriverDecision (SessionRuntime::*drive)();
+    };
+    static const std::vector<DriverStep>& driverChain();
+    DriverDecision driveImage();
+    DriverDecision driveSquad();
+    DriverDecision driveTask();
+    DriverDecision driveQueue();
+    DriverDecision driveWish();
     void doWork();
     bool runSquadBlocking(const std::string& name, const std::string& topic,
                           const std::string& rawInput);
@@ -306,6 +413,23 @@ class SessionRuntime {
     std::string sessionsDir_;         // where the DBs go (override, else sessions/)
     std::string sessionsDirOverride_; // setSessionsDir(); "" = projv_files/sessions
     Capabilities capabilities_;       // setResident() sets all three at once
+    // --- the SDK assembly surface (see the public block above) ---------------
+    Directories dirs_;
+    bool persistToDisk_ = true;
+    bool snapshotsEnabled_ = true;
+    BuiltinTools builtin_ = BuiltinTools::All;
+    std::vector<CustomTool> customTools_;
+    std::vector<std::pair<std::string, SquadResponder>> squadResponders_;
+    std::vector<std::pair<std::string, SquadTextResponder>> squadTextResponders_;
+    bool shareToolsWithChildren_ = false;
+    // The sink a non-persisting session hands its agent: every write is dropped and
+    // every read says "nothing there", so the agent's own logic runs unchanged.
+    persist::NullSink nullSink_;
+    // ask(): the turn thread appends the assistant prose here, the caller reads it
+    // after run(). Only while a capture is armed, so a normal turn pays one bool.
+    bool captureAnswer_ = false;
+    std::string answer_;
+    std::string askError_;
     std::vector<std::string> promptFiles_;
     int activePromptIndex_ = 0;
 

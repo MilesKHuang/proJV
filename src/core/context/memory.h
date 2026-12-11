@@ -28,16 +28,18 @@ constexpr size_t kMaxDoing = 7;
 constexpr size_t kMaxAchievement = 10;
 
 // Absolute path of projv_files/memory.md ("" when projv_files is missing).
-std::string memoryPath();
+// `file` non-empty is an embedded session's own memory file (design "SDK", 6.4);
+// empty keeps the install's, exactly as before.
+std::string memoryPath(const std::string& file = std::string());
 
 // Write the three-heading skeleton when the file does not exist yet. Never
 // overwrites: a file the user edited by hand is theirs. False when the file
 // could neither be found nor created.
-bool ensureMemoryFile();
+bool ensureMemoryFile(const std::string& file = std::string());
 
 // The [MEMORY] block for one request. Empty when no item is stored: a fresh
 // install must send exactly the bytes it sent before this feature existed.
-std::string buildMemoryBlock();
+std::string buildMemoryBlock(const std::string& file = std::string());
 
 // -- pure core (tested without touching the disk) ------------------------
 // Parse `text`, drop the oldest items until every cap holds, and render the
@@ -55,6 +57,6 @@ std::string applyUpdate(const std::string& text, const std::string& section,
 // reads: "ok section=... action=... items=N pruned=M bytes=B", or "Error: ...".
 // The path check stays with the tool: only the tool has the session's ToolPaths.
 std::string applyUpdateToFile(const std::string& section, const std::string& action,
-                              const std::string& text);
+                              const std::string& text, const std::string& file = std::string());
 
 } // namespace memory

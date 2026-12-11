@@ -28,6 +28,12 @@ size_t ToolRegistry::unregisterByNamePrefix(const std::string& prefix) {
     return removed;
 }
 
+bool ToolRegistry::unregister(const std::string& name) {
+    const bool had = definitions.erase(name) > 0;
+    executors.erase(name);
+    return had;
+}
+
 std::vector<ToolDefinition> ToolRegistry::getToolDefinitions() const {
     std::vector<ToolDefinition> result;
     for (const auto& [name, def] : definitions) {

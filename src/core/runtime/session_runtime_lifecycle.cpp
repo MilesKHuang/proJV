@@ -444,122 +444,20 @@ void SessionRuntime::runTurnLoop() {
         // so this check has to happen before the next iteration starts.
         if (tools_.isCancelled()) break;
 
-        // Image first: turn_requests pushes it to the front of the queue.
-        std::optional<PendingImages> images;
-        {
-            std::lock_guard<std::mutex> lk(squadMutex_);
-            if (pendingImages_) {
-                images = std::move(pendingImages_);
-                pendingImages_.reset();
-                turnRequest_.drop(turn_requests::Kind::Image);
-            }
+        // Does this turn continue? One walk over the chain (design 7.0): the first
+        // driver that acts decides, and if none does the turn is over. The whole
+        // vocabulary lives in turn_driver.h; the drivers themselves in
+        // session_runtime_turn_chain.cpp, one per reason, in the priority order the
+        // loop has always used.
+        DriverDecision decided = DriverDecision::Stop;
+        for (const DriverStep& step : driverChain()) {
+            const DriverDecision d = (this->*(step.drive))();
+            if (!turn_driver::actsOnTurn(d)) continue;
+            decided = d;
+            break;
         }
-        if (images) {
-            // Synthetic user message: images are only legal in a user message, so
-            // the framework speaks on the model's behalf. No turn nudge -- after
-            // this round the model should keep working like after any user message.
-            Message msg = Message::User("View the attached image(s) and continue the task.");
-            msg.images = std::move(images->images);
-            msg.synthetic = true;
-            agent_->addPersistedMessage(msg);
-            if (tools_.isCancelled()) break;
-            continue; // next iteration calls newTurn() + run()
-        }
-
-        PendingSquad sk;
-        {
-            std::lock_guard<std::mutex> lk(squadMutex_);
-            if (pendingSquad_) {
-                sk = std::move(*pendingSquad_);
-                pendingSquad_.reset();
-                turnRequest_.drop(turn_requests::Kind::Squad);
-            }
-        }
-
-        if (!sk.name.empty()) {
-            const bool squadOk = runSquadBlocking(sk.name, sk.topic, std::string());
-
-            // ESC during the squad run: do not resume the conversation.
-            if (tools_.isCancelled()) break;
-
-            // One-shot System message for the follow-up turn. A squad's output is
-            // raw material, not a verdict: pipelines like avenger -> steve -> musk
-            // need the main agent to review the produced document and say what is
-            // weak before moving on, so the wrap-up is NOT capped to a few lines.
-            agent_->setTurnNudge(
-                squadOk
-                    ? "[squad done] '" + sk.name +
-                          "' finished -- its narration and final document are the messages above.\n"
-                          "- Never call run_squad again for this same squad to 'check' its "
-                          "result; read the produced files instead.\n"
-                          "- Review what came out against what the user asked: what it decided, "
-                          "what is weak or unproven, whether the document is complete.\n"
-                          "- Then report normally -- as thorough as the task deserves: result, "
-                          "where it is on disk, the real gaps, and the next step. A pipeline "
-                          "stage that has not run yet should be named here.\n"
-                    : "[squad stopped] '" + sk.name +
-                          "' did not finish -- cancelled or failed.\n"
-                          "- Do not retry unless the user asks.\n"
-                          "- Say what happened, what was already produced, and the next step.\n");
-            continue;
-        }
-
-        // 1b. Background tasks that finished since the last check. This outranks the
-        // wish: the model asked to be told, and the output is only useful while the
-        // instruction that started it is still in context. The ids pile up in one
-        // slot (registry hook -> taskReport_), so three tasks that ended together are
-        // one message and one extra round, not three of each.
-        {
-            const std::vector<int> done = takeTaskReport();
-            if (!done.empty()) {
-                reportFinishedTasks(done);
-                continue; // let the model react to the result
-            }
-        }
-
-        // 2. A queued user message outranks the wish. Leaving it until the wish
-        // finishes would hide it for hours, so break out here: the caller drains the
-        // queue and starts a normal turn, and the wish state survives for it.
-        if (pendingCount() > 0) break;
-        // 3. Wish: keep working while the checklist is open. Nothing is injected --
-        // the [WISH], [TODO] and [USER REQUEST ON-GOING] blocks are rebuilt from
-        // state by buildChatRequest() on every pass.
-        {
-            const Wish w = agent_->endWishPass();
-            if (w.active) {
-                const std::string stop = agent_->wishStopReason(w);
-                if (stop.empty()) {
-                    // A pass that called no tool is the signal the user calls "it
-                    // silently gave up". Ending the wish on the first one hides why
-                    // from the model -- it just sees its own text and a new turn.
-                    // Say it out loud once, with the open checklist; the second one
-                    // still ends the wish (wish_mode::kMaxIdleRounds).
-                    if (w.idleRounds == 1) {
-                        std::string nudge = "[wish] That pass called no tool, so nothing advanced.";
-                        const std::string todo = agent_->unfinishedTodoText();
-                        if (!todo.empty()) nudge += " Still open:\n" + todo;
-                        nudge +=
-                            "\nA pass with no tool call is not progress. Take the next action "
-                            "now: call the tool that moves the checklist. If the work really is "
-                            "finished, mark it done with update_todo(action=\"done\"). One more "
-                            "pass without a tool call ends the wish.";
-                        agent_->setTurnNudge(nudge);
-                    }
-                    continue;
-                }
-                std::string msg = "**Wish stopped** (" + stop + ")\n";
-                const auto decisions = agent_->wishDecisions();
-                if (!decisions.empty()) {
-                    msg += "\nDecisions taken for you:\n";
-                    for (const auto& d : decisions)
-                        msg += "- " + d + "\n";
-                }
-                const std::string todo = agent_->unfinishedTodoText();
-                if (!todo.empty()) msg += "\nStill open:\n" + todo;
-                notice(msg);
-                agent_->cancelWish();
-            }
-        }
+        if (!turn_driver::leavesLoop(decided) && decided == DriverDecision::Continue)
+            continue; // the turn's input changed: run another one
         break;
     }
 
@@ -639,11 +537,24 @@ bool SessionRuntime::runSquadBlocking(const std::string& name, const std::string
     // the only layer that may name tools/, so it lends the squad the registrar, and the
     // factory gives every worker its own runner. One lane's cancel can no longer reach
     // another lane's shell.
-    runner->setChildTools(
-        [this](ToolRegistry& reg, const ToolPaths& paths, IProcessRunner* proc) {
-            registerCapabilityTools(reg, paths, proc);
-        },
-        paths_);
+    //
+    // Path B (design "SDK", 6.3) is the same runner WITHOUT this call: the worker then
+    // forwards this session's table, which is how a host that supplies one tool table
+    // gets its tools into every role. Off by default -- a worker's tools belong to the
+    // worker's boundary, not to whatever the session happened to register.
+    if (!shareToolsWithChildren_) {
+        runner->setChildTools(
+            [this](ToolRegistry& reg, const ToolPaths& paths, IProcessRunner* proc) {
+                registerCapabilityTools(reg, paths, proc);
+            },
+            paths_);
+    }
+    // A host's scripted replies (design "SDK", 2.1): installed before the run starts,
+    // so the squad phase is answered in-process exactly like a main turn.
+    for (const auto& [agentId, responder] : squadResponders_)
+        runner->setResponder(agentId, responder);
+    for (const auto& [agentId, responder] : squadTextResponders_)
+        runner->setResponderText(agentId, responder);
 
     SquadRunner* r = runner.get();
     {

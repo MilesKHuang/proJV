@@ -5,11 +5,16 @@
 // Scan projv_prompts/ directory, create default .md files if missing.
 // Returns list of .md filenames found in the directory (e.g. {"assistant.md", "reviewer.md"}).
 // Presets: assistant.md (the one role seed), compactor.md (internal).
-std::vector<std::string> ensureDefaultPrompts();
+//
+// `dir` empty means the install's own projv_files/prompts (getPromptsDir()). An
+// embedded session passes its own folder (design "SDK", 6.4) -- and skips the call
+// entirely when it has none, which is how "no prompts" stays a supported state
+// instead of seeding a directory next to somebody else's binary.
+std::vector<std::string> ensureDefaultPrompts(const std::string& dir = std::string());
 
 // Load a prompt file from projv_prompts/<filename>.
 // Returns empty string if file does not exist or cannot be read.
-std::string loadPromptFile(const std::string& filename);
+std::string loadPromptFile(const std::string& filename, const std::string& dir = std::string());
 
 // Upgrade a seeded prompt to the current default when it is still untouched
 // (anchored, idempotent, returns the text unchanged when nothing applies).

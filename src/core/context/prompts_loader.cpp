@@ -372,8 +372,8 @@ bool upgradePromptFileInPlace(const std::string& filename, const std::string& pa
 // ============================================================================
 // ensureDefaultPrompts - scan projv_prompts/*.md, create presets if missing
 // ============================================================================
-std::vector<std::string> ensureDefaultPrompts() {
-    std::string dir = promptsDir();
+std::vector<std::string> ensureDefaultPrompts(const std::string& dir_) {
+    std::string dir = dir_.empty() ? promptsDir() : dir_;
     std::filesystem::create_directories(dir);
 
     // Preset definitions: filename -> default content
@@ -423,8 +423,8 @@ std::vector<std::string> ensureDefaultPrompts() {
 // ============================================================================
 // loadPromptFile - load a prompt file by filename
 // ============================================================================
-std::string loadPromptFile(const std::string& filename) {
-    std::string path = promptsDir() + "/" + filename;
+std::string loadPromptFile(const std::string& filename, const std::string& dir_) {
+    std::string path = (dir_.empty() ? promptsDir() : dir_) + "/" + filename;
     std::ifstream ifs(path);
     if (!ifs) {
         debugLogf("[Prompts] File not found: %s", path.c_str());

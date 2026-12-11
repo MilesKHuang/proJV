@@ -200,7 +200,7 @@ bool parseRoutineJson(const std::string& json, Routine& out, std::string& error)
         if (r.contains("dbDays") && r["dbDays"].is_number_integer())
             out.dbDays = r["dbDays"].get<int>();
     }
-    if (out.dbDays <= 0) out.dbDays = 7;
+    if (out.dbDays < 0) out.dbDays = 7;
 
     if (!j.contains("tasks") || !j["tasks"].is_array()) {
         error = "routine.json: no \"tasks\" array";
@@ -527,7 +527,20 @@ Driver::Driver(std::string dailyRoot) : root_(std::move(dailyRoot)) {
 }
 
 std::string Driver::dbPathFor(const Now& now) const {
+    // One database for the whole history when dbDays == 0 (design 8.3): the day
+    // never becomes part of the name, so nothing can roll.
+    if (routine_.dbDays <= 0) return (fs::path(root_) / "db" / "daily.db").string();
     return (fs::path(root_) / "db" / (dateOf(now) + ".db")).string();
+}
+
+void Driver::setRoutine(Routine r) {
+    routine_ = std::move(r);
+    pinned_ = true;
+    loaded_ = true;
+}
+
+void Driver::setClock(std::function<Now()> clock) {
+    clock_ = std::move(clock);
 }
 
 void Driver::reloadIfChanged(bool force) {
@@ -536,7 +549,7 @@ void Driver::reloadIfChanged(bool force) {
     const std::string routineStamp = stampOf(routinePath);
     const std::string stateStamp = stampOf(statePath);
 
-    if (force || !loaded_ || routineStamp != routineMtime_) {
+    if (!pinned_ && (force || !loaded_ || routineStamp != routineMtime_)) {
         routineMtime_ = routineStamp;
         Routine parsed;
         std::string error;
@@ -580,8 +593,10 @@ void Driver::poll(const Host& host, long long nowMs) {
     fs::create_directories(fs::path(root_) / "db", ec);
     fs::create_directories(fs::path(root_) / "reports", ec);
 
-    const Now now = clockNow();
-    const std::string today = dateOf(now);
+    const Now now = clock_ ? clock_() : clockNow();
+    // dbDays == 0 is ONE database (design 8.3): the day never changes, so the day
+    // roll below happens exactly once and the database is never switched again.
+    const std::string today = routine_.dbDays > 0 ? dateOf(now) : std::string("single");
     if (day_ != today) {
         // First poll, or a new day: switch the runtime to the day's database BEFORE
         // anything is submitted. newDay() refuses while a turn runs -- then this
@@ -619,6 +634,9 @@ void Driver::runDue(const Host& host, const Now& now) {
                               task.id.c_str(), task.instructions.c_str());
         }
         const std::string text = buildSubmission(task, instructions, now, root_);
+        // The task and the line it produced, before anybody submits. A controller that
+        // drives a different runtime than the app's pane reads them here (design 8).
+        if (host.onTask) host.onTask(task, text);
         const bool started = host.submit && host.submit(text);
         // Recorded either way: the rule is "submitted", not "succeeded". A busy
         // runtime queues the line and runs it when the current turn ends; retrying
@@ -634,7 +652,10 @@ void Driver::runDue(const Host& host, const Now& now) {
 }
 
 void Driver::pruneDatabases(const Now& now) {
-    const int keep = routine_.dbDays > 0 ? routine_.dbDays : 7;
+    // dbDays == 0 keeps one database and prunes nothing: there is nothing to rotate,
+    // and deleting rows the user asked to keep forever is not a retention policy.
+    if (routine_.dbDays <= 0) return;
+    const int keep = routine_.dbDays;
     const long long today =
         daysFromCivil(now.year, static_cast<unsigned>(now.month), static_cast<unsigned>(now.day));
     const fs::path dir = fs::path(root_) / "db";

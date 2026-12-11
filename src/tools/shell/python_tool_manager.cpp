@@ -98,8 +98,10 @@ void PythonToolManager::resetPythonCache() {
 // ============================================================================
 // Constructor
 // ============================================================================
-PythonToolManager::PythonToolManager(std::string pythonPath, std::string workspacePath)
-    : pythonPath_(std::move(pythonPath)), workspacePath_(std::move(workspacePath)) {
+PythonToolManager::PythonToolManager(std::string pythonPath, std::string workspacePath,
+                                     std::string pytoolDirOverride)
+    : pythonPath_(std::move(pythonPath)), workspacePath_(std::move(workspacePath)),
+      pytoolDir_(std::move(pytoolDirOverride)) {
     if (pythonPath_.empty()) {
         pythonPath_ = autoDetectPython();
     } else {
@@ -111,7 +113,7 @@ PythonToolManager::PythonToolManager(std::string pythonPath, std::string workspa
 // scanAndRegister
 // ============================================================================
 void PythonToolManager::scanAndRegister(ToolRegistry& registry, IProcessRunner* procRunner) {
-    std::string dir = pytoolDir();
+    std::string dir = pytoolDir_.empty() ? pytoolDir() : pytoolDir_;
     debugLogf("[PyTool] scanning: %s", dir.c_str());
 
     std::error_code ec;

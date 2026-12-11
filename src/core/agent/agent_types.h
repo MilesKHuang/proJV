@@ -16,6 +16,15 @@ enum class AgentPhase { Idle, Streaming, ExecutingTools, AwaitApproval, Error };
 // next to the policy that carries it, so the two can never drift apart.
 enum class ApprovalPath { Dialog, Deny, Auto };
 
+// What a host is asked at the approval point (design 01 SDK, 3.6): the exact
+// command text that would run, and the one-line reason the policy gave for asking.
+// A host that installs a callback answers it without a dialog; with no callback the
+// turn blocks on the front-end rendezvous, exactly as before.
+struct ApprovalRequest {
+    std::string command;
+    std::string summary;
+};
+
 // --- one turn, described instead of subclassed (design 12, section 3) ---------
 //
 // `verb`, `force`, `finishFlag` and `maxToolIters` are not an agent's identity,

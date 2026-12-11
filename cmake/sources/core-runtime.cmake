@@ -5,11 +5,15 @@ set(PROJV_CORE_RUNTIME_SOURCES
     ${SRC_DIR}/core/runtime/events.h
     ${SRC_DIR}/core/runtime/help_text.cpp
     ${SRC_DIR}/core/runtime/session_runtime.cpp
+    ${SRC_DIR}/core/runtime/session_runtime_ask.cpp
+    ${SRC_DIR}/core/runtime/session_runtime_dirs.cpp
     ${SRC_DIR}/core/runtime/session_runtime_lifecycle.cpp
     ${SRC_DIR}/core/runtime/session_runtime_session.cpp
     ${SRC_DIR}/core/runtime/session_runtime_tools.cpp
+    ${SRC_DIR}/core/runtime/session_runtime_turn_chain.cpp
     ${SRC_DIR}/core/runtime/session_runtime.h
     ${SRC_DIR}/core/runtime/task_registry.cpp
     ${SRC_DIR}/core/runtime/task_registry.h
+    ${SRC_DIR}/core/runtime/turn_driver.h
     ${SRC_DIR}/core/runtime/worker_wait.cpp
 )

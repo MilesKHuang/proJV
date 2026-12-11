@@ -8,7 +8,11 @@ class IProcessRunner;
 /// Tools live in {exeDir}/projv_pytool/ -- same convention as projv_prompts/.
 class PythonToolManager {
   public:
-    PythonToolManager(std::string pythonPath, std::string workspacePath);
+    // `pytoolDir` empty = the install's own folder (getPytoolDir()); non-empty = an
+    // embedded session's, which is how the SDK keeps its tools out of the folder of
+    // the program that loaded it (design "SDK", 6.4).
+    PythonToolManager(std::string pythonPath, std::string workspacePath,
+                      std::string pytoolDir = std::string());
 
     /// Scan {exeDir}/projv_pytool/ for valid tool directories and register them.
     void scanAndRegister(ToolRegistry& registry, IProcessRunner* procRunner);
@@ -32,4 +36,5 @@ class PythonToolManager {
 
     std::string pythonPath_;
     std::string workspacePath_;
+    std::string pytoolDir_;
 };

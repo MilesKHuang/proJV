@@ -1,0 +1,468 @@
+// projv/sdk.h -- the stable surface for embedding proJV's engine in another
+// program (design "SDK / HarnessCore", 01_SDK_FRAMEWORK).
+//
+// What this header is: the whole engine -- agent factory, one turn loop, events,
+// cancellation, persistence, tools, resource assembly -- reachable without a
+// terminal, a window, or a single internal header. proJV's own TUI and studio run on
+// the same engine; they are an assembly of it, not a second implementation.
+//
+// What this header is not: a plugin system. Everything registerable is a file
+// (skills, squads, prompts, themes, pytool, mcp.json); `customTools` here is a HOST
+// capability, i.e. the embedding program lending its own functions to the model. The
+// sandbox for those is the host's business, and proJV loads no code from disk.
+//
+// Rules this header keeps, because a caller cannot check them:
+//   * it includes nothing from src/: an embedder compiles against this file only;
+//   * every type is a value or a pointer-to-impl, so the ABI stays this file's
+//     problem and not the caller's (there is NO ABI stability promise -- v1 is
+//     source integration, see the design's E7);
+//   * callbacks fire on the thread that runs the turn, which for ask() is the
+//     caller's thread and for submitAsync() is the harness's own worker. They must
+//     not block for long and must not touch a UI directly: post, then return.
+#pragma once
+
+#include <cstddef>
+#include <functional>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace projv {
+
+// --- configuration -------------------------------------------------------
+
+// How strictly a destructive shell command has to be approved. This is "how much
+// does it ask" (the engine's ApprovalMode); "who answers" is onApproval below, and
+// the two are deliberately separate dials (design 3.7).
+enum class ApprovalMode { Strict, Balanced, Loose };
+
+// Which built-in tools this harness carries (design 6.3):
+//   All      -- everything: files, shell, web, python, squads, images, fan-out;
+//   ReadOnly -- read_file/list_dir/file_search/grep_files + web reads + the
+//               read-only fan-out, and nothing that writes or runs;
+//   None     -- no built-in tool at all. customTools still register.
+enum class BuiltinTools { All, ReadOnly, None };
+
+// Recognised in activate(). The value names the command family; submit() remains the
+// only parser (design 3.5).
+enum class Func { Wish, Squad, Skill, Compress, EndTask, Approval };
+
+// Logging is all-or-nothing and process-wide (design 6.5): a file sink adds
+// loguru's file output; None adds nothing at all, which is the default so a library
+// does not leave files behind.
+struct Logging {
+    enum class Kind { None, File };
+    Kind kind = Kind::None;
+    std::string path;   // File: the log file to append to
+    bool debug = false; // File: false = WARNING and above (a Release binary's own level)
+};
+
+// Where the parts of an install live. EVERY field is optional, and an empty field is
+// a subsystem that is off -- not "fall back to the exe", because a fallback is how a
+// library silently writes into the folder of the program that loads it.
+//
+// `root` is the projv_files-equivalent folder itself: the writable install root the
+// file tools may touch and the path the [ENVIRONMENT] block names.
+struct HarnessDirectories {
+    std::string root;
+    std::string prompts_dir;  // role prompt files (*.md); "" = empty system prompt
+    std::string squads_dir;   // squad folders; "" = no squads
+    std::string skills_dir;   // skill folders (SKILL.md); "" = none
+    std::string pytool_dir;   // python tool folders; "" = none
+    std::string sessions_dir; // session databases; "" = none created
+    std::string mcp_file;     // mcp.json; "" = no MCP servers
+    std::string memory_file;  // memory.md; "" = no memory block, no update_memory
+};
+
+// The layout proJV itself uses, for a host that wants the app's behaviour:
+//   root/prompts, root/squads, root/skills, root/pytool, root/sessions,
+//   root/mcp.json, root/memory.md
+HarnessDirectories projvFilesExample(std::string root = "projv_files/");
+
+// One turn as a fake model answers it (testResponder): the prose it says and the
+// calls it asks for. Both empty is a legitimate reply ("nothing to say").
+struct ScriptedCall {
+    std::string name;
+    std::string arguments; // JSON object text
+};
+
+struct TestReply {
+    std::string text;
+    std::vector<ScriptedCall> calls;
+
+    TestReply() = default;
+    TestReply(std::string t) : text(std::move(t)) {}
+};
+
+// One message as the fake model sees the conversation: role and content only.
+struct TestMessage {
+    std::string role;
+    std::string content;
+};
+
+// A host capability: a plain function the model may call, described by a schema. The
+// parameters are the four the API understands; `run` receives the arguments as the
+// JSON text the model produced and returns the text the model will read.
+struct ToolParam {
+    std::string name;
+    std::string type; // "string" | "number" | "integer" | "boolean" | "array" | "object"
+    std::string description;
+    bool required = false;
+};
+
+struct CustomTool {
+    std::string name;
+    std::string description;
+    std::vector<ToolParam> parameters;
+    std::function<std::string(const std::string& args)> run;
+};
+
+struct HarnessConfig {
+    std::string apiKey;
+    // Empty = the engine's default model. (The design wrote "deepseek-pro"; that id
+    // does not exist, so the empty string means "whatever the engine defaults to"
+    // rather than a literal nobody can resolve.)
+    std::string model;
+    std::string baseUrl;   // empty = the engine's default endpoint
+    std::string workspace; // instance identity, fixed for the harness's lifetime
+
+    HarnessDirectories dirs;
+    // false = persist::NullSink: no database, no sessions directory, the
+    // conversation lives in memory (design W4). loadSession() needs true.
+    bool persistToDisk = false;
+    // /undo for this workspace. Off by default: a library must not copy somebody's
+    // working tree on the first turn unless asked.
+    bool snapshots = false;
+
+    ApprovalMode approvalMode = ApprovalMode::Loose;
+    BuiltinTools builtin = BuiltinTools::All;
+    std::vector<CustomTool> customTools;
+    // A squad worker gets its tools rebuilt at its own boundary (path A, the
+    // default). true = the worker forwards the harness's table instead (path B,
+    // design 6.3) -- what a host that supplies one tool table wants.
+    bool shareCustomToolsWithChildren = false;
+
+    // Forward the streamed deltas as EventKind::TextDelta/ThinkingDelta. Off still
+    // emits the coarse events (turns, tool calls, notices).
+    bool stream = false;
+    int maxTokens = 0; // 0 = the engine's default
+    double temperature = 0.0;
+    std::string reasoningEffort; // none | low | high | max; empty = the engine's default
+    size_t contextWindow = 0;    // 0 = derive it from the model
+    // Toolchain paths for the tool that needs one (format_file) and for the
+    // [ENVIRONMENT] block. Empty = auto-detect / not named.
+    std::string cppCompilerPath;
+    std::string pythonPath;
+    std::string clangFormatPath;
+    Logging logging;
+
+    // The no-key seam (design 2.1): when set, every turn of this harness is answered
+    // in-process instead of over HTTP. The conversation is handed in so an example
+    // can answer differently on the second round -- that is how a tool call and its
+    // approval get exercised without an API key.
+    std::function<TestReply(const std::vector<TestMessage>&)> testResponder;
+
+    // The same no-key seam one level down: a squad worker's reply, by agent id. `verb`
+    // is the tool the round pins, so a fake knows which closing call the engine wants
+    // ("report", "submit", ...). Empty = the real API, like every other seam.
+    using SquadFake =
+        std::function<TestReply(const std::string& verb, const std::vector<TestMessage>&)>;
+    std::vector<std::pair<std::string, SquadFake>> squadResponders;
+    // config.toml first, then the fields set in code win (design 6.2). Returns false
+    // and leaves the struct untouched when the file cannot be read.
+    bool loadFromFile(const std::string& path);
+};
+
+// Process-wide, idempotent: the first call installs the sink, later calls do
+// nothing. Called automatically by the first Harness with cfg.logging set.
+void initLogging(const Logging& logging);
+
+// --- programmatic inventories (design 3.3) --------------------------------
+
+struct SquadInfo {
+    std::string name;        // the folder name: what "/<name>" takes
+    std::string description; // config.json's description (may be empty)
+    std::string path;
+};
+
+struct SkillInfo {
+    std::string name;
+    std::string description;
+    std::string path;
+};
+
+// --- events (design 5) ----------------------------------------------------
+
+enum class EventKind {
+    TurnStart,
+    TurnEnd,
+    TextDelta,
+    ThinkingDelta,
+    ToolCall,
+    ToolResult,
+    Diff,
+    Notice,
+    Phase,
+    Usage,
+    Error,
+    Task,
+    SquadEvent,
+};
+
+// One event, flattened. A field that does not apply to a kind is empty/zero -- the
+// same rule the JSONL stream follows, so a host can render both with one switch.
+struct Event {
+    EventKind kind = EventKind::Notice;
+    std::string text;     // prose, notice text, error text, tool-argument head
+    std::string name;     // tool name
+    std::string role;     // squad role
+    std::string sub;      // squad event kind: message|vote|document|system
+    std::string id;       // tool call id, "bg#N"
+    std::string phase;    // idle|streaming|executing_tools|await_approval|error
+    std::string reason;   // turn_end reason: idle|error|cancelled|squad_done|...
+    std::string path;     // diff path
+    std::string cmd;      // background task command
+    std::string activity; // background task state
+    bool ok = true;       // tool result
+    bool hasDiff = false;
+    bool hasExit = false; // exit 0 is meaningful for a process
+    int exitCode = 0;
+    int prompt = 0; // token usage
+    int completion = 0;
+};
+
+// Who answers "may this command run". Called ON THE TURN THREAD: the turn is blocked
+// until it returns true or false. Unset = the policy decides alone (engine auto).
+struct ApprovalRequest {
+    std::string command; // the exact text that would run
+    std::string summary; // the one-line reason the policy asked
+};
+
+// --- the harness ----------------------------------------------------------
+
+// One session: one workspace, one agent, one tool table, one serialized turn queue.
+// Not copyable, not movable: it owns a worker thread and a platform process runner.
+class Harness {
+  public:
+    explicit Harness(const HarnessConfig& cfg);
+    ~Harness();
+
+    Harness(const Harness&) = delete;
+    Harness& operator=(const Harness&) = delete;
+
+    // false when initialize() failed; error() says why. A harness that failed still
+    // destructs safely.
+    bool ok() const;
+    const std::string& error() const;
+    const std::string& workspace() const;
+
+    // --- the three ways in (design 3.1) ----------------------------------
+    // One conversation turn, blocking, no command parsing: "/usr/bin is gone" is a
+    // question here. Empty on failure -- askError() says why.
+    std::string ask(const std::string& text);
+    const std::string& askError() const;
+    // Queue a line and return: runs now if idle, otherwise after the current turn.
+    // pendingCount() is what is still queued.
+    void submitAsync(const std::string& text);
+    // Attach an image to the next turn. A separate call because an image is neither
+    // an object identity nor a plain string (design 3.4). False when the file is not
+    // a readable image of a supported kind -- the reason lands in askError().
+    bool appendImage(const std::string& path, const std::string& prompt = std::string());
+
+    // --- structured command assembly (design 3.2/3.5) --------------------
+    // activate() builds the canonical command line out of values the engine itself
+    // listed, then hands it to the ONE parser (submit). The name in a squad or skill
+    // therefore cannot be mistyped, and no second parsing path exists.
+    bool activate(Func f, const std::string& payload = std::string());
+    bool activate(Func f, const SquadInfo& squad, const std::string& demand);
+    bool activate(Func f, const SkillInfo& skill, const std::string& text = std::string());
+
+    std::vector<SquadInfo> listSquads() const;
+    std::vector<SkillInfo> listSkills() const;
+
+    // --- session state ---------------------------------------------------
+    bool loadSession(const std::string& dbPath); // needs persistToDisk
+    // Whether this harness writes a session database at all. A controller that would
+    // switch databases per day (DailyScheduler) reads it once instead of guessing.
+    bool persistsToDisk() const;
+    void newChat();
+    size_t pendingCount() const;
+    bool isBusy() const;
+    // Wait until the queue is empty and no turn is running. ask() does not need it
+    // (it already waited); a submitAsync() caller does.
+    void waitIdle();
+    void cancel();
+    bool turnFailed() const;
+    const std::string& turnError() const;
+
+    // --- callbacks -------------------------------------------------------
+    std::function<void(const Event&)> onEvent;
+    std::function<void(const std::string&)> onNotice;
+    std::function<void()> onTurnComplete;
+    std::function<bool(const ApprovalRequest&)> onApproval;
+    std::function<void(const std::string&, const std::string&)> onPhase; // phase, message
+
+  private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+// --- driving multi-agent workflows without a Harness (design E6) ----------
+
+// A tool table a host fills itself, so a SquadRunner can run over it directly. This
+// is path B (design 6.3): the workers forward this table instead of having their
+// own tools rebuilt at their boundary.
+class ToolTable {
+  public:
+    ToolTable();
+    ~ToolTable();
+    ToolTable(const ToolTable&) = delete;
+    ToolTable& operator=(const ToolTable&) = delete;
+
+    void registerTool(const CustomTool& tool);
+    std::vector<std::string> names() const;
+
+    // Internal: the engine table behind this one. `void*` on purpose -- this header
+    // stays free of engine types, and src/sdk/squad_sdk.cpp is the only caller, which
+    // casts it back. Not part of the surface a host uses.
+    void* handle() const;
+
+  private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+struct SquadRoleEvent {
+    std::string role;
+    std::string kind; // message | vote | document | system
+    std::string text;
+};
+
+// One squad run, on the calling thread. No Harness, no SessionRuntime: this is the
+// engine's orchestrator as a library, which is the point of E6.
+class SquadRunner {
+  public:
+    SquadRunner(const HarnessConfig& cfg, ToolTable* tools,
+                const std::string& sharedContext = std::string());
+    ~SquadRunner();
+    SquadRunner(const SquadRunner&) = delete;
+    SquadRunner& operator=(const SquadRunner&) = delete;
+
+    // Where the squad folders are. Default: cfg.dirs.squads_dir. A missing folder is
+    // an error from run(), not from construction.
+    void setSquadsDir(const std::string& dir);
+
+    void run(const std::string& squadName, const std::string& topic);
+    void cancel();
+
+    // Scripted replies, per agent id (no API key needed): the same seam the engine's
+    // own tests use. `verb` is the tool the round forces, if any.
+    void setResponder(
+        const std::string& agentId,
+        std::function<TestReply(const std::string& verb, const std::vector<TestMessage>&)> fn);
+
+    // Where the run's outcome lives. `reason` is empty on success, else why not.
+    bool converged() const;
+    int lastRounds() const;
+    const std::string& lastDoc() const;
+    const std::string& reason() const;
+
+    std::function<void(const SquadRoleEvent&)> onEvent;
+    std::function<void(const std::string&)> onProgress;
+
+  private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+// --- daily: a controller that drives a Harness (design E5) ----------------
+
+// routine.json, as a value. This is the file's schema, not an internal type: a host
+// that builds a routine in code and a user who edits the file produce the same thing.
+struct DailyTaskDef {
+    std::string id;
+    std::string period; // daily | weekly | monthly | yearly
+    std::string at;     // "HH:MM", local time
+    int weekday = -1;   // weekly: 0 = Sunday .. 6 = Saturday
+    int day = -1;       // monthly: 1..31 | yearly: 1..31
+    int month = -1;     // yearly: 1..12
+    std::string prompt;
+    std::string instructions; // optional file, relative to the daily root
+    std::string output;       // template, relative to the daily root
+    std::string format;
+    std::string absorb;             // daily | weekly | monthly, or empty
+    std::string cleanup = "llm";    // llm | keep
+    std::string covers = "current"; // current | previous
+};
+
+struct DailyRoutine {
+    std::string paneTitle = "Daily";
+    // Per-day databases kept, and the one switch that matters here (design 8.3):
+    //   > 0 -- a new YYYY-MM-DD.db per day, the last N kept;
+    //   == 0 -- ONE database, never rolled and never pruned.
+    int dbDays = 7;
+    std::vector<DailyTaskDef> tasks;
+};
+
+// Parse routine.json. False + `error` when the text is not a routine.
+bool parseRoutine(const std::string& json, DailyRoutine& out, std::string& error);
+DailyRoutine parseRoutine(const std::string& json); // throws std::runtime_error
+std::string readFileText(const std::string& path);  // "" when unreadable
+
+// A task that is due, as onDue() receives it. `submission` is the line the scheduler
+// built (task header, prompt, output path, format) and what it submits by default;
+// `prompt` is the task's own text, for a hook that wants to drive something else.
+struct DueTask {
+    std::string id;
+    std::string period;
+    std::string prompt;
+    std::string submission;
+};
+
+// The controller. It owns the daily root, the routine and the state stamp; it drives
+// a plain Harness and knows nothing about turns. Daily is the OUTER driver (when a
+// turn starts); the turn chain inside the engine is the inner one (E4) -- the two are
+// orthogonal and compose.
+class DailyScheduler {
+  public:
+    // `dailyRoot` empty = <workspace>/projv_files/daily.
+    DailyScheduler(Harness& harness, const DailyRoutine& routine,
+                   const std::string& dailyRoot = std::string());
+    ~DailyScheduler();
+    DailyScheduler(const DailyScheduler&) = delete;
+    DailyScheduler& operator=(const DailyScheduler&) = delete;
+
+    const std::string& root() const;
+    const std::string& error() const;
+    int dbDays() const;
+
+    // Called when a task comes due, BEFORE the default submit. Set it to drive the
+    // turn yourself (h.submitAsync(t.submission) or anything else); leave it unset
+    // and the scheduler submits `submission` through the harness.
+    std::function<void(const DueTask&)> onDue;
+
+    // One poll, deterministic: `nowMs` is a monotonic millisecond clock, and the poll
+    // throttles itself to one per minute the way the app's driver does. Returns how
+    // many tasks fired.
+    int pollOnce(long long nowMs);
+
+    // Pin the wall clock the schedule is evaluated against (a test/example seam;
+    // weekday -1 = derive from the date). Cleared by clearClock().
+    void setClock(int year, int month, int day, int hour, int minute, int weekday = -1);
+    void clearClock();
+
+    // Background loop (one poll per 5 s). start() is idempotent, stop() joins.
+    void start();
+    void stop();
+    bool running() const;
+
+    // The day database in use ("YYYY-MM-DD.db"), "" before the first poll.
+    const std::string& currentDay() const;
+
+  private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace projv

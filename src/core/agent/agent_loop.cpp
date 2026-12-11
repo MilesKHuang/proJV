@@ -64,6 +64,26 @@ bool Agent::exchangeOnce(const ChatRequest& req, const TurnParams& params,
                          const TurnPolicy& policy) {
     // Step 4: one model exchange. The accumulation is unconditional; only the
     // PUBLISHING is a strategy value (a role still needs the text as its report).
+    //
+    // The scripted main-turn responder sits here, before the stream: it is a test
+    // seam with the same shape as a reply (text + calls), not a second loop. The
+    // role seams below are theirs because a role's request differs; the main turn
+    // needs nothing from `req` but the conversation it already has.
+    if (!policy.reportProtocol && turnResponder_) {
+        const ScriptedReply reply = turnResponder_(session.getContextMessages());
+        currentContent_ = reply.text;
+        currentToolCalls_ = reply.calls;
+        for (size_t i = 0; i < currentToolCalls_.size(); ++i)
+            currentToolCalls_[i].index = static_cast<int>(i);
+        currentToolCalls_.erase(std::remove_if(currentToolCalls_.begin(), currentToolCalls_.end(),
+                                               [](const ToolCall& c) { return c.name.empty(); }),
+                                currentToolCalls_.end());
+        // The fake answers in one chunk, so the stream sees one delta. Without this
+        // the event stream would be silent for a scripted turn -- and ask() reads the
+        // answer out of exactly those deltas.
+        if (onDelta && !currentContent_.empty()) onDelta(currentContent_, false);
+        return true;
+    }
     if (policy.reportProtocol && (roleMultiResponder_ || roleResponder_)) {
         const std::vector<Message> msgs = session.getContextMessages();
         const std::string& verb = params.submitTool;

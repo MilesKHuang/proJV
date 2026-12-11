@@ -211,7 +211,7 @@ std::string SessionRuntime::activePromptContent() const {
         debugLog("[Runtime] No role prompt available -- empty system prompt");
         return {};
     }
-    return loadPromptFile(promptFiles_[static_cast<size_t>(activePromptIndex_)]);
+    return loadPromptFile(promptFiles_[static_cast<size_t>(activePromptIndex_)], promptsDir());
 }
 
 void SessionRuntime::setModel(const std::string& model) {

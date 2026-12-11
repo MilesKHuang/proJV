@@ -65,6 +65,19 @@ void SessionRuntime::setWorkspace(const std::string& dir) {
 bool SessionRuntime::initialize() {
     loadTomlConfig(config_, "");
     client_.setConfig(config_);
+    return initializeCore();
+}
+
+// The SDK's way in: the caller already decided every value, so config.toml is not
+// read at all (E1, row 6). Everything after this line is the same function the app
+// runs -- one assembly, two ways to fill AppConfig.
+bool SessionRuntime::initializeWithConfig(const AppConfig& cfg) {
+    config_ = cfg;
+    client_.setConfig(config_);
+    return initializeCore();
+}
+
+bool SessionRuntime::initializeCore() {
     setupTools();
     // A finished background task files its id here from the registry's monitor
     // thread. Nothing else happens in this hook: Agent belongs to the turn thread,
@@ -83,17 +96,18 @@ bool SessionRuntime::initialize() {
         // its own fixed-rate loop (30 fps in the studio) and leaves it unset.
         if (onStreamingTick) onStreamingTick();
     });
-    squadsDir_ = getProjvDir() + "/squads";
-    SquadRunner::ensureDefaultSquads(squadsDir_);
+    squadsDir_ = squadsDirPath();
+    if (!squadsDir_.empty()) SquadRunner::ensureDefaultSquads(squadsDir_);
     // Market-style skills live next door, in projv_files/skills/<name>/SKILL.md.
     // Scanned once: a folder without SKILL.md is simply not a skill, so the two
     // species cannot be confused, and a miss costs no I/O on any later turn.
-    skillDocs_ = skill_index::scan(getProjvDir() + "/skills");
+    if (const std::string skills = skillsDirPath(); !skills.empty())
+        skillDocs_ = skill_index::scan(skills);
     if (!skillDocs_.empty()) debugLogf("[Skill] %zu market skill(s) indexed", skillDocs_.size());
     // projv_files/memory.md: seed the three headings on a fresh install, never
     // overwrite. Every session does this, so the file exists before the first
     // turn can read it; the content is empty until update_memory writes an item.
-    memory::ensureMemoryFile();
+    if (!memoryFilePath().empty()) memory::ensureMemoryFile(memoryFilePath());
 
     // The main agent is built by the factory like every other one (design "Agent
     // 工厂化", Phase 1). It is the plan's one borrowing case (§5.2): the session owns
@@ -121,6 +135,8 @@ bool SessionRuntime::initialize() {
     // kinds `run` printed and nothing produced, so the headless transcript had no
     // body. This is its only source -- the deltas never reach the database.
     agent_->onDelta = [this](const std::string& text, bool thinking) {
+        // ask() reads the turn as one string; thinking is not part of the answer.
+        if (captureAnswer_ && !thinking) answer_ += text;
         events::Event e(thinking ? events::Kind::ThinkingDelta : events::Kind::TextDelta,
                         nextSeq());
         e.text = text;
@@ -194,11 +210,14 @@ bool SessionRuntime::initialize() {
     agent_->setPersistentGrants(config_.approvalGrants);
     // ALWAYS -> write it into config.toml. Core has no config access; the runtime
     // owns the single AppConfig copy, so persistence happens here.
+    // Never for an embedded session (dirs_.configured): its config came from the
+    // host's code, so there is no file of ours to write and the user's own
+    // config.toml must not learn about a library's approval grants.
     agent_->onGrantPersist = [this](const std::string& cmd) {
         if (std::find(config_.approvalGrants.begin(), config_.approvalGrants.end(), cmd) ==
             config_.approvalGrants.end())
             config_.approvalGrants.push_back(cmd);
-        saveConfig(config_);
+        if (!dirs_.configured) saveConfig(config_);
         debugLogf("[Runtime] approval grant persisted: %s", cmd.c_str());
     };
     agent_->setWorkspacePath(paths_.describe());
@@ -208,7 +227,11 @@ bool SessionRuntime::initialize() {
     // Prompt files from projv_files/prompts/.
     // ensureDefaultPrompts() is the ONLY thing that creates that directory and
     // seeds the default role, so it must run before anything reads the list.
-    promptFiles_ = ensureDefaultPrompts();
+    // No prompts directory (an SDK session with an empty `prompts` field) is not an
+    // error: promptFiles_ stays empty, activePromptContent() returns an empty system
+    // prompt, and the turn runs with every tool allowed -- the documented fallback.
+    if (const std::string pdir = promptsDir(); !pdir.empty())
+        promptFiles_ = ensureDefaultPrompts(pdir);
     // compactor.md is the /compress prompt, not a role. Every other file here is
     // a role, whatever it is called -- no name is reserved.
     promptFiles_.erase(std::remove(promptFiles_.begin(), promptFiles_.end(), "compactor.md"),
@@ -220,15 +243,24 @@ bool SessionRuntime::initialize() {
     // directory name is empty: the DB path collapses to "/session_<ts>.db" (the
     // root of the current drive on Windows) and listSessions() iterates "" -- so
     // F4/Open came up blank and a new conversation was never persisted.
-    sessionsDir_ = sessionsDirOverride_.empty() ? getSessionsDir() : sessionsDirOverride_;
+    sessionsDir_ = sessionsDirOverride_.empty()
+                       ? (dirs_.configured ? dirs_.sessions : getSessionsDir())
+                       : sessionsDirOverride_;
     std::error_code ec;
-    fs::create_directories(sessionsDir_, ec);
-    if (ec) {
-        debugLogWarnf("[Runtime] Failed to create sessions dir '%s': %s", sessionsDir_.c_str(),
-                      ec.message().c_str());
+    if (persistToDisk_ && !sessionsDir_.empty()) {
+        fs::create_directories(sessionsDir_, ec);
+        if (ec) {
+            debugLogWarnf("[Runtime] Failed to create sessions dir '%s': %s", sessionsDir_.c_str(),
+                          ec.message().c_str());
+        }
     }
 
+    // A session that does not persist hands its agent the no-op sink and never
+    // installs the lazy-create below: "no database" is the sink and the missing
+    // hook together, not a flag every consumer has to remember (W4).
+    if (!persistToDisk_) agent_->setSink(&nullSink_);
     agent_->ensureStorage = [this]() {
+        if (!persistToDisk_ || sessionsDir_.empty()) return;
         if (storage_.isOpen()) return;
         auto now = std::time(nullptr);
         char tsBuf[64];
@@ -267,12 +299,17 @@ bool SessionRuntime::initialize() {
     // Spawning happens on per-server worker threads, so nothing here blocks; tools
     // are registered at the first turn boundary (see runTurnLoop), which is also
     // where the capability map that names them is built.
-    mcpManager_ = std::make_unique<mcp::Manager>();
-    mcpManager_->setWorkDir(workspace_);
-    mcp::ensureConfigFile(mcp::configPath());
-    if (!mcpManager_->loadFromJson(mcp::configPath()))
-        debugLogWarnf("[Runtime] mcp.json: %s", mcpManager_->configError().c_str());
-    mcpManager_->startEnabled();
+    // No mcp.json path (an SDK session with an empty `mcp_file`) means no manager at
+    // all: every use of mcpManager_ is null-guarded, so the feature is off rather
+    // than pointed at somebody else's file.
+    if (const std::string mcpFile = mcpFilePath(); !mcpFile.empty()) {
+        mcpManager_ = std::make_unique<mcp::Manager>();
+        mcpManager_->setWorkDir(workspace_);
+        mcp::ensureConfigFile(mcpFile);
+        if (!mcpManager_->loadFromJson(mcpFile))
+            debugLogWarnf("[Runtime] mcp.json: %s", mcpManager_->configError().c_str());
+        mcpManager_->startEnabled();
+    }
 
     return true;
 }
@@ -429,7 +466,7 @@ std::string SessionRuntime::buildSharedContext() {
 void SessionRuntime::injectFixedBlocks() {
     if (!agent_) return;
     const std::string ws = workspace_;
-    const std::string projv = getProjvDir();
+    const std::string projv = installRoot();
     // P1: fixed for the session. Written even when every field is empty (the
     // builder always emits every line), because the fixed prefix must keep a
     // constant message count -- a varying count moves the compaction summary and
@@ -447,7 +484,7 @@ void SessionRuntime::injectFixedBlocks() {
 void SessionRuntime::refreshEnvironmentBlock() {
     if (!agent_) return;
     const std::string ws = workspace_;
-    const std::string env = ctx::buildEnvironment(ws, getProjvDir(), ws, config_.cppCompilerPath,
+    const std::string env = ctx::buildEnvironment(ws, installRoot(), ws, config_.cppCompilerPath,
                                                   config_.pythonPath, config_.clangFormatPath);
     if (agent_->replaceEnvironmentBlock(env))
         debugLogf("[Runtime] environment block refreshed (%s)", ctx::describe(env).c_str());
@@ -477,7 +514,10 @@ void SessionRuntime::refreshMemoryBlock() {
     // a user that no longer exists. buildMemoryBlock() trims to the size caps and
     // is byte-stable for an unchanged file, which is what keeps the prefix cache
     // hitting on a turn that did not touch it.
-    std::string block = memory::buildMemoryBlock();
+    // No memory file (an SDK session with an empty `memory_file`) means no block at
+    // all -- an empty string inserts nothing, so the request is the one it always was.
+    const std::string memoryFile = memoryFilePath();
+    std::string block = memoryFile.empty() ? std::string() : memory::buildMemoryBlock(memoryFile);
     if (block.empty()) {
         agent_->setMemoryBlock(std::string());
         return;

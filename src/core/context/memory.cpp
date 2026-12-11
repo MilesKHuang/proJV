@@ -188,14 +188,15 @@ bool writeFile(const std::string& path, const std::string& text) {
 
 } // namespace
 
-std::string memoryPath() {
+std::string memoryPath(const std::string& file) {
+    if (!file.empty()) return file;
     const std::string dir = getProjvDir();
     if (dir.empty()) return std::string();
     return (fs::path(dir) / "memory.md").string();
 }
 
-bool ensureMemoryFile() {
-    const std::string path = memoryPath();
+bool ensureMemoryFile(const std::string& file) {
+    const std::string path = memoryPath(file);
     if (path.empty()) return false;
     std::error_code ec;
     if (fs::is_regular_file(path, ec)) return true;
@@ -287,17 +288,17 @@ std::string applyUpdate(const std::string& text, const std::string& section,
     return render(d);
 }
 
-std::string buildMemoryBlock() {
-    const std::string path = memoryPath();
+std::string buildMemoryBlock(const std::string& file) {
+    const std::string path = memoryPath(file);
     if (path.empty()) return std::string();
     return buildBlockFromText(readFile(path));
 }
 
 std::string applyUpdateToFile(const std::string& section, const std::string& action,
-                              const std::string& text) {
+                              const std::string& text, const std::string& file) {
     const std::string sec = trim(section);
     const std::string act = trim(action);
-    const std::string path = memoryPath();
+    const std::string path = memoryPath(file);
     if (path.empty()) return "Error: projv_files directory not found";
 
     int pruned = 0;

@@ -77,6 +77,22 @@ bool Agent::awaitApproval(const ToolCall& call) {
     }
     setPhase(AgentPhase::AwaitApproval);
     updateSnapshot();
+    // A host that answers for itself (the SDK's onApproval) is asked here, on the turn
+    // thread, and its answer stands in for the dialog. Unset -- the TUI, the studio,
+    // every test that drives approveTool -- keeps the rendezvous below byte for byte.
+    if (onApprovalRequest) {
+        const ApprovalRequest req{commandOf(call), approvalSummary()};
+        const bool granted = onApprovalRequest(req);
+        {
+            std::lock_guard<std::mutex> lk(approvalMutex_);
+            pendingApproval_.reset();
+        }
+        setPhase(AgentPhase::ExecutingTools);
+        updateSnapshot();
+        // A cancel that arrived while the host was deciding still wins: it is the
+        // user's Esc, and the host cannot overrule it by answering slowly.
+        return granted && !cancelRequested_.load();
+    }
     std::unique_lock<std::mutex> lk(approvalMutex_);
     approvalCv_.wait(lk, [this]() { return approvalDone_ || cancelRequested_.load(); });
     const bool granted = approvalGranted_;

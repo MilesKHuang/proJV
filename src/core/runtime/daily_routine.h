@@ -40,6 +40,10 @@ struct Task {
 
 struct Routine {
     std::string paneTitle = "Daily";
+    // Per-day databases (design "SDK", 8.3): the one switch that has two meanings.
+    //   > 0 -- a new YYYY-MM-DD.db per day, the newest N kept (pruneDatabases);
+    //   == 0 -- ONE database (db/daily.db), never rolled and never pruned.
+    // A negative value is a typo in routine.json and falls back to the default 7.
     int dbDays = 7;
     std::vector<Task> tasks;
 };
@@ -96,6 +100,11 @@ struct Host {
     std::function<bool(const std::string& dbPath)> newDay;
     // A one-line note for the pane's transcript (a parse error, a pruned report).
     std::function<void(const std::string&)> notice;
+    // The task that just came due, with the line built for it, called BEFORE submit.
+    // A controller that drives something else than submit() uses this (the SDK's
+    // DailyScheduler, design "SDK" 8); the app leaves it unset, and then nothing
+    // changes.
+    std::function<void(const Task&, const std::string& submission)> onTask;
 };
 
 class Driver {
@@ -111,6 +120,16 @@ class Driver {
     // millisecond clock (App::monotonicMs), so a test can drive it.
     void poll(const Host& host, long long nowMs);
 
+    // Pin the routine instead of re-reading routine.json on every poll. The SDK's
+    // DailyScheduler owns its routine that way (design 8): what the caller wrote is
+    // what runs, and a file that does not exist is not an error. state.json is still
+    // read, because that is history rather than configuration.
+    void setRoutine(Routine r);
+
+    // Evaluate the schedule against this clock instead of the wall clock. A test seam
+    // and the SDK's deterministic poll; clockNow() stays the default.
+    void setClock(std::function<Now()> clock);
+
   private:
     void reloadIfChanged(bool force);
     void rollDay(const Host& host, const Now& now);
@@ -123,9 +142,11 @@ class Driver {
     std::map<std::string, std::string> lastRun_;
     std::string routineMtime_;
     std::string stateMtime_;
-    std::string day_; // "YYYY-MM-DD"
+    std::string day_; // "YYYY-MM-DD", or "single" while dbDays == 0
     long long lastPollMs_ = -1;
     bool loaded_ = false;
+    bool pinned_ = false;
+    std::function<Now()> clock_;
 };
 
 } // namespace daily

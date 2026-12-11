@@ -29,6 +29,7 @@
 #include <cstdlib>
 #include <ctime>
 #include <filesystem>
+#include <set>
 #include <utility>
 #include "platform/app/paths.h"
 namespace fs = std::filesystem;
@@ -42,22 +43,20 @@ namespace {
 std::string askReadOnly(DeepSeekClient& client, ToolRegistry& session, const ToolPaths& roots,
                         const std::string& question, int maxIters = 4) {
     agent_archetype::Spec spec = agent_archetype::readonlyWorkerSpec(roots, maxIters);
-    const agent_archetype::ToolBuilders builders = [&session](
-                                                       ToolRegistry& own,
-                                                       const agent_archetype::Spec&,
-                                                       IProcessRunner*) {
-        for (const ToolDefinition& d : session.getToolDefinitions()) {
-            if (!readonly_tools::has(d.name)) continue;
-            const std::string name = d.name;
-            own.registerTool(d, [&session, name](const std::string& args) {
-                return session.execute(name, args);
-            });
-        }
-    };
+    const agent_archetype::ToolBuilders builders =
+        [&session](ToolRegistry& own, const agent_archetype::Spec&, IProcessRunner*) {
+            for (const ToolDefinition& d : session.getToolDefinitions()) {
+                if (!readonly_tools::has(d.name)) continue;
+                const std::string name = d.name;
+                own.registerTool(d, [&session, name](const std::string& args) {
+                    return session.execute(name, args);
+                });
+            }
+        };
     agent_archetype::AgentHandle helper = agent_archetype::create(client, spec, builders);
     TurnParams params;
     params.maxToolIters = maxIters;
-    params.depth = 1;      // a dispatched helper may not dispatch further
+    params.depth = 1;        // a dispatched helper may not dispatch further
     params.mayWrite = false; // and it may not write: the boundary enforces it
     return helper.agent->runRoleTurn(question, params).text;
 }
@@ -70,7 +69,7 @@ std::string askReadOnly(DeepSeekClient& client, ToolRegistry& session, const Too
 // runner, design "Agent 工厂化" §5.2.2). Registering them twice from two places is how
 // the two tables would drift.
 void SessionRuntime::registerCapabilityTools(ToolRegistry& reg, const ToolPaths& paths,
-                                            IProcessRunner* runner) {
+                                             IProcessRunner* runner) {
     registerShellTool(reg, paths, runner, &taskRegistry_);
     registerTaskOutputTool(reg, &taskRegistry_);
     registerFileTools(reg, paths);
@@ -84,11 +83,14 @@ void SessionRuntime::registerCapabilityTools(ToolRegistry& reg, const ToolPaths&
     // answer an approval dialog. Every other session keeps its destructive work on
     // exec_shell, where delete_guard asks first.
     if (capabilities_.absorbReport)
-        registerAbsorbTool(reg, (fs::path(getProjvDir()) / "daily" / "reports").string());
+        registerAbsorbTool(reg, (fs::path(installRoot()) / "daily" / "reports").string());
     // update_memory: the one cross-session memory file. Registered here (not in
     // the TUI) so every front-end and every call site of this function sees the
-    // same tool table.
-    memory::registerMemoryTool(reg, paths);
+    // same tool table. No memory file (an SDK session with an empty `memory_file`)
+    // means no tool: a model that cannot see the file must not be offered a writer
+    // for somebody else's.
+    const std::string memoryFile = memoryFilePath();
+    if (!memoryFile.empty()) memory::registerMemoryTool(reg, paths, memoryFile);
 }
 
 void SessionRuntime::setupTools() {
@@ -96,8 +98,11 @@ void SessionRuntime::setupTools() {
     // the shell CWD and the pytool sandbox root there), and projv_files sits next
     // to the exe. projv_files is writable -- that is what "add a skill" means --
     // except sessions/ and logs/, which are history and stay read-only.
+    // installRoot() is that second folder, and for an embedded session it is the one
+    // the host named -- "" when it named none, which leaves the workspace as the
+    // only root.
     if (workspace_.empty()) workspace_ = getWorkspaceDir();
-    paths_ = ToolPaths::forSession(workspace_, getProjvDir(), capabilities_.dailyRoot);
+    paths_ = ToolPaths::forSession(workspace_, installRoot(), capabilities_.dailyRoot);
     const std::string ws = workspace_;
     if (agent_) agent_->setWorkspacePath(paths_.describe());
 
@@ -108,7 +113,7 @@ void SessionRuntime::setupTools() {
     // pane on another folder gets its own and cannot see this one's files.
     {
         std::string snapErr;
-        if (!capabilities_.snapshots) {
+        if (!capabilities_.snapshots || !snapshotsEnabled_) {
             // The daily pane writes reports, not code: nothing to undo, and a
             // snapshot store per day would copy the workspace every midnight.
             snapshotStore_ = snapshot::kNoStore;
@@ -122,236 +127,274 @@ void SessionRuntime::setupTools() {
 
     registerCapabilityTools(tools_, paths_, procRunner_);
 
-    // The read-only fan-out (design 01, sections 6 and 7): ONE tool for "look these
-    // up without filling this conversation". Each task gets its own read-only helper
-    // -- depth 1, no writes, no storage -- and at most `subagent_max_parallel` of them
-    // run at once. A single question is a batch of one task, which is why the old
-    // single-question `dispatch_readonly` tool no longer exists.
-    //
-    // Off removes the tool from the registry entirely, so the capability map and the
-    // request prefix really lose it (an honest control surface, not a hidden switch).
-    if (config_.subagentFanout) {
-        ToolDefinition d;
-        d.name = "dispatch_agents";
-        d.description =
-            "Hand a batch of self-contained questions to read-only helpers that can read files, "
-            "list directories, search files and content, and search or fetch the web. They "
-            "cannot write, edit or run anything, and they cannot dispatch further. Use it to "
-            "look something up without filling this conversation with what it read. One "
-            "question = a batch of one task; different tasks run in parallel.";
-        d.parameters = {
-            {"tasks", "array",
-             "1..N objects, each {\"id\": \"<short handle>\", \"prompt\": \"<the question>\"}. "
-             "The id is required and comes back with its answer.",
-             true}};
-        tools_.registerTool(d, [this](const std::string& args) -> std::string {
-            nlohmann::json j;
-            try {
-                j = nlohmann::json::parse(args);
-            } catch (...) {
-                return "Error: dispatch_agents needs a JSON object with 'tasks'";
-            }
-            if (!j.contains("tasks") || !j["tasks"].is_array() || j["tasks"].empty())
-                return "Error: dispatch_agents needs a non-empty 'tasks' array";
-            struct Task {
-                std::string id;
-                std::string prompt;
-            };
-            std::vector<Task> tasks;
-            for (const auto& it : j["tasks"]) {
-                Task t;
-                if (it.is_object()) {
-                    t.id = it.value("id", std::string());
-                    t.prompt = it.value("prompt", std::string());
+    // Host capabilities first (design "SDK", 6.3): a custom tool is the embedding
+    // program's own function, so it is registered whatever the built-in dial says --
+    // BuiltinTools is about proJV's tools, not the host's.
+    for (const CustomTool& t : customTools_) {
+        if (!t.run) continue;
+        tools_.registerTool(t.def, t.run);
+    }
+
+    // BuiltinTools::None stops here: no fan-out, no web, no squad trigger, no
+    // view_image, no python tools. The four blocks below are the "projv's own verbs"
+    // half of the table, and skipping them is what makes the dial real rather than a
+    // filter applied to a table that already had them.
+    if (builtin_ != BuiltinTools::None) {
+
+        // The read-only fan-out (design 01, sections 6 and 7): ONE tool for "look these
+        // up without filling this conversation". Each task gets its own read-only helper
+        // -- depth 1, no writes, no storage -- and at most `subagent_max_parallel` of them
+        // run at once. A single question is a batch of one task, which is why the old
+        // single-question `dispatch_readonly` tool no longer exists.
+        //
+        // Off removes the tool from the registry entirely, so the capability map and the
+        // request prefix really lose it (an honest control surface, not a hidden switch).
+        if (config_.subagentFanout) {
+            ToolDefinition d;
+            d.name = "dispatch_agents";
+            d.description =
+                "Hand a batch of self-contained questions to read-only helpers that can read "
+                "files, "
+                "list directories, search files and content, and search or fetch the web. They "
+                "cannot write, edit or run anything, and they cannot dispatch further. Use it to "
+                "look something up without filling this conversation with what it read. One "
+                "question = a batch of one task; different tasks run in parallel.";
+            d.parameters = {
+                {"tasks", "array",
+                 "1..N objects, each {\"id\": \"<short handle>\", \"prompt\": \"<the question>\"}. "
+                 "The id is required and comes back with its answer.",
+                 true}};
+            tools_.registerTool(d, [this](const std::string& args) -> std::string {
+                nlohmann::json j;
+                try {
+                    j = nlohmann::json::parse(args);
+                } catch (...) {
+                    return "Error: dispatch_agents needs a JSON object with 'tasks'";
                 }
-                if (t.id.empty()) return "Error: every task needs an 'id'";
-                if (t.prompt.empty()) return "Error: task '" + t.id + "' has no 'prompt'";
-                tasks.push_back(std::move(t));
-            }
-            const int laneCap = config_.subagentMaxParallel > 0 ? config_.subagentMaxParallel : 16;
-            const int lanes = std::min<int>(laneCap, static_cast<int>(tasks.size()));
-            std::vector<std::string> answers(tasks.size());
-            std::atomic<size_t> next{0};
-            std::vector<std::thread> workers;
-            workers.reserve(static_cast<size_t>(lanes));
-            for (int lane = 0; lane < lanes; ++lane) {
-                workers.emplace_back([&] {
-                    // One client per lane: the session's client is not shared across
-                    // threads, and a helper's conversation dies with its task.
-                    DeepSeekClient helperClient;
-                    helperClient.setConfig(config_);
-                    for (;;) {
-                        const size_t i = next.fetch_add(1);
-                        if (i >= tasks.size()) return;
-                        // The caller's cancel probe (ESC) is checked between tasks: the
-                        // batch stops handing out work, and the tasks already running
-                        // finish their own exchange.
-                        if (tools_.isCancelled()) {
-                            answers[i] = "[cancelled] this batch was stopped before this task ran";
-                            continue;
-                        }
-                        answers[i] = askReadOnly(helperClient, tools_, toolPaths(), tasks[i].prompt);
+                if (!j.contains("tasks") || !j["tasks"].is_array() || j["tasks"].empty())
+                    return "Error: dispatch_agents needs a non-empty 'tasks' array";
+                struct Task {
+                    std::string id;
+                    std::string prompt;
+                };
+                std::vector<Task> tasks;
+                for (const auto& it : j["tasks"]) {
+                    Task t;
+                    if (it.is_object()) {
+                        t.id = it.value("id", std::string());
+                        t.prompt = it.value("prompt", std::string());
                     }
-                });
-            }
-            for (auto& t : workers)
-                if (t.joinable()) t.join();
-            // Keyed by id, in the order the caller listed them: the model aligns by id,
-            // and one failed task is one field, not a failed batch.
-            std::string out;
-            for (size_t i = 0; i < tasks.size(); ++i) {
-                out += "[" + tasks[i].id + "]\n";
-                out += answers[i].empty() ? std::string("[error] no answer") : answers[i];
-                out += "\n\n";
-            }
-            return out;
-        });
-    }
-    registerSearchTool(tools_, client_);
-    registerFetchTool(tools_, client_);
-
-    // run_squad: start an installed squad. The squad does NOT run inside this
-    // executor -- it runs as its own phase right after the current turn ends (see
-    // runTurnLoop), through the very same function the "/<squad> <topic>" trigger
-    // uses. Consequences:
-    //   - narration/document are normal assistant messages: bubbles, the agent
-    //     dock, the DB and session replay all behave like a user-triggered run;
-    //   - the tool_call pairing is never broken, because this executor returns a
-    //     plain tool result and the turn stops right after it;
-    //   - ESC keeps working (cancel cancels the published SquadRunner).
-    {
-        ToolDefinition def;
-        def.name = "run_squad";
-        def.description =
-            "Start an installed multi-agent squad (a fixed multi-role workflow). The squad "
-            "runs as its own phase AFTER your current turn ends: its role narration and "
-            "final document will appear in this conversation, and you will get a follow-up "
-            "turn to report the result. EXPENSIVE and SLOW (minutes, many model calls) -- "
-            "use it only when the task needs a multi-role workflow the squad is designed "
-            "for. Different squads may be chained in one turn (at most 4 per turn); never "
-            "re-run the same squad to 'check' its result -- read the produced files instead.";
-        def.parameters = {{"name", "string",
-                           "Installed squad name (use the exact folder name; see /squad list).",
-                           true},
-                          {"topic", "string",
-                           "What the squad should work on -- the user's task, in full.", true}};
-        tools_.registerTool(def, [this](const std::string& args) -> std::string {
-            std::string name = extractStringArg(args, "name");
-            std::string topic = extractStringArg(args, "topic");
-            if (name.empty()) return "Error: Missing 'name' argument";
-            if (topic.empty()) return "Error: Missing 'topic' argument";
-            if (!modelSupportsTools(config_.model))
-                return "Error: model '" + config_.model +
-                       "' does not support tool calls; cannot run a squad";
-
-            // Resolve case-insensitively through the same rule set the user
-            // trigger uses (tolerate a leading "/" from the model).
-            std::string guess = name;
-            if (!guess.empty() && guess[0] == '/') guess.erase(0, 1);
-            const auto resolved =
-                squad_trigger::parse("/" + guess, SquadRunner::listSquads(squadsDir_));
-            const std::string folder = resolved.kind == squad_trigger::Result::Kind::Trigger
-                                           ? resolved.name
-                                           : std::string();
-            if (folder.empty()) {
-                std::string avail;
-                for (const auto& n : SquadRunner::listSquads(squadsDir_))
-                    avail += "\n- " + n;
-                return "Error: unknown squad '" + name +
-                       "'. Installed squads:" + (avail.empty() ? "\n(none)" : avail);
-            }
-
-            {
-                std::lock_guard<std::mutex> lk(squadMutex_);
-                turnRequest_.claim(turn_requests::Kind::Squad);
-                if (lastSquadThisTurn_ == folder) {
-                    turnRequest_.drop(turn_requests::Kind::Squad);
-                    return "Error: squad '" + folder +
-                           "' already ran in this turn. Its output "
-                           "is above -- read the produced files and report it instead of "
-                           "re-running the workflow.";
+                    if (t.id.empty()) return "Error: every task needs an 'id'";
+                    if (t.prompt.empty()) return "Error: task '" + t.id + "' has no 'prompt'";
+                    tasks.push_back(std::move(t));
                 }
-                if (squadCallsThisTurn_ >= 4) {
-                    turnRequest_.drop(turn_requests::Kind::Squad);
-                    return "Error: at most 4 squads per turn. Ask the user how to continue.";
+                const int laneCap =
+                    config_.subagentMaxParallel > 0 ? config_.subagentMaxParallel : 16;
+                const int lanes = std::min<int>(laneCap, static_cast<int>(tasks.size()));
+                std::vector<std::string> answers(tasks.size());
+                std::atomic<size_t> next{0};
+                std::vector<std::thread> workers;
+                workers.reserve(static_cast<size_t>(lanes));
+                for (int lane = 0; lane < lanes; ++lane) {
+                    workers.emplace_back([&] {
+                        // One client per lane: the session's client is not shared across
+                        // threads, and a helper's conversation dies with its task.
+                        DeepSeekClient helperClient;
+                        helperClient.setConfig(config_);
+                        for (;;) {
+                            const size_t i = next.fetch_add(1);
+                            if (i >= tasks.size()) return;
+                            // The caller's cancel probe (ESC) is checked between tasks: the
+                            // batch stops handing out work, and the tasks already running
+                            // finish their own exchange.
+                            if (tools_.isCancelled()) {
+                                answers[i] =
+                                    "[cancelled] this batch was stopped before this task ran";
+                                continue;
+                            }
+                            answers[i] =
+                                askReadOnly(helperClient, tools_, toolPaths(), tasks[i].prompt);
+                        }
+                    });
                 }
-                pendingSquad_ = PendingSquad{folder, topic};
-                lastSquadThisTurn_ = folder;
-                ++squadCallsThisTurn_;
-                squadStatus_ = "squad " + folder + " queued ...";
-            }
-            if (onStreamingTick) onStreamingTick();
+                for (auto& t : workers)
+                    if (t.joinable()) t.join();
+                // Keyed by id, in the order the caller listed them: the model aligns by id,
+                // and one failed task is one field, not a failed batch.
+                std::string out;
+                for (size_t i = 0; i < tasks.size(); ++i) {
+                    out += "[" + tasks[i].id + "]\n";
+                    out += answers[i].empty() ? std::string("[error] no answer") : answers[i];
+                    out += "\n\n";
+                }
+                return out;
+            });
+        }
+        registerSearchTool(tools_, client_);
+        registerFetchTool(tools_, client_);
 
-            // End the turn after this tool round; runTurnLoop picks the squad up
-            // and resumes the conversation when it is done.
-            tools_.requestTurnEnd();
-            return "[squad] '" + folder +
-                   "' started. It runs as its own phase now; its "
-                   "narration and final document will be above your next turn. Ending this "
-                   "turn loses nothing.";
-        });
+        // run_squad: start an installed squad. The squad does NOT run inside this
+        // executor -- it runs as its own phase right after the current turn ends (see
+        // runTurnLoop), through the very same function the "/<squad> <topic>" trigger
+        // uses. Consequences:
+        //   - narration/document are normal assistant messages: bubbles, the agent
+        //     dock, the DB and session replay all behave like a user-triggered run;
+        //   - the tool_call pairing is never broken, because this executor returns a
+        //     plain tool result and the turn stops right after it;
+        //   - ESC keeps working (cancel cancels the published SquadRunner).
+        {
+            ToolDefinition def;
+            def.name = "run_squad";
+            def.description =
+                "Start an installed multi-agent squad (a fixed multi-role workflow). The squad "
+                "runs as its own phase AFTER your current turn ends: its role narration and "
+                "final document will appear in this conversation, and you will get a follow-up "
+                "turn to report the result. EXPENSIVE and SLOW (minutes, many model calls) -- "
+                "use it only when the task needs a multi-role workflow the squad is designed "
+                "for. Different squads may be chained in one turn (at most 4 per turn); never "
+                "re-run the same squad to 'check' its result -- read the produced files instead.";
+            def.parameters = {{"name", "string",
+                               "Installed squad name (use the exact folder name; see /squad list).",
+                               true},
+                              {"topic", "string",
+                               "What the squad should work on -- the user's task, in full.", true}};
+            tools_.registerTool(def, [this](const std::string& args) -> std::string {
+                std::string name = extractStringArg(args, "name");
+                std::string topic = extractStringArg(args, "topic");
+                if (name.empty()) return "Error: Missing 'name' argument";
+                if (topic.empty()) return "Error: Missing 'topic' argument";
+                if (!modelSupportsTools(config_.model))
+                    return "Error: model '" + config_.model +
+                           "' does not support tool calls; cannot run a squad";
+
+                // Resolve case-insensitively through the same rule set the user
+                // trigger uses (tolerate a leading "/" from the model).
+                std::string guess = name;
+                if (!guess.empty() && guess[0] == '/') guess.erase(0, 1);
+                const auto resolved =
+                    squad_trigger::parse("/" + guess, SquadRunner::listSquads(squadsDir_));
+                const std::string folder = resolved.kind == squad_trigger::Result::Kind::Trigger
+                                               ? resolved.name
+                                               : std::string();
+                if (folder.empty()) {
+                    std::string avail;
+                    for (const auto& n : SquadRunner::listSquads(squadsDir_))
+                        avail += "\n- " + n;
+                    return "Error: unknown squad '" + name +
+                           "'. Installed squads:" + (avail.empty() ? "\n(none)" : avail);
+                }
+
+                {
+                    std::lock_guard<std::mutex> lk(squadMutex_);
+                    turnRequest_.claim(turn_requests::Kind::Squad);
+                    if (lastSquadThisTurn_ == folder) {
+                        turnRequest_.drop(turn_requests::Kind::Squad);
+                        return "Error: squad '" + folder +
+                               "' already ran in this turn. Its output "
+                               "is above -- read the produced files and report it instead of "
+                               "re-running the workflow.";
+                    }
+                    if (squadCallsThisTurn_ >= 4) {
+                        turnRequest_.drop(turn_requests::Kind::Squad);
+                        return "Error: at most 4 squads per turn. Ask the user how to continue.";
+                    }
+                    pendingSquad_ = PendingSquad{folder, topic};
+                    lastSquadThisTurn_ = folder;
+                    ++squadCallsThisTurn_;
+                    squadStatus_ = "squad " + folder + " queued ...";
+                }
+                if (onStreamingTick) onStreamingTick();
+
+                // End the turn after this tool round; runTurnLoop picks the squad up
+                // and resumes the conversation when it is done.
+                tools_.requestTurnEnd();
+                return "[squad] '" + folder +
+                       "' started. It runs as its own phase now; its "
+                       "narration and final document will be above your next turn. Ending this "
+                       "turn loses nothing.";
+            });
+        }
+
+        // view_image: the model asks to look at images on disk. The tool returns no
+        // pixels -- it registers an image round and ends the turn, exactly like
+        // run_squad. runTurnLoop then appends a synthetic user message carrying the
+        // attachments (the API only accepts images in user messages), so the next turn
+        // can actually see them.
+        {
+            ToolDefinition def;
+            def.name = "view_image";
+            def.description =
+                "Look at images stored on disk (screenshots, diagrams, photos). The images "
+                "arrive in the NEXT turn as a user message, because this tool ends the current "
+                "turn -- so call it alone: do not batch it with file edits, shell commands or "
+                "run_squad. Other tools in the same round still execute and their results are "
+                "kept, but the round stops afterwards. Requires a vision model (the Flash "
+                "line); on other models it returns an error.";
+            def.parameters = {
+                {"paths", "array",
+                 "Image files or directories (top-level images expand). Absolute paths, or "
+                 "paths relative to the workspace; must stay inside the workspace.",
+                 true}};
+            tools_.registerTool(def, [this, ws](const std::string& args) -> std::string {
+                if (!modelSupportsVision(config_.model))
+                    return "Error: model '" + config_.model +
+                           "' cannot read images. Switch to a Flash model (F10) first.";
+
+                const std::vector<std::string> rawPaths = extractStringArrayArg(args, "paths");
+                if (rawPaths.empty()) return "Error: missing 'paths' array";
+
+                // Same workspace guard as every other file tool, then the same
+                // count / size / total / mime checks the "@path" markers use.
+                std::vector<std::string> resolved;
+                resolved.reserve(rawPaths.size());
+                for (const auto& p : rawPaths) {
+                    std::string full;
+                    std::string pathErr = validateToolPath(paths_, p, false, full);
+                    if (!pathErr.empty()) return pathErr;
+                    resolved.push_back(full);
+                }
+                std::vector<ImageAttachment> images;
+                std::string imgErr;
+                if (!image_input::loadAttachments(resolved, ws, images, imgErr)) return imgErr;
+
+                const size_t count = images.size();
+                {
+                    std::lock_guard<std::mutex> lk(squadMutex_);
+                    // Image jumps the queue: the model cannot continue without it.
+                    turnRequest_.claim(turn_requests::Kind::Image);
+                    pendingImages_ = PendingImages{std::move(images)};
+                }
+                if (onStreamingTick) onStreamingTick();
+
+                tools_.requestTurnEnd();
+                return "[image] " + std::to_string(count) +
+                       " image(s) queued. They arrive as a user message in the next turn; this "
+                       "turn ends here, nothing is lost.";
+            });
+        }
+
+    } // builtin_ != None
+
+    // Python tools: a folder of scripts the model can run. All-or-nothing with the
+    // built-in dial, because a script can do anything exec_shell can.
+    if (builtin_ == BuiltinTools::All) {
+        if (const std::string pytoolDir = pytoolDirPath(); !pytoolDir.empty()) {
+            pytoolMgr_ = std::make_shared<PythonToolManager>(config_.pythonPath, ws, pytoolDir);
+            pytoolMgr_->scanAndRegister(tools_, procRunner_);
+        }
     }
 
-    // view_image: the model asks to look at images on disk. The tool returns no
-    // pixels -- it registers an image round and ends the turn, exactly like
-    // run_squad. runTurnLoop then appends a synthetic user message carrying the
-    // attachments (the API only accepts images in user messages), so the next turn
-    // can actually see them.
-    {
-        ToolDefinition def;
-        def.name = "view_image";
-        def.description =
-            "Look at images stored on disk (screenshots, diagrams, photos). The images "
-            "arrive in the NEXT turn as a user message, because this tool ends the current "
-            "turn -- so call it alone: do not batch it with file edits, shell commands or "
-            "run_squad. Other tools in the same round still execute and their results are "
-            "kept, but the round stops afterwards. Requires a vision model (the Flash "
-            "line); on other models it returns an error.";
-        def.parameters = {
-            {"paths", "array",
-             "Image files or directories (top-level images expand). Absolute paths, or "
-             "paths relative to the workspace; must stay inside the workspace.",
-             true}};
-        tools_.registerTool(def, [this, ws](const std::string& args) -> std::string {
-            if (!modelSupportsVision(config_.model))
-                return "Error: model '" + config_.model +
-                       "' cannot read images. Switch to a Flash model (F10) first.";
-
-            const std::vector<std::string> rawPaths = extractStringArrayArg(args, "paths");
-            if (rawPaths.empty()) return "Error: missing 'paths' array";
-
-            // Same workspace guard as every other file tool, then the same
-            // count / size / total / mime checks the "@path" markers use.
-            std::vector<std::string> resolved;
-            resolved.reserve(rawPaths.size());
-            for (const auto& p : rawPaths) {
-                std::string full;
-                std::string pathErr = validateToolPath(paths_, p, false, full);
-                if (!pathErr.empty()) return pathErr;
-                resolved.push_back(full);
-            }
-            std::vector<ImageAttachment> images;
-            std::string imgErr;
-            if (!image_input::loadAttachments(resolved, ws, images, imgErr)) return imgErr;
-
-            const size_t count = images.size();
-            {
-                std::lock_guard<std::mutex> lk(squadMutex_);
-                // Image jumps the queue: the model cannot continue without it.
-                turnRequest_.claim(turn_requests::Kind::Image);
-                pendingImages_ = PendingImages{std::move(images)};
-            }
-            if (onStreamingTick) onStreamingTick();
-
-            tools_.requestTurnEnd();
-            return "[image] " + std::to_string(count) +
-                   " image(s) queued. They arrive as a user message in the next turn; this "
-                   "turn ends here, nothing is lost.";
-        });
+    // BuiltinTools::ReadOnly is the same registration with the write half taken out.
+    // A filter over one assembly, not a second assembly: this way a tool added to
+    // registerCapabilityTools() cannot quietly appear in a read-only session.
+    if (builtin_ == BuiltinTools::ReadOnly) {
+        std::set<std::string> keep;
+        for (const auto& n : readonly_tools::names())
+            keep.insert(n);
+        keep.insert("dispatch_agents");
+        for (const ToolDefinition& d : tools_.getToolDefinitions())
+            if (!keep.count(d.name)) tools_.unregister(d.name);
     }
-
-    pytoolMgr_ = std::make_shared<PythonToolManager>(config_.pythonPath, ws);
-    pytoolMgr_->scanAndRegister(tools_, procRunner_);
 
     // Wire the process runner so ToolRegistry::cancelAll() can interrupt a
     // running exec_shell / pytool subprocess (Agent::cancel() -> cancelAll()).

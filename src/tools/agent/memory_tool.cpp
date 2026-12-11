@@ -14,7 +14,7 @@
 
 namespace memory {
 
-void registerMemoryTool(ToolRegistry& registry, const ToolPaths& paths) {
+void registerMemoryTool(ToolRegistry& registry, const ToolPaths& paths, const std::string& file) {
     ToolDefinition def;
     def.name = "update_memory";
     def.description =
@@ -30,12 +30,12 @@ void registerMemoryTool(ToolRegistry& registry, const ToolPaths& paths) {
          "append: one single-line item; replace: the section's complete new body (a - list)",
          true}};
 
-    registry.registerTool(def, [paths](const std::string& args) -> std::string {
+    registry.registerTool(def, [paths, file](const std::string& args) -> std::string {
         const std::string section = extractStringArg(args, "section");
         const std::string action = extractStringArg(args, "action");
         const std::string text = extractStringArg(args, "text");
 
-        const std::string path = memoryPath();
+        const std::string path = memoryPath(file);
         if (path.empty()) return "Error: projv_files directory not found";
 
         // The only path this tool may ever write, still checked against the
@@ -45,7 +45,7 @@ void registerMemoryTool(ToolRegistry& registry, const ToolPaths& paths) {
         const std::string violation = paths.resolve(path, true, resolved);
         if (!violation.empty()) return violation;
 
-        return applyUpdateToFile(section, action, text);
+        return applyUpdateToFile(section, action, text, path);
     });
 }
 

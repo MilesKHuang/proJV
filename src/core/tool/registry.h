@@ -20,6 +20,11 @@ class ToolRegistry {
     // Drop every tool whose name starts with `prefix`; returns how many went.
     // Used on a turn boundary when a server stops (see McpManager::syncTools).
     size_t unregisterByNamePrefix(const std::string& prefix);
+    // Drop one tool by its exact name. Returns true when it was there. Used to
+    // narrow a table that was built whole -- BuiltinTools::ReadOnly and None
+    // (design "SDK", 6.3) are a filter over the same registration, not a second
+    // assembly path that could fall behind it.
+    bool unregister(const std::string& name);
     std::vector<ToolDefinition> getToolDefinitions() const;
     std::string execute(const std::string& name, const std::string& args);
 
