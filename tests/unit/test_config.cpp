@@ -201,7 +201,7 @@ TEST_CASE("config: every editable field survives save -> load") {
 }
 
 TEST_CASE("config: applyEditableConfig copies every dialog field and no session state") {
-    // SessionRuntime::saveFullConfig() used to be sixteen hand-written assignments,
+    // Engine::saveFullConfig() used to be sixteen hand-written assignments,
     // and the four it forgot were saved to nothing. This is the list now.
     AppConfig src;
     src.apiKey = "k-edited";

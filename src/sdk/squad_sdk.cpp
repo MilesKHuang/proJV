@@ -2,7 +2,7 @@
 //
 // This is path B from the design's 6.3 -- the runner is given a table and the workers
 // forward it, instead of having their tools rebuilt at their own boundary (path A,
-// what SessionRuntime does for its squads). The point of having both is that the SDK
+// what Engine does for its squads). The point of having both is that the SDK
 // can orchestrate several agents without a Harness at all: no session, no database, no
 // turn loop of its own. A host that wants "three roles and a summary" gets exactly
 // that and pays for nothing else.

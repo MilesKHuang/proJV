@@ -15,7 +15,7 @@
 #include "client/models.h"
 #include "core/agent/agent.h"
 #include "core/runtime/events.h"
-#include "core/runtime/session_runtime.h"
+#include "core/runtime/engine.h"
 #include "platform/process/iprocess_runner.h"
 
 #include <condition_variable>
@@ -29,7 +29,7 @@ namespace projv {
 // ---- the one-way mappings (defined in harness.cpp) ----------------------
 ::ApprovalMode toEngine(ApprovalMode m);
 ::ApprovalAnswer toEngine(ApprovalAnswer a);
-SessionRuntime::BuiltinTools toEngine(BuiltinTools b);
+Engine::BuiltinTools toEngine(BuiltinTools b);
 ToolParameter toEngine(const ToolParam& p);
 Agent::ScriptedReply toEngine(const TestReply& r);
 std::vector<TestMessage> toSdk(const std::vector<Message>& msgs);
@@ -61,12 +61,12 @@ struct Harness::Impl {
     Harness* owner = nullptr;
     HarnessConfig cfg;
     // The runner is declared BEFORE rt on purpose: members are destroyed in reverse
-    // order, and ~SessionRuntime() calls agent_->cancel() -> tools_.cancelAll() ->
+    // order, and ~Engine() calls agent_->cancel() -> tools_.cancelAll() ->
     // procRunner_->Cancel(). With the runner declared after rt, that pointer was
     // already freed and the first destructor ran off the end of a dead object.
     // (The TUI gets this for free: its runner is owned by main and outlives everything.)
     std::unique_ptr<IProcessRunner> runner;
-    SessionRuntime rt;
+    Engine rt;
     bool ok = false;
     std::string error;
     std::string askError;

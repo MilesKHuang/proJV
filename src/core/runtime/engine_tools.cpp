@@ -1,6 +1,6 @@
 // The assembly point: every tool is registered here, and this is the only core file that includes
 // tools/.
-#include "core/runtime/session_runtime.h"
+#include "core/runtime/engine.h"
 #include "core/agent/agent_archetypes.h"
 #include "core/agent/readonly_tools.h"
 #include "core/store/config.h"
@@ -68,7 +68,7 @@ std::string askReadOnly(DeepSeekClient& client, ToolRegistry& session, const Too
 // runner), and each squad worker's private table (with that worker's paths and ITS
 // runner, design "Agent 工厂化" §5.2.2). Registering them twice from two places is how
 // the two tables would drift.
-void SessionRuntime::registerCapabilityTools(ToolRegistry& reg, const ToolPaths& paths,
+void Engine::registerCapabilityTools(ToolRegistry& reg, const ToolPaths& paths,
                                              IProcessRunner* runner) {
     registerShellTool(reg, paths, runner, &taskRegistry_);
     registerTaskOutputTool(reg, &taskRegistry_);
@@ -93,7 +93,7 @@ void SessionRuntime::registerCapabilityTools(ToolRegistry& reg, const ToolPaths&
     if (!memoryFile.empty()) memory::registerMemoryTool(reg, paths, memoryFile);
 }
 
-void SessionRuntime::addCustomTool(const CustomTool& tool) {
+void Engine::addCustomTool(const CustomTool& tool) {
     if (!tool.run || tool.def.name.empty()) return;
     // The vector is the record (setupTools registers from it, and a re-register after a
     // config save would otherwise drop the tool); the registry is what the next turn
@@ -102,7 +102,7 @@ void SessionRuntime::addCustomTool(const CustomTool& tool) {
     tools_.registerTool(tool.def, tool.run);
 }
 
-void SessionRuntime::setupTools() {
+void Engine::setupTools() {
     // Two roots, not one: the workspace is the launch directory (every file tool,
     // the shell CWD and the pytool sandbox root there), and projv_files sits next
     // to the exe. projv_files is writable -- that is what "add a skill" means --

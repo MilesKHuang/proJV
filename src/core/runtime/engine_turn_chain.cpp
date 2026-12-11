@@ -9,7 +9,7 @@
 //   Stop     -- not mine, ask the next driver;
 //   Continue -- the turn's input changed, so run another turn;
 //   Break    -- leave the loop (the queue has work, or the user cancelled).
-#include "core/runtime/session_runtime.h"
+#include "core/runtime/engine.h"
 
 #include "core/agent/agent.h"
 #include "common/debug_log.h"
@@ -17,22 +17,22 @@
 #include <mutex>
 #include <utility>
 
-const std::vector<SessionRuntime::DriverStep>& SessionRuntime::driverChain() {
+const std::vector<Engine::DriverStep>& Engine::driverChain() {
     // Rows in turn_driver::kChain order. The order is a property of the enum, not of
     // this list: tests/unit/test_turn_driver.cpp pins both, so a reorder here is a
     // failing test rather than a silent change of what a turn does.
     static const std::vector<DriverStep> kSteps = {
-        {turn_driver::Order::Image, &SessionRuntime::driveImage},
-        {turn_driver::Order::Squad, &SessionRuntime::driveSquad},
-        {turn_driver::Order::Task, &SessionRuntime::driveTask},
-        {turn_driver::Order::Queue, &SessionRuntime::driveQueue},
-        {turn_driver::Order::Wish, &SessionRuntime::driveWish},
+        {turn_driver::Order::Image, &Engine::driveImage},
+        {turn_driver::Order::Squad, &Engine::driveSquad},
+        {turn_driver::Order::Task, &Engine::driveTask},
+        {turn_driver::Order::Queue, &Engine::driveQueue},
+        {turn_driver::Order::Wish, &Engine::driveWish},
     };
     return kSteps;
 }
 
 // Image first: turn_requests pushes it to the front of the queue.
-SessionRuntime::DriverDecision SessionRuntime::driveImage() {
+Engine::DriverDecision Engine::driveImage() {
     if (!agent_) return DriverDecision::Stop;
     std::optional<PendingImages> images;
     {
@@ -54,7 +54,7 @@ SessionRuntime::DriverDecision SessionRuntime::driveImage() {
     return tools_.isCancelled() ? DriverDecision::Break : DriverDecision::Continue;
 }
 
-SessionRuntime::DriverDecision SessionRuntime::driveSquad() {
+Engine::DriverDecision Engine::driveSquad() {
     if (!agent_) return DriverDecision::Stop;
     PendingSquad sk;
     {
@@ -98,7 +98,7 @@ SessionRuntime::DriverDecision SessionRuntime::driveSquad() {
 // started it is still in context. The ids pile up in one slot (registry hook ->
 // taskReport_), so three tasks that ended together are one message and one extra
 // round, not three of each.
-SessionRuntime::DriverDecision SessionRuntime::driveTask() {
+Engine::DriverDecision Engine::driveTask() {
     if (!agent_) return DriverDecision::Stop;
     const std::vector<int> done = takeTaskReport();
     if (done.empty()) return DriverDecision::Stop;
@@ -109,14 +109,14 @@ SessionRuntime::DriverDecision SessionRuntime::driveTask() {
 // A queued user message outranks the wish. Leaving it until the wish finishes would
 // hide it for hours, so leave the loop here: the caller drains the queue and starts a
 // normal turn, and the wish state survives for it.
-SessionRuntime::DriverDecision SessionRuntime::driveQueue() {
+Engine::DriverDecision Engine::driveQueue() {
     return pendingCount() > 0 ? DriverDecision::Break : DriverDecision::Stop;
 }
 
 // Keep working while a wish's checklist is open. Nothing is injected -- the [WISH],
 // [TODO] and [USER REQUEST ON-GOING] blocks are rebuilt from state by
 // buildChatRequest() on every pass.
-SessionRuntime::DriverDecision SessionRuntime::driveWish() {
+Engine::DriverDecision Engine::driveWish() {
     if (!agent_) return DriverDecision::Stop;
     const Wish w = agent_->endWishPass();
     if (!w.active) return DriverDecision::Stop;

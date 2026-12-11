@@ -5,7 +5,7 @@
 #include "doctest.h"
 
 #include "core/runtime/events.h"
-#include "core/runtime/session_runtime.h"
+#include "core/runtime/engine.h"
 
 #include <cstdint>
 #include <set>
@@ -193,7 +193,7 @@ TEST_CASE("resident: the three capabilities are set together, and only together"
     // Design 12, stage 2a: `resident` used to be one bool with three effects in
     // three places. The struct is what a reader sees now, so it is what the test
     // pins -- including the fact that the three change as one.
-    SessionRuntime rt;
+    Engine rt;
     CHECK_FALSE(rt.capabilities().dailyRoot);
     CHECK(rt.capabilities().snapshots);
     CHECK_FALSE(rt.capabilities().absorbReport);

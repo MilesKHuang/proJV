@@ -1,6 +1,6 @@
 // core/agent/storage_sink.h -- the one Sink implementation: a Storage pointer, rebindable.
 //
-// The runtime owns one of these (`SessionRuntime::sink_`) and calls `rebind(&storage_)`
+// The runtime owns one of these (`Engine::sink_`) and calls `rebind(&storage_)`
 // whenever the session file changes -- switching panes, reiniting, opening a dialog. A
 // sink that held the Storage by value, or cached the pointer at construction, would keep
 // writing into the database of the session the user just left (the plan's R20).

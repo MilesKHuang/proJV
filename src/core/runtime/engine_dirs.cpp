@@ -13,7 +13,7 @@
 // the exe", because a fallback is how a library silently writes into the folder of
 // the program that happens to load it.
 #include "core/mcp/mcp_config.h"
-#include "core/runtime/session_runtime.h"
+#include "core/runtime/engine.h"
 #include "platform/app/paths.h"
 
 #include <filesystem>
@@ -31,42 +31,42 @@ std::string under(const std::string& root, const char* leaf) {
 
 // The projv_files folder itself: the writable install root the tool boundary takes
 // and the path [ENVIRONMENT] names. Empty for an SDK session that never had one.
-std::string SessionRuntime::installRoot() const {
+std::string Engine::installRoot() const {
     if (dirs_.configured) return dirs_.root;
     return getProjvDir();
 }
 
-std::string SessionRuntime::promptsDir() const {
+std::string Engine::promptsDir() const {
     if (dirs_.configured) return dirs_.prompts;
     return under(getProjvDir(), "prompts");
 }
 
-std::string SessionRuntime::squadsDirPath() const {
+std::string Engine::squadsDirPath() const {
     if (dirs_.configured) return dirs_.squads;
     return under(getProjvDir(), "squads");
 }
 
-std::string SessionRuntime::skillsDirPath() const {
+std::string Engine::skillsDirPath() const {
     if (dirs_.configured) return dirs_.skills;
     return under(getProjvDir(), "skills");
 }
 
-std::string SessionRuntime::pytoolDirPath() const {
+std::string Engine::pytoolDirPath() const {
     if (dirs_.configured) return dirs_.pytool;
     return getPytoolDir();
 }
 
-std::string SessionRuntime::mcpFilePath() const {
+std::string Engine::mcpFilePath() const {
     if (dirs_.configured) return dirs_.mcpFile;
     return mcp::configPath();
 }
 
-std::string SessionRuntime::memoryFilePath() const {
+std::string Engine::memoryFilePath() const {
     if (dirs_.configured) return dirs_.memoryFile;
     return under(getProjvDir(), "memory.md");
 }
 
-void SessionRuntime::setSquadResponders(
+void Engine::setSquadResponders(
     std::vector<std::pair<std::string, SquadResponder>> rs,
     std::vector<std::pair<std::string, SquadTextResponder>> ts) {
     squadResponders_ = std::move(rs);

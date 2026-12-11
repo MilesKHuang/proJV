@@ -61,7 +61,7 @@ class Storage {
     // id = 1), one column per fact.
     //
     // It has TWO writers and they touch different columns on purpose: Agent owns
-    // compaction/TODO/wish, SessionRuntime owns used_skills. A read-modify-write of
+    // compaction/TODO/wish, Engine owns used_skills. A read-modify-write of
     // the whole row would let one of them erase the other's change, so each setter
     // writes only its own columns. The message table stays append-only: compaction
     // never deletes a row, it moves this cursor.

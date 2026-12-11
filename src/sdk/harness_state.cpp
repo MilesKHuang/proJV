@@ -30,7 +30,7 @@ namespace {
 // The one place that turns the engine's live state into the flat snapshot a host paints.
 // Called on the thread that owns the turn (and once at the end of it), never concurrently
 // with itself: every field it reads is either an atomic or guarded inside the engine.
-HarnessState snapshotOf(SessionRuntime& rt) {
+HarnessState snapshotOf(Engine& rt) {
     HarnessState s;
     if (!rt.agent()) return s;
     const AgentStatus st = rt.status();
@@ -53,6 +53,13 @@ HarnessState snapshotOf(SessionRuntime& rt) {
         break;
     }
     s.activity = st.statusMessage;
+    s.streamingText = st.streamingText;
+    s.reasoningText = st.reasoningText;
+    s.errorText = st.errorMessage;
+    s.toolName = st.currentToolName;
+    s.toolProgressCurrent = st.toolProgressCurrent;
+    s.toolProgressTotal = st.toolProgressTotal;
+    s.cancelling = st.cancelling;
     s.promptTokens = rt.promptTokens();
     s.completionTokens = rt.completionTokens();
     s.busy = rt.isBusy();
@@ -120,9 +127,7 @@ void Harness::clearGrants() {
     }
 }
 
-HarnessState Harness::state() const { return snapshotOf(impl_->rt); }
-
-std::vector<TaskState> Harness::tasks() const {
+HarnessState Harness::state() const { return snapshotOf(impl_->rt); }std::vector<TaskState> Harness::tasks() const {
     std::vector<TaskState> out;
     if (!impl_->ok) return out;
     for (const bg_task::Snapshot& s : impl_->rt.taskSnapshots()) {
@@ -137,6 +142,144 @@ std::vector<TaskState> Harness::tasks() const {
     }
     return out;
 }
+
+// The transcript, as rows a host paints. The engine already hands out "messages after id";
+// this copies the fields a chat view reads and stops there -- a host never holds a Message,
+// so a turn that appends to the session cannot invalidate what it is drawing.
+std::vector<ChatItem> Harness::transcriptSince(long long afterId) const {
+    std::vector<ChatItem> out;
+    if (!impl_->ok || !impl_->rt.agent()) return out;
+    for (const Message& m : impl_->rt.agent()->getNewMessagesSince(afterId)) {
+        ChatItem c;
+        c.id = m.id;
+        c.role = m.role;
+        c.text = m.content;
+        c.name = m.name;
+        c.toolCallId = m.toolCallId;
+        c.reasoning = m.reasoningContent;
+        c.diff = m.diff;
+        c.squadRunId = m.squadRunId;
+        c.durationMs = static_cast<int>(m.durationMs);
+        for (const ToolCall& call : m.toolCalls)
+            c.calls.push_back(ScriptedCall{call.name, call.arguments});
+        out.push_back(std::move(c));
+    }
+    return out;
+}
+
+PendingApproval Harness::pendingApproval() const {
+    PendingApproval out;
+    if (!impl_->ok || !impl_->rt.agent()) return out;
+    const auto call = impl_->rt.agent()->pendingApproval();
+    if (!call) return out;
+    out.command = call->name;
+    // The dialog draws the command text, which for exec_shell is the argument. The engine
+    // keeps the "which call" detail to itself; a host only needs a line and an answer.
+    out.command = call->arguments.empty() ? call->name : call->arguments;
+    out.summary = call->name;
+    out.canAlways = impl_->rt.agent()->canAlways();
+    return out;
+}
+
+TodoView Harness::todo() const {
+    TodoView out;
+    if (!impl_->ok) return out;
+    const TodoData d = impl_->rt.copyTodoData();
+    out.pending = d.pendingTodo;
+    out.briefs = d.pendingBriefs;
+    for (const std::string& line : d.overviewSummary) out.overview += line + "\n";
+    return out;
+}
+
+std::vector<SquadAgentState> Harness::squadAgents() const {
+    std::vector<SquadAgentState> out;
+    if (!impl_->ok) return out;
+    for (const AgentStatus& s : impl_->rt.squadAgentStatuses()) {
+        SquadAgentState row;
+        row.id = s.id;
+        row.name = s.displayName;
+        row.message = s.statusMessage;
+        row.messages = s.msgCount;
+        switch (s.activity) {
+        case AgentActivity::Working:
+            row.activity = "working";
+            break;
+        case AgentActivity::Error:
+            row.activity = "error";
+            break;
+        case AgentActivity::Idle:
+        default:
+            row.activity = "idle";
+            break;
+        }
+        out.push_back(std::move(row));
+    }
+    return out;
+}
+
+std::string Harness::squadStatus() const { return impl_->rt.squadStatus(); }
+
+std::vector<std::string> Harness::installedSquads() const { return impl_->rt.installedSquads(); }
+
+std::vector<McpServerState> Harness::mcpServers() const {
+    std::vector<McpServerState> out;
+    if (!impl_->ok || !impl_->rt.mcpManager()) return out;
+    for (const auto& purpose : impl_->rt.mcpManager()->serverPurposes()) {
+        McpServerState s;
+        s.name = purpose.name;
+        s.description = purpose.description;
+        // A server in the list is one this session loaded and started; the manager only
+        // ever holds the enabled+trusted ones.
+        s.enabled = true;
+        s.trusted = true;
+        out.push_back(std::move(s));
+    }
+    return out;
+}
+
+void Harness::setMcpEnabled(const std::string& name, bool enabled) {
+    if (impl_->ok) impl_->rt.setMcpEnabled(name, enabled);
+}
+
+bool Harness::startSquad(const std::string& name, const std::string& topic,
+                         const std::string& rawInput) {
+    if (!impl_->ok || name.empty()) return false;
+    impl_->rt.startSquad(name, topic, rawInput);
+    return true;
+}
+
+bool Harness::setRole(const std::string& text) {
+    if (!impl_->ok || !impl_->rt.agent()) return false;
+    if (impl_->rt.isBusy()) return false;
+    impl_->rt.setRoleText(text);
+    impl_->rt.agent()->replaceSystemPrompt(text);
+    return true;
+}
+
+bool Harness::setModel(const std::string& model) {
+    if (!impl_->ok || model.empty() || impl_->rt.isBusy()) return false;
+    impl_->rt.setModel(model);
+    return true;
+}
+
+bool Harness::setApprovalMode(ApprovalMode mode) {
+    if (!impl_->ok || !impl_->rt.agent()) return false;
+    impl_->rt.agent()->setApprovalMode(toEngine(mode));
+    return true;
+}
+
+std::vector<std::string> Harness::models() const {
+    std::vector<std::string> out;
+    if (!impl_->ok) return out;
+    for (const ModelInfo& m : impl_->rt.getAvailableModels()) out.push_back(m.id);
+    return out;
+}
+
+void Harness::refreshModels() {
+    if (impl_->ok) impl_->rt.refreshModels();
+}
+
+bool Harness::modelsLoading() const { return impl_->ok && impl_->rt.modelsLoading(); }
 
 std::vector<std::string> readGrantFile(const std::string& path) {
     std::vector<std::string> out;

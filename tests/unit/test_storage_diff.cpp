@@ -216,7 +216,7 @@ TEST_CASE("storage: a database without the diff column is migrated on open") {
 
 TEST_CASE("storage: the session state row round-trips and the two writers never collide") {
     // Design 02, section 3.2: compaction/TODO/wish belong to Agent, used_skills to
-    // SessionRuntime, and they share one row. Each setter writes only its own
+    // Engine, and they share one row. Each setter writes only its own
     // columns, so a TODO update cannot erase the compaction cursor.
     const fs::path path = freshDbPath("state");
     Storage s;

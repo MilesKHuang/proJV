@@ -34,7 +34,7 @@
 #include "core/runtime/events.h"
 #include "view/view_model.h"
 #include "core/runtime/help_text.h"
-#include "core/runtime/session_runtime.h"
+#include "core/runtime/engine.h"
 #include "platform/app/terminal_status.h"
 
 #include <ftxui/component/component.hpp>
@@ -447,7 +447,7 @@ static int runMcpCheck(int argc, char** argv) {
 // ---- `run`: the headless front-end (design 08) --------------------------
 //
 // No terminal is touched: no initTerminal, no FTXUI, no OSC 7501. Everything it
-// does goes through SessionRuntime, so this function is a printer, nothing else.
+// does goes through Engine, so this function is a printer, nothing else.
 namespace {
 
 int runHeadless(const cli_args::RunOptions& o, IProcessRunner* runner) {
@@ -456,7 +456,7 @@ int runHeadless(const cli_args::RunOptions& o, IProcessRunner* runner) {
         return 0;
     }
 
-    SessionRuntime rt;
+    Engine rt;
     rt.setProcessRunner(runner);
     rt.setTerminalStatusEnabled(false); // OSC bytes would land inside the stream
 

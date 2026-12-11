@@ -1,5 +1,5 @@
 // The orbit around a turn: submit, doWork, and the blocking squad block.
-#include "core/runtime/session_runtime.h"
+#include "core/runtime/engine.h"
 #include "core/store/config.h"
 #include "core/context/context_assembler.h"
 #include "core/context/image_input.h"
@@ -20,7 +20,7 @@
 #include "platform/app/paths.h"
 namespace fs = std::filesystem;
 
-bool SessionRuntime::submit(const std::string& text) {    if (!agent_ || text.empty()) return false;
+bool Engine::submit(const std::string& text) {    if (!agent_ || text.empty()) return false;
 
     // Skills are injected only when the user asks for one (/skill <name> [text]).
     // The description match that used to run here decided on its own and injected
@@ -303,7 +303,7 @@ bool SessionRuntime::submit(const std::string& text) {    if (!agent_ || text.em
     return true;
 }
 
-void SessionRuntime::doWork() {
+void Engine::doWork() {
     if (!agent_) return;
 
     // A user-triggered squad is its own phase: no model turn first, exactly like
@@ -366,7 +366,7 @@ void SessionRuntime::doWork() {
     runTurnLoop();
 }
 
-void SessionRuntime::runTurnLoop() {
+void Engine::runTurnLoop() {
     squadCallsThisTurn_ = 0;
     {
         std::lock_guard<std::mutex> lk(squadMutex_);
@@ -451,7 +451,7 @@ void SessionRuntime::runTurnLoop() {
         // Does this turn continue? One walk over the chain (design 7.0): the first
         // driver that acts decides, and if none does the turn is over. The whole
         // vocabulary lives in turn_driver.h; the drivers themselves in
-        // session_runtime_turn_chain.cpp, one per reason, in the priority order the
+        // engine_turn_chain.cpp, one per reason, in the priority order the
         // loop has always used.
         DriverDecision decided = DriverDecision::Stop;
         for (const DriverStep& step : driverChain()) {
@@ -475,7 +475,7 @@ void SessionRuntime::runTurnLoop() {
     squadCallsThisTurn_ = 0;
 }
 
-bool SessionRuntime::runSquadBlocking(const std::string& name, const std::string& topic,
+bool Engine::runSquadBlocking(const std::string& name, const std::string& topic,
                                       const std::string& rawInput) {
     if (!agent_) return false;
     if (agent_->ensureStorage) agent_->ensureStorage();
@@ -607,7 +607,7 @@ bool SessionRuntime::runSquadBlocking(const std::string& name, const std::string
     return !tools_.isCancelled();
 }
 
-void SessionRuntime::startSquad(const std::string& name, const std::string& topic,
+void Engine::startSquad(const std::string& name, const std::string& topic,
                                 const std::string& rawInput) {
     // Identical to the user typing "/<squad> <topic>": one code path, so the
     // history row, the bubbles and the dock behave the same either way.

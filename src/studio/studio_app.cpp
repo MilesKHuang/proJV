@@ -222,7 +222,7 @@ bool App::newPane(const std::string& workspace, std::string* why, bool syncNow) 
         return false;
     }
     auto pane = std::make_unique<Pane>();
-    pane->rt = std::make_unique<SessionRuntime>();
+    pane->rt = std::make_unique<Engine>();
     // One runner per pane: created here, destroyed with the Pane. A pane whose
     // process cannot be spawned still gets a runtime -- the shell tool reports the
     // missing runner the same way the headless paths do.
@@ -245,7 +245,7 @@ bool App::newPane(const std::string& workspace, std::string* why, bool syncNow) 
     //     then the new card is already on screen showing "starting...", so "+"
     //     answers immediately instead of looking dead.
     // A worker thread was tried for this and CRASHED inside initialize()
-    // (SessionRuntime is not thread-safe to build off the UI thread), so the work
+    // (Engine is not thread-safe to build off the UI thread), so the work
     // stays on this thread and only the *feedback* is asynchronous.
     // The measured cost is in docs/en|zh/dev-guide/studio-gui.md; it is NOT the
     // 3-5 s this comment used to claim.
@@ -374,7 +374,7 @@ void App::ensureDaily() {
     if (dailyReady_ || dailyStarting_) return;
     dailyStarting_ = true;
     dailyRunner_.reset(CreateProcessRunner());
-    dailyRt_ = std::make_unique<SessionRuntime>();
+    dailyRt_ = std::make_unique<Engine>();
     dailyRt_->setProcessRunner(dailyRunner_.get());
     const std::filesystem::path root = std::filesystem::path(getProjvDir()) / "daily";
     // Its own database directory: a stray lazy-create can never show up in the

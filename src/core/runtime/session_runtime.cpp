@@ -1,634 +1,515 @@
-// proJV -- SessionRuntime implementation (design 08).
+// SessionRuntime: the shell of one pane (design 02). Every method here decides something an
+// application decides, or forwards to the engine. Nothing in this file runs a turn, owns a
+// tool table or opens a database -- that is the Harness's job now.
 //
-// Almost every body here is a move, not a rewrite: the code lived in
-// src/tui/app_tui.cpp and worked. Two things changed on the way in:
-//   * `chatHistory.push_back(bubble)` became `notice(...)` -- an event plus a
-//     callback, which is exactly what a system line in the chat always was;
-//   * `agent->startTurn(...) + launchAgentThread()` became `pendingTurn_ + run()`,
-//     so a headless caller and the TUI drive the same code.
+// The approval rendezvous lives here, not in the engine: the engine asks (onApprovalAnswer,
+// called on the turn thread) and this class parks that question until the front-end answers
+// it through approveTool(). That is what keeps the TUI's per-frame "is anything waiting?"
+// loop working without the engine knowing what a dialog is.
 #include "core/runtime/session_runtime.h"
 
-#include "core/store/config.h"
-#include "core/context/context_assembler.h"
-#include "core/context/image_input.h"
-#include "core/context/prompts.h"
-#include "core/context/project_context.h"
-#include "core/runtime/squad_trigger.h"
-#include "core/agent/agent_archetypes.h"
-#include "core/store/snapshot.h"
-#include "platform/app/terminal_status.h"
-#include "common/json_utils.h"
-#include "core/context/memory.h"
 #include "common/debug_log.h"
+#include "core/context/prompts.h"
+#include "core/context/skill_index.h"
+#include "core/store/config.h"
+#include "platform/app/paths.h"
+
+#include <projv/sdk.h>
 
 #include <algorithm>
-#include <chrono>
-#include <cstdio>
-#include <cstdlib>
-#include <ctime>
 #include <filesystem>
-#include <utility>
-#include "platform/app/paths.h"
 
 namespace fs = std::filesystem;
 
-SessionRuntime::SessionRuntime() : sink_(&storage_) {}
+namespace {
 
-SessionRuntime::~SessionRuntime() {
-    shutdown();
+projv::ApprovalMode toSdk(::ApprovalMode m) {
+    switch (m) {
+    case ::ApprovalMode::Strict:
+        return projv::ApprovalMode::Strict;
+    case ::ApprovalMode::Loose:
+        return projv::ApprovalMode::Loose;
+    case ::ApprovalMode::Balanced:
+    default:
+        return projv::ApprovalMode::Balanced;
+    }
 }
 
-// ---- events out ---------------------------------------------------------
+events::Kind toEvents(projv::EventKind k) { return static_cast<events::Kind>(k); }
 
-void SessionRuntime::emit(events::Event e) {
-    if (onEvent) onEvent(e);
+} // namespace
+
+SessionRuntime::SessionRuntime(Options options) : options_(std::move(options)) {}
+
+SessionRuntime::~SessionRuntime() { shutdown(); }
+
+std::string SessionRuntime::projvRoot() const {
+    return options_.projvRoot.empty() ? getProjvDir() : options_.projvRoot;
 }
 
-void SessionRuntime::notice(const std::string& text) {
-    events::Event e(events::Kind::Notice, nextSeq());
-    e.text = text;
-    emit(e);
-    if (onNotice) onNotice(text);
+std::string SessionRuntime::sessionsDir() const {
+    if (!options_.sessionsDir.empty()) return options_.sessionsDir;
+    const std::string root = projvRoot();
+    return root.empty() ? std::string() : (fs::path(root) / "sessions").string();
 }
 
-// ---- tools --------------------------------------------------------------
-
-void SessionRuntime::setWorkspace(const std::string& dir) {
-    // Stored, not applied: initialize() builds paths_ from it, so calling this
-    // after initialize() would leave the tools on the old root. That is why the
-    // header says "before initialize()".
-    workspace_ = dir;
+std::string SessionRuntime::activePromptContent() const {
+    if (activePromptIndex_ < 0 || activePromptIndex_ >= static_cast<int>(promptFiles_.size()))
+        return std::string();
+    return loadPromptFile(promptFiles_[static_cast<size_t>(activePromptIndex_)],
+                          (fs::path(projvRoot()) / "prompts").string());
 }
-
-// ---- initialize ---------------------------------------------------------
 
 bool SessionRuntime::initialize() {
+    if (initialized_) return true;
+    // The app's config file first: the engine is built FROM it (model, approval mode,
+    // limits), so it cannot be read after the engine exists.
     loadTomlConfig(config_, "");
-    client_.setConfig(config_);
-    return initializeCore();
-}
+    config_.loaded = true;
 
-// The SDK's way in: the caller already decided every value, so config.toml is not
-// read at all (E1, row 6). Everything after this line is the same function the app
-// runs -- one assembly, two ways to fill AppConfig.
-bool SessionRuntime::initializeWithConfig(const AppConfig& cfg) {
-    config_ = cfg;
-    client_.setConfig(config_);
-    return initializeCore();
-}
+    // --- the role prompt (app policy) --------------------------------------
+    // ensureDefaultPrompts() is the only thing that creates the prompts directory and
+    // seeds the default role, so it runs before anything reads the list.
+    const std::string root = projvRoot();
+    const std::string promptsDir = root.empty() ? std::string() : (fs::path(root) / "prompts").string();
+    if (!promptsDir.empty()) promptFiles_ = ensureDefaultPrompts(promptsDir);
+    promptFiles_.erase(std::remove(promptFiles_.begin(), promptFiles_.end(), "compactor.md"),
+                       promptFiles_.end());
+    activePromptIndex_ = defaultPromptIndex(promptFiles_);
 
-bool SessionRuntime::initializeCore() {
-    setupTools();
-    // A finished background task files its id here from the registry's monitor
-    // thread. Nothing else happens in this hook: Agent belongs to the turn thread,
-    // and this is not it. The reporting happens at a round boundary, or in a turn
-    // of its own when the session is idle (wakeForFinishedTasks).
-    taskRegistry_.setOnFinished([this](int id) {
-        {
-            std::lock_guard<std::mutex> lk(taskReportMutex_);
-            taskReport_.push_back(id);
-        }
-        // And ask for a frame. FTXUI renders only when something invalidates the
-        // frame (external/FTXUI-7.0.3/src/ftxui/component/app.cpp:993-996), so a
-        // terminal that is sitting idle would never reach the per-frame housekeeping
-        // that reports this id -- the wake would wait for the next keystroke. This
-        // is the repaint callback streaming already uses; a windowed front-end runs
-        // its own fixed-rate loop (30 fps in the studio) and leaves it unset.
-        if (onStreamingTick) onStreamingTick();
-    });
-    squadsDir_ = squadsDirPath();
-    if (!squadsDir_.empty()) SquadRunner::ensureDefaultSquads(squadsDir_);
-    // Market-style skills live next door, in projv_files/skills/<name>/SKILL.md.
-    // Scanned once: a folder without SKILL.md is simply not a skill, so the two
-    // species cannot be confused, and a miss costs no I/O on any later turn.
-    if (const std::string skills = skillsDirPath(); !skills.empty())
-        skillDocs_ = skill_index::scan(skills);
-    if (!skillDocs_.empty()) debugLogf("[Skill] %zu market skill(s) indexed", skillDocs_.size());
-    // projv_files/memory.md: seed the three headings on a fresh install, never
-    // overwrite. Every session does this, so the file exists before the first
-    // turn can read it; the content is empty until update_memory writes an item.
-    if (!memoryFilePath().empty()) memory::ensureMemoryFile(memoryFilePath());
+    const std::string skillsDir = root.empty() ? std::string() : (fs::path(root) / "skills").string();
+    if (!skillsDir.empty()) skillDocs_ = skill_index::scan(skillsDir);
 
-    // The main agent is built by the factory like every other one (design "Agent
-    // 工厂化", Phase 1). It is the plan's one borrowing case (§5.2): the session owns
-    // the table -- MCP syncs into it, the capability map describes it -- so the handle
-    // holds a reference and frees nothing.
-    agent_archetype::Spec mainSpec;
-    mainSpec.kind =
-        capabilities_.dailyRoot ? agent_archetype::Kind::Daily : agent_archetype::Kind::Main;
-    mainSpec.workspace = paths_.workspace();
-    mainHandle_ = agent_archetype::create(client_, mainSpec, tools_);
-    agent_ = mainHandle_.agent.get();
-    agent_->setSnapshotStore(snapshotStore_);
-    agent_->onTokenUsage = [this](int p, int c) {
-        totalPromptTokens_.fetch_add(p, std::memory_order_relaxed);
-        totalCompletionTokens_.fetch_add(c, std::memory_order_relaxed);
-        events::Event e(events::Kind::Usage, nextSeq());
-        e.prompt = p;
-        e.completion = c;
-        emit(e);
+    // --- the engine --------------------------------------------------------
+    projv::HarnessConfig cfg;
+    cfg.workspace = options_.workspace;
+    cfg.model = config_.model;
+    cfg.apiKey = config_.apiKey;
+    cfg.baseUrl = config_.baseUrl;
+    cfg.maxTokens = config_.maxTokens;
+    cfg.temperature = config_.temperature;
+    cfg.reasoningEffort = config_.reasoningEffort;
+    cfg.contextWindow = config_.contextWindow;
+    cfg.cppCompilerPath = config_.cppCompilerPath;
+    cfg.pythonPath = config_.pythonPath;
+    cfg.clangFormatPath = config_.clangFormatPath;
+    cfg.approvalMode = toSdk(config_.approvalMode);
+    cfg.approvalGrants = config_.approvalGrants;
+    // Where an "always allow" survives the process: the app's own file, not config.toml.
+    cfg.rememberGrantsIn =
+        root.empty() ? std::string() : (fs::path(root) / "approval_grants.txt").string();
+    cfg.persistToDisk = true;
+    cfg.snapshots = options_.snapshots && !options_.resident;
+    cfg.dailyPane = options_.resident;
+    cfg.role = activePromptContent();
+    cfg.builtin = projv::BuiltinTools::All;
+    cfg.dirs.root = root;
+    cfg.dirs.prompts_dir = promptsDir;
+    cfg.dirs.squads_dir = root.empty() ? std::string() : (fs::path(root) / "squads").string();
+    cfg.dirs.skills_dir = skillsDir;
+    cfg.dirs.pytool_dir = root.empty() ? std::string() : (fs::path(root) / "pytool").string();
+    cfg.dirs.sessions_dir = sessionsDir();
+    cfg.dirs.mcp_file = root.empty() ? std::string() : (fs::path(root) / "mcp.json").string();
+    cfg.dirs.memory_file = root.empty() ? std::string() : (fs::path(root) / "memory.md").string();
+
+    harness_ = std::make_unique<Harness>(cfg);
+    if (!harness_->ok()) {
+        debugLogWarnf("[Shell] engine did not initialize: %s", harness_->error().c_str());
+        harness_.reset();
+        return false;
+    }
+
+    // --- the engine's callbacks, forwarded --------------------------------
+    harness_->onEvent = [this](const projv::Event& e) {
+        if (!onEvent) return;
+        events::Event out(toEvents(e.kind), 0);
+        out.text = e.text;
+        out.name = e.name;
+        out.role = e.role;
+        out.sub = e.sub;
+        out.id = e.id;
+        out.phase = e.phase;
+        out.reason = e.reason;
+        out.path = e.path;
+        out.cmd = e.cmd;
+        out.activity = e.activity;
+        out.ok = e.ok;
+        out.hasDiff = e.hasDiff;
+        out.hasExit = e.hasExit;
+        out.exitCode = e.exitCode;
+        out.prompt = e.prompt;
+        out.completion = e.completion;
+        onEvent(out);
     };
-    agent_->onStreamingTick = [this] {
-        if (onStreamingTick) onStreamingTick();
+    harness_->onNotice = [this](const std::string& text) {
+        if (onNotice) onNotice(text);
     };
-    // The stream itself (design 08.7 section 3): text_delta / thinking_delta were the
-    // kinds `run` printed and nothing produced, so the headless transcript had no
-    // body. This is its only source -- the deltas never reach the database.
-    agent_->onDelta = [this](const std::string& text, bool thinking) {
-        // ask() reads the turn as one string; thinking is not part of the answer.
-        if (captureAnswer_ && !thinking) answer_ += text;
-        events::Event e(thinking ? events::Kind::ThinkingDelta : events::Kind::TextDelta,
-                        nextSeq());
-        e.text = text;
-        emit(e);
+    harness_->onTurnComplete = [this] {
+        if (onTurnComplete) onTurnComplete();
     };
-    agent_->onToolCallStart = [this](const ToolCall& call) {
-        events::Event e(events::Kind::ToolCall, nextSeq());
-        e.id = call.id;
-        e.name = call.name;
-        e.text = events::toolArgsHead(call.arguments);
-        emit(e);
-    };
-    agent_->onToolResultDone = [this](const ToolCall& call, const ToolResult& r) {
-        events::Event e(events::Kind::ToolResult, nextSeq());
-        e.id = call.id;
-        e.name = r.name.empty() ? call.name : r.name;
-        e.ok = !r.isError;
-        // The diff itself travels in its own event: the same text twice would
-        // double the traffic of every edit.
-        e.hasDiff = !r.diff.empty();
-        emit(e);
-        if (!r.diff.empty()) {
-            events::Event d(events::Kind::Diff, nextSeq());
-            d.id = call.id;
-            const size_t plus = r.diff.find("+++ b/");
-            if (plus != std::string::npos) {
-                const size_t end = r.diff.find('\n', plus);
-                d.path = r.diff.substr(plus + 6, end == std::string::npos ? std::string::npos
-                                                                          : end - plus - 6);
-            }
-            d.text = r.diff;
-            emit(d);
-        }
-    };
-    // Mirror the agent loop outward: one event for every front-end, plus the
-    // optional host-terminal record the TUI installs through onPhase.
-    agent_->setPhaseCallback([this](AgentPhase p, const std::string& msg) {
-        const char* name = "idle";
-        switch (p) {
-        case AgentPhase::Streaming:
-            name = "streaming";
-            break;
-        case AgentPhase::ExecutingTools:
-            name = "executing_tools";
-            break;
-        case AgentPhase::AwaitApproval:
-            name = "await_approval";
-            break;
-        case AgentPhase::Error:
-            name = "error";
-            break;
-        case AgentPhase::Idle:
-        default:
-            name = "idle";
-            break;
-        }
-        events::Event e(events::Kind::Phase, nextSeq());
-        e.phase = name;
-        e.text = msg;
-        emit(e);
+    harness_->onPhase = [this](const std::string& phase, const std::string& msg) {
+        AgentPhase p = AgentPhase::Idle;
+        if (phase == "streaming")
+            p = AgentPhase::Streaming;
+        else if (phase == "executing_tools")
+            p = AgentPhase::ExecutingTools;
+        else if (phase == "await_approval")
+            p = AgentPhase::AwaitApproval;
+        else if (phase == "error")
+            p = AgentPhase::Error;
         if (onPhase) onPhase(p, msg);
-        if (onStreamingTick) onStreamingTick(); // wake the UI thread
-    });
-    agent_->setRequestParams(config_.maxTokens, config_.temperature);
-    agent_->setReasoningEffort(config_.reasoningEffort);
-    // The declaration this pane runs under: the resident daily pane approves nothing --
-    // nobody is there to answer a dialog -- while every other session asks the user.
-    // Both keep publishing and the plugin steps. (The kind was applied when the factory
-    // built the agent; see above.)
-    agent_->setApprovalMode(config_.approvalMode);
-    agent_->setPersistentGrants(config_.approvalGrants);
-    // ALWAYS -> write it into config.toml. Core has no config access; the runtime
-    // owns the single AppConfig copy, so persistence happens here.
-    // Never for an embedded session (dirs_.configured): its config came from the
-    // host's code, so there is no file of ours to write and the user's own
-    // config.toml must not learn about a library's approval grants.
-    agent_->onGrantPersist = [this](const std::string& cmd) {
-        if (std::find(config_.approvalGrants.begin(), config_.approvalGrants.end(), cmd) ==
-            config_.approvalGrants.end())
-            config_.approvalGrants.push_back(cmd);
-        if (configWrites_ && !dirs_.configured) saveConfig(config_);
-        debugLogf("[Runtime] approval grant persisted: %s", cmd.c_str());
+        if (onStreamingTick) onStreamingTick();
     };
-    agent_->setWorkspacePath(paths_.describe());
-    agent_->setModel(config_.model);
-    agent_->setContextWindow(config_.contextWindow);
-
-    // Prompt files from projv_files/prompts/.
-    // ensureDefaultPrompts() is the ONLY thing that creates that directory and
-    // seeds the default role, so it must run before anything reads the list.
-    // No prompts directory (an SDK session with an empty `prompts` field) is not an
-    // error: promptFiles_ stays empty, activePromptContent() returns an empty system
-    // prompt, and the turn runs with every tool allowed -- the documented fallback.
-    // A host that supplied the role as TEXT skips the scan entirely: its text wins and
-    // nothing is seeded on disk (design 02, 3.8).
-    if (roleText_.empty()) {
-        if (const std::string pdir = promptsDir(); !pdir.empty())
-            promptFiles_ = ensureDefaultPrompts(pdir);
-        // compactor.md is the /compress prompt, not a role. Every other file here is
-        // a role, whatever it is called -- no name is reserved.
-        promptFiles_.erase(std::remove(promptFiles_.begin(), promptFiles_.end(), "compactor.md"),
-                           promptFiles_.end());
-        activePromptIndex_ = defaultPromptIndex(promptFiles_);
-    }
-    agent_->setSystemPrompt(activePromptContent());
-
-    // Sessions dir (lazy-create DB on first message). Without this assignment the
-    // directory name is empty: the DB path collapses to "/session_<ts>.db" (the
-    // root of the current drive on Windows) and listSessions() iterates "" -- so
-    // F4/Open came up blank and a new conversation was never persisted.
-    sessionsDir_ = sessionsDirOverride_.empty()
-                       ? (dirs_.configured ? dirs_.sessions : getSessionsDir())
-                       : sessionsDirOverride_;
-    std::error_code ec;
-    if (persistToDisk_ && !sessionsDir_.empty()) {
-        fs::create_directories(sessionsDir_, ec);
-        if (ec) {
-            debugLogWarnf("[Runtime] Failed to create sessions dir '%s': %s", sessionsDir_.c_str(),
-                          ec.message().c_str());
-        }
-    }
-
-    // A session that does not persist hands its agent the no-op sink and never
-    // installs the lazy-create below: "no database" is the sink and the missing
-    // hook together, not a flag every consumer has to remember (W4).
-    if (!persistToDisk_) agent_->setSink(&nullSink_);
-    agent_->ensureStorage = [this]() {
-        if (!persistToDisk_ || sessionsDir_.empty()) return;
-        if (storage_.isOpen()) return;
-        auto now = std::time(nullptr);
-        char tsBuf[64];
-        tm local;
-#ifdef _MSC_VER
-        localtime_s(&local, &now);
-#else
-        localtime_r(&now, &local);
-#endif
-        strftime(tsBuf, sizeof(tsBuf), "%Y%m%d_%H%M%S", &local);
-        const std::string dbPath = sessionsDir_ + "/session_" + tsBuf + ".db";
-        if (storage_.createDatabase(dbPath)) {
-            agent_->setSink(&sink_);
-            debugLogf("[Runtime] Lazy-created database: %s", dbPath.c_str());
-            for (const auto& msg : agent_->getSession().getContextMessages()) {
-                if (msg.role == "system") storage_.insertMessage(msg);
-            }
-        } else {
-            debugLogErrf("[Runtime] Failed to lazy-create database: %s", dbPath.c_str());
-        }
+    harness_->onState = [this](const projv::HarnessState&) {
+        if (onStreamingTick) onStreamingTick();
+    };
+    // The verdict: park the question, wake a frame, wait for approveTool().
+    harness_->onApprovalAnswer = [this](const projv::ApprovalRequest& req) {
+        std::unique_lock<std::mutex> lk(approvalMutex_);
+        approval_ = PendingApproval{req.command, req.summary, canAlways_};
+        approvalAnswered_ = false;
+        approvalAnswer_ = projv::ApprovalAnswer::Deny;
+        lk.unlock();
+        if (onStreamingTick) onStreamingTick();
+        lk.lock();
+        approvalCv_.wait(lk, [this] { return approvalAnswered_ || shuttingDown_; });
+        approval_.reset();
+        return approvalAnswer_;
     };
 
-    // Inject system prompt as first session message: P0 (role), so the fixed
-    // prefix is exactly three system messages. The index is what buildChatRequest
-    // and applyCompaction rely on to keep P0/P1/P2 at [0, 3) -- with this line
-    // missing the prefix shrank to two, and the capability map plus the compaction
-    // summary were inserted one slot early.
-    agent_->addPersistedMessage(Message::System(activePromptContent()));
-
-    // Fixed prefix: P1 [ENVIRONMENT] + P2 [PROJECT] right after the role prompt.
-    // The same call the F3 path uses, so a conversation always starts
-    // with the same three system messages.
-    injectFixedBlocks();
-
-    // MCP: read projv_files/mcp.json and spawn every enabled + trusted server.
-    // Spawning happens on per-server worker threads, so nothing here blocks; tools
-    // are registered at the first turn boundary (see runTurnLoop), which is also
-    // where the capability map that names them is built.
-    // No mcp.json path (an SDK session with an empty `mcp_file`) means no manager at
-    // all: every use of mcpManager_ is null-guarded, so the feature is off rather
-    // than pointed at somebody else's file.
-    if (const std::string mcpFile = mcpFilePath(); !mcpFile.empty()) {
-        mcpManager_ = std::make_unique<mcp::Manager>();
-        mcpManager_->setWorkDir(workspace_);
-        mcp::ensureConfigFile(mcpFile);
-        if (!mcpManager_->loadFromJson(mcpFile))
-            debugLogWarnf("[Runtime] mcp.json: %s", mcpManager_->configError().c_str());
-        mcpManager_->startEnabled();
-    }
-
+    mcpServers_ = harness_->mcpServers();
+    toolPaths_ = ToolPaths::forSession(options_.workspace.empty() ? getWorkspaceDir()
+                                                                  : options_.workspace,
+                                       root, false);
+    canAlways_ = true;
+    initialized_ = true;
     return true;
 }
 
-// ---- submit: every user line enters here --------------------------------
-
-// ---- run: the blocking body --------------------------------------------
-
-void SessionRuntime::run() {
-    if (busy_.exchange(true)) return; // one runner at a time
-    doWork();
-    busy_.store(false);
+void SessionRuntime::shutdown() {
+    {
+        std::lock_guard<std::mutex> lk(approvalMutex_);
+        shuttingDown_ = true;
+    }
+    approvalCv_.notify_all();
+    harness_.reset();
+    initialized_ = false;
 }
 
-void SessionRuntime::startAsync() {
-    if (busy_.exchange(true)) return;
-    joinAgentThread();
-    agentLatch_.reset();
-    agentThread_ = std::thread([this] {
-        doWork();
-        busy_.store(false);
-        if (onTurnComplete) onTurnComplete();
-        // Last statement of the worker: an exit waiting on this latch now knows the
-        // turn really finished instead of guessing with a timeout.
-        agentLatch_.signal();
-    });
+void SessionRuntime::emergencyShutdown() { shutdown(); }
+
+const std::string& SessionRuntime::workspace() const {
+    static const std::string kEmpty;
+    if (harness_) return harness_->workspace();
+    return options_.workspace.empty() ? kEmpty : options_.workspace;
 }
 
-// ---- squad phase --------------------------------------------------------
+Harness& SessionRuntime::harness() { return *harness_; }
 
-// ---- front-end actions --------------------------------------------------
+// ---- one turn in ---------------------------------------------------------
+
+bool SessionRuntime::submit(const std::string& text) {
+    if (!harness_ || text.empty()) return false;
+    harness_->submitAsync(text);
+    return true; // accepted; the engine decides whether it becomes a request
+}
+
+// The engine's pump starts every queued line by itself, so a frame loop that used to call
+// these has nothing left to do. Kept as no-ops so the front-ends stay unchanged.
+void SessionRuntime::startAsync() {}
+void SessionRuntime::drainPendingQueue() {}
+void SessionRuntime::wakeForFinishedTasks() {}
+
+size_t SessionRuntime::pendingCount() const { return harness_ ? harness_->pendingCount() : 0; }
+bool SessionRuntime::isBusy() const { return harness_ && harness_->isBusy(); }
 
 void SessionRuntime::cancel() {
-    std::shared_ptr<SquadRunner> runner;
+    if (!harness_) return;
+    harness_->cancel();
     {
-        std::lock_guard<std::mutex> lk(squadMutex_);
-        pendingQueue_.clear();
-        pendingSquad_.reset(); // drop a queued-but-not-started squad
-        pendingImages_.reset();
-        pendingSquadRun_.reset();
-        turnRequest_.release();
-        // Take a reference, cancel OUTSIDE the lock: cancel() reaches into every
-        // sub-agent's HTTP call, and holding squadMutex_ while doing that is how an
-        // ESC on the UI thread ended up waiting behind a status publish.
-        runner = squadRunner_;
+        std::lock_guard<std::mutex> lk(approvalMutex_);
+        approvalAnswered_ = true; // a cancel answers the parked question with "no"
+        approvalAnswer_ = projv::ApprovalAnswer::Deny;
     }
-    if (runner) runner->cancel();
-    pendingTurn_.reset();
-    if (agent_) agent_->cancel();
+    approvalCv_.notify_all();
 }
 
-size_t SessionRuntime::pendingCount() const {
-    std::lock_guard<std::mutex> lk(squadMutex_);
-    return pendingQueue_.size();
+// ---- state ---------------------------------------------------------------
+
+HarnessState SessionRuntime::state() const {
+    return harness_ ? harness_->state() : HarnessState{};
 }
 
-void SessionRuntime::drainPendingQueue() {
-    if (busy_.load()) return;
-    std::string next;
-    {
-        std::lock_guard<std::mutex> lk(squadMutex_);
-        if (pendingQueue_.empty()) return;
-        next = pendingQueue_.front();
-        pendingQueue_.erase(pendingQueue_.begin());
+TodoView SessionRuntime::todo() const { return harness_ ? harness_->todo() : TodoView{}; }
+
+std::vector<TaskState> SessionRuntime::tasks() const {
+    return harness_ ? harness_->tasks() : std::vector<TaskState>{};
+}
+
+std::vector<ChatItem> SessionRuntime::transcriptSince(long long afterId) const {
+    return harness_ ? harness_->transcriptSince(afterId) : std::vector<ChatItem>{};
+}
+
+// The engine hands out value rows (ChatItem); the view model already speaks Message, and
+// this shell is core, so the conversion happens once, here, instead of in two front-ends.
+std::vector<Message> SessionRuntime::messagesSince(long long afterId) const {
+    std::vector<Message> out;
+    for (const ChatItem& c : transcriptSince(afterId)) {
+        Message m;
+        m.id = c.id;
+        m.role = c.role;
+        m.content = c.text;
+        m.name = c.name;
+        m.toolCallId = c.toolCallId;
+        m.reasoningContent = c.reasoning;
+        m.diff = c.diff;
+        m.squadRunId = c.squadRunId;
+        m.durationMs = c.durationMs;
+        for (const projv::ScriptedCall& call : c.calls) {
+            ToolCall tc;
+            tc.name = call.name;
+            tc.arguments = call.arguments;
+            m.toolCalls.push_back(std::move(tc));
+        }
+        out.push_back(std::move(m));
     }
-    if (submit(next)) startAsync();
-}
-
-// ---- finished background tasks -----------------------------------------
-//
-// One slot, two consumers, and only ever one of them awake: a running turn takes
-// the whole batch at its round boundary, an idle session starts a turn for it. The
-// two never race because the idle path refuses to run while busy_.
-
-std::vector<int> SessionRuntime::takeTaskReport() {
-    std::vector<int> out;
-    std::lock_guard<std::mutex> lk(taskReportMutex_);
-    out.swap(taskReport_);
     return out;
 }
 
-void SessionRuntime::reportFinishedTasks(const std::vector<int>& ids) {
-    if (ids.empty()) return;
-    const auto snaps = taskRegistry_.snapshots();
-    for (int id : ids) {
-        events::Event e(events::Kind::Task, nextSeq());
-        e.id = "bg#" + std::to_string(id);
-        for (const auto& s : snaps) {
-            if (s.id != id) continue;
-            e.activity = bg_task::stateLabel(s.state);
-            e.exitCode = s.exitCode;
-            e.hasExit = true; // exit 0 is meaningful for a process
-            e.bytes = static_cast<int>(s.outputBytes);
-            e.cmd = s.command;
-        }
-        emit(e);
-    }
-    const std::string msg = bg_task::finishedReportText(ids, snaps);
-    notice(msg);
-    if (agent_) agent_->addPersistedMessage(Message::System(msg));
+bool SessionRuntime::wishActive() const { return harness_ && state().wishActive; }
+
+AgentStatus SessionRuntime::status() const {
+    AgentStatus st;
+    if (!harness_) return st;
+    const HarnessState s = harness_->state();
+    // The state snapshot is the truth; these four mappings are the only translation left
+    // between the engine's vocabulary and the one the status line already paints.
+    if (s.phase == "error")
+        st.state = AgentState::Error;
+    else if (s.phase == "idle")
+        st.state = AgentState::Idle;
+    else if (s.phase == "await_approval")
+        st.state = AgentState::AwaitingApproval;
+    else if (s.phase == "executing_tools")
+        st.state = AgentState::ExecutingTool;
+    else
+        st.state = AgentState::Thinking;
+    st.statusMessage = s.activity;
+    st.streamingText = s.streamingText;
+    st.reasoningText = s.reasoningText;
+    st.errorMessage = s.errorText;
+    st.currentToolName = s.toolName;
+    st.toolProgressCurrent = s.toolProgressCurrent;
+    st.toolProgressTotal = s.toolProgressTotal;
+    st.cancelling = s.cancelling;
+    return st;
 }
 
-void SessionRuntime::wakeForFinishedTasks() {
-    if (!agent_ || busy_.load()) return; // a running turn reports at its boundary
-    if (pendingCount() > 0) return;      // the user's line goes first -- and carries this
-    {
-        std::lock_guard<std::mutex> lk(taskReportMutex_);
-        if (taskReport_.empty()) return;
-    }
-    // doWork() takes the slot before the first round, so the batch is never lost if
-    // startAsync refuses (busy_ became true in between): it stays for the next turn.
-    startAsync();
+TodoData SessionRuntime::copyTodoData() const {
+    TodoData d;
+    if (!harness_) return d;
+    const TodoView t = harness_->todo();
+    d.pendingTodo = t.pending;
+    d.pendingBriefs = t.briefs;
+    d.overviewSummary.push_back(t.overview);
+    return d;
 }
 
-void SessionRuntime::approveTool(int action) {
-    if (agent_) agent_->approveTool(action);
-}
-
-std::vector<bg_task::Snapshot> SessionRuntime::taskSnapshots() const {
-    return taskRegistry_.snapshots();
-}
-
-std::vector<std::string> SessionRuntime::installedSquads() const {
-    return SquadRunner::listSquads(squadsDir_);
-}
-
-std::string SessionRuntime::squadStatus() const {
-    std::lock_guard<std::mutex> lk(squadMutex_);
-    return squadStatus_;
+AgentPhase SessionRuntime::phase() const {
+    if (!harness_) return AgentPhase::Idle;
+    const std::string p = harness_->state().phase;
+    if (p == "error") return AgentPhase::Error;
+    if (p == "await_approval") return AgentPhase::AwaitApproval;
+    if (p == "executing_tools") return AgentPhase::ExecutingTools;
+    if (p == "streaming") return AgentPhase::Streaming;
+    return AgentPhase::Idle;
 }
 
 std::vector<AgentStatus> SessionRuntime::squadAgentStatuses() const {
-    std::lock_guard<std::mutex> lk(squadMutex_);
-    if (!squadRunner_) return {};
-    return squadRunner_->agentStatuses();
-}
-
-// The main session rendered as reference material for squad agents.
-std::string SessionRuntime::buildSharedContext() {
-    if (!agent_) return std::string();
-    // A digest, not the transcript. The full conversation used to be pasted into
-    // every sub-agent's prompt -- in a long session that is hundreds of thousands of
-    // tokens per agent. The digest reuses the compactor (same prompt, same
-    // overview + todo + slice input) and never touches the session.
-    const std::string digest = agent_->summarizeConversationForSharing();
-    if (digest.empty()) return std::string();
-    return "[SHARED SESSION CONTEXT - a summary of the main agent's session so far, not the raw "
-           "log. Reference material only; use it to resolve vague references.]\n\n" +
-           digest;
-}
-
-// ---- fixed context blocks ----------------------------------------------
-
-void SessionRuntime::injectFixedBlocks() {
-    if (!agent_) return;
-    const std::string ws = workspace_;
-    const std::string projv = installRoot();
-    // P1: fixed for the session. Written even when every field is empty (the
-    // builder always emits every line), because the fixed prefix must keep a
-    // constant message count -- a varying count moves the compaction summary and
-    // the per-turn block, and breaks the request prefix cache.
-    const std::string env = ctx::buildEnvironment(ws, projv, ws, config_.cppCompilerPath,
-                                                  config_.pythonPath, config_.clangFormatPath);
-    agent_->addPersistedMessage(Message::System(env));
-    // P2: directory tree + AGENTS.md, one message, same reason.
-    const std::string project = buildProjectBlock(ws);
-    agent_->addPersistedMessage(Message::System(project));
-    // The host's own blocks, in the order it gave them, right after the two the engine
-    // owns. Positions belong to the engine (they are the cache-stable prefix); the text
-    // belongs to the host (design 02, 3.8).
-    for (const auto& [name, text] : contextBlocks_) {
-        std::string block = text;
-        if (!name.empty() && block.rfind(name, 0) != 0) block = name + " " + block;
-        agent_->addPersistedMessage(Message::System(block));
+    std::vector<AgentStatus> out;
+    for (const SquadAgentState& s : squadAgents()) {
+        AgentStatus st;
+        st.id = s.id;
+        st.displayName = s.name;
+        st.statusMessage = s.message;
+        st.msgCount = s.messages;
+        st.activity = s.activity == "working" ? AgentActivity::Working
+                       : s.activity == "error" ? AgentActivity::Error
+                                                : AgentActivity::Idle;
+        out.push_back(std::move(st));
     }
-    debugLogf("[Runtime] fixed blocks: environment %s, project %s", ctx::describe(env).c_str(),
-              ctx::describe(project).c_str());
+    return out;
 }
 
-void SessionRuntime::refreshEnvironmentBlock() {
-    if (!agent_) return;
-    const std::string ws = workspace_;
-    const std::string env = ctx::buildEnvironment(ws, installRoot(), ws, config_.cppCompilerPath,
-                                                  config_.pythonPath, config_.clangFormatPath);
-    if (agent_->replaceEnvironmentBlock(env))
-        debugLogf("[Runtime] environment block refreshed (%s)", ctx::describe(env).c_str());
+std::string SessionRuntime::squadsDir() const {
+    const std::string root = projvRoot();
+    return root.empty() ? std::string() : (fs::path(root) / "squads").string();
 }
 
-void SessionRuntime::refreshCapabilitiesBlock() {
-    if (!agent_) return;
-    ctx::CapabilityInputs in;
-    in.tools = tools_.getToolDefinitions();
-    in.allowed = agent_->getAllowedTools();
-    in.squads = SquadRunner::listSquads(squadsDir_);
-    in.squadsDir = squadsDir_;
-    if (mcpManager_) {
-        for (const auto& purpose : mcpManager_->serverPurposes())
-            in.mcp.push_back(ctx::McpServerInfo{purpose.name, purpose.description, purpose.tools});
+int SessionRuntime::promptTokens() const { return harness_ ? harness_->state().promptTokens : 0; }
+
+int SessionRuntime::completionTokens() const {
+    return harness_ ? harness_->state().completionTokens : 0;
+}
+
+std::vector<bg_task::Snapshot> SessionRuntime::taskSnapshots() const {    std::vector<bg_task::Snapshot> out;
+    for (const TaskState& t : tasks()) {
+        bg_task::Snapshot s;
+        s.id = t.id;
+        s.exitCode = t.exitCode;
+        s.outputBytes = static_cast<size_t>(t.bytes);
+        s.command = t.command;
+        if (t.state == "running")
+            s.state = bg_task::State::Running;
+        else if (t.state == "done")
+            s.state = bg_task::State::Done;
+        else if (t.state == "failed")
+            s.state = bg_task::State::Failed;
+        else
+            s.state = bg_task::State::Killed;
+        out.push_back(std::move(s));
     }
-    std::string block = ctx::buildCapabilities(in);
-    // P3 is never persisted, so this log line is its only observable output.
-    debugLogf("[Runtime] capabilities block: %s", ctx::describe(block).c_str());
-    agent_->setCapabilitiesBlock(std::move(block));
+    return out;
 }
 
-void SessionRuntime::refreshMemoryBlock() {
-    if (!agent_) return;
-    // Read once per turn, straight from projv_files/memory.md: the model may have
-    // rewritten it during the previous turn, and a cached copy would then describe
-    // a user that no longer exists. buildMemoryBlock() trims to the size caps and
-    // is byte-stable for an unchanged file, which is what keeps the prefix cache
-    // hitting on a turn that did not touch it.
-    // No memory file (an SDK session with an empty `memory_file`) means no block at
-    // all -- an empty string inserts nothing, so the request is the one it always was.
-    const std::string memoryFile = memoryFilePath();
-    std::string block = memoryFile.empty() ? std::string() : memory::buildMemoryBlock(memoryFile);
-    if (block.empty()) {
-        agent_->setMemoryBlock(std::string());
-        return;
-    }
-    debugLogf("[Runtime] memory block: %s", ctx::describe(block).c_str());
-    agent_->setMemoryBlock(std::move(block));
+std::vector<SquadAgentState> SessionRuntime::squadAgents() const {
+    return harness_ ? harness_->squadAgents() : std::vector<SquadAgentState>{};
 }
 
-void SessionRuntime::applyConfigToAgent() {
-    if (!agent_) return;
-    // The toolchain paths are part of P1 now, so refresh that message: it is
-    // persisted, and a saved config must not leave a stale path until the next F3.
-    refreshEnvironmentBlock();
-    agent_->setRequestParams(config_.maxTokens, config_.temperature);
-    agent_->setReasoningEffort(config_.reasoningEffort);
-    agent_->setApprovalMode(config_.approvalMode);
-    agent_->setPersistentGrants(config_.approvalGrants);
-    agent_->setModel(config_.model);
-    // 0 already means "auto-detect"; passing a literal 0 here reset an explicit
-    // context_window on every save, so the F2 field never survived a save.
-    agent_->setContextWindow(config_.contextWindow);
+std::string SessionRuntime::squadStatus() const {
+    return harness_ ? harness_->squadStatus() : std::string();
 }
 
-// ---- session lifecycle --------------------------------------------------
-
-void SessionRuntime::joinModelsThread() {
-    if (modelsThread_.joinable()) {
-        try {
-            modelsThread_.join();
-        } catch (...) {
-        }
-    }
+std::vector<std::string> SessionRuntime::installedSquads() const {
+    return harness_ ? harness_->installedSquads() : std::vector<std::string>{};
 }
 
-void SessionRuntime::joinAgentThread() {
-    if (agentThread_.joinable()) {
-        try {
-            agentThread_.join();
-        } catch (...) {
-        }
-    }
+// ---- approval ------------------------------------------------------------
+
+PendingApproval SessionRuntime::pendingApproval() const {
+    std::lock_guard<std::mutex> lk(approvalMutex_);
+    return approval_ ? *approval_ : PendingApproval{};
 }
 
-bool SessionRuntime::stopAgentThread() {
-    // No deadline. Either the worker has finished (then it is joined and the caller
-    // may clean up), or it has not -- and then the caller must skip every cleanup
-    // step, because the thread may still be writing the session database. Walking
-    // away is safe; closing the database under a live writer is not.
-    const bool finished = worker_wait::tryJoin(agentThread_, agentLatch_);
-    if (!finished) debugLogWarn("[runtime] worker still running at exit; leaving without cleanup");
-    return finished;
-}
+bool SessionRuntime::canAlways() const { return canAlways_; }
 
-void SessionRuntime::shutdown() {
-    std::shared_ptr<SquadRunner> runner;
+void SessionRuntime::approveTool(int action) {
     {
-        std::lock_guard<std::mutex> lk(squadMutex_);
-        runner = squadRunner_;
+        std::lock_guard<std::mutex> lk(approvalMutex_);
+        if (!approval_) return;
+        approvalAnswer_ = action <= 0 ? projv::ApprovalAnswer::Deny
+                                      : (action >= 2 ? projv::ApprovalAnswer::Always
+                                                     : projv::ApprovalAnswer::Once);
+        approvalAnswered_ = true;
     }
-    if (runner) runner->cancel();
-    if (agent_) agent_->cancel();
-    // ONE question, no deadline: has the worker finished? If it has, everything
-    // below is safe. If it has not, NONE of it is safe -- the thread may be writing
-    // the session database, and deleting the agent or closing the DB under it is a
-    // use-after-free. So: leave the process to the OS, which reclaims the address
-    // space atomically, and let SQLite replay its write-ahead log next start.
-    if (!stopAgentThread()) return;
-    // Detached children: kill them and join their monitor thread. A background build
-    // that outlives the process would keep writing to a file nobody reads. The Job
-    // Object (KILL_ON_JOB_CLOSE) is the second line of defence for a hard crash.
-    joinModelsThread();
-    taskRegistry_.shutdown();
-    // MCP last: killing servers is only safe once no callTool can be in flight,
-    // and every server's worker thread is joined here (never detached).
-    if (mcpManager_) mcpManager_->shutdownAll();
-    tools_.setProcessRunner(nullptr); // detach before main deletes the runner
-    // The handle owns the agent now; dropping it is the delete. The table itself is
-    // the session's (`tools_`), so it stays.
-    mainHandle_ = agent_archetype::AgentHandle{};
-    agent_ = nullptr;
-    // Explicitly close the DB and checkpoint the WAL on exit.
-    storage_.closeDatabase();
-    if (terminalStatusEnabled_) terminal_status::shutdown();
+    approvalCv_.notify_all();
+    if (onStreamingTick) onStreamingTick();
 }
 
-void SessionRuntime::emergencyShutdown() {
-    std::shared_ptr<SquadRunner> runner;
-    {
-        std::lock_guard<std::mutex> lk(squadMutex_);
-        runner = squadRunner_;
+void SessionRuntime::clearGrants() {
+    if (harness_) harness_->clearGrants();
+}
+
+std::vector<std::string> SessionRuntime::grants() const {
+    return harness_ ? harness_->grants() : std::vector<std::string>{};
+}
+
+// ---- sessions ------------------------------------------------------------
+
+std::vector<SessionInfo> SessionRuntime::listSessions() const {
+    std::vector<SessionInfo> out;
+    if (!harness_) return out;
+    for (const projv::SessionEntry& e : harness_->sessions()) {
+        SessionInfo info;
+        info.path = e.path;
+        info.title = e.title;
+        info.updatedAt = e.updatedAt;
+        out.push_back(std::move(info));
     }
-    if (runner) runner->cancel();
-    if (agent_) agent_->cancel();
-    // Closing the window is a request to leave, not to wait. If the worker is still
-    // unwinding there is nothing safe to do except go: no DB close, no agent delete.
-    if (!stopAgentThread()) return;
-    // It DID finish, so the clean path is available (and free): checkpoint the WAL
-    // and leave `error` as the last record instead of a silent clear, so an
-    // interrupted run stays visible in the host's list.
-    storage_.closeDatabase();
-    if (terminalStatusEnabled_) terminal_status::abandon("interrupted");
+    return out;
+}
+
+void SessionRuntime::newChat() {
+    if (!harness_) return;
+    harness_->newChat();
+    if (onSessionReset) onSessionReset();
+}
+
+void SessionRuntime::switchToDialog(const std::string& dbPath) {
+    if (!harness_) return;
+    harness_->openSession(dbPath);
+    if (onSessionReset) onSessionReset();
+}
+
+bool SessionRuntime::useSessionFile(const std::string& dbPath) {
+    return harness_ && harness_->openSession(dbPath);
+}
+
+bool SessionRuntime::snapshotsAvailable() const { return harness_ && harness_->canUndo(); }
+
+// ---- the role prompt -----------------------------------------------------
+
+void SessionRuntime::switchPrompt(int index) {
+    if (index < 0 || index >= static_cast<int>(promptFiles_.size())) return;
+    if (index == activePromptIndex_ || !harness_ || isBusy()) return;
+    activePromptIndex_ = index;
+    // The engine rewrites the first system message; the history stays.
+    harness_->setRole(activePromptContent());
+}
+
+// ---- configuration -------------------------------------------------------
+
+void SessionRuntime::saveApiKeyAndConnect(const std::string& apiKey) {
+    config_.apiKey = apiKey;
+    config_.loaded = true;
+    config_.loadError.clear();
+    if (!saveApiKey(config_.apiKey)) config_.loadError = "Failed to save API key";
+}
+
+void SessionRuntime::saveFullConfig(const AppConfig& next) {
+    applyEditableConfig(config_, next);
+    config_.loaded = true;
+    if (!saveConfig(config_, config_.configPath))
+        config_.loadError = "Failed to save config file!";
+    if (harness_) {
+        harness_->setModel(config_.model);
+        harness_->setApprovalMode(toSdk(config_.approvalMode));
+    }
+}
+
+void SessionRuntime::setModel(const std::string& model) {
+    if (isBusy()) return;
+    config_.model = model;
+    if (harness_) harness_->setModel(model);
+    saveConfig(config_);
+}
+
+void SessionRuntime::refreshModels() {
+    if (!harness_) return;
+    harness_->refreshModels();
+    if (onModelsUpdated) onModelsUpdated();
+}
+
+std::vector<ModelInfo> SessionRuntime::getAvailableModels() const {
+    std::vector<ModelInfo> out;
+    if (!harness_) return out;
+    for (const std::string& id : harness_->models()) {
+        ModelInfo m;
+        m.id = id;
+        out.push_back(std::move(m));
+    }
+    return out;
+}
+
+bool SessionRuntime::modelsLoading() const { return harness_ && harness_->modelsLoading(); }
+
+void SessionRuntime::setMcpEnabled(const std::string& name, bool enabled) {
+    if (!harness_) return;
+    harness_->setMcpEnabled(name, enabled);
+    mcpServers_ = harness_->mcpServers();
+}
+
+bool SessionRuntime::startSquad(const std::string& name, const std::string& topic,
+                                const std::string& rawInput) {
+    return harness_ && harness_->startSquad(name, topic, rawInput);
 }

@@ -1,5 +1,5 @@
 // proJV TUI -- the view shell (design 08). Everything that is not drawing lives
-// in core/SessionRuntime; this file only forwards, plus the bubble list.
+// in core/Engine; this file only forwards, plus the bubble list.
 #include "tui/app_tui.h"
 
 #include "core/store/config.h"
@@ -30,7 +30,7 @@ TuiApp::~TuiApp() {
 }
 
 bool TuiApp::initialize(IProcessRunner* procRunner) {
-    runtime_ = std::make_unique<SessionRuntime>();
+    runtime_ = std::make_unique<Engine>();
     runtime_->setProcessRunner(procRunner);
 
     // The runtime reports; the shell paints. No widget is touched from here:

@@ -11,7 +11,7 @@ bool saveConfig(const AppConfig& cfg, const std::string& path = "");
 
 // Copy every editable field of src onto dst, and nothing else -- the one place
 // that knows which fields F2 may change. F2 dialogs edit a copy of AppConfig and
-// hand it to SessionRuntime::saveFullConfig(), which calls this; a field that is
+// hand it to Engine::saveFullConfig(), which calls this; a field that is
 // missing here is silently dropped between the dialog and config.toml.
 //
 // Deliberately not copied: configPath (derived from where the file was loaded),

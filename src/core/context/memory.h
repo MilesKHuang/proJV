@@ -13,7 +13,7 @@ class ToolRegistry;
 // config bodies -- all of that is either in AGENTS.md, in the [PROJECT] block or
 // one read_file away, and a memory file that repeats it grows without a bound.
 //
-// The model maintains it through the update_memory tool; SessionRuntime injects
+// The model maintains it through the update_memory tool; Engine injects
 // the (trimmed) content as the [MEMORY] system block once per turn. The block is
 // byte-stable for a given file: no clock, no random order, so the KV prefix cache
 // survives a turn that did not touch the file.

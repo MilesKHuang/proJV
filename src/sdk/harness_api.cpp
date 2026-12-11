@@ -163,7 +163,7 @@ bool Harness::use(const CustomTool& tool) {
         impl_->askError = "use() refused: a turn is running";
         return false;
     }
-    SessionRuntime::CustomTool c;
+    Engine::CustomTool c;
     c.def.name = tool.name;
     c.def.description = tool.description;
     for (const ToolParam& p : tool.parameters) c.def.parameters.push_back(toEngine(p));

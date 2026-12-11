@@ -42,7 +42,7 @@ set(ENGINE_TESTS
     unit/test_reasoning_content.cpp
     unit/test_session_init.cpp
     unit/test_session_meta.cpp
-    unit/test_session_runtime.cpp
+    unit/test_engine.cpp
     unit/test_session_title.cpp
     unit/test_session_state.cpp
     unit/test_sdk.cpp

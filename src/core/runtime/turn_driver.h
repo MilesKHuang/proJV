@@ -9,7 +9,7 @@
 // It is a chain now: one row per reason, ordered by a value of the type rather than by
 // the order somebody happened to register them, and the loop is a walk over it. This
 // header is the part a test can reach -- the enums, the order, and what a decision
-// means -- while the drivers themselves are SessionRuntime member functions (they read
+// means -- while the drivers themselves are Engine member functions (they read
 // private session state, and a public driver interface would have to expose it).
 //
 // This is NOT a user-facing feature: the design explicitly refuses to make it
@@ -36,7 +36,7 @@ enum class Order {
 // it, and a second name for one effect is how two names drift apart.
 enum class Decision { Stop, Continue, Break };
 
-// The chain, in the order the loop has always used. `SessionRuntime::driverChain()`
+// The chain, in the order the loop has always used. `Engine::driverChain()`
 // builds its rows from exactly this list, and tests/unit/test_turn_driver.cpp pins it:
 // a registration that reorders these would be a behaviour change nobody asked for.
 inline constexpr Order kChain[] = {Order::Image, Order::Squad, Order::Task, Order::Queue,

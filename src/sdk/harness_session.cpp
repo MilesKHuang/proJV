@@ -169,7 +169,7 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
     engine.loaded = true;
 
     impl_->runner.reset(CreateProcessRunner());
-    SessionRuntime& rt = impl_->rt;
+    Engine& rt = impl_->rt;
     rt.setProcessRunner(impl_->runner.get());
     // An embedded session must never paint the host's terminal: OSC 7501 inside a
     // library would land in the middle of whatever the program is printing.
@@ -178,7 +178,7 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
     const std::string ws = cfg.workspace.empty() ? getWorkspaceDir() : cfg.workspace;
     rt.setWorkspace(ws);
 
-    SessionRuntime::Directories dirs;
+    Engine::Directories dirs;
     dirs.configured = true;
     dirs.root = cfg.dirs.root;
     dirs.prompts = cfg.dirs.prompts_dir;
@@ -196,6 +196,7 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
     rt.setPersistToDisk(cfg.persistToDisk);
     rt.setSnapshotsEnabled(cfg.snapshots);
     rt.setBuiltinTools(toEngine(cfg.builtin));
+    if (cfg.dailyPane) rt.setResident(true);
 
     // --- context inputs (design 02, 3.8) ---------------------------------
     // The role is text and the blocks are text: an embedded session never scans the
@@ -206,11 +207,11 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
     rt.setConfigWrites(false);
     rt.setShareToolsWithChildren(cfg.shareCustomToolsWithChildren);
 
-    std::vector<SessionRuntime::CustomTool> custom;
+    std::vector<Engine::CustomTool> custom;
     custom.reserve(cfg.customTools.size());
     for (const CustomTool& t : cfg.customTools) {
         if (!t.run || t.name.empty()) continue;
-        SessionRuntime::CustomTool c;
+        Engine::CustomTool c;
         c.def.name = t.name;
         c.def.description = t.description;
         for (const ToolParam& p : t.parameters)
@@ -224,8 +225,8 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
     // this, "runs without an API key" would be true of every example except the one
     // that shows the multi-agent chain (E3).
     if (!cfg.squadResponders.empty()) {
-        std::vector<std::pair<std::string, SessionRuntime::SquadResponder>> calls;
-        std::vector<std::pair<std::string, SessionRuntime::SquadTextResponder>> texts;
+        std::vector<std::pair<std::string, Engine::SquadResponder>> calls;
+        std::vector<std::pair<std::string, Engine::SquadTextResponder>> texts;
         for (const auto& [agentId, fake] : cfg.squadResponders) {
             calls.emplace_back(
                 agentId, [fake](const std::string& verb, const std::vector<Message>& msgs) {

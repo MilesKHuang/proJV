@@ -1,6 +1,6 @@
 // proJV studio -- the ImGui front-end's state and actions (design 08.5).
 //
-// Same split as the TUI: SessionRuntime owns the work, this class owns what is on
+// Same split as the TUI: Engine owns the work, this class owns what is on
 // screen. It never calls Agent or SquadRunner internals; it submits lines, drives
 // the runtime's actions, and projects the result through view_model.
 //
@@ -9,7 +9,7 @@
 // from view_model::build(), which is the same derivation the TUI is pinned to.
 //
 // Since the left column landed, a window can own SEVERAL panes. A pane is one
-// SessionRuntime plus the state that belongs to it alone (its chat, its prompt
+// Engine plus the state that belongs to it alone (its chat, its prompt
 // line, its derived Screen); the chrome (header, footer, modals, the file tree, the
 // resource gauges) is shared and reads the ACTIVE pane. `runtime_` is a cached
 // pointer to the active pane's runtime, which is why the turn-driving code still
@@ -25,7 +25,7 @@
 #include <vector>
 
 #include "core/store/config.h"
-#include "core/runtime/session_runtime.h"
+#include "core/runtime/engine.h"
 #include "view/view_model.h"
 #include "core/runtime/daily_routine.h"
 #include "studio/design/file_tree.h"
@@ -105,10 +105,10 @@ struct Pane {
     // used to cancel pane B's shell, because both panes shared one runner and
     // Cancel() targets "the current process" of that shared object.
     //
-    // Declared BEFORE rt so it is destroyed AFTER it: ~SessionRuntime() cancels a
+    // Declared BEFORE rt so it is destroyed AFTER it: ~Engine() cancels a
     // running turn through the runner, and that pointer must still be alive.
     std::unique_ptr<IProcessRunner> runner;
-    std::unique_ptr<SessionRuntime> rt;
+    std::unique_ptr<Engine> rt;
     std::vector<bubble_model::Bubble> chat;
     // One fold key per bubble, appended and trimmed with it. Bubble is the TUI's
     // type and has no room for an id, so the identity a click needs lives here:
@@ -300,7 +300,7 @@ class App {
     // --- the resident daily assistant (design 09, P2) ----------------------
     // Not a member of panes_: it is always there, it cannot be closed, and it must
     // not count against kMaxPanes or be re-titled by refreshPaneTitles(). It owns
-    // its own SessionRuntime, its own runner and its own database directory, and
+    // its own Engine, its own runner and its own database directory, and
     // the driver in core/daily_routine.h only ever submits lines to it.
     //
     // The window opens ON it: no session is created at start-up, so the first thing
@@ -469,13 +469,13 @@ class App {
 
     // The active pane's runtime, cached by bindActive() so the turn-driving code
     // reads exactly like the single-pane version it grew out of.
-    SessionRuntime* runtime_ = nullptr;
+    Engine* runtime_ = nullptr;
 
     // The daily assistant: its own runner, runtime, driver and view. Declared after
     // the runtime it feeds so the runner outlives the runtime's destructor (which
     // cancels a running turn through it).
     std::unique_ptr<daily::Driver> dailyDriver_;
-    std::unique_ptr<SessionRuntime> dailyRt_;
+    std::unique_ptr<Engine> dailyRt_;
     std::unique_ptr<IProcessRunner> dailyRunner_;
     // The view of the daily session. It is a Pane so every renderer (chat rows,
     // status line, dock, fold keys, clock) works unchanged, but nothing ever owns a

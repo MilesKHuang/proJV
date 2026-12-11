@@ -1,5 +1,5 @@
 // Session lifecycle and configuration: new chat, switching, prompts, model list.
-#include "core/runtime/session_runtime.h"
+#include "core/runtime/engine.h"
 #include "core/tool/pytool_cache.h"
 #include "core/store/config.h"
 #include "core/context/context_assembler.h"
@@ -21,7 +21,7 @@
 #include "platform/app/paths.h"
 namespace fs = std::filesystem;
 
-void SessionRuntime::newChat() {
+void Engine::newChat() {
     // Guarded against a running turn: reinitConversation() cancels the agent and
     // closes the database, so doing it under a live worker loses the conversation
     // and can close the DB out from under it. The front-end asks first (it has the
@@ -33,7 +33,7 @@ void SessionRuntime::newChat() {
     reinitConversation();
 }
 
-void SessionRuntime::reinitConversation() {
+void Engine::reinitConversation() {
     if (!agent_) return;
     agent_->cancel();
     // A new conversation always starts a new database file (design 02, 3.4: the
@@ -66,7 +66,7 @@ void SessionRuntime::reinitConversation() {
     if (onSessionReset) onSessionReset();
 }
 
-bool SessionRuntime::useSessionFile(const std::string& dbPath) {
+bool Engine::useSessionFile(const std::string& dbPath) {
     if (!agent_ || dbPath.empty()) return false;
 
     // Taken before either branch touches the session: switching the database file
@@ -101,7 +101,7 @@ bool SessionRuntime::useSessionFile(const std::string& dbPath) {
     return true;
 }
 
-std::vector<Message> SessionRuntime::takeFixedPrefix() const {
+std::vector<Message> Engine::takeFixedPrefix() const {
     std::vector<Message> prefix;
     if (!agent_) return prefix;
     for (const auto& msg : agent_->getSession().getContextMessages()) {
@@ -111,7 +111,7 @@ std::vector<Message> SessionRuntime::takeFixedPrefix() const {
     return prefix;
 }
 
-void SessionRuntime::restoreFixedPrefix(const std::vector<Message>& prefix) {
+void Engine::restoreFixedPrefix(const std::vector<Message>& prefix) {
     if (!agent_ || prefix.empty()) return;
     const std::vector<Message> now = agent_->getSession().getContextMessages();
     if (!now.empty() && now.front().role == "system") return; // it survived the switch
@@ -120,7 +120,7 @@ void SessionRuntime::restoreFixedPrefix(const std::vector<Message>& prefix) {
     debugLogf("[Runtime] fixed prefix restored (%zu message(s))", prefix.size());
 }
 
-void SessionRuntime::switchToDialog(const std::string& dbPath) {
+void Engine::switchToDialog(const std::string& dbPath) {
     if (!agent_) return;
     // Cancels the turn and closes the database: refused while a turn runs. A
     // front-end checks first for the message; this is the backstop.
@@ -160,7 +160,7 @@ void SessionRuntime::switchToDialog(const std::string& dbPath) {
     if (onSessionReset) onSessionReset();
 }
 
-std::vector<SessionInfo> SessionRuntime::listSessions() const {
+std::vector<SessionInfo> Engine::listSessions() const {
     std::vector<SessionInfo> out;
     std::error_code ec;
     for (const auto& entry : fs::directory_iterator(sessionsDir_, ec)) {
@@ -195,7 +195,7 @@ std::vector<SessionInfo> SessionRuntime::listSessions() const {
     return out;
 }
 
-void SessionRuntime::switchPrompt(int index) {
+void Engine::switchPrompt(int index) {
     if (!agent_ || busy_.load()) return; // only while idle
     if (index < 0 || index >= static_cast<int>(promptFiles_.size())) return;
     if (index == activePromptIndex_) return;
@@ -203,7 +203,7 @@ void SessionRuntime::switchPrompt(int index) {
     agent_->replaceSystemPrompt(activePromptContent());
 }
 
-std::string SessionRuntime::activePromptContent() const {
+std::string Engine::activePromptContent() const {
     // A host that supplied the role as text never wants the filesystem consulted: an
     // SDK session has no prompts directory, and seeding one would be a side effect it
     // did not ask for (design 02, 3.8).
@@ -218,7 +218,7 @@ std::string SessionRuntime::activePromptContent() const {
     return loadPromptFile(promptFiles_[static_cast<size_t>(activePromptIndex_)], promptsDir());
 }
 
-void SessionRuntime::setModel(const std::string& model) {
+void Engine::setModel(const std::string& model) {
     // A model swap under a live request changes what the next round is sent to and
     // resets the context window mid-turn; refused while a turn runs.
     if (busy_.load()) {
@@ -235,7 +235,7 @@ void SessionRuntime::setModel(const std::string& model) {
     saveConfig(config_);
 }
 
-void SessionRuntime::setMcpEnabled(const std::string& name, bool enabled) {
+void Engine::setMcpEnabled(const std::string& name, bool enabled) {
     if (!mcpManager_) return;
     if (busy_.load()) {
         // Idle-only by design: start/stop touches the process tree and the tool
@@ -248,7 +248,7 @@ void SessionRuntime::setMcpEnabled(const std::string& name, bool enabled) {
     // that are actually registered), so nothing to inject here.
 }
 
-void SessionRuntime::saveApiKeyAndConnect(const std::string& apiKey) {
+void Engine::saveApiKeyAndConnect(const std::string& apiKey) {
     config_.apiKey = apiKey;
     config_.loaded = true;
     config_.loadError.clear();
@@ -257,7 +257,7 @@ void SessionRuntime::saveApiKeyAndConnect(const std::string& apiKey) {
     config_.loadError.clear();
 }
 
-void SessionRuntime::saveFullConfig(const AppConfig& next) {
+void Engine::saveFullConfig(const AppConfig& next) {
     // One source of truth: the dialog edits a copy of AppConfig and hands it back,
     // so a key that exists in AppConfig cannot be silently dropped by the panel.
     // applyEditableConfig() is the only copy point: it used to be sixteen assignments
@@ -300,7 +300,7 @@ void SessionRuntime::saveFullConfig(const AppConfig& next) {
     config_.loadError.clear();
 }
 
-void SessionRuntime::refreshModels() {
+void Engine::refreshModels() {
     if (modelsLoading_.exchange(true)) return; // already loading
     joinModelsThread();
     modelsThread_ = std::thread([this] {
@@ -315,7 +315,7 @@ void SessionRuntime::refreshModels() {
     });
 }
 
-std::vector<ModelInfo> SessionRuntime::getAvailableModels() const {
+std::vector<ModelInfo> Engine::getAvailableModels() const {
     std::lock_guard<std::mutex> lk(modelsMutex_);
     return availableModels_;
 }

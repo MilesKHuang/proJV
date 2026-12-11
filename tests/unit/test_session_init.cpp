@@ -1,4 +1,4 @@
-// SessionRuntime::initialize(): the three things a "no behaviour change" commit
+// Engine::initialize(): the three things a "no behaviour change" commit
 // deleted by accident (74f782d). Each CHECK below is one of them, so the failure
 // says which invariant came back:
 //
@@ -16,7 +16,7 @@
 // one slot early. None of those throw, so only a test catches them.
 #include "doctest.h"
 
-#include "core/runtime/session_runtime.h"
+#include "core/runtime/engine.h"
 #include "core/store/snapshot.h"
 #include "platform/process/isystem_util.h"
 
@@ -68,7 +68,7 @@ TEST_CASE("runtime initialize: role prompt list is populated") {
     SnapshotGuard snap;
     const fs::path ws = makeTempWorkspace("prompts");
 
-    SessionRuntime rt;
+    Engine rt;
     rt.setWorkspace(ws.string());
     REQUIRE(rt.initialize());
 
@@ -87,7 +87,7 @@ TEST_CASE("runtime initialize: the fixed prefix is three system messages") {
     SnapshotGuard snap;
     const fs::path ws = makeTempWorkspace("prefix");
 
-    SessionRuntime rt;
+    Engine rt;
     rt.setWorkspace(ws.string());
     REQUIRE(rt.initialize());
     REQUIRE(rt.agent() != nullptr);
@@ -109,7 +109,7 @@ TEST_CASE("runtime initialize: a new session is stored under projv_files/session
     SnapshotGuard snap;
     const fs::path ws = makeTempWorkspace("sessions");
 
-    SessionRuntime rt;
+    Engine rt;
     rt.setWorkspace(ws.string());
     REQUIRE(rt.initialize());
 
@@ -140,11 +140,11 @@ TEST_CASE("runtime initialize: two sessions both get their own prompt list") {
     const fs::path ws1 = makeTempWorkspace("two_a");
     const fs::path ws2 = makeTempWorkspace("two_b");
 
-    SessionRuntime a;
+    Engine a;
     a.setWorkspace(ws1.string());
     REQUIRE(a.initialize());
 
-    SessionRuntime b;
+    Engine b;
     b.setWorkspace(ws2.string());
     REQUIRE(b.initialize());
 
@@ -165,7 +165,7 @@ TEST_CASE("runtime: opening a database file keeps the fixed prefix") {
     SnapshotGuard snap;
     const fs::path ws = makeTempWorkspace("open_file");
 
-    SessionRuntime rt;
+    Engine rt;
     rt.setWorkspace(ws.string());
     REQUIRE(rt.initialize());
     rt.agent()->replaceSystemPrompt(
@@ -185,7 +185,7 @@ TEST_CASE("runtime: opening a database file keeps the fixed prefix") {
 
     // And the database holds them: a second runtime that opens the same file reads
     // the prefix back instead of depending on the first one's memory.
-    SessionRuntime again;
+    Engine again;
     again.setWorkspace(ws.string());
     REQUIRE(again.initialize());
     REQUIRE(again.useSessionFile(db.string()));
@@ -209,7 +209,7 @@ TEST_CASE("runtime initialize: setSessionsDir moves the databases, the daily pan
     std::error_code ec;
     fs::create_directories(dbDir, ec);
 
-    SessionRuntime rt;
+    Engine rt;
     rt.setWorkspace(ws.string());
     rt.setSessionsDir(dbDir.string());
     REQUIRE(rt.initialize());

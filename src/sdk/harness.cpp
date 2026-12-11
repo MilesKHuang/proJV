@@ -52,15 +52,15 @@ void ensurePlatform() {
     }
 }
 
-SessionRuntime::BuiltinTools toEngine(BuiltinTools b) {
+Engine::BuiltinTools toEngine(BuiltinTools b) {
     switch (b) {
     case BuiltinTools::None:
-        return SessionRuntime::BuiltinTools::None;
+        return Engine::BuiltinTools::None;
     case BuiltinTools::ReadOnly:
-        return SessionRuntime::BuiltinTools::ReadOnly;
+        return Engine::BuiltinTools::ReadOnly;
     case BuiltinTools::All:
     default:
-        return SessionRuntime::BuiltinTools::All;
+        return Engine::BuiltinTools::All;
     }
 }
 

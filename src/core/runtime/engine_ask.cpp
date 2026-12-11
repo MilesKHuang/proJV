@@ -14,13 +14,13 @@
 // because the database is optional (persistToDisk = false) and the turn may run
 // several rounds: the prose before a tool call and the prose after it are both the
 // model's answer to this request, so both are kept, in order.
-#include "core/runtime/session_runtime.h"
+#include "core/runtime/engine.h"
 
 #include "common/debug_log.h"
 
 #include <utility>
 
-std::string SessionRuntime::ask(const std::string& text, std::vector<ImageAttachment> images) {
+std::string Engine::ask(const std::string& text, std::vector<ImageAttachment> images) {
     askError_.clear();
     if (!agent_) {
         askError_ = "no agent: initialize() has not run";

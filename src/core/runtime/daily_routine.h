@@ -10,7 +10,7 @@
 //
 // Only the studio has this: the TUI and the headless paths own no scheduler, and
 // nothing here is linked into projv_lib's action surface. The pane itself is an
-// ordinary SessionRuntime; the driver only submits lines to it and tidies the
+// ordinary Engine; the driver only submits lines to it and tidies the
 // files afterwards, so no new turn machinery exists.
 namespace daily {
 
@@ -75,7 +75,7 @@ bool isDue(const Task& task, const Now& now, const std::string& lastStamp, std::
 
 // {date} 2026-12-04, {week} 2026-W49, {month} 2026-12, {year} 2026.
 std::string expandOutput(const std::string& pattern, const Now& now);
-// The line handed to SessionRuntime::submit(): task header, prompt, the optional
+// The line handed to Engine::submit(): task header, prompt, the optional
 // instruction file, the absolute output path and the format requirement.
 std::string buildSubmission(const Task& task, const std::string& instructionsText, const Now& now,
                             const std::string& dailyRoot);

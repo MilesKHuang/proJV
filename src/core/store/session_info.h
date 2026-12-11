@@ -9,7 +9,7 @@
 // which is what every session written before titles existed has to show.
 //
 // Lives in its own header so view_model (which formats the row) and
-// SessionRuntime (which produces the list) can both use it without either
+// Engine (which produces the list) can both use it without either
 // depending on the other.
 struct SessionInfo {
     std::string path;        // absolute .db path -- what switchToDialog() takes

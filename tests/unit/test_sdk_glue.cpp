@@ -39,9 +39,9 @@ TEST_CASE("sdk glue: the three approval modes map one to one") {
     CHECK(projv::toEngine(projv::ApprovalMode::Strict) == ::ApprovalMode::Strict);
     CHECK(projv::toEngine(projv::ApprovalMode::Balanced) == ::ApprovalMode::Balanced);
     CHECK(projv::toEngine(projv::ApprovalMode::Loose) == ::ApprovalMode::Loose);
-    CHECK(projv::toEngine(projv::BuiltinTools::All) == SessionRuntime::BuiltinTools::All);
-    CHECK(projv::toEngine(projv::BuiltinTools::ReadOnly) == SessionRuntime::BuiltinTools::ReadOnly);
-    CHECK(projv::toEngine(projv::BuiltinTools::None) == SessionRuntime::BuiltinTools::None);
+    CHECK(projv::toEngine(projv::BuiltinTools::All) == Engine::BuiltinTools::All);
+    CHECK(projv::toEngine(projv::BuiltinTools::ReadOnly) == Engine::BuiltinTools::ReadOnly);
+    CHECK(projv::toEngine(projv::BuiltinTools::None) == Engine::BuiltinTools::None);
 }
 
 TEST_CASE("sdk glue: a tool parameter keeps its name, type, description and flag") {

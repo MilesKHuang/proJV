@@ -1,6 +1,6 @@
 // proJV TUI -- the view shell (design 08).
 //
-// The orchestration is gone: it lives in core/SessionRuntime now. This class owns
+// The orchestration is gone: it lives in core/Engine now. This class owns
 // the bubbles on screen, the scroll position, the models list for the F10 dialog
 // and the theme, and it forwards every action to the runtime. It never calls
 // Agent or SquadRunner internals.
@@ -12,7 +12,7 @@
 
 #include "client/models.h"
 #include "core/store/config.h"
-#include "core/runtime/session_runtime.h"
+#include "core/runtime/engine.h"
 #include "view/bubble_model.h"
 #include "view/status.h"
 
@@ -129,7 +129,7 @@ class TuiApp {
     void buildBubblesFromMessages();
     void drainNotices();
 
-    std::unique_ptr<SessionRuntime> runtime_;
+    std::unique_ptr<Engine> runtime_;
 
     std::vector<bubble_model::Bubble> chatHistory;
     int64_t lastMessageId_ = 0;

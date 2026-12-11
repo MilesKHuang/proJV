@@ -4,7 +4,7 @@
 // opens the OS panel for that) but "what does each session cost": one CPU figure,
 // one memory figure and one GPU figure per session, drawn on that session's row.
 //
-// A session in proJV is a SessionRuntime inside ONE process, so the numbers are
+// A session in proJV is a Engine inside ONE process, so the numbers are
 // attributed by the processes that session owns:
 //
 //   - its background tasks            (TaskRegistry per runtime, pid exposed)

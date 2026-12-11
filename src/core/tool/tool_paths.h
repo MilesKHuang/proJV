@@ -23,7 +23,7 @@ struct ToolRoot {
     // A root this session may not touch at all -- refused for READ and for WRITE,
     // and left out of describe() so the path is never named to the model. It is
     // how projv_files/daily stays invisible to every session except the resident
-    // daily pane that owns it (see SessionRuntime::setResident).
+    // daily pane that owns it (see Engine::setResident).
     bool hidden = false;
 };
 

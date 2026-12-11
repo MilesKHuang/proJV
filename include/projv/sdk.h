@@ -142,6 +142,10 @@ struct HarnessConfig {
     // /undo for this workspace. Off by default: a library must not copy somebody's
     // working tree on the first turn unless asked.
     bool snapshots = false;
+    // This session is a resident assistant pane: it owns the daily root, keeps no /undo
+    // store and carries the report tool. One flag, because the three effects are one
+    // decision a host makes about a pane (the app's daily pane is the only user).
+    bool dailyPane = false;
 
     ApprovalMode approvalMode = ApprovalMode::Loose;
     // Commands that are already allowed forever, exact text (design 02, 3.3). The
@@ -290,6 +294,15 @@ struct HarnessState {
     int todoTotal = 0;   // items on the checklist at all
     bool wishActive = false;
     bool busy = false;
+    // The strings a status line paints. They are here, not derived by the host, because the
+    // engine is the only thing that knows them and two front-ends must not guess.
+    std::string streamingText;
+    std::string reasoningText;
+    std::string errorText;
+    std::string toolName;
+    int toolProgressCurrent = 0;
+    int toolProgressTotal = 0;
+    bool cancelling = false;
 };
 
 // One background task, as a host's dock would draw it (design 02, 3.7).
@@ -307,6 +320,55 @@ struct SessionEntry {
     std::string path;    // the database file
     std::string title;   // the database's title, may be empty
     long long updatedAt = 0; // unix seconds, for a sort the host can trust
+};
+
+// One row of the transcript, as a host paints it. This is the primitive a front-end needs
+// to render a conversation without touching the engine's types: it is a copy of the row,
+// not a reference to it, so a host that keeps a list cannot be broken by the next turn.
+struct ChatItem {
+    long long id = 0;       // database row id, stable across a reload
+    std::string role;       // user | assistant | tool | system
+    std::string text;       // content
+    std::string name;       // tool name (role == tool)
+    std::string toolCallId; // pairs a tool row with its call
+    std::string reasoning;  // assistant reasoning, may be empty
+    std::string diff;       // unified diff of a write, may be empty
+    std::string squadRunId; // groups a squad's rows into one block
+    std::vector<ScriptedCall> calls; // the assistant row's tool calls
+    int durationMs = 0;
+};
+
+// The command waiting for an answer, for a host that draws the dialog itself. Empty
+// command = nothing is waiting.
+struct PendingApproval {
+    std::string command;
+    std::string summary;
+    bool canAlways = false; // false under ApprovalMode::Strict
+};
+
+// The checklist, as a host draws it (design 02, 3.6): the markdown body plus what the
+// engine remembers about it. Small on purpose -- the dock shows three lines, not a model.
+struct TodoView {
+    std::string pending;                 // the checklist markdown, "" when none
+    std::vector<std::string> briefs;     // one line per completed step
+    std::string overview;                // archived work, for the panel
+};
+
+// One squad agent's row in the dock.
+struct SquadAgentState {
+    std::string id;
+    std::string name;
+    std::string activity;
+    std::string message;
+    int messages = 0;
+};
+
+// One MCP server, for the settings dialog.
+struct McpServerState {
+    std::string name;
+    std::string description;
+    bool enabled = false;
+    bool trusted = false;
 };
 
 
@@ -371,6 +433,35 @@ class Harness {
     HarnessState state() const;
     // Background tasks in this session, newest last (running, done, failed, stopped).
     std::vector<TaskState> tasks() const;
+    // Rows of the transcript after `afterId`, oldest first. The primitive behind a chat
+    // view: the host paints these, it never sees a Message.
+    std::vector<ChatItem> transcriptSince(long long afterId) const;
+    // What is waiting for an approval answer right now (empty command = nothing).
+    PendingApproval pendingApproval() const;
+    // The checklist, as values.
+    TodoView todo() const;
+    // Squad rows for a dock, and the squads installed in this session's directory.
+    std::vector<SquadAgentState> squadAgents() const;
+    std::string squadStatus() const;
+    std::vector<std::string> installedSquads() const;
+    // MCP servers this session knows about, for a settings dialog.
+    std::vector<McpServerState> mcpServers() const;
+    void setMcpEnabled(const std::string& name, bool enabled);
+    // Run an installed squad by name ("/<name> <topic>" without the parsing). The shell of
+    // an app uses this: it has a name from a list, not a SquadInfo.
+    bool startSquad(const std::string& name, const std::string& topic,
+                    const std::string& rawInput = std::string());
+    // The role prompt, replaced while idle (an app's "/prompt" switch keeps the history
+    // and rewrites the first system message). False when a turn is running.
+    bool setRole(const std::string& text);
+    // The model and the approval mode, changed while idle (an app's settings dialog).
+    bool setModel(const std::string& model);
+    bool setApprovalMode(ApprovalMode mode);
+    // The model list, fetched by the engine. `refreshModels` is asynchronous; `models`
+    // returns what has arrived so far and `modelsLoading` says whether a fetch is running.
+    std::vector<std::string> models() const;
+    void refreshModels();
+    bool modelsLoading() const;
 
     // --- approval grants (design 02, 3.3) --------------------------------
     // What is allowed forever right now, exact command texts. Clearing forgets them
