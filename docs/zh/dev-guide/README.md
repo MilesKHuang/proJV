@@ -1,4 +1,4 @@
-# proJV 开发指南
+﻿# proJV 开发指南
 
 > [English](../../en/dev-guide/README.md) | **中文**
 
@@ -116,3 +116,5 @@ external/       内置依赖：FTXUI、imgui（docking）、SQLiteCpp、curl、
 那个窗口 -> [studio](studio-gui.md)：同一引擎的 Dear ImGui 前端，以及让它与 TUI 保持一致的那份视图模型。编写 squad -> [squad 编写指南](../user-guide/09-squads-authoring.md)：不看源码也能搭出 sub-agent 编排（配置全表、模板陷阱、两种模式、两个可复制例子、起飞前清单）
 
 安全边界 -> [安全边界](security-model.md)：哪些路径有检查、哪些没有、为什么不做沙箱
+
+用别的程序驱动这个引擎 -> [sdk](sdk.md)：`include/projv/sdk.h`、`examples/` 里的六个 goal 文件，以及两个刻度（判多严、谁来答）。

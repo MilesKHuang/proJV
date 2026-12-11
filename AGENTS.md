@@ -34,6 +34,16 @@ Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
   compares the event stream, the view model and the test counts against the recorded
   baselines -- the gate for a change that claims to be behaviour-neutral.
 - First Windows build compiles libcurl and FTXUI from source: expect 15-25 minutes.
+- The SDK's acceptance is six goal files, not a review: `cmake --build build --config
+  Release --target projv_examples`, then `ctest --test-dir build -C Release -L examples`.
+  Each one asserts, prints PASS/FAIL per check, exits non-zero on failure, and needs no
+  API key (`docs/en/dev-guide/sdk.md`). `projv::sdk` is an alias of `proJV_lib` -- one
+  engine, no second build.
+- `examples/minimal.cpp` is the other half and must stay small: it is the shape a host
+  reads (the design's "10 line demo"), it carries no assertions and is deliberately not
+  a ctest. Keep it at ~20 code lines; when it needs a fixture to grow, the fixture goes
+  into a goal file instead. The API is four lines -- `projv::Harness h({.apiKey = ...,
+  .workspace = "."}); h.ask("...")` -- and that is the number to protect.
 - Paths that need a live model (the `view_image` round, `F3` context injection) have
   a headless harness: build with `-DPROJV_BUILD_E2E=ON`, then run
   `powershell -NoProfile -ExecutionPolicy Bypass -File tests\e2e\run_e2e.ps1`. It drives the
@@ -70,6 +80,11 @@ Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
   (`src/core/context/context_assembler.cpp`) is the only list of tools the model reads: do not
   re-add a tool inventory to `prompts/*.md`, and never let the seed contain the allowlist
   trigger literally (`parseAvailableTools` would read the prose as a tool list).
+- `include/projv/sdk.h` is the ONE public header and it includes nothing from `src/`. A
+  second header under `include/` needs the same rule (self-contained) and a line in
+  `docs/en+zh/dev-guide/sdk.md`; the internal glue belongs in `src/sdk/harness_impl.h`.
+  Nothing outside `src/sdk/` may include that glue, and `src/sdk/` may not include
+  `tools/` or `view/` (`check_deps.py` module `sdk`).
 - Do not change the version anywhere except `project(proJV VERSION ...)` in `CMakeLists.txt`.
 - Do not modify `external/` (vendored third-party code). A new vendored directory is
   allowed only by adding a row to the "Vendored dependencies" table below; once it

@@ -31,7 +31,16 @@ ctest --test-dir build -C Release -L engine       # 单个模块（engine|tools|
 
 新行为要配新测试，放进 `tests/CMakeLists.txt` 里对应的那份清单（`ENGINE_TESTS`、
 `TOOLS_TESTS`、`CLIENT_TESTS`、`VIEW_TESTS`、`STUDIO_TESTS`）——它们不是通配。修 bug
-要先有能复现的测试。哪个目标覆盖哪一块看 `docs/zh/dev-guide/test-map.md`。
+要先有能复现的测试。哪个目标覆盖哪一块看 `docs/zh/dev-guide/test-map.md`，那份地图是
+生成的：动了清单就跑 `python scripts/dev/gen_test_map.py`，`--check` 看它是否过期。
+
+SDK 的验收是第六个标签 `examples`：六个 goal 文件，带断言、失败退出非零、不需要 API key
+（见 `docs/zh/dev-guide/sdk.md`）。
+
+```bash
+cmake --build build --config Release --target projv_examples
+ctest --test-dir build -C Release -L examples
+```
 
 编译器查不了的三件事，同样属于"可合并"的一部分：
 

@@ -124,3 +124,5 @@ loop has now.
 The window -> [studio](studio-gui.md): the same engine behind Dear ImGui, and the view model that keeps it identical to the TUI.
 
 Security boundary -> [security model](security-model.md): what is checked, what is not, and why there is no sandbox.
+
+Using the engine from another program -> [sdk](sdk.md): `include/projv/sdk.h`, the six goal files in `examples/`, and the two dials (how strict, who answers).

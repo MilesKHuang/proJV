@@ -70,7 +70,24 @@ def parse():
     return out
 
 
-def render(lists, head, col_name, note):
+def parse_examples():
+    """The sixth ctest label: the SDK's goal files (design 01_SDK_FRAMEWORK, E7).
+
+    They are not in tests/CMakeLists.txt because they are a separate target tree, and
+    leaving them out of this map would make "which test covers the SDK?" answer
+    "none" -- the one question the map exists for.
+    """
+    path = os.path.join(root, 'examples', 'CMakeLists.txt')
+    if not os.path.isfile(path):
+        return []
+    text = io.open(path, encoding='utf-8').read()
+    m = re.search(r'set\(PROJV_EXAMPLE_SOURCES(.*?)\n\)', text, re.S)
+    if not m:
+        return []
+    return ['examples/%s.cpp' % l.strip() for l in m.group(1).splitlines() if l.strip()]
+
+
+def render(lists, head, col_name, note, examples_desc):
     lines = [head, '']
     for var, exe, label, desc in TARGETS:
         files = lists[var]
@@ -83,6 +100,17 @@ def render(lists, head, col_name, note):
         for f in files:
             lines.append('- `%s`' % f)
         lines.append('')
+    examples = parse_examples()
+    if examples:
+        lines.append('## `projv_examples` (examples)')
+        lines.append('')
+        lines.append('%s: %s' % (note, examples_desc))
+        lines.append('')
+        lines.append('%d files.' % len(examples))
+        lines.append('')
+        for f in examples:
+            lines.append('- `%s`' % f)
+        lines.append('')
     return '\n'.join(lines)
 
 
@@ -93,9 +121,12 @@ def main():
     lists = parse()
     outputs = {
         os.path.join(root, 'docs', 'en', 'dev-guide', 'test-map.md'):
-            render(lists, EN_HEAD, 'files', 'Covers'),
+            render(lists, EN_HEAD, 'files', 'Covers',
+                   'the SDK goal files -- each one asserts, exits non-zero on failure '
+                   'and needs no API key.'),
         os.path.join(root, 'docs', 'zh', 'dev-guide', 'test-map.md'):
-            render(lists, ZH_HEAD, '文件', '覆盖'),
+            render(lists, ZH_HEAD, '文件', '覆盖',
+                   'SDK 的 goal 文件——每个都带断言、失败退出非零，且不需要 API key。'),
     }
     stale = []
     for path, text in outputs.items():

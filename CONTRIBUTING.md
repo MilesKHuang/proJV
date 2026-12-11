@@ -37,7 +37,17 @@ ctest --test-dir build -C Release -L engine       # one module (engine|tools|cli
 New behaviour needs a new test, filed in the matching list in
 `tests/CMakeLists.txt` (`ENGINE_TESTS`, `TOOLS_TESTS`, `CLIENT_TESTS`, `VIEW_TESTS`,
 `STUDIO_TESTS`) -- they are not globs. A bug fix needs a test that fails before it.
-`docs/en/dev-guide/test-map.md` says which target covers what.
+`docs/en/dev-guide/test-map.md` says which target covers what. That map is generated:
+run `python scripts/dev/gen_test_map.py` after touching a list, and `--check` to see
+whether it is stale.
+
+The SDK's acceptance is a sixth label, `examples`: six goal files that assert, exit
+non-zero on failure and need no API key (`docs/en/dev-guide/sdk.md`).
+
+```bash
+cmake --build build --config Release --target projv_examples
+ctest --test-dir build -C Release -L examples
+```
 
 Three checks a compiler cannot do, also part of a mergeable PR:
 

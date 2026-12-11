@@ -386,6 +386,31 @@ the workspace.
   `main_studio*.cpp` and turns `App::takeNotify()` into a notification only while
   the window is unfocused.
 
+## 14. The SDK assembly (`src/sdk/`, `include/projv/`)
+
+- **Responsibility.** Let another program use the engine. Not a second engine: the
+  same `SessionRuntime`, assembled from a `HarnessConfig` instead of a window. The
+  judgement criterion is the module's whole design -- *there is one engine; the TUI,
+  the studio and `projv::Harness` are three assemblies of it*.
+- **Entry.** `include/projv/sdk.h` is the only public header and includes nothing from
+  `src/`: an embedder compiles against that one file. `src/sdk/harness_session.cpp`
+  builds the runtime (directories, persistence, the tool dial, the no-key responder),
+  `harness_api.cpp` is the three ways in (`ask`/`submitAsync`/`appendImage`) plus
+  `activate()`, `squad_sdk.cpp` and `daily_scheduler.cpp` are the two controllers.
+- **The queue.** One worker thread per harness, one turn at a time. The engine refuses
+  two concurrent turns by design (`run()` is guarded by one atomic), so the waiting
+  happens here once instead of in every host. `ask()` is an item plus a wait on that
+  item's own result; `submitAsync()` is the same item without the wait.
+- **What it must not do.** No theme (a front-end concept), no plugin registry (an
+  extension is a file), no configurable turn chain (`core/runtime/turn_driver.h` is
+  private), and no second command parser: `activate()` builds a line and `submit()`
+  parses it -- `session_runtime_ask.cpp` is the door that skips both.
+- **Boundary.** `check_deps.py` knows an `sdk` module: it may name `core`, `client`,
+  `platform` and `common`, and may NOT name `tools/` or `view/` (the assembly inside
+  `SessionRuntime` registers the tools; the SDK must not reach around it).
+- **Acceptance.** `examples/` -- six goal files, `ctest -L examples`, no API key. See
+  [sdk](sdk.md).
+
 ---
 
 Back -> [dev guide](README.md) | Recipes -> [recipes](recipes.md)

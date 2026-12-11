@@ -17,21 +17,27 @@
 
 覆盖: agent, skills, context, session, runtime, mcp, daily routine.
 
-53 files.
+64 files.
 
 - `unit/test_agent_request.cpp`
+- `unit/test_compactor.cpp`
+- `unit/test_persist_sink.cpp`
+- `unit/test_role_report.cpp`
+- `unit/test_squad_boundary.cpp`
 - `unit/test_agent_role.cpp`
 - `unit/test_agent_status.cpp`
 - `unit/test_agent_archetypes.cpp`
 - `unit/test_readonly_tools.cpp`
 - `unit/test_readonly_agent.cpp`
 - `unit/test_agents_md.cpp`
+- `unit/test_readonly_turn.cpp`
 - `unit/test_approval_policy.cpp`
 - `unit/test_absorb_tool.cpp`
 - `unit/test_capabilities.cpp`
 - `unit/test_config.cpp`
 - `unit/test_ctrlc_guard.cpp`
 - `unit/test_daily_driver.cpp`
+- `unit/test_daily_scheduler.cpp`
 - `unit/test_delete_guard.cpp`
 - `unit/test_diff_capture.cpp`
 - `unit/test_help_text.cpp`
@@ -49,6 +55,10 @@
 - `unit/test_session_meta.cpp`
 - `unit/test_session_runtime.cpp`
 - `unit/test_session_title.cpp`
+- `unit/test_session_state.cpp`
+- `unit/test_sdk.cpp`
+- `unit/test_sdk_glue.cpp`
+- `unit/test_sdk_tool_paths.cpp`
 - `unit/test_shared_context.cpp`
 - `unit/test_skill_index.cpp`
 - `unit/test_squad_budget.cpp`
@@ -68,6 +78,7 @@
 - `unit/test_todo_tool.cpp`
 - `unit/test_token_estimate.cpp`
 - `unit/test_turn_params.cpp`
+- `unit/test_turn_driver.cpp`
 - `unit/test_turn_end.cpp`
 - `unit/test_view_image.cpp`
 - `unit/test_worker_wait.cpp`
@@ -77,13 +88,18 @@
 
 覆盖: the built-in tools and the path matrix.
 
-5 files.
+10 files.
 
 - `unit/test_file_tools.cpp`
 - `unit/test_shell_output.cpp`
 - `unit/test_tool_paths.cpp`
 - `unit/test_web_api.cpp`
 - `unit/test_workspace_paths.cpp`
+- `unit/test_workspace_lock.cpp)`
+- `unit/test_api_errors.cpp`
+- `unit/test_cli_args.cpp`
+- `unit/test_curl_error_text.cpp`
+- `unit/test_deepseek_sse.cpp`
 
 ## `proJV_tests_client` (client)
 
@@ -131,3 +147,16 @@
 - `unit/test_studio_copy.cpp`
 - `unit/test_studio_design.cpp`
 - `unit/test_studio_select.cpp`
+
+## `projv_examples` (examples)
+
+覆盖: SDK 的 goal 文件——每个都带断言、失败退出非零，且不需要 API key。
+
+6 files.
+
+- `examples/e1_hello.cpp`
+- `examples/e2_stream.cpp`
+- `examples/e3_tools.cpp`
+- `examples/e3_squad_chain.cpp`
+- `examples/e5_daily.cpp`
+- `examples/e6_squad.cpp`

@@ -285,6 +285,27 @@
 - **隐根。** `ToolPaths::forSession(..., resident)` 给每个会话一个 `projv_files/daily` 根：读写都拒、且从 `describe()` 里剔除，路径永远不会被模型看到；只有常驻面板拿到可写的那一份。测试：`test_tool_paths.cpp`。
 - **桌面集成。** `src/platform/desktop/idesktop.h`（通知、自启）；`desktop_win.cpp` 与 `desktop_linux.cpp` 都实现这两项。这一版没有托盘图标：关窗在所有桌面上都退出（Win32 走 `WM_CLOSE` 投递 `WM_QUIT`，SDL 版收到 `SDL_WINDOWEVENT_CLOSE` 结束循环），所以窗口不会把自己藏成一个帧循环不再回答的状态。studio 在 `main_studio*.cpp` 里创建通知器，并把 `App::takeNotify()` 只在窗口不在前台时变成一条通知。
 
+## 14. SDK 装配（`src/sdk/`、`include/projv/`）
+
+- **职责。** 让另一个程序用上这个引擎。它不是第二个引擎：同一份 `SessionRuntime`，只是从
+  `HarnessConfig` 装配而不是从窗口装配。判据就是这一块的全部设计——*引擎只有一份；TUI、
+  studio 和 `projv::Harness` 是它的三种装配*。
+- **入口。** `include/projv/sdk.h` 是唯一的公开头，且不 include `src/` 里任何东西：宿主
+  只对这一个文件编译。`src/sdk/harness_session.cpp` 负责装 runtime（目录、持久化、工具
+  挡位、无 key 响应缝），`harness_api.cpp` 是三个入口（`ask`/`submitAsync`/`appendImage`）
+  加 `activate()`，`squad_sdk.cpp` 与 `daily_scheduler.cpp` 是两个控制器。
+- **队列。** 每个 harness 一条工作线程，一次一个回合。引擎本来就拒绝两个并发的回合
+  （`run()` 被一个原子量挡住），所以等待只在这里发生一次，而不是每个宿主各写一遍。
+  `ask()` = 一个队列项 + 等它自己的结果；`submitAsync()` = 同一个项但不等。
+- **它不能做什么。** 不带主题（那是前端概念）、没有插件注册表（扩展即文件）、回合链不可配
+  （`core/runtime/turn_driver.h` 是私有的）、也没有第二个命令解析器：`activate()` 拼一行，
+  `submit()` 解析它——`session_runtime_ask.cpp` 是绕过两者的那道门。
+- **边界。** `check_deps.py` 认识一个 `sdk` 模块：可以 include `core`、`client`、
+  `platform`、`common`，**不**能 include `tools/` 或 `view/`（工具由 `SessionRuntime`
+  内部的组装点注册，SDK 不许绕过去）。
+- **验收。** `examples/`——六个 goal 文件，`ctest -L examples`，不需要 API key。见
+  [sdk](sdk.md)。
+
 ---
 
 返回 -> [开发指南](README.md) | 改动配方 -> [recipes](recipes.md)
