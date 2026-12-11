@@ -241,6 +241,9 @@ std::vector<McpServerState> Harness::mcpServers() const {
         s.enabled = true;
         s.trusted = true;
         if (i < pids.size()) s.pid = pids[i];
+        s.protocol = impl_->rt.mcpManager()->protocolOf(purpose.name);
+        s.connState = mcp::connStateName(impl_->rt.mcpManager()->connState(purpose.name));
+        s.lastError = impl_->rt.mcpManager()->lastError(purpose.name);
         ++i;
         out.push_back(std::move(s));
     }
@@ -249,6 +252,13 @@ std::vector<McpServerState> Harness::mcpServers() const {
 
 void Harness::setMcpEnabled(const std::string& name, bool enabled) {
     if (impl_->ok) impl_->rt.setMcpEnabled(name, enabled);
+}
+
+bool Harness::restartMcp(const std::string& name) {
+    if (!impl_->ok || name.empty() || impl_->rt.isBusy()) return false;
+    if (!impl_->rt.mcpManager()) return false;
+    impl_->rt.mcpManager()->restart(name);
+    return true;
 }
 
 bool Harness::startSquad(const std::string& name, const std::string& topic,

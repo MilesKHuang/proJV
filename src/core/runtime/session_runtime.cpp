@@ -508,6 +508,13 @@ std::vector<ModelInfo> SessionRuntime::getAvailableModels() const {
 
 bool SessionRuntime::modelsLoading() const { return harness_ && harness_->modelsLoading(); }
 
+bool SessionRuntime::restartMcp(const std::string& name) {
+    if (!harness_) return false;
+    const bool ok = harness_->restartMcp(name);
+    mcpServers_ = harness_->mcpServers();
+    return ok;
+}
+
 void SessionRuntime::setMcpEnabled(const std::string& name, bool enabled) {
     if (!harness_) return;
     harness_->setMcpEnabled(name, enabled);

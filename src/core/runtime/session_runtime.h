@@ -148,6 +148,7 @@ class SessionRuntime {
     bool modelsLoading() const;
     std::vector<McpServerState> mcpServers() const { return mcpServers_; }
     void setMcpEnabled(const std::string& name, bool enabled);
+    bool restartMcp(const std::string& name);
     bool startSquad(const std::string& name, const std::string& topic,
                     const std::string& rawInput = std::string());
 

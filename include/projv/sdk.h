@@ -387,6 +387,12 @@ struct McpServerState {
     bool trusted = false;
     int pid = 0;
     std::vector<std::string> tools; // short names
+    // What the settings dialog shows beside the name: which protocol it speaks, whether
+    // the handshake succeeded, and why it failed. A host that paints a server row needs
+    // these three, and deriving them is impossible from outside the manager.
+    std::string protocol;  // stateful | stateless
+    std::string connState; // connecting | ready | failed | stopped
+    std::string lastError;
 };
 
 
@@ -465,6 +471,9 @@ class Harness {
     // MCP servers this session knows about, for a settings dialog.
     std::vector<McpServerState> mcpServers() const;
     void setMcpEnabled(const std::string& name, bool enabled);
+    // Restart one server's worker (the dialog's "restart" action). False when idle rules
+    // refuse (a turn is running) or the name is unknown.
+    bool restartMcp(const std::string& name);
     // Run an installed squad by name ("/<name> <topic>" without the parsing). The shell of
     // an app uses this: it has a name from a list, not a SquadInfo.
     bool startSquad(const std::string& name, const std::string& topic,
