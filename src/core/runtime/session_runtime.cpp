@@ -103,6 +103,8 @@ bool SessionRuntime::initialize() {
     cfg.dailyPane = options_.resident;
     cfg.role = activePromptContent();
     cfg.builtin = projv::BuiltinTools::All;
+    cfg.runner = options_.runner;
+    cfg.terminalStatus = options_.terminalStatus;
     cfg.dirs.root = root;
     cfg.dirs.prompts_dir = promptsDir;
     cfg.dirs.squads_dir = root.empty() ? std::string() : (fs::path(root) / "squads").string();

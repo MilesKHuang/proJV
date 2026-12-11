@@ -58,6 +58,9 @@ class SessionRuntime {
         std::string projvRoot;   // "" = the root next to the exe
         bool resident = false;
         bool snapshots = true;
+        // A borrowed process runner (main owns one per process, the studio one per pane).
+        ::IProcessRunner* runner = nullptr;
+        bool terminalStatus = true;
     };
 
     explicit SessionRuntime(Options options);
