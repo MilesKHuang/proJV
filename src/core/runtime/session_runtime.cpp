@@ -217,7 +217,7 @@ bool SessionRuntime::initializeCore() {
         if (std::find(config_.approvalGrants.begin(), config_.approvalGrants.end(), cmd) ==
             config_.approvalGrants.end())
             config_.approvalGrants.push_back(cmd);
-        if (!dirs_.configured) saveConfig(config_);
+        if (configWrites_ && !dirs_.configured) saveConfig(config_);
         debugLogf("[Runtime] approval grant persisted: %s", cmd.c_str());
     };
     agent_->setWorkspacePath(paths_.describe());
@@ -230,13 +230,17 @@ bool SessionRuntime::initializeCore() {
     // No prompts directory (an SDK session with an empty `prompts` field) is not an
     // error: promptFiles_ stays empty, activePromptContent() returns an empty system
     // prompt, and the turn runs with every tool allowed -- the documented fallback.
-    if (const std::string pdir = promptsDir(); !pdir.empty())
-        promptFiles_ = ensureDefaultPrompts(pdir);
-    // compactor.md is the /compress prompt, not a role. Every other file here is
-    // a role, whatever it is called -- no name is reserved.
-    promptFiles_.erase(std::remove(promptFiles_.begin(), promptFiles_.end(), "compactor.md"),
-                       promptFiles_.end());
-    activePromptIndex_ = defaultPromptIndex(promptFiles_);
+    // A host that supplied the role as TEXT skips the scan entirely: its text wins and
+    // nothing is seeded on disk (design 02, 3.8).
+    if (roleText_.empty()) {
+        if (const std::string pdir = promptsDir(); !pdir.empty())
+            promptFiles_ = ensureDefaultPrompts(pdir);
+        // compactor.md is the /compress prompt, not a role. Every other file here is
+        // a role, whatever it is called -- no name is reserved.
+        promptFiles_.erase(std::remove(promptFiles_.begin(), promptFiles_.end(), "compactor.md"),
+                           promptFiles_.end());
+        activePromptIndex_ = defaultPromptIndex(promptFiles_);
+    }
     agent_->setSystemPrompt(activePromptContent());
 
     // Sessions dir (lazy-create DB on first message). Without this assignment the
@@ -477,6 +481,14 @@ void SessionRuntime::injectFixedBlocks() {
     // P2: directory tree + AGENTS.md, one message, same reason.
     const std::string project = buildProjectBlock(ws);
     agent_->addPersistedMessage(Message::System(project));
+    // The host's own blocks, in the order it gave them, right after the two the engine
+    // owns. Positions belong to the engine (they are the cache-stable prefix); the text
+    // belongs to the host (design 02, 3.8).
+    for (const auto& [name, text] : contextBlocks_) {
+        std::string block = text;
+        if (!name.empty() && block.rfind(name, 0) != 0) block = name + " " + block;
+        agent_->addPersistedMessage(Message::System(block));
+    }
     debugLogf("[Runtime] fixed blocks: environment %s, project %s", ctx::describe(env).c_str(),
               ctx::describe(project).c_str());
 }

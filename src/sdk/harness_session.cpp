@@ -46,22 +46,52 @@ void Harness::Impl::loop() {
         Item item;
         {
             std::unique_lock<std::mutex> lk(mutex);
-            wake.wait(lk, [this] { return stopRequested || !queue.empty(); });
+            // A timeout, not just a predicate: a background task finishing does not wake
+            // this thread (the engine's own hook has no callback into the SDK), so the
+            // pump looks once every 200 ms. That is the price of not having a frame loop
+            // -- and it is the difference between "the report arrives" and "it waits for
+            // the next user message" (design 02, 3.7).
+            wake.wait_for(lk, std::chrono::milliseconds(200),
+                          [this] { return stopRequested || !queue.empty(); });
             if (stopRequested && queue.empty()) return;
+            if (queue.empty()) {
+                // Nothing queued: is there a finished task waiting to be reported?
+                if (!rt.hasTaskReport()) continue;
+                working = true;
+                lk.unlock();
+                try {
+                    rt.run();
+                } catch (const std::exception& e) {
+                    debugLogErrf("[sdk] report turn threw: %s", e.what());
+                } catch (...) {
+                }
+                {
+                    std::lock_guard<std::mutex> lk2(mutex);
+                    ++turnsDone;
+                    working = false;
+                }
+                pushState();
+                idle.notify_all();
+                if (owner && owner->onTurnComplete) owner->onTurnComplete();
+                continue;
+            }
             item = std::move(queue.front());
             queue.pop_front();
             working = true;
         }
         AskResult result;
+        bool ranTurn = false;
         try {
             if (item.answer) {
                 result.text = rt.ask(item.text, item.images);
                 result.error = rt.askError();
+                ranTurn = true;
             } else if (rt.submit(item.text)) {
                 // submit() said "a turn is pending". A false return is a quick command
                 // (/help, "/approval"), which already emitted its notice; running a
                 // turn for it would send an empty request.
                 rt.run();
+                ranTurn = true;
             }
         } catch (const std::exception& e) {
             result.error = e.what();
@@ -69,6 +99,11 @@ void Harness::Impl::loop() {
         } catch (...) {
             result.error = "unknown exception";
         }
+        if (ranTurn) {
+            std::lock_guard<std::mutex> lk(mutex);
+            ++turnsDone;
+        }
+        pushState();
         {
             std::lock_guard<std::mutex> lk(mutex);
             working = false;
@@ -76,7 +111,41 @@ void Harness::Impl::loop() {
         if (item.done) item.done->set_value(result);
         idle.notify_all();
         if (owner && owner->onTurnComplete && !item.answer) owner->onTurnComplete();
+
+        // A background task that finished while nothing else was going on starts a turn
+        // of its own: the report needs a turn to land in, and this pump is the only thing
+        // that knows nothing else is going on (the TUI does it from its frame loop). This
+        // is the gap 01 left open -- design 02, 3.7.
+        for (;;) {
+            bool haveReport = false;
+            {
+                std::lock_guard<std::mutex> lk(mutex);
+                if (stopRequested || !queue.empty()) break;
+                haveReport = rt.hasTaskReport();
+                if (haveReport) working = true;
+            }
+            if (!haveReport) break;
+            try {
+                rt.run();
+            } catch (const std::exception& e) {
+                debugLogErrf("[sdk] report turn threw: %s", e.what());
+            } catch (...) {
+            }
+            {
+                std::lock_guard<std::mutex> lk(mutex);
+                ++turnsDone;
+                working = false;
+            }
+            pushState();
+            idle.notify_all();
+            if (owner && owner->onTurnComplete) owner->onTurnComplete();
+        }
     }
+}
+
+// The state a host paints, pushed wherever it can change from this thread.
+void Harness::Impl::pushState() {
+    if (owner && owner->onState) owner->onState(owner->state());
 }
 
 Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
@@ -127,6 +196,14 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
     rt.setPersistToDisk(cfg.persistToDisk);
     rt.setSnapshotsEnabled(cfg.snapshots);
     rt.setBuiltinTools(toEngine(cfg.builtin));
+
+    // --- context inputs (design 02, 3.8) ---------------------------------
+    // The role is text and the blocks are text: an embedded session never scans the
+    // install for prompts, and it never writes config.toml -- the host owns both.
+    rt.setRoleText(cfg.role);
+    for (const Block& b : cfg.blocks) rt.addContextBlock(b.name, b.text);
+    rt.setDynamicBlocks(cfg.dynamicBlocks);
+    rt.setConfigWrites(false);
     rt.setShareToolsWithChildren(cfg.shareCustomToolsWithChildren);
 
     std::vector<SessionRuntime::CustomTool> custom;
@@ -197,6 +274,19 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
         out.prompt = e.prompt;
         out.completion = e.completion;
         onEvent(out);
+
+        // A finished background task is a state a dock draws, not a chat line (design 02,
+        // 3.7). The event carries everything the snapshot needs, so no polling here.
+        if (out.kind == EventKind::Task && onTask) {
+            TaskState t;
+            t.id = std::atoi(out.id.c_str() + 3); // "bg#12"
+            t.state = out.activity;
+            t.exitCode = out.exitCode;
+            t.hasExit = out.hasExit;
+            t.bytes = 0;
+            t.command = out.cmd;
+            onTask(t);
+        }
     };
     rt.onNotice = [this](const std::string& text) {
         if (onNotice) onNotice(text);
@@ -233,17 +323,25 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
 
     Agent* agent = rt.agent();
     if (agent) {
-        // Who answers the approval: the host's callback when there is one, the
-        // engine's own policy otherwise (design 3.6/3.7). With no callback the policy
-        // already decided to ask and nobody can click, so the answer is yes -- the
-        // same answer ApprovalPath::Auto gives.
-        agent->onApprovalRequest = [this](const ::ApprovalRequest& req) {
-            if (!onApproval) return true;
-            // The SDK's own struct: the engine's type must not leak into the header.
-            ApprovalRequest sdkReq;
-            sdkReq.command = req.command;
-            sdkReq.summary = req.summary;
-            return onApproval(sdkReq);
+        // --- approval, three states (design 02, 3.3) ----------------------
+        // Always is a host answer, and the record belongs to the host: the engine keeps
+        // it in memory, and the file named in `rememberGrantsIn` is the only thing this
+        // SDK ever writes. No config.toml, ever -- setConfigWrites(false) above made
+        // sure the engine does not either.
+        std::vector<std::string> grants = cfg.approvalGrants;
+        for (const std::string& g : readGrantFile(cfg.rememberGrantsIn)) grants.push_back(g);
+        agent->setPersistentGrants(grants);
+        agent->onGrantPersist = [this](const std::string& command) {
+            appendGrantFile(impl_->cfg.rememberGrantsIn, command);
+        };
+        agent->onApprovalAnswer = [this](const ::ApprovalRequest& req) {
+            const ApprovalRequest sdkReq{req.command, req.summary};
+            if (onApprovalAnswer) return toEngine(onApprovalAnswer(sdkReq));
+            if (onApproval)
+                return onApproval(sdkReq) ? ::ApprovalAnswer::Once : ::ApprovalAnswer::Deny;
+            // No host opinion: the policy already decided to ask and nobody is there to
+            // answer, so run it -- the answer ApprovalPath::Auto would have given.
+            return ::ApprovalAnswer::Once;
         };
         if (cfg.testResponder) {
             const auto responder = cfg.testResponder;

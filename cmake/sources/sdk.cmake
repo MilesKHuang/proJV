@@ -13,6 +13,7 @@ set(PROJV_SDK_SOURCES
     ${SRC_DIR}/sdk/harness_api.cpp
     ${SRC_DIR}/sdk/harness_impl.h
     ${SRC_DIR}/sdk/harness_session.cpp
+    ${SRC_DIR}/sdk/harness_state.cpp
     ${SRC_DIR}/sdk/squad_sdk.cpp
     ${SRC_DIR}/sdk/daily_scheduler.cpp
 )

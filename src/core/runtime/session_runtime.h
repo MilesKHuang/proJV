@@ -184,6 +184,19 @@ class SessionRuntime {
     // status channel and the model list refresh trigger.
     bool initialize();
 
+    // --- the SDK's assembly surface (design 02) ---------------------------
+    // A host supplies text, not files: the role prompt, the fixed blocks after it, and
+    // whether the per-turn derived blocks are built at all. The engine keeps the ORDER
+    // (that is the cache-stable prefix); the host owns the words.
+    void setRoleText(const std::string& text) { roleText_ = text; }
+    void addContextBlock(std::string name, std::string text) {
+        contextBlocks_.push_back({std::move(name), std::move(text)});
+    }
+    void setDynamicBlocks(bool on) { dynamicBlocks_ = on; }
+    // A host that owns its configuration does not want the engine writing config.toml
+    // for it (an "always allow" grant is the one place the engine used to do that).
+    void setConfigWrites(bool on) { configWrites_ = on; }
+
     // --- the three entry points (design 08) -------------------------------
     // Dispatch one user line. Returns true when a turn is now pending, i.e. the
     // caller should follow with run() (headless) or startAsync() (a UI).
@@ -218,13 +231,18 @@ class SessionRuntime {
     // previous turn is over (TuiApp does it from its per-frame sync).
     void drainPendingQueue();
 
-    // Idle housekeeping, called from the same per-frame place as
-    // drainPendingQueue: a background task finished and nothing else is going on,
+    // Idle housekeeping, called from the same per-frame place as    // drainPendingQueue: a background task finished and nothing else is going on,
     // so start a turn for it -- the model reads the output and carries the work
     // on. Silent while a turn runs (that turn reports at its own round boundary)
     // and while a user line is queued (the user's turn carries the report).
     void wakeForFinishedTasks();
-
+    // Whether a finished background task is waiting to be reported. A host that owns the
+    // turn pump (the SDK) asks this instead of calling wakeForFinishedTasks(), because
+    // it runs the report turn itself on its own thread (design 02, 3.7).
+    bool hasTaskReport() const {
+        std::lock_guard<std::mutex> lk(taskReportMutex_);
+        return !taskReport_.empty();
+    }
     // --- events out -------------------------------------------------------
     std::function<void(const events::Event&)> onEvent;
     // A one-line system message for the chat (a slash-command reply, an error
@@ -402,7 +420,7 @@ class SessionRuntime {
     IProcessRunner* procRunner_ = nullptr;
     // Declared BEFORE taskRegistry_ on purpose: the registry's monitor thread
     // calls the finish hook, so the slot it writes into must outlive that thread.
-    std::mutex taskReportMutex_;
+    mutable std::mutex taskReportMutex_;
     std::vector<int> taskReport_;
     TaskRegistry taskRegistry_;
 
@@ -426,6 +444,13 @@ class SessionRuntime {
     std::vector<std::pair<std::string, SquadResponder>> squadResponders_;
     std::vector<std::pair<std::string, SquadTextResponder>> squadTextResponders_;
     bool shareToolsWithChildren_ = false;
+    // Host-supplied context: text, not files, and whether the derived per-turn blocks
+    // are built at all (design 02, 3.8).
+    std::string roleText_;
+    std::vector<std::pair<std::string, std::string>> contextBlocks_;
+    bool dynamicBlocks_ = true;
+    // False = this session never writes config.toml (an SDK host owns its config).
+    bool configWrites_ = true;
     // The sink a non-persisting session hands its agent: every write is dropped and
     // every read says "nothing there", so the agent's own logic runs unchanged.
     persist::NullSink nullSink_;

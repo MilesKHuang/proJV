@@ -153,7 +153,7 @@
 
 覆盖: SDK 的 goal 文件——每个都带断言、失败退出非零，且不需要 API key。
 
-6 files.
+14 files.
 
 - `sdk/e1_hello.cpp`
 - `sdk/e2_stream.cpp`
@@ -161,3 +161,11 @@
 - `sdk/e3_squad_chain.cpp`
 - `sdk/e5_daily.cpp`
 - `sdk/e6_squad.cpp`
+- `sdk/queue_goal.cpp`
+- `sdk/approval_goal.cpp`
+- `sdk/sessions_goal.cpp`
+- `sdk/state_goal.cpp`
+- `sdk/tasks_goal.cpp`
+- `sdk/context_goal.cpp`
+- `sdk/cancel_goal.cpp`
+- `sdk/tools_goal.cpp`

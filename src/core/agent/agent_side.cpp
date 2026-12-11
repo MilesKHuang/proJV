@@ -77,12 +77,23 @@ bool Agent::awaitApproval(const ToolCall& call) {
     }
     setPhase(AgentPhase::AwaitApproval);
     updateSnapshot();
-    // A host that answers for itself (the SDK's onApproval) is asked here, on the turn
-    // thread, and its answer stands in for the dialog. Unset -- the TUI, the studio,
-    // every test that drives approveTool -- keeps the rendezvous below byte for byte.
-    if (onApprovalRequest) {
+    // A host that answers for itself (the SDK's onApprovalAnswer / onApproval) is asked
+    // here, on the turn thread, and its answer stands in for the dialog. Unset -- the
+    // TUI, the studio, every test that drives approveTool -- keeps the rendezvous below
+    // byte for byte.
+    if (onApprovalAnswer || onApprovalRequest) {
         const ApprovalRequest req{commandOf(call), approvalSummary()};
-        const bool granted = onApprovalRequest(req);
+        bool granted = false;
+        if (onApprovalAnswer) {
+            const ApprovalAnswer answer = onApprovalAnswer(req);
+            granted = answer != ApprovalAnswer::Deny;
+            // Always: remember this exact command, which is the whole difference from
+            // Once. A host that supplies the answer cannot widen the policy itself, so
+            // Strict still refuses to remember (canAlways()).
+            if (answer == ApprovalAnswer::Always && canAlways()) rememberGrant(req.command);
+        } else {
+            granted = onApprovalRequest(req);
+        }
         {
             std::lock_guard<std::mutex> lk(approvalMutex_);
             pendingApproval_.reset();

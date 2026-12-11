@@ -118,6 +118,14 @@ struct CustomTool {
     std::function<std::string(const std::string& args)> run;
 };
 
+// A fixed context block the host supplies: [ENVIRONMENT] and [PROJECT] are the app's, a
+// host may have its own. The engine owns the ORDER (that is the cache-stable prefix); the
+// host owns the text (design 02, 3.8).
+struct Block {
+    std::string name; // "[PROJECT]", "[TAXONOMY]", ...
+    std::string text;
+};
+
 struct HarnessConfig {
     std::string apiKey;
     // Empty = the engine's default model. (The design wrote "deepseek-pro"; that id
@@ -136,6 +144,13 @@ struct HarnessConfig {
     bool snapshots = false;
 
     ApprovalMode approvalMode = ApprovalMode::Loose;
+    // Commands that are already allowed forever, exact text (design 02, 3.3). The
+    // engine never invents one: an entry only appears because a host answered Always.
+    std::vector<std::string> approvalGrants;
+    // Where an Always answer is remembered between runs. Empty (the default) = this
+    // process only: a library must not write into the user's files unasked. A path =
+    // one command per line, appended, and read back at start-up.
+    std::string rememberGrantsIn;
     BuiltinTools builtin = BuiltinTools::All;
     std::vector<CustomTool> customTools;
     // A squad worker gets its tools rebuilt at its own boundary (path A, the
@@ -146,6 +161,16 @@ struct HarnessConfig {
     // Forward the streamed deltas as EventKind::TextDelta/ThinkingDelta. Off still
     // emits the coarse events (turns, tool calls, notices).
     bool stream = false;
+    // --- context inputs (design 02, 3.8) ---------------------------------
+    // The role prompt is TEXT, not a file: a host with its own prompt store hands the
+    // string over. Empty = prompts_dir when one is configured, else a built-in seed.
+    std::string role;
+    // Fixed context messages, inserted right after the role, in this order. The engine
+    // owns the position (it is the cache-stable prefix); the host owns the text.
+    std::vector<Block> blocks;
+    // Rebuild the per-turn blocks (capability map, memory, TODO, wish) on every turn.
+    // Off means "one short conversation, nothing derived" -- what a probe wants.
+    bool dynamicBlocks = true;
     int maxTokens = 0; // 0 = the engine's default
     double temperature = 0.0;
     std::string reasoningEffort; // none | low | high | max; empty = the engine's default
@@ -249,7 +274,41 @@ struct ApprovalRequest {
     std::string summary; // the one-line reason the policy asked
 };
 
-// --- the harness ----------------------------------------------------------
+// The three answers a host can give -- the whole point of design 02 being that the
+// engine had only two. `Always` remembers THIS exact command text and stops asking;
+// it is refused under ApprovalMode::Strict, which exists to remember nothing.
+enum class ApprovalAnswer { Deny, Once, Always };
+
+// What the session is doing, in one value. A host paints this; it does not assemble it
+// from five getters (design 02, 3.6).
+struct HarnessState {
+    std::string phase;    // idle | streaming | executing_tools | await_approval | error
+    std::string activity; // the one-line thing happening now (tool name, "Ready", ...)
+    int promptTokens = 0;
+    int completionTokens = 0;
+    int todoOpen = 0;    // items still open in the checklist
+    int todoTotal = 0;   // items on the checklist at all
+    bool wishActive = false;
+    bool busy = false;
+};
+
+// One background task, as a host's dock would draw it (design 02, 3.7).
+struct TaskState {
+    int id = 0;
+    std::string state; // running | done | failed | stopped
+    int exitCode = 0;
+    bool hasExit = false;
+    int bytes = 0;
+    std::string command;
+};
+
+// One saved session, newest first (design 02, 3.5).
+struct SessionEntry {
+    std::string path;    // the database file
+    std::string title;   // the database's title, may be empty
+    long long updatedAt = 0; // unix seconds, for a sort the host can trust
+};
+
 
 // One session: one workspace, one agent, one tool table, one serialized turn queue.
 // Not copyable, not movable: it owns a worker thread and a platform process runner.
@@ -299,6 +358,25 @@ class Harness {
 
     // --- session state ---------------------------------------------------
     bool loadSession(const std::string& dbPath); // needs persistToDisk
+    // Saved sessions, newest first. Empty when this harness does not persist.
+    std::vector<SessionEntry> sessions() const;
+    // Open a saved session by path: creates it when it is missing, loads it when it is
+    // there. Needs persistToDisk -- see loadSession().
+    bool openSession(const std::string& dbPath);
+    bool canUndo() const;
+    // Turns this harness has completed (ask + submitAsync + activate). The SDK's own
+    // count, so a host can assert "one line in, one turn out" without reading events.
+    int turns() const;
+    // The current state, for a host that polls instead of subscribing.
+    HarnessState state() const;
+    // Background tasks in this session, newest last (running, done, failed, stopped).
+    std::vector<TaskState> tasks() const;
+
+    // --- approval grants (design 02, 3.3) --------------------------------
+    // What is allowed forever right now, exact command texts. Clearing forgets them
+    // for this process and (when rememberGrantsIn is set) in that file too.
+    std::vector<std::string> grants() const;
+    void clearGrants();
     // Whether this harness writes a session database at all. A controller that would
     // switch databases per day (DailyScheduler) reads it once instead of guessing.
     bool persistsToDisk() const;
@@ -317,6 +395,14 @@ class Harness {
     std::function<void(const std::string&)> onNotice;
     std::function<void()> onTurnComplete;
     std::function<bool(const ApprovalRequest&)> onApproval;
+    // The three-state answer. Preferred over onApproval when set (Always is only
+    // expressible here); both are called on the turn thread, and the turn waits.
+    std::function<ApprovalAnswer(const ApprovalRequest&)> onApprovalAnswer;
+    // The session's state, pushed whenever it changes (phase, tool, tokens, TODO).
+    std::function<void(const HarnessState&)> onState;
+    // A background task's state changed. A task that finishes while the harness is idle
+    // also starts a turn on its own, so this fires without a new user message.
+    std::function<void(const TaskState&)> onTask;
     std::function<void(const std::string&, const std::string&)> onPhase; // phase, message
 
   private:

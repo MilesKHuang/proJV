@@ -60,6 +60,18 @@ inline std::string json(const std::string& raw) {
     std::string out = "\"";
     for (char c : raw) {
         if (c == '\\' || c == '"') out += '\\';
+        if (c == '\n') {
+            out += "\\n";
+            continue;
+        }
+        if (c == '\r') {
+            out += "\\r";
+            continue;
+        }
+        if (c == '\t') {
+            out += "\\t";
+            continue;
+        }
         out += c;
     }
     out += '"';

@@ -46,12 +46,12 @@ class Agent {
 
     // Put this agent's own state tools (update_todo, wish_decide/wish_block) into the
     // table it was built with. The factory calls this once, on a table nobody else
-    // holds (design "Agent 工厂化", §5.4); a caller that hands Agent a SHARED table
+    // holds (design "Agent 工厂�?, §5.4); a caller that hands Agent a SHARED table
     // has to call it too -- and then it owns the consequence, which is that the tools
     // now point at this agent's state for everyone using that table.
     void installStateTools();
 
-    // The only door to the database (design "Agent 工厂化", §5.3). The runtime owns
+    // The only door to the database (design "Agent 工厂�?, §5.3). The runtime owns
     // a Storage-backed sink; a dispatched helper gets a no-op one, so "a helper
     // cannot write to the session's database" is structural, not a promise.
     void setSink(persist::Sink* s) { sink_ = s; }
@@ -87,6 +87,25 @@ class Agent {
     void setTurnSkillBlock(const std::string& block) { turnSkillBlock_ = block; }
 
     void approveTool(int action);
+    // The host answers with three states instead of clicking: Deny / Once / Always. An
+    // Always answer records this exact command here before the turn continues, so the
+    // second identical command never reaches the dialog again (design 02, 3.3). Set on
+    // the turn thread; `onApprovalRequest` is the older two-state form.
+    std::function<ApprovalAnswer(const ApprovalRequest&)> onApprovalAnswer;
+    // Record one command as allowed forever (exact text). Public because the host that
+    // answered Always owns the record: the engine stores it, the host decides whether it
+    // survives the process.
+    void rememberGrant(const std::string& command) {
+        if (command.empty() || !canAlways()) return;
+        bool known = false;
+        {
+            std::lock_guard<std::mutex> lk(approvalMutex_);
+            for (const std::string& g : grants_)
+                if (g == command) known = true;
+            if (!known) grants_.push_back(command);
+        }
+        if (!known && onGrantPersist) onGrantPersist(command);
+    }
     // Who answers "may this command run" when the policy asks (design 01 SDK, 3.6).
     // Called on the TURN thread, synchronously: the turn is blocked until it returns,
     // so a host must not do UI work here -- answer and return. Unset (the TUI, the

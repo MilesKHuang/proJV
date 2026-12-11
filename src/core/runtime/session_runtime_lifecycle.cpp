@@ -392,10 +392,15 @@ void SessionRuntime::runTurnLoop() {
         }
         // P3 after the registry is settled: the capability map must name exactly
         // the tools the request will carry.
-        refreshCapabilitiesBlock();
-        // [MEMORY] rides with it: both are per-turn dynamic blocks read from a file
-        // the model may have rewritten during the previous turn.
-        refreshMemoryBlock();
+        // A host that turned the derived blocks off (`dynamicBlocks = false`) gets a
+        // plain conversation: nothing is rebuilt per turn, so the request is as short as
+        // the history alone (design 02, 3.8).
+        if (dynamicBlocks_) {
+            refreshCapabilitiesBlock();
+            // [MEMORY] rides with it: both are per-turn dynamic blocks read from a file
+            // the model may have rewritten during the previous turn.
+            refreshMemoryBlock();
+        }
         // The title is asked for only while this database has none, so a session
         // reopened tomorrow never asks again. With no database open yet, allow it:
         // submit() creates the database before this loop can run.

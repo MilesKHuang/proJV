@@ -20,7 +20,6 @@
 
 #include <condition_variable>
 #include <deque>
-#include <deque>
 #include <future>
 #include <mutex>
 #include <thread>
@@ -29,6 +28,7 @@ namespace projv {
 
 // ---- the one-way mappings (defined in harness.cpp) ----------------------
 ::ApprovalMode toEngine(ApprovalMode m);
+::ApprovalAnswer toEngine(ApprovalAnswer a);
 SessionRuntime::BuiltinTools toEngine(BuiltinTools b);
 ToolParameter toEngine(const ToolParam& p);
 Agent::ScriptedReply toEngine(const TestReply& r);
@@ -37,6 +37,12 @@ EventKind toSdk(events::Kind k);
 // The platform singleton (exe dir, config dir) exists before any path is resolved.
 // Idempotent, and the first harness in the process does it.
 void ensurePlatform();
+
+// ---- the grant record (defined in harness_state.cpp) -------------------
+// One command per line. A host that names a file in `rememberGrantsIn` gets exactly
+// that: the record survives the process, and nothing else is written anywhere.
+std::vector<std::string> readGrantFile(const std::string& path);
+void appendGrantFile(const std::string& path, const std::string& command);
 
 // ---- the instance ------------------------------------------------------
 
@@ -73,10 +79,15 @@ struct Harness::Impl {
     bool started = false;
     bool stopRequested = false;
     bool working = false;
+    // Completed turns, ask() and submitAsync() alike. A host asserts "one line in, one
+    // turn out" against this instead of counting events.
+    int turnsDone = 0;
 
     ~Impl();
     void enqueue(Item item);
     void loop();
+    // Push the current state to owner->onState, if the host subscribed.
+    void pushState();
 };
 
 } // namespace projv

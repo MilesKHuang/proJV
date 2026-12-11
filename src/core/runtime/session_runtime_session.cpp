@@ -204,6 +204,10 @@ void SessionRuntime::switchPrompt(int index) {
 }
 
 std::string SessionRuntime::activePromptContent() const {
+    // A host that supplied the role as text never wants the filesystem consulted: an
+    // SDK session has no prompts directory, and seeding one would be a side effect it
+    // did not ask for (design 02, 3.8).
+    if (!roleText_.empty()) return roleText_;
     if (activePromptIndex_ < 0 || activePromptIndex_ >= static_cast<int>(promptFiles_.size())) {
         // Nothing to load: every prompt file was deleted and seeding failed. An
         // empty system prompt makes the agent fall back to "all tools allowed",

@@ -25,6 +25,12 @@ struct ApprovalRequest {
     std::string summary;
 };
 
+// The three answers a host can give (design 02, 3.3): the dialog had two, and "always
+// allow" lived beside it as an action on a pending call. Always is what makes the
+// second identical command free; Strict refuses it, because that mode exists to
+// remember nothing.
+enum class ApprovalAnswer { Deny, Once, Always };
+
 // --- one turn, described instead of subclassed (design 12, section 3) ---------
 //
 // `verb`, `force`, `finishFlag` and `maxToolIters` are not an agent's identity,

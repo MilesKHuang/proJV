@@ -40,6 +40,18 @@ void ensurePlatform() {
     }
 }
 
+::ApprovalAnswer toEngine(ApprovalAnswer a) {
+    switch (a) {
+    case ApprovalAnswer::Deny:
+        return ::ApprovalAnswer::Deny;
+    case ApprovalAnswer::Always:
+        return ::ApprovalAnswer::Always;
+    case ApprovalAnswer::Once:
+    default:
+        return ::ApprovalAnswer::Once;
+    }
+}
+
 SessionRuntime::BuiltinTools toEngine(BuiltinTools b) {
     switch (b) {
     case BuiltinTools::None:

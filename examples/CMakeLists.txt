@@ -18,6 +18,11 @@ set(PROJV_DEMO_SOURCES
     approve
     squad
     daily
+    sessions
+    state
+    tasks
+    context
+    cancel
 )
 
 add_custom_target(projv_demos)

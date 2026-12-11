@@ -153,7 +153,7 @@ Covers: the studio design system and the text surface.
 
 Covers: the SDK goal files -- each one asserts, exits non-zero on failure and needs no API key.
 
-6 files.
+14 files.
 
 - `sdk/e1_hello.cpp`
 - `sdk/e2_stream.cpp`
@@ -161,3 +161,11 @@ Covers: the SDK goal files -- each one asserts, exits non-zero on failure and ne
 - `sdk/e3_squad_chain.cpp`
 - `sdk/e5_daily.cpp`
 - `sdk/e6_squad.cpp`
+- `sdk/queue_goal.cpp`
+- `sdk/approval_goal.cpp`
+- `sdk/sessions_goal.cpp`
+- `sdk/state_goal.cpp`
+- `sdk/tasks_goal.cpp`
+- `sdk/context_goal.cpp`
+- `sdk/cancel_goal.cpp`
+- `sdk/tools_goal.cpp`

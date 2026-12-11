@@ -134,7 +134,10 @@ void SessionRuntime::setupTools() {
         }
     }
 
-    registerCapabilityTools(tools_, paths_, procRunner_);
+    // The built-in half of the table (design 02, 3.4). `None` means proJV's own tools are
+    // not there at all -- the dial was a filter over a table that was always assembled
+    // first, which is exactly what made "None" untrue.
+    if (builtin_ != BuiltinTools::None) registerCapabilityTools(tools_, paths_, procRunner_);
 
     // Host capabilities first (design "SDK", 6.3): a custom tool is the embedding
     // program's own function, so it is registered whatever the built-in dial says --

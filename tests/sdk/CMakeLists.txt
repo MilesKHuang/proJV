@@ -14,6 +14,14 @@ set(SDK_TESTS
     e3_squad_chain
     e5_daily
     e6_squad
+    queue_goal
+    approval_goal
+    sessions_goal
+    state_goal
+    tasks_goal
+    context_goal
+    cancel_goal
+    tools_goal
 )
 
 # A squad is a folder (config.json + tools/*.json); two goal files read one from here.
