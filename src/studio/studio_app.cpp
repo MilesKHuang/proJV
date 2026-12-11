@@ -433,6 +433,11 @@ void App::tickDaily() {
 
     daily::Host host;
     host.submit = [this](const std::string& text) {
+        // A snapshot run (--dump-view-model / --screenshot) refuses the submit instead
+        // of taking it: the turn would outlive the process, and whether a task happened
+        // to be due would otherwise be part of an artifact that must not depend on the
+        // wall clock. The driver still rolls the day database below.
+        if (!dailyScheduleOn_) return false;
         const bool started = dailyRt_->submit(text);
         if (started) dailyRt_->startAsync();
         return started;

@@ -309,6 +309,12 @@ class App {
     bool dailyReady() const { return dailyReady_; }
     bool dailyBusy() const { return dailyRt_ && dailyRt_->isBusy(); }
     const std::string& dailyTitle() const;
+    // A one-frame run (--dump-view-model / --screenshot) must not START a scheduled
+    // task: it exits before the turn could finish, and "did the 09:00 brief happen to
+    // be due at 20:56" then decides the bytes of an acceptance artifact. Off keeps
+    // everything else the driver does (reading the routine, rolling the day's
+    // database) and refuses only the submit. Default on: a real window schedules.
+    void setDailyScheduleEnabled(bool on) { dailyScheduleOn_ = on; }
     // Is the chat area showing the daily transcript instead of a session pane?
     bool showingDaily() const { return showingDaily_; }
     // Switch the chat area to the daily view (its own card in the left column).
@@ -479,11 +485,11 @@ class App {
     std::vector<std::string> dailyNotices_;
     bool dailyReady_ = false;
     bool dailyStarting_ = false;
-    bool dailyWasBusy_ = false; // last frame's busy flag: its falling edge notifies
-    bool showingDaily_ = false; // the chat area shows the daily view, not a pane
+    bool dailyWasBusy_ = false;   // last frame's busy flag: its falling edge notifies
+    bool dailyScheduleOn_ = true; // false = a snapshot run: no task is submitted
+    bool showingDaily_ = false;   // the chat area shows the daily view, not a pane
     void ensureDaily();
-    void tickDaily();
-    // Append the daily session's new messages (and the driver's notices) to
+    void tickDaily(); // Append the daily session's new messages (and the driver's notices) to
     // dailyView_.chat, the same way the per-pane loop does.
     void refreshDailyChat();
     std::vector<std::unique_ptr<Pane>> panes_;

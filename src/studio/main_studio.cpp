@@ -73,17 +73,17 @@ struct ShotArgs {
     std::string path;
     int frames = 4;
     bool demo = false;
-    std::string expandKey; // open ONE folded row, to prove the open state renders
-    int scrollUp = 0;      // rows to scroll back before the frame is captured
-    int streamEvery = 0;   // append a demo bubble every N frames (follow behaviour)
-    bool agents = false;   // fabricate role cards: the band only exists during a squad
-    int agentCount = 4;    // more than eight exercises the "...+K" fold
-    bool todo = false;     // a TODO list with all four marks, to see the status icons
-    bool task = false;     // two background tasks, to see the dock's task rows
-    bool composer = false; // a chip and text in the composer: the strip and the field
-    bool insert = false;         // the insert selector, open, for a layout shot
-    bool palette = false;        // the visual system panel: theme cards over the editor
-    bool paletteEditor = false;  // the same panel, on its colour-editing layer
+    std::string expandKey;      // open ONE folded row, to prove the open state renders
+    int scrollUp = 0;           // rows to scroll back before the frame is captured
+    int streamEvery = 0;        // append a demo bubble every N frames (follow behaviour)
+    bool agents = false;        // fabricate role cards: the band only exists during a squad
+    int agentCount = 4;         // more than eight exercises the "...+K" fold
+    bool todo = false;          // a TODO list with all four marks, to see the status icons
+    bool task = false;          // two background tasks, to see the dock's task rows
+    bool composer = false;      // a chip and text in the composer: the strip and the field
+    bool insert = false;        // the insert selector, open, for a layout shot
+    bool palette = false;       // the visual system panel: theme cards over the editor
+    bool paletteEditor = false; // the same panel, on its colour-editing layer
 };
 
 ShotArgs shotWanted(int argc, char** argv) {
@@ -363,6 +363,9 @@ int runStudio(int argc, char** argv) {
     }
 
     studio::App app;
+    // A one-frame run: nobody is going to answer a scheduled task, and the process
+    // exits before its turn could finish. See setDailyScheduleEnabled.
+    if (dumpOnly || !shot.path.empty()) app.setDailyScheduleEnabled(false);
     if (!app.initialize()) {
         std::fputs("proJV studio: initialize() failed (see projv_files/logs)\n", stderr);
         return 1;
