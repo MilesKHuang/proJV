@@ -1,0 +1,27 @@
+{
+  "name": "counting",
+  "description": "Three workers report ranges, a supervisor adds them up",
+  "tools": ["report_numbers"],
+  "tool_mode": "auto",
+  "max_tool_iters": 3,
+  "max_rounds": 1,
+  "converge": "none",
+  "agents": [
+    {"id": "w1", "display_name": "W1", "prompt": "w1.md"},
+    {"id": "w2", "display_name": "W2", "prompt": "w2.md"},
+    {"id": "w3", "display_name": "W3", "prompt": "w3.md"},
+    {"id": "boss", "display_name": "Boss", "prompt": "boss.md"}
+  ],
+  "round_steps": [
+    {"actions": [
+      {"agent": "w1", "tool": "report", "capture": "summary", "into": "w1",
+       "emit": "message", "message": "report your range"},
+      {"agent": "w2", "tool": "report", "capture": "summary", "into": "w2",
+       "emit": "message", "message": "report your range"},
+      {"agent": "w3", "tool": "report", "capture": "summary", "into": "w3",
+       "emit": "message", "message": "report your range"},
+      {"agent": "boss", "tool": "report", "capture": "summary", "into": "boss",
+       "emit": "document", "message": "add up what the three reported"}
+    ]}
+  ]
+}

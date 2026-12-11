@@ -102,6 +102,7 @@ include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/core-mcp.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/view.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/tools.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/platform.cmake)
+include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/sdk.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/tui.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/cmake/sources/studio.cmake)
 
@@ -120,6 +121,7 @@ set(PROJV_LIB_SOURCES
     ${PROJV_VIEW_SOURCES}
     ${PROJV_TOOLS_SOURCES}
     ${PROJV_PLATFORM_SOURCES}
+    ${PROJV_SDK_SOURCES}
     ${EXTERNAL_DIR}/loguru.cpp
 )
 # --- Release build: strip debug logs -------------------------------------
@@ -136,6 +138,21 @@ target_include_directories(proJV_lib PRIVATE
     ${SRC_DIR}
     ${CURL_INCLUDE_DIR}
 )
+
+# The SDK's public header (include/projv/sdk.h) is the one include that is NOT
+# relative to src/: an embedder writes `#include <projv/sdk.h>` and installs that
+# one directory. PUBLIC so a target that links proJV_lib -- the examples, a future
+# projv::sdk consumer -- resolves it without repeating the path.
+target_include_directories(proJV_lib PUBLIC
+    $<BUILD_INTERFACE:${PROJECT_ROOT}/include>
+)
+
+# --- The SDK's link name ---------------------------------------------------
+# `add_subdirectory(projv)` + `target_link_libraries(mine PRIVATE projv::sdk)` is how
+# a host embeds the engine (design 01_SDK_FRAMEWORK, E7). The alias points at the SAME
+# library the TUI and the studio link -- there is no second copy of the engine and no
+# separate "sdk build". v1 is source integration: no ABI promise, no shared object.
+add_library(projv::sdk ALIAS proJV_lib)
 
 # --- Platform: Windows ---------------------------------------------------
 if(WIN32)
@@ -312,6 +329,16 @@ endif()
 if(PROJV_BUILD_TESTS)
     enable_testing()
     add_subdirectory(tests)
+endif()
+
+# --- The SDK's goal files (design 01_SDK_FRAMEWORK, E7) -------------------
+# Six examples that ARE the acceptance for the embedding surface: each asserts and
+# exits non-zero when it fails, so `ctest -L examples` is the whole test and a reader
+# never has to judge them by eye. After enable_testing() on purpose -- a test added
+# before it is not registered. Off = no extra links in a release build.
+option(PROJV_BUILD_EXAMPLES "Build the SDK examples (E1-E6)" ON)
+if(PROJV_BUILD_EXAMPLES)
+    add_subdirectory(examples)
 endif()
 
 # --- Release payload: install rules + CPack ------------------------------
