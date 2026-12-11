@@ -32,6 +32,15 @@ the code disagree, the code wins.
   (`TaskRegistry::snapshots()`), each with its latest output line. The line is the
   LAST non-empty line, not the first: a narration is a paragraph and the first line
   is its oldest sentence.
+- **Frame rate, measured.** FTXUI repaints only when something invalidates the frame; while
+  a turn is running `SpinnerTicker` requests the next animation frame on every tick, and
+  idle it requests nothing at all. Measured with the real app and a real terminal
+  (`--bench-frames N --bench-out FILE`, `src/tui/frame_bench.h`): **32.1 fps** busy, period
+  31.15 ms of which **0.53 ms is rendering** and 30.63 ms is waiting. The wait is Windows'
+  timer granularity: FTXUI asks for 15 ms, the system grants 15.625 ms steps, so the delay
+  rounds up to two of them (31.25 ms). With `--bench-hi-res` (a 1 ms timer) the same run
+  gives **56.9 fps**, period 17.57 ms. The spinner glyph still changes every 120 ms, so
+  motion is ~8 changes a second at either rate. Neither flag changes a normal run.
 - **Tests.** `tests/golden/*`, `test_approval_logic.cpp`, `test_squad_trigger.cpp`,
   `test_agents_md.cpp`, `test_turn_end.cpp`.
 

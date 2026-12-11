@@ -243,6 +243,30 @@ build/tests/Release/e1_hello            # one goal by hand
 build/tests/Release/e1_hello sk-...     # and the same goal over real HTTP
 ```
 
+## What the numbers were (2026-12-11, this machine)
+
+Measured, not estimated. Anything that needs a live model used the key already in
+`projv_files/config.toml` (passed as argv, never printed).
+
+| Check | Result |
+|---|---|
+| `cmake --build build --config Release --parallel` | exit 0 |
+| `ctest` | **20/20** -- 5 module executables, the studio copy probe, 14 SDK goals |
+| engine doctest | 740 cases, all green |
+| `check_deps` / `check_includes` / `check_tests` | 0 violations / 0 unresolved / 0 new untested |
+| `gen_test_map.py --check` | up to date (101 files across 5 targets, plus the SDK goals) |
+| baselines | `event_stream.jsonl`, `view_model.json`, `request_shape.jsonl` byte-identical; `counts.txt` moved only because ctest went 12 to 20 |
+| e2e (`tests/e2e/run_e2e.ps1`) | ALL CHECKS PASSED, 0 failure, 224 request bodies |
+| real API: `e1_hello` | 5/5 PASS, including "a question starting with `/` is answered, not parsed" |
+| real API: `ask` demo | a real answer about the workspace, no fake |
+| real API: `tool` demo | the model called the host's `local_time` and reported `2026-12-11 23:16:15` |
+| headless (`projv run -p ... --jsonl`) | `turn_start` / `text_delta` / `usage` for one turn |
+| deployed | `D:\ws\projv_tui.exe` and `projv_studio_new.exe`, both carrying this build |
+
+Two defects the new goals found, both fixed: `BuiltinTools::None` still registered the
+capability tools (the dial was a filter over a table that had already been assembled), and
+`sessions()` listed other sessions' databases for a harness that does not persist.
+
 ## See also
 
 - `include/projv/sdk.h` -- the surface, with the reasoning per field.

@@ -221,6 +221,29 @@ build/tests/Release/e1_hello            # 单独跑一个
 build/tests/Release/e1_hello sk-...     # 同一个 goal，走真实 HTTP
 ```
 
+## 这些数字是怎么来的（2026-12-11，本机实测）
+
+全部实测，不是估算。需要模型的几项用 `projv_files/config.toml` 里已有的 key（只作 argv
+传入，从未回显）。
+
+| 检查 | 结果 |
+|---|---|
+| `cmake --build build --config Release --parallel` | exit 0 |
+| `ctest` | **20/20**——5 个模块可执行、studio 的 copy probe、14 个 SDK goal |
+| 引擎 doctest | 740 用例全绿 |
+| `check_deps` / `check_includes` / `check_tests` | 0 违规 / 0 未解析 / 0 新增未测 |
+| `gen_test_map.py --check` | 最新（5 个目标 101 个文件，外加 SDK goal） |
+| 基线 | `event_stream.jsonl`、`view_model.json`、`request_shape.jsonl` 逐字节不变；`counts.txt` 只因 ctest 从 12 变 20 而变 |
+| e2e（`tests/e2e/run_e2e.ps1`） | ALL CHECKS PASSED，0 failure，224 个请求体 |
+| 真 key：`e1_hello` | 5/5 PASS，含"以 `/` 开头的问题是问题、不是命令" |
+| 真 key：`ask` demo | 返回针对本工作区的真实回答，不是假回复 |
+| 真 key：`tool` demo | 模型真的调了宿主的 `local_time` 并报出 `2026-12-11 23:16:15` |
+| headless（`projv run -p ... --jsonl`） | 一个回合输出 `turn_start` / `text_delta` / `usage` |
+| 已部署 | `D:\ws\projv_tui.exe`、`projv_studio_new.exe`，两者都带这次构建 |
+
+新 goal 抓出两个真 bug，都已修：`BuiltinTools::None` 仍然注册了文件类工具（那个挡位只是
+对"已经组装好的表"做过滤）；`sessions()` 会把别人的库列给一个不落盘的 harness。
+
 ## 参见
 
 - `include/projv/sdk.h` —— 公开面，每个字段都写了为什么。
