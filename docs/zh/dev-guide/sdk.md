@@ -1,4 +1,4 @@
-# 把 proJV 当库：SDK（`projv::sdk`）
+﻿# 把 proJV 当库：SDK（`projv::sdk`）
 
 > 读完这一页，你可以把 proJV 的引擎放进另一个程序：一句话拿到答案、跑的时候看到
 > 过程、塞进自己的工具、指定自己的目录、让它按日程跑。全部只要
@@ -16,7 +16,7 @@
 
 ## 最短能跑的样子
 
-就这么点东西。四行，而且这四行就是 `examples/minimal.cpp` 的原文（编译它，不带 key 直接跑）：
+就这么点东西。四行，而且这四行就是 `examples/ask.cpp` 的原文（编译它，不带 key 直接跑）：
 
 ```cpp
 #include <projv/sdk.h>
@@ -146,7 +146,7 @@ sr.run("counting", "count 1..10");
 ```
 
 没有会话、没有数据库、没有宿主自己的回合循环：`ToolTable` + `SquadRunner` 就是
-把编排器当库用（这就是 `examples/e6_squad.cpp`，它断言三个 worker 的区间正好铺满
+把编排器当库用（这就是 `tests/sdk/e6_squad.cpp`，它断言三个 worker 的区间正好铺满
 1..10、主管的求和是 55）。
 
 ## 日程：`DailyScheduler`
@@ -197,19 +197,28 @@ daily 是**外层**驱动（什么时候起一个回合），引擎的 turn chai
   状态，不是用户意见。它是内部的定序链（`core/runtime/turn_driver.h`），没有公开开关。
 - **没有 ABI 承诺。** v1 是源码集成：`add_subdirectory(projv)` 然后链接 `projv::sdk`。
 
-## 验收
+## 范例与验收
 
-`examples/` 里有六个 goal 文件——`e1_hello`、`e2_stream`、`e3_tools`、
-`e3_squad_chain`、`e5_daily`、`e6_squad`。每个都带断言，每条检查打印一行 PASS/FAIL，
+两个目录，两种读者——分开写，范例才可能这么短。
+
+**`examples/` 是给人看的。** 一个能力一个文件，五到二十行，没有断言：`ask`、`stream`、
+`tool`、`approve`、`squad`、`daily`。每个跑起来只打印发生了什么。不带 key 时
+`demoConfig()` 用内置的假回复，所以每个范例在哪都能跑；给它一个 key，同一个文件就走真实 API。
+
+```bash
+cmake --build build --config Release --target projv_demos
+build/examples/Release/ask              # 内置假回复
+build/examples/Release/ask sk-...       # 同一个程序，走真实 HTTP
+```
+
+**`tests/sdk/` 是给 CI 的。** 六个 goal 文件——`e1_hello`、`e2_stream`、`e3_tools`、
+`e3_squad_chain`、`e5_daily`、`e6_squad`——每个都带断言，每条检查打印一行 PASS/FAIL，
 失败退出非零，而且都不需要 API key。
 
 ```bash
-cmake --build build --config Release --target projv_examples
-ctest --test-dir build -C Release -L examples --output-on-failure
-# 单独跑一个，不带 key：
-build/examples/Release/e1_hello
-# 同一个 goal，走真实 HTTP：
-build/examples/Release/e1_hello sk-...
+ctest --test-dir build -C Release -L sdk --output-on-failure
+build/tests/Release/e1_hello            # 单独跑一个
+build/tests/Release/e1_hello sk-...     # 同一个 goal，走真实 HTTP
 ```
 
 ## 参见
@@ -218,3 +227,4 @@ build/examples/Release/e1_hello sk-...
 - `src/sdk/` —— 装配、队列、映射、两个控制器。
 - `docs/zh/dev-guide/decisions.md` —— 改动必须守住的规则。
 - `tests/unit/test_sdk*.cpp` —— 这些缝被钉在哪里。
+

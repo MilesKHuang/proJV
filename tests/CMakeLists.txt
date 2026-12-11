@@ -249,3 +249,9 @@ if(MSVC)
 endif()
 add_test(NAME studio_copy_probe COMMAND proJV_copy_probe)
 set_tests_properties(studio_copy_probe PROPERTIES LABELS "studio")
+
+# --- The SDK's goal files ------------------------------------------------
+# A sixth label, `sdk`: the embedding surface judged end to end (design
+# 01_SDK_FRAMEWORK, E7). They have their own main and their own support.h, so they do
+# not use projv_test_target -- that one links doctest's main.
+add_subdirectory(sdk)

@@ -122,20 +122,11 @@ SessionRuntime::DriverDecision SessionRuntime::driveWish() {
     if (!w.active) return DriverDecision::Stop;
     const std::string stop = agent_->wishStopReason(w);
     if (stop.empty()) {
-        // A pass that called no tool is the signal the user calls "it silently gave
-        // up". Ending the wish on the first one hides why from the model -- it just
-        // sees its own text and a new turn. Say it out loud once, with the open
-        // checklist; the second one still ends the wish (wish_mode::kMaxIdleRounds).
-        if (w.idleRounds == 1) {
-            std::string nudge = "[wish] That pass called no tool, so nothing advanced.";
-            const std::string todo = agent_->unfinishedTodoText();
-            if (!todo.empty()) nudge += " Still open:\n" + todo;
-            nudge += "\nA pass with no tool call is not progress. Take the next action "
-                     "now: call the tool that moves the checklist. If the work really is "
-                     "finished, mark it done with update_todo(action=\"done\"). One more "
-                     "pass without a tool call ends the wish.";
-            agent_->setTurnNudge(nudge);
-        }
+        // One line after the first pass with no tool call: state, not a verdict, and
+        // the ending rule only when nothing is open (see wish_mode::idleNudge).
+        if (w.idleRounds == 1)
+            agent_->setTurnNudge(wish_mode::idleNudge(agent_->hasUnfinishedTodo(),
+                                                      agent_->unfinishedTodoText()));
         return DriverDecision::Continue;
     }
     std::string msg = "**Wish stopped** (" + stop + ")\n";

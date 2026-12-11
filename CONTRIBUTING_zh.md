@@ -1,4 +1,4 @@
-# 参与 proJV 开发
+﻿# 参与 proJV 开发
 
 **简体中文** | [English](CONTRIBUTING.md)
 
@@ -34,12 +34,13 @@ ctest --test-dir build -C Release -L engine       # 单个模块（engine|tools|
 要先有能复现的测试。哪个目标覆盖哪一块看 `docs/zh/dev-guide/test-map.md`，那份地图是
 生成的：动了清单就跑 `python scripts/dev/gen_test_map.py`，`--check` 看它是否过期。
 
-SDK 的验收是第六个标签 `examples`：六个 goal 文件，带断言、失败退出非零、不需要 API key
+SDK 有两个目录、两种读者。`tests/sdk/` 是验收，第六个标签 `sdk`：六个 goal 文件，带断言、
+失败退出非零、不需要 API key。`examples/` 是给人抄的范例：不带断言，每个五到二十行
 （见 `docs/zh/dev-guide/sdk.md`）。
 
 ```bash
-cmake --build build --config Release --target projv_examples
-ctest --test-dir build -C Release -L examples
+cmake --build build --config Release --target projv_demos   # 范例
+ctest --test-dir build -C Release -L sdk                    # 验收
 ```
 
 编译器查不了的三件事，同样属于"可合并"的一部分：
@@ -95,3 +96,4 @@ CI 在 `ctest` 之后跑这三条；当一次改动声称"行为不变"时，用
 
 用 issue 模板，写清 proJV 版本（状态栏 / `/help`）、系统与终端、模型名、复现步骤，
 以及 `projv_files/logs` 里相关的一段。记得把 Key 涂掉。
+

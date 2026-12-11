@@ -148,15 +148,15 @@
 - `unit/test_studio_design.cpp`
 - `unit/test_studio_select.cpp`
 
-## `projv_examples` (examples)
+## SDK goal files (`ctest -L sdk`)
 
 覆盖: SDK 的 goal 文件——每个都带断言、失败退出非零，且不需要 API key。
 
 6 files.
 
-- `examples/e1_hello.cpp`
-- `examples/e2_stream.cpp`
-- `examples/e3_tools.cpp`
-- `examples/e3_squad_chain.cpp`
-- `examples/e5_daily.cpp`
-- `examples/e6_squad.cpp`
+- `sdk/e1_hello.cpp`
+- `sdk/e2_stream.cpp`
+- `sdk/e3_tools.cpp`
+- `sdk/e3_squad_chain.cpp`
+- `sdk/e5_daily.cpp`
+- `sdk/e6_squad.cpp`

@@ -1,4 +1,4 @@
-# 模块地图
+﻿# 模块地图
 
 > [English](../../en/dev-guide/module-map.md) | **中文**
 
@@ -303,7 +303,7 @@
 - **边界。** `check_deps.py` 认识一个 `sdk` 模块：可以 include `core`、`client`、
   `platform`、`common`，**不**能 include `tools/` 或 `view/`（工具由 `SessionRuntime`
   内部的组装点注册，SDK 不许绕过去）。
-- **验收。** `examples/`——六个 goal 文件，`ctest -L examples`，不需要 API key。见
+- **验收。** `tests/sdk/`——六个 goal 文件，`ctest -L sdk`，不需要 API key；给人抄的范例在 `examples/`。见
   [sdk](sdk.md)。
 
 ---
@@ -326,3 +326,4 @@
 
 `scripts/dev/split_tu.py` 就是拆成的那三个用的工具：按定义逐块搬移、字节不变，
 原文件用删除法重建，并且拒绝猜测哪些顶层语句是常量。
+

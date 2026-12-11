@@ -1,4 +1,4 @@
-# AGENTS.md
+﻿# AGENTS.md
 
 proJV is a native C++20 terminal agent for the DeepSeek API: one binary, deps vendored
 under `external/`. Architecture and module walkthroughs live in `docs/en/dev-guide/`
@@ -34,16 +34,14 @@ Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
   compares the event stream, the view model and the test counts against the recorded
   baselines -- the gate for a change that claims to be behaviour-neutral.
 - First Windows build compiles libcurl and FTXUI from source: expect 15-25 minutes.
-- The SDK's acceptance is six goal files, not a review: `cmake --build build --config
-  Release --target projv_examples`, then `ctest --test-dir build -C Release -L examples`.
-  Each one asserts, prints PASS/FAIL per check, exits non-zero on failure, and needs no
-  API key (`docs/en/dev-guide/sdk.md`). `projv::sdk` is an alias of `proJV_lib` -- one
-  engine, no second build.
-- `examples/minimal.cpp` is the other half and must stay small: it is the shape a host
-  reads (the design's "10 line demo"), it carries no assertions and is deliberately not
-  a ctest. Keep it at ~20 code lines; when it needs a fixture to grow, the fixture goes
-  into a goal file instead. The API is four lines -- `projv::Harness h({.apiKey = ...,
-  .workspace = "."}); h.ask("...")` -- and that is the number to protect.
+- The SDK has two folders with two readers, and they stay apart. `tests/sdk/` is the
+  ACCEPTANCE: six goal files that assert, print PASS/FAIL per check, exit non-zero on
+  failure and need no API key -- `ctest --test-dir build -C Release -L sdk`.
+  `examples/` is for a PERSON: `ask`, `stream`, `tool`, `approve`, `squad`, `daily`,
+  five to twenty lines each, no assertions, `-target projv_demos`, and with no key
+  `demoConfig()` answers with a canned reply so they run anywhere. A demo that needs a
+  fixture to grow has stopped being a demo: the fixture goes into a goal file instead.
+  `projv::sdk` is an alias of `proJV_lib` -- one engine, no second build.
 - Paths that need a live model (the `view_image` round, `F3` context injection) have
   a headless harness: build with `-DPROJV_BUILD_E2E=ON`, then run
   `powershell -NoProfile -ExecutionPolicy Bypass -File tests\e2e\run_e2e.ps1`. It drives the
@@ -116,3 +114,4 @@ treatment libcurl gets there, so SDL2 is not a vendored directory.
   no `!` exception) and never link it from a committed file (`README*`, code
   comments, release notes, CMake comments). Rationale that must be public goes
   to `docs/en/` + `docs/zh/`.
+

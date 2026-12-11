@@ -1,2 +1,2 @@
 ctest_entries: 12
-doctest_cases: 736
+doctest_cases: 737

@@ -20,8 +20,7 @@
 #include "platform/app/paths.h"
 namespace fs = std::filesystem;
 
-bool SessionRuntime::submit(const std::string& text) {
-    if (!agent_ || text.empty()) return false;
+bool SessionRuntime::submit(const std::string& text) {    if (!agent_ || text.empty()) return false;
 
     // Skills are injected only when the user asks for one (/skill <name> [text]).
     // The description match that used to run here decided on its own and injected

@@ -104,6 +104,10 @@ class SessionRuntime {
         ToolExecutor run;
     };
     void setCustomTools(std::vector<CustomTool> tools) { customTools_ = std::move(tools); }
+    // Add ONE host tool to the live table. Idle only: ToolRegistry's maps are read by
+    // the turn thread without a lock, so the caller must be between turns (the SDK's
+    // Harness::use() checks that and says so).
+    void addCustomTool(const CustomTool& tool);
     // Scripted replies for a squad's workers, by agent id (design "SDK", 2.1 "no key"
     // strategy). The engine's own tests drive a squad this way; here it is reachable
     // from an embedding host, so "the whole chain runs without an API key" covers the

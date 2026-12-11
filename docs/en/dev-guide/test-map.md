@@ -148,15 +148,15 @@ Covers: the studio design system and the text surface.
 - `unit/test_studio_design.cpp`
 - `unit/test_studio_select.cpp`
 
-## `projv_examples` (examples)
+## SDK goal files (`ctest -L sdk`)
 
 Covers: the SDK goal files -- each one asserts, exits non-zero on failure and needs no API key.
 
 6 files.
 
-- `examples/e1_hello.cpp`
-- `examples/e2_stream.cpp`
-- `examples/e3_tools.cpp`
-- `examples/e3_squad_chain.cpp`
-- `examples/e5_daily.cpp`
-- `examples/e6_squad.cpp`
+- `sdk/e1_hello.cpp`
+- `sdk/e2_stream.cpp`
+- `sdk/e3_tools.cpp`
+- `sdk/e3_squad_chain.cpp`
+- `sdk/e5_daily.cpp`
+- `sdk/e6_squad.cpp`

@@ -178,6 +178,16 @@ struct HarnessConfig {
 // nothing. Called automatically by the first Harness with cfg.logging set.
 void initLogging(const Logging& logging);
 
+// A config for a first run and for an example: the given workspace (default "."), no
+// database, no snapshots, no log file -- and, when `apiKey` is empty, a canned answer
+// so the program still runs and prints something instead of failing on auth.
+//
+// Everything else stays at its default, including the directories, so a program built
+// in this tree finds the projv_files next to the exe: prompts, the installed squads and
+// the skills work as they do in the app.
+HarnessConfig demoConfig(const std::string& workspace = std::string("."),
+                         const std::string& apiKey = std::string());
+
 // --- programmatic inventories (design 3.3) --------------------------------
 
 struct SquadInfo {
@@ -278,6 +288,12 @@ class Harness {
     bool activate(Func f, const SquadInfo& squad, const std::string& demand);
     bool activate(Func f, const SkillInfo& skill, const std::string& text = std::string());
 
+    // Give the model one more host function, mid-session. Idle only (between turns):
+    // the table the turn thread reads is not locked, and a tool arriving mid-turn would
+    // race it -- so this refuses and says why instead. False when the tool is empty or
+    // a turn is running.
+    bool use(const CustomTool& tool);
+
     std::vector<SquadInfo> listSquads() const;
     std::vector<SkillInfo> listSkills() const;
 
@@ -322,7 +338,6 @@ class ToolTable {
 
     void registerTool(const CustomTool& tool);
     std::vector<std::string> names() const;
-
     // Internal: the engine table behind this one. `void*` on purpose -- this header
     // stays free of engine types, and src/sdk/squad_sdk.cpp is the only caller, which
     // casts it back. Not part of the surface a host uses.

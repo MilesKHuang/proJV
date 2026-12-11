@@ -156,8 +156,23 @@ bool Harness::activate(Func f, const SkillInfo& skill, const std::string& text) 
     return true;
 }
 
-std::vector<SquadInfo> Harness::listSquads() const {
-    std::vector<SquadInfo> out;
+bool Harness::use(const CustomTool& tool) {
+    if (!impl_->ok || tool.name.empty() || !tool.run) return false;
+    // Between turns only: the registry's maps are read by the turn thread unlocked.
+    if (isBusy()) {
+        impl_->askError = "use() refused: a turn is running";
+        return false;
+    }
+    SessionRuntime::CustomTool c;
+    c.def.name = tool.name;
+    c.def.description = tool.description;
+    for (const ToolParam& p : tool.parameters) c.def.parameters.push_back(toEngine(p));
+    c.run = tool.run;
+    impl_->rt.addCustomTool(c);
+    return true;
+}
+
+std::vector<SquadInfo> Harness::listSquads() const {    std::vector<SquadInfo> out;
     if (!impl_->ok) return out;
     const std::string dir = impl_->rt.squadsDir();
     if (dir.empty()) return out;

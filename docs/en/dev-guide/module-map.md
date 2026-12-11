@@ -1,4 +1,4 @@
-# Module map
+﻿# Module map
 
 A route card per module: what it does, where it starts, what to read next to it,
 and which test covers it. File names are the source of truth - if this page and
@@ -408,8 +408,8 @@ the workspace.
 - **Boundary.** `check_deps.py` knows an `sdk` module: it may name `core`, `client`,
   `platform` and `common`, and may NOT name `tools/` or `view/` (the assembly inside
   `SessionRuntime` registers the tools; the SDK must not reach around it).
-- **Acceptance.** `examples/` -- six goal files, `ctest -L examples`, no API key. See
-  [sdk](sdk.md).
+- **Acceptance.** `tests/sdk/` -- six goal files, `ctest -L sdk`, no API key; the demos
+  a reader copies from live in `examples/`. See [sdk](sdk.md).
 
 ---
 
@@ -435,3 +435,4 @@ because a mechanical split needs a first step that has not been done:
 `scripts/dev/split_tu.py` is the tool that did the three that moved. It moves
 definitions byte-identically, rebuilds the original by deletion, and refuses to
 guess which top-level statements are constants.
+

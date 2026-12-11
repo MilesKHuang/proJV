@@ -1,4 +1,4 @@
-# Contributing to proJV
+﻿# Contributing to proJV
 
 [简体中文](CONTRIBUTING_zh.md) | **English**
 
@@ -41,12 +41,14 @@ New behaviour needs a new test, filed in the matching list in
 run `python scripts/dev/gen_test_map.py` after touching a list, and `--check` to see
 whether it is stale.
 
-The SDK's acceptance is a sixth label, `examples`: six goal files that assert, exit
-non-zero on failure and need no API key (`docs/en/dev-guide/sdk.md`).
+The SDK has its own two folders. `tests/sdk/` is the acceptance -- a sixth label, `sdk`:
+six goal files that assert, exit non-zero on failure and need no API key.
+`examples/` is the demo set a reader copies from: no assertions, five to twenty lines
+each (`docs/en/dev-guide/sdk.md`).
 
 ```bash
-cmake --build build --config Release --target projv_examples
-ctest --test-dir build -C Release -L examples
+cmake --build build --config Release --target projv_demos   # the demos
+ctest --test-dir build -C Release -L sdk                    # the acceptance
 ```
 
 Three checks a compiler cannot do, also part of a mergeable PR:
@@ -110,3 +112,4 @@ Checklist in [.github/PULL_REQUEST_TEMPLATE.md](.github/PULL_REQUEST_TEMPLATE.md
 Use the issue template; include the proJV version (status bar / `/help`), OS and
 terminal, model name, steps to reproduce and the relevant slice of
 `projv_files/logs`. Scrub your API key.
+

@@ -93,6 +93,15 @@ void SessionRuntime::registerCapabilityTools(ToolRegistry& reg, const ToolPaths&
     if (!memoryFile.empty()) memory::registerMemoryTool(reg, paths, memoryFile);
 }
 
+void SessionRuntime::addCustomTool(const CustomTool& tool) {
+    if (!tool.run || tool.def.name.empty()) return;
+    // The vector is the record (setupTools registers from it, and a re-register after a
+    // config save would otherwise drop the tool); the registry is what the next turn
+    // actually carries.
+    customTools_.push_back(tool);
+    tools_.registerTool(tool.def, tool.run);
+}
+
 void SessionRuntime::setupTools() {
     // Two roots, not one: the workspace is the launch directory (every file tool,
     // the shell CWD and the pytool sandbox root there), and projv_files sits next

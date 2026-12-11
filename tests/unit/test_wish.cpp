@@ -199,3 +199,31 @@ TEST_CASE("wish: clearSession drops the wish state and the decisions") {
     CHECK(agent.wishDecisions().empty());
     CHECK_FALSE(agent.hasUnfinishedTodo());
 }
+
+// The line injected after a wish's first pass with no tool call. It is a STATE line:
+// the wording it replaced ("nothing advanced", "not progress", "take the next action
+// now") read as an accusation, and a model that was thinking answered by inventing
+// work -- measured over ten passes. The ending rule is told only when nothing is open,
+// so a model with a live checklist is not pushed by a countdown.
+TEST_CASE("wish: the idle line states the fact, and the ending rule only when nothing is open") {
+    const std::string open = wish_mode::idleNudge(true, "- [ ] a\n- [ ] b");
+    CHECK(open.find("This pass ended without a tool call") != std::string::npos);
+    CHECK(open.find("Still open:") != std::string::npos);
+    CHECK(open.find("- [ ] a") != std::string::npos);
+    CHECK(open.find("A second pass without a tool call ends the wish") == std::string::npos);
+
+    const std::string clear = wish_mode::idleNudge(false, "");
+    CHECK(clear.find("This pass ended without a tool call") != std::string::npos);
+    CHECK(clear.find("A second pass without a tool call ends the wish") != std::string::npos);
+    CHECK(clear.find("Still open") == std::string::npos);
+
+    // Both variants: the three phrases that pushed are gone, the one useful instruction
+    // is in both.
+    for (const std::string& s : {open, clear}) {
+        CHECK(s.find("nothing advanced") == std::string::npos);
+        CHECK(s.find("not progress") == std::string::npos);
+        CHECK(s.find("Take the next action") == std::string::npos);
+        CHECK(s.find("update_todo(action=\"done\")") != std::string::npos);
+    }
+}
+

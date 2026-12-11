@@ -331,12 +331,11 @@ if(PROJV_BUILD_TESTS)
     add_subdirectory(tests)
 endif()
 
-# --- The SDK's goal files (design 01_SDK_FRAMEWORK, E7) -------------------
-# Six examples that ARE the acceptance for the embedding surface: each asserts and
-# exits non-zero when it fails, so `ctest -L examples` is the whole test and a reader
-# never has to judge them by eye. After enable_testing() on purpose -- a test added
-# before it is not registered. Off = no extra links in a release build.
-option(PROJV_BUILD_EXAMPLES "Build the SDK examples (E1-E6)" ON)
+# --- The SDK's demos (design 01_SDK_FRAMEWORK, E7) ------------------------
+# `examples/` is for a reader: the smallest program that does the thing, no assertions.
+# The ACCEPTANCE is the other half and lives in tests/sdk/ (`ctest -L sdk`), because a
+# file that must assert and a file that must be readable are two different files.
+option(PROJV_BUILD_EXAMPLES "Build the SDK demos (examples/)" ON)
 if(PROJV_BUILD_EXAMPLES)
     add_subdirectory(examples)
 endif()

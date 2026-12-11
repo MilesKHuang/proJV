@@ -70,21 +70,22 @@ def parse():
     return out
 
 
-def parse_examples():
+def parse_sdk_goals():
     """The sixth ctest label: the SDK's goal files (design 01_SDK_FRAMEWORK, E7).
 
-    They are not in tests/CMakeLists.txt because they are a separate target tree, and
-    leaving them out of this map would make "which test covers the SDK?" answer
-    "none" -- the one question the map exists for.
+    They are not in tests/CMakeLists.txt because they have their own main and their own
+    support.h; they live in tests/sdk/ with a label of their own. Leaving them out of
+    this map would make "which test covers the SDK?" answer "none" -- the one question
+    the map exists for.
     """
-    path = os.path.join(root, 'examples', 'CMakeLists.txt')
+    path = os.path.join(root, 'tests', 'sdk', 'CMakeLists.txt')
     if not os.path.isfile(path):
         return []
     text = io.open(path, encoding='utf-8').read()
-    m = re.search(r'set\(PROJV_EXAMPLE_SOURCES(.*?)\n\)', text, re.S)
+    m = re.search(r'set\(SDK_TESTS(.*?)\n\)', text, re.S)
     if not m:
         return []
-    return ['examples/%s.cpp' % l.strip() for l in m.group(1).splitlines() if l.strip()]
+    return ['sdk/%s.cpp' % l.strip() for l in m.group(1).splitlines() if l.strip()]
 
 
 def render(lists, head, col_name, note, examples_desc):
@@ -100,9 +101,9 @@ def render(lists, head, col_name, note, examples_desc):
         for f in files:
             lines.append('- `%s`' % f)
         lines.append('')
-    examples = parse_examples()
+    examples = parse_sdk_goals()
     if examples:
-        lines.append('## `projv_examples` (examples)')
+        lines.append('## SDK goal files (`ctest -L sdk`)')
         lines.append('')
         lines.append('%s: %s' % (note, examples_desc))
         lines.append('')

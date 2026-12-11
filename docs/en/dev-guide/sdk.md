@@ -18,7 +18,7 @@ instance, and maps the engine's events out to the SDK's.
 
 ## The smallest thing that works
 
-This is the whole surface you need. It is four lines, and it is `examples/minimal.cpp`
+This is the whole surface you need. It is four lines, and it is `examples/ask.cpp`
 verbatim (build it, run it with no key):
 
 ```cpp
@@ -160,7 +160,7 @@ sr.run("counting", "count 1..10");
 ```
 
 No session, no database, no turn loop of the host's: `ToolTable` + `SquadRunner` is the
-orchestrator as a library (this is `examples/e6_squad.cpp`, which asserts that the
+orchestrator as a library (this is `tests/sdk/e6_squad.cpp`, which asserts that the
 three workers' ranges tile 1..10 and that the supervisor's sum is 55).
 
 ## Scheduling: `DailyScheduler`
@@ -218,19 +218,29 @@ literally, with the three front-ends and the SDK as four assemblies of it.
 - **No ABI promise.** v1 is source integration: `add_subdirectory(projv)` and link
   `projv::sdk`.
 
-## The acceptance
+## The demos, and the acceptance
 
-`examples/` holds six goal files -- `e1_hello`, `e2_stream`, `e3_tools`,
-`e3_squad_chain`, `e5_daily`, `e6_squad`. Each one asserts, prints one PASS/FAIL line
-per check and exits non-zero on failure, and none of them needs an API key.
+Two folders, two readers -- keeping them apart is what lets a demo stay small.
+
+**`examples/` is for a person.** One file per capability, five to twenty lines, no
+assertions: `ask`, `stream`, `tool`, `approve`, `squad`, `daily`. Each prints what
+happened. With no key `demoConfig()` answers with a built-in canned reply, so every
+demo runs anywhere; pass a key and the same file talks to the API.
 
 ```bash
-cmake --build build --config Release --target projv_examples
-ctest --test-dir build -C Release -L examples --output-on-failure
-# one by hand, no key:
-build/examples/Release/e1_hello
-# the same goal over real HTTP:
-build/examples/Release/e1_hello sk-...
+cmake --build build --config Release --target projv_demos
+build/examples/Release/ask              # the canned answer
+build/examples/Release/ask sk-...       # the same program over real HTTP
+```
+
+**`tests/sdk/` is for CI.** Six goal files -- `e1_hello`, `e2_stream`, `e3_tools`,
+`e3_squad_chain`, `e5_daily`, `e6_squad` -- which assert, print PASS/FAIL per check and
+exit non-zero on failure. None of them needs an API key.
+
+```bash
+ctest --test-dir build -C Release -L sdk --output-on-failure
+build/tests/Release/e1_hello            # one goal by hand
+build/tests/Release/e1_hello sk-...     # and the same goal over real HTTP
 ```
 
 ## See also

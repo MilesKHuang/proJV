@@ -138,8 +138,30 @@ void initLogging(const Logging& logging) {
     });
 }
 
-HarnessDirectories projvFilesExample(std::string root) {
-    HarnessDirectories d;
+HarnessConfig demoConfig(const std::string& workspace, const std::string& apiKey) {
+    HarnessConfig cfg;
+    cfg.workspace = workspace.empty() ? std::string(".") : workspace;
+    cfg.apiKey = apiKey;
+    // Nothing to write, nothing to undo, nothing logged: an example must not leave a
+    // database or a log file in somebody's working copy.
+    cfg.persistToDisk = false;
+    cfg.snapshots = false;
+    cfg.logging.kind = Logging::Kind::None;
+    // The directories stay at their default (the projv_files next to the exe), so the
+    // role prompt, the installed squads and the skills behave exactly as in the app.
+    if (apiKey.empty()) {
+        cfg.testResponder = [](const std::vector<TestMessage>& msgs) {
+            std::string last;
+            for (const TestMessage& m : msgs)
+                if (m.role == "user") last = m.content;
+            return TestReply("(no API key: this is the built-in canned answer)\n"
+                             "You asked: " + last);
+        };
+    }
+    return cfg;
+}
+
+HarnessDirectories projvFilesExample(std::string root) {    HarnessDirectories d;
     if (root.empty()) return d;
     d.root = root;
     const fs::path base(root);
