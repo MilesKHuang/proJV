@@ -1,0 +1,12 @@
+        print(f"busy {frames}: no result")
+        continue
+    fps = statistics.median(r[0] for r in res)
+    secs = statistics.median(r[1] for r in res)
+    render = statistics.median(r[2] for r in res)
+    period = 1000.0 / fps
+    print(f"busy {frames:>3} frames: {fps:5.1f} fps  ({secs:5.2f} s, {len(res)} runs)")
+    print(f"                 period {period:5.2f} ms = render {render:5.2f} ms + wait "
+          f"{period - render:5.2f} ms")
+
+if os.path.exists(OUT):
+    os.remove(OUT)

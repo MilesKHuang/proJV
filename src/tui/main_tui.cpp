@@ -17,6 +17,14 @@
 #include "tui/theme_editor_view.h"
 #include "view/theme_manager.h"
 #include "tui/theme_map.h"
+#include "tui/frame_bench.h"
+#ifdef _WIN32
+#include <windows.h>
+// timeBeginPeriod / timeEndPeriod: the timer-resolution experiment behind
+// --bench-hi-res. winmm is the library that has always exported them.
+#include <mmsystem.h>
+#pragma comment(lib, "winmm.lib")
+#endif
 #include "platform/process/isystem_util.h"
 #include "platform/process/iprocess_runner.h"
 #include "platform/app/install_shim.h"
@@ -1408,6 +1416,38 @@ int main(int argc, char** argv) {
     // that startup is done, so the mode the loop runs under is the one
     // initTerminal() chose.
     tui::initTerminal();
+
+    // --bench-frames N: count what the loop delivers instead of quoting the 15 ms
+    // constant (src/tui/frame_bench.h). Everything above this line is the real app --
+    // config, sessions, tools, theme -- so the frames being timed are the frames a user
+    // sees, not a synthetic widget.
+    int benchFrames = 0;
+    std::string benchOut;
+    bool benchHiRes = false;
+    for (int i = 1; i < argc; ++i) {
+        const std::string a = argv[i];
+        if (a == "--bench-frames" && i + 1 < argc) benchFrames = std::atoi(argv[++i]);
+        if (a == "--bench-out" && i + 1 < argc) benchOut = argv[++i];
+        if (a == "--bench-hi-res") benchHiRes = true;
+    }
+    if (benchFrames > 0 && !benchOut.empty()) {
+        // --bench-hi-res: the same run with a 1 ms timer. It exists to answer one
+        // question with a number instead of an opinion -- is the loop slow, or is the
+        // timer coarse? (Measured: 32 fps without it, see docs/en/dev-guide/sdk.md.)
+#ifdef _WIN32
+        if (benchHiRes) timeBeginPeriod(1);
+#endif
+        auto bench = std::make_shared<tui::FrameBench>(themed_root, benchFrames, benchOut,
+                                                       [&screen] { screen.Exit(); });
+        screen.Loop(bench);
+#ifdef _WIN32
+        if (benchHiRes) timeEndPeriod(1);
+#endif
+        app.shutdown();
+        terminal_status::shutdown();
+        delete procRunner;
+        return 0;
+    }
 
     screen.Loop(themed_root);
 
