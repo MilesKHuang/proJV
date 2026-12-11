@@ -78,6 +78,11 @@ HarnessState snapshotOf(Engine& rt) {
         first = nl + 1;
     }
     s.wishActive = rt.agent()->wishSnapshot().active;
+    // The context gauge: the engine already answers these three, and two front-ends must
+    // not derive a pressure level from a token count on their own.
+    s.pressure = static_cast<int>(rt.agent()->getContextPressure());
+    s.estimatedTokens = rt.agent()->getEstimatedContextTokens();
+    s.windowTokens = rt.agent()->getContextWindowSize();
     return s;
 }
 
@@ -224,14 +229,19 @@ std::vector<std::string> Harness::installedSquads() const { return impl_->rt.ins
 std::vector<McpServerState> Harness::mcpServers() const {
     std::vector<McpServerState> out;
     if (!impl_->ok || !impl_->rt.mcpManager()) return out;
+    const std::vector<int> pids = impl_->rt.mcpManager()->serverPids();
+    size_t i = 0;
     for (const auto& purpose : impl_->rt.mcpManager()->serverPurposes()) {
         McpServerState s;
         s.name = purpose.name;
         s.description = purpose.description;
+        s.tools = purpose.tools;
         // A server in the list is one this session loaded and started; the manager only
         // ever holds the enabled+trusted ones.
         s.enabled = true;
         s.trusted = true;
+        if (i < pids.size()) s.pid = pids[i];
+        ++i;
         out.push_back(std::move(s));
     }
     return out;

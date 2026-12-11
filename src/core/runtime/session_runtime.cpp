@@ -163,6 +163,9 @@ bool SessionRuntime::initialize() {
     harness_->onState = [this](const projv::HarnessState&) {
         if (onStreamingTick) onStreamingTick();
     };
+    harness_->onRequestBody = [this](const std::string& body) {
+        if (onRequestBody) onRequestBody(body);
+    };
     // The verdict: park the question, wake a frame, wait for approveTool().
     harness_->onApprovalAnswer = [this](const projv::ApprovalRequest& req) {
         std::unique_lock<std::mutex> lk(approvalMutex_);

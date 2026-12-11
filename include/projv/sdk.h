@@ -28,6 +28,11 @@
 #include <utility>
 #include <vector>
 
+// The platform's process runner (platform/process/iprocess_runner.h). Declared at
+// global scope because that is where the engine's type lives: a pointer to a
+// projv-namespaced one would be a different, empty type.
+class IProcessRunner;
+
 namespace projv {
 
 // --- configuration -------------------------------------------------------
@@ -134,6 +139,13 @@ struct HarnessConfig {
     std::string model;
     std::string baseUrl;   // empty = the engine's default endpoint
     std::string workspace; // instance identity, fixed for the harness's lifetime
+
+    // A borrowed process runner (the app owns one per pane; a library host may pass none,
+    // and then the harness creates and owns one). Never owned here when set.
+    ::IProcessRunner* runner = nullptr;
+    // Publish state to the hosting terminal over OSC 7501. Off for a headless host, whose
+    // stdout is a data stream.
+    bool terminalStatus = false;
 
     HarnessDirectories dirs;
     // false = persist::NullSink: no database, no sessions directory, the
@@ -303,6 +315,10 @@ struct HarnessState {
     int toolProgressCurrent = 0;
     int toolProgressTotal = 0;
     bool cancelling = false;
+    // Context pressure, for a gauge: 0 low .. 3 critical, plus the two sizes it came from.
+    int pressure = 0;
+    size_t estimatedTokens = 0;
+    size_t windowTokens = 0;
 };
 
 // One background task, as a host's dock would draw it (design 02, 3.7).
@@ -369,6 +385,8 @@ struct McpServerState {
     std::string description;
     bool enabled = false;
     bool trusted = false;
+    int pid = 0;
+    std::vector<std::string> tools; // short names
 };
 
 
@@ -456,12 +474,16 @@ class Harness {
     bool setRole(const std::string& text);
     // The model and the approval mode, changed while idle (an app's settings dialog).
     bool setModel(const std::string& model);
-    bool setApprovalMode(ApprovalMode mode);
     // The model list, fetched by the engine. `refreshModels` is asynchronous; `models`
     // returns what has arrived so far and `modelsLoading` says whether a fetch is running.
     std::vector<std::string> models() const;
     void refreshModels();
     bool modelsLoading() const;
+    // The approval mode, changed while idle (an app's settings dialog).
+    bool setApprovalMode(ApprovalMode mode);
+    // Debug seam for a headless run: the serialized request body of every model call, before
+    // it is sent. Unset in every normal host.
+    std::function<void(const std::string&)> onRequestBody;
 
     // --- approval grants (design 02, 3.3) --------------------------------
     // What is allowed forever right now, exact command texts. Clearing forgets them

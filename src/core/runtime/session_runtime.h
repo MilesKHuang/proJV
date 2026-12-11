@@ -156,6 +156,8 @@ class SessionRuntime {
     std::function<void(const AgentPhase, const std::string&)> onPhase;
     std::function<void()> onModelsUpdated;
     std::function<void()> onSessionReset;
+    // Debug seam: the request body of every model call (headless --dump-request).
+    std::function<void(const std::string&)> onRequestBody;
 
   private:
     void loadConfig();

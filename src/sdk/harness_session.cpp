@@ -168,12 +168,14 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
     engine.approvalMode = toEngine(cfg.approvalMode);
     engine.loaded = true;
 
-    impl_->runner.reset(CreateProcessRunner());
+    impl_->runner.reset(cfg.runner ? nullptr : CreateProcessRunner());
     Engine& rt = impl_->rt;
-    rt.setProcessRunner(impl_->runner.get());
-    // An embedded session must never paint the host's terminal: OSC 7501 inside a
-    // library would land in the middle of whatever the program is printing.
-    rt.setTerminalStatusEnabled(false);
+    // A host that owns the runner keeps owning it (one owner per runner, iprocess_runner.h);
+    // a host that does not gets one made here, owned by this harness.
+    rt.setProcessRunner(cfg.runner ? cfg.runner : impl_->runner.get());
+    // An embedded session must never paint the host's terminal unless it asked to: OSC 7501
+    // inside a library would land in the middle of whatever the program is printing.
+    rt.setTerminalStatusEnabled(cfg.terminalStatus);
 
     const std::string ws = cfg.workspace.empty() ? getWorkspaceDir() : cfg.workspace;
     rt.setWorkspace(ws);
@@ -350,6 +352,11 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
                 return toEngine(responder(toSdk(msgs)));
             });
         }
+        // The debug seam a headless host uses (`run --dump-request`): the body of every
+        // model call, before it is sent. Unset in every normal run.
+        agent->onRequestBody = [this](const std::string& body) {
+            if (onRequestBody) onRequestBody(body);
+        };
     }
 }
 
