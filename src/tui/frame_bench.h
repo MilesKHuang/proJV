@@ -22,7 +22,49 @@
 #include <functional>
 #include <memory>
 
+#ifdef _WIN32
+#include <windows.h>
+#include <mmsystem.h> // timeBeginPeriod / timeEndPeriod (winmm)
+#pragma comment(lib, "winmm.lib")
+#endif
+
 namespace tui {
+
+// Raise the system timer to 1 ms for as long as this object lives.
+//
+// Why this exists: FTXUI asks for the next animation task after 15 ms
+// (component/app.cpp:1415), and Windows' default timer resolution is 15.625 ms, so that
+// request rounds up to TWO ticks -- 31.25 ms, i.e. 32 fps. Measured with no projv code in
+// the loop at all (a probe linking FTXUI alone) and with the TUI itself: both 32 fps. With
+// a 1 ms timer the same frames land on one tick: 56.9 fps measured. 66 is FTXUI's
+// arithmetic for a 15 ms request with no per-frame overhead; our frame costs 0.5 ms and the
+// task queue costs about 1.5 ms, which is the remaining difference.
+//
+// Not free: a 1 ms timer means the whole system wakes more often. PROJV_NO_HI_RES=1 turns
+// it off for a machine on battery, and --bench-low-res measures that case.
+class HiResTimer {
+  public:
+    explicit HiResTimer(bool on) {
+#ifdef _WIN32
+        if (on) {
+            timeBeginPeriod(1);
+            on_ = true;
+        }
+#else
+        (void)on;
+#endif
+    }
+    ~HiResTimer() {
+#ifdef _WIN32
+        if (on_) timeEndPeriod(1);
+#endif
+    }
+    HiResTimer(const HiResTimer&) = delete;
+    HiResTimer& operator=(const HiResTimer&) = delete;
+
+  private:
+    bool on_ = false;
+};
 
 class FrameBench : public ftxui::ComponentBase {
   public:

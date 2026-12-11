@@ -35,12 +35,18 @@ the code disagree, the code wins.
 - **Frame rate, measured.** FTXUI repaints only when something invalidates the frame; while
   a turn is running `SpinnerTicker` requests the next animation frame on every tick, and
   idle it requests nothing at all. Measured with the real app and a real terminal
-  (`--bench-frames N --bench-out FILE`, `src/tui/frame_bench.h`): **32.1 fps** busy, period
-  31.15 ms of which **0.53 ms is rendering** and 30.63 ms is waiting. The wait is Windows'
-  timer granularity: FTXUI asks for 15 ms, the system grants 15.625 ms steps, so the delay
-  rounds up to two of them (31.25 ms). With `--bench-hi-res` (a 1 ms timer) the same run
-  gives **56.9 fps**, period 17.57 ms. The spinner glyph still changes every 120 ms, so
-  motion is ~8 changes a second at either rate. Neither flag changes a normal run.
+  (`--bench-frames N --bench-out FILE`, `src/tui/frame_bench.h`): **56.4 fps** busy, period
+  17.73 ms of which **0.37 ms is rendering**. The rest is FTXUI's own cadence (it asks for
+  the next animation task after 15 ms) plus the terminal write, which is why it is not the
+  66 its arithmetic suggests.
+  Windows' default timer is 15.625 ms, so that 15 ms request rounds up to two ticks and the
+  loop runs at **32.1 fps** instead -- measured that way too (`--bench-low-res`), and
+  measured with a probe linking FTXUI alone and no projv code at all: **32.2 fps**. That is
+  the toolkit plus the OS, not this app. The TUI therefore raises the timer to 1 ms for its
+  own lifetime (`tui::HiResTimer`), which is what recovers ~56 fps; `PROJV_NO_HI_RES=1`
+  keeps the coarse timer for a machine on battery. The spinner glyph still changes every
+  120 ms, so motion is ~8 changes a second at either rate. None of this affects a run
+  without the flags except the timer itself.
 - **Tests.** `tests/golden/*`, `test_approval_logic.cpp`, `test_squad_trigger.cpp`,
   `test_agents_md.cpp`, `test_turn_end.cpp`.
 

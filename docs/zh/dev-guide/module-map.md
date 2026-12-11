@@ -23,7 +23,8 @@
   `config_view.*`、`squad_trigger.*`、`core/turn_requests.h`。
 - **斜杠补全。** `src/tui/slash_menu.{h,cpp}` 是 `/` 命令清单：一张纯表（内置命令 + 已装编排，描述读 `config.json`）加一个「前缀优先、子串其次」的过滤函数。`main_tui.cpp` 用 `InputOption::on_change` 驱动，并在现有 `CatchEvent` 里劫持 Up/Down/Enter/Escape。它只往输入框填字符串，执行路径一行不动。
 - **后台任务 dock。** 右侧 dock 同时显示编排 agent 和正在跑的 `bg#N` 任务（`TaskRegistry::snapshots()`），每行是**最后**一条非空输出，不是第一条：narration 是一整段，第一行是最旧的那句话。
-- **帧率，实测的。** FTXUI 只在画面失效时重画；回合在跑时 `SpinnerTicker` 每个 tick 都请求下一帧，空闲时一个都不请求。用真程序、真终端量（`--bench-frames N --bench-out FILE`，`src/tui/frame_bench.h`）：忙碌时 **32.1 fps**，周期 31.15 ms，其中**渲染 0.53 ms**、等待 30.63 ms。等待来自 Windows 的定时器粒度：FTXUI 请求 15 ms，系统按 15.625 ms 走，于是这个延迟被抬到两个 tick（31.25 ms）。加 `--bench-hi-res`（1 ms 定时器）同一轮是 **56.9 fps**，周期 17.57 ms。spinner 字形仍是每 120 ms 换一次，所以两种帧率下"看起来在动"都是约 8 次/秒。两个 flag 都不影响正常运行。
+- **帧率，实测的。** FTXUI 只在画面失效时重画；回合在跑时 `SpinnerTicker` 每个 tick 都请求下一帧，空闲时一个都不请求。用真程序、真终端量（`--bench-frames N --bench-out FILE`，`src/tui/frame_bench.h`）：忙碌时 **56.4 fps**，周期 17.73 ms，其中**渲染 0.37 ms**。其余是 FTXUI 自己的节拍（它每 15 ms 请求下一个动画任务）加上终端写入，所以到不了它算出来的 66。
+  Windows 默认定时器是 15.625 ms，那个 15 ms 的请求会被抬成两个 tick，于是循环变成 **32.1 fps**——这条也量了（`--bench-low-res`），而且用一个只链接 FTXUI、不含任何 projv 代码的探针量到 **32.2 fps**：那是工具包加操作系统，不是这个程序。所以 TUI 在自己的生命周期里把定时器提到 1 ms（`tui::HiResTimer`），这才回到 ~56 fps；`PROJV_NO_HI_RES=1` 可以退回粗定时器（笔记本省电）。spinner 字形仍是每 120 ms 换一次，所以两种帧率下"看起来在动"都是约 8 次/秒。除定时器本身外，这些对普通运行没有影响。
 - **测试。** `tests/golden/*`、`test_approval_logic.cpp`、`test_squad_trigger.cpp`、
   `test_agents_md.cpp`、`test_turn_end.cpp`。
 

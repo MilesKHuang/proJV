@@ -1423,32 +1423,30 @@ int main(int argc, char** argv) {
     // sees, not a synthetic widget.
     int benchFrames = 0;
     std::string benchOut;
-    bool benchHiRes = false;
+    bool benchLowRes = false;
     for (int i = 1; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "--bench-frames" && i + 1 < argc) benchFrames = std::atoi(argv[++i]);
         if (a == "--bench-out" && i + 1 < argc) benchOut = argv[++i];
-        if (a == "--bench-hi-res") benchHiRes = true;
+        if (a == "--bench-low-res") benchLowRes = true; // measure the default Windows tick
     }
+    // The timer, raised for the loop's lifetime: FTXUI asks for the next animation frame
+    // after 15 ms and Windows' 15.625 ms default rounds that up to two ticks (32 fps).
+    // Measured: 32.1 fps at the default resolution, 56.9 with 1 ms (src/tui/frame_bench.h).
+    // PROJV_NO_HI_RES=1 keeps the old behaviour for a machine on battery.
+    const bool wantHiRes = std::getenv("PROJV_NO_HI_RES") == nullptr;
     if (benchFrames > 0 && !benchOut.empty()) {
-        // --bench-hi-res: the same run with a 1 ms timer. It exists to answer one
-        // question with a number instead of an opinion -- is the loop slow, or is the
-        // timer coarse? (Measured: 32 fps without it, see docs/en/dev-guide/sdk.md.)
-#ifdef _WIN32
-        if (benchHiRes) timeBeginPeriod(1);
-#endif
+        tui::HiResTimer timer(!benchLowRes && wantHiRes);
         auto bench = std::make_shared<tui::FrameBench>(themed_root, benchFrames, benchOut,
                                                        [&screen] { screen.Exit(); });
         screen.Loop(bench);
-#ifdef _WIN32
-        if (benchHiRes) timeEndPeriod(1);
-#endif
         app.shutdown();
         terminal_status::shutdown();
         delete procRunner;
         return 0;
     }
 
+    tui::HiResTimer timer(wantHiRes);
     screen.Loop(themed_root);
 
     app.shutdown();
