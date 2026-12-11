@@ -17,7 +17,7 @@
 
 覆盖: agent, skills, context, session, runtime, mcp, daily routine.
 
-64 files.
+65 files.
 
 - `unit/test_agent_request.cpp`
 - `unit/test_compactor.cpp`
@@ -83,6 +83,7 @@
 - `unit/test_view_image.cpp`
 - `unit/test_worker_wait.cpp`
 - `unit/test_wish.cpp`
+- `unit/test_wish_close.cpp`
 
 ## `proJV_tests_tools` (tools)
 

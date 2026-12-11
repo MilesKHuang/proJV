@@ -72,6 +72,7 @@ set(ENGINE_TESTS
     unit/test_view_image.cpp
     unit/test_worker_wait.cpp
     unit/test_wish.cpp
+    unit/test_wish_close.cpp
 )
 
 set(TOOLS_TESTS
