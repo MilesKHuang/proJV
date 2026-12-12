@@ -27,13 +27,13 @@ jobs:
           # (D1 -- GLFW has no IME, so SDL2 is required, not optional).
           sudo apt-get install -y libcurl4-openssl-dev libsdl2-dev
 
-      # Windows builds libcurl from source (external/curl-8.21.0); that is the
+      # Windows builds libcurl from source (projv_harness/external/curl-8.21.0); that is the
       # slow part of the job, so cache the build tree.
       - name: Cache build tree
         uses: actions/cache@v4
         with:
           path: build
-          key: v2-${{ runner.os }}-build-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt', 'src/**', 'external/**') }}
+          key: v2-${{ runner.os }}-build-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt', 'src/**', 'projv_harness/external/**') }}
           restore-keys: |
             v2-${{ runner.os }}-build-
 

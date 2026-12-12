@@ -10,7 +10,7 @@ add_compile_definitions(PROJV_VERSION="${PROJECT_VERSION}")
 
 # --- Paths ---------------------------------------------------------------
 set(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
-set(EXTERNAL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/external")
+set(EXTERNAL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/projv_harness/external")
 set(SRC_DIR      "${CMAKE_CURRENT_SOURCE_DIR}/src")
 # Both are needed by the per-module source lists below, so they are defined with
 # the other paths rather than next to the targets that use them.
