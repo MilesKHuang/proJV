@@ -27,22 +27,20 @@
 
 没有别的环节：没有插件注册表，也不从磁盘加载代码——`pytool/` 除外（那是一个 python 文件夹，不走这条路）。
 
-## 2. 六行加一个宿主工具
+## 2. 两行加一个宿主工具
 
 ```cpp
-projv::CustomTool clock;
-clock.name = "get_local_time";
-clock.description = "Return the current local time. Call it when the user asks what time it is.";
-clock.parameters = {{"format", "string", "strftime pattern; empty = ISO", false}};
-clock.run = [](const std::string& argsJson) { return now_string(argsJson); };
-cfg.customTools.push_back(clock);       // 构造之前
-// 或者运行中：  h.use(clock);          // 仅空闲期——回合线程读表时不加锁
+cfg.customTools.push_back({"greet", "Say hello. Call it when the user says hi.", {},
+                           [](const std::string&) { return std::string("hello from the host"); }});
 ```
+
+这已经是一个能用的工具：一个名字、一句让模型判断何时调用的话、没有参数、以及它返回什么。
+`example/03_tool.cpp` 是同一个东西，多一个参数、给一个真实答案。
 
 两条不明显但重要的规矩：
 
-- **`run` 拿到的是原始 JSON**，不是解析后的结构。你声明了什么就自己解析，其余忽略。返回值是模型读到的
-  工具结果——写成回答，不要写成日志。
+- **`run` 拿到的是原始 JSON**，不是解析后的结构——你声明了什么就自己解析，其余忽略。返回什么模型就读什么，
+  所以写成回答，不要写成日志。
 - **`use()` 只允许空闲期**，这是故意的：回合线程不加锁地读那张表，中途加工具就是数据竞争。它会拒绝并
   说明原因，而不是把请求搞坏。
 

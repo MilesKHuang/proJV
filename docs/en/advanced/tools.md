@@ -29,22 +29,20 @@ the model calls it                    execute(...) on the turn thread; your run(
 Nothing else is involved: no plugin registry, no code loaded from disk except `pytool/` (which is
 a python folder, not this path).
 
-## 2. A host tool in six lines
+## 2. A host tool in two lines
 
 ```cpp
-projv::CustomTool clock;
-clock.name = "get_local_time";
-clock.description = "Return the current local time. Call it when the user asks what time it is.";
-clock.parameters = {{"format", "string", "strftime pattern; empty = ISO", false}};
-clock.run = [](const std::string& argsJson) { return now_string(argsJson); };
-cfg.customTools.push_back(clock);       // before construction
-// or, mid-session:  h.use(clock);      // idle only -- the turn thread reads the table unlocked
+cfg.customTools.push_back({"greet", "Say hello. Call it when the user says hi.", {},
+                           [](const std::string&) { return std::string("hello from the host"); }});
 ```
+
+That is a working tool: a name, the sentence the model decides by, no parameters, and what it
+returns. `example/03_tool.cpp` is the same thing with one parameter and a real answer.
 
 Two rules that are not obvious:
 
-- **`run` gets raw JSON**, not a parsed struct. Parse what you declared; ignore the rest. Return a
-  string — that string is the tool result the model sees, so write it like an answer, not a log.
+- **`run` gets raw JSON**, not a parsed struct — parse what you declared, ignore the rest. What you
+  return is what the model reads, so write it like an answer, not a log.
 - **`use()` is idle-only on purpose.** The table is read by the turn thread without a lock; adding a
   tool mid-turn would race it. It refuses and says why rather than corrupting the request.
 
