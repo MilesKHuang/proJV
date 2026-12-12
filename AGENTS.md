@@ -1,142 +1,92 @@
-﻿# AGENTS.md
+# AGENTS.md
 
-proJV is a native C++20 terminal agent for the DeepSeek API: one binary, deps vendored
-under `external/`. The pages live in `docs/en/` (mirror: `docs/zh/`), numbered 01-08; this file
-only carries what you cannot infer from code.
+proJV is a native C++20 terminal agent for the DeepSeek API: one engine, three front-ends, every
+dependency vendored under `projv_harness/external/`. The pages live in `docs/en/` (mirror
+`docs/zh/`), numbered 01-08. This file carries only what you cannot infer from the code.
 
-## Build and test
+## Commands
 
-Windows (MSVC 2019 or newer, plain cmd prompt):
+Windows (a plain prompt; the script loads the Visual Studio environment itself):
 
-    call "C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Auxiliary\Build\vcvarsall.bat" x64
-    cmake -S . -B build -G "Visual Studio 16 2019" -A x64
-    cmake --build build --config Release --parallel
+    scripts\clean_and_build.bat            :: configure + build + ctest + package
+
+Linux:
+
+    ./scripts/clean_and_build.sh
+
+Driving the steps yourself:
+
+    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release   # Windows: -G "Visual Studio 16 2019" -A x64
+    cmake --build build --parallel                   # Windows: --config Release
     ctest --test-dir build -C Release --output-on-failure
 
-Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
+- Changing code means building and running the whole suite: CI builds and tests Windows and
+  Linux on every push, so a red build is a broken release.
+- New behaviour needs a test filed in one of the five explicit lists in `tests/CMakeLists.txt`
+  (`ENGINE_TESTS`, `TOOLS_TESTS`, `CLIENT_TESTS`, `VIEW_TESTS`, `STUDIO_TESTS`) -- they are not
+  globs. Each list is its own executable with a ctest label.
+- A change that claims to be behaviour-neutral must leave `python tests/baseline/run.py --check`
+  identical: event stream, view model, request shape, counts.
+- Paths that need a live model have a headless harness: build with `-DPROJV_BUILD_E2E=ON`, then
+  `powershell -NoProfile -ExecutionPolicy Bypass -File tests\e2e\run_e2e.ps1`.
+- The first Windows build compiles libcurl and FTXUI from source: 15-25 minutes.
 
-    cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-    cmake --build build --parallel
-    ctest --test-dir build --output-on-failure
+## Rejected in review
 
-- Changing code means building AND running the whole suite: CI runs the same `ctest` on
-  every push and tag, so a red build is a broken release.
-- New behaviour needs a test in `tests/unit/`, and the file must be added to one of the
-  five explicit lists in `tests/CMakeLists.txt` (they are not globs): `ENGINE_TESTS`,
-  `TOOLS_TESTS`, `CLIENT_TESTS`, `VIEW_TESTS`, `STUDIO_TESTS`. Each becomes its own
-  executable with a ctest label, so `ctest -L engine` runs one module. A header with
-  no test is a review question, not a script.
-- The gate for a change that claims to be behaviour-neutral is
-  `python tests/baseline/run.py --check`: it compares the event stream, the view model, the
-  request shape and the test counts against the recorded baselines.
-- First Windows build compiles libcurl and FTXUI from source: expect 15-25 minutes.
-- The SDK has two folders with two readers, and they stay apart. `tests/sdk/` is the
-  ACCEPTANCE: six goal files that assert, print PASS/FAIL per check, exit non-zero on
-  failure and need no API key -- `ctest --test-dir build -C Release -L sdk`.
-  `examples/` is for a PERSON: `ask`, `stream`, `tool`, `approve`, `squad`, `daily`,
-  five to twenty lines each, no assertions, `-target projv_demos`, and with no key
-  `demoConfig()` answers with a canned reply so they run anywhere. A demo that needs a
-  fixture to grow has stopped being a demo: the fixture goes into a goal file instead.
-  `projv::sdk` is an alias of `proJV_lib` -- one engine, no second build.
-- Paths that need a live model (the `view_image` round, `F3` context injection) have
-  a headless harness: build with `-DPROJV_BUILD_E2E=ON`, then run
-  `powershell -NoProfile -ExecutionPolicy Bypass -File tests\e2e\run_e2e.ps1`. It drives the
-  real `TuiApp` against `tests/e2e/fake_server.py` and prints one PASS/FAIL line per check.
-
-## Do not
-
-- Do not turn `IProcessRunner` into a pool or drop its lock. One child process at a
-  time *per runner* is the design: `Run()` holds the runner's lock for the whole child
-  and `Cancel()` only ever targets its own child. The TUI and the headless paths own
-  one runner for the process; the studio owns one **per pane** (`Pane::runner`), so one
-  pane's ESC cannot cancel another pane's shell. Adding a runner means adding an owner,
-  never a pool. The reasoning is written out in `src/platform/process/iprocess_runner.h`.
-- Every extension is a file: skills (prompt injection) and squads (multi-agent), roles, themes, pytool folders, prompt files, and MCP
-  servers declared in `projv_files/mcp.json`. MCP servers are external processes spoken to over
-  stdio JSON-RPC -- never loaded as code, never registered through a plugin registry, never
-  installed through a package manager. Do not add a plugin registry, a package manager, or
-  anything the binary loads as code.
-- Do not introduce colors outside the theme system. A front-end may only read
-  `ThemeColors` (`src/view/theme_colors.h`) or the theme JSON in `projv_files/theme/`;
-  each front-end owns its own conversion (`theme_map.cpp` for FTXUI, the studio's own
-  for ImGuiCol). A new visual element needs a theme field, never a hardcoded RGB.
-- The two front-ends must not diverge. Anything the user reads -- a label, a colour
-  reference, a derived summary, a row order -- comes from `src/view/view_model.h`,
-  not from the front-end's own copy. `proJV_lib` stays front-end neutral: no FTXUI
-  and no ImGui type in it, and imgui/SDL2 only appear in `studio/`. A change that
-  alters what is on screen needs `tests/unit/test_view_model.cpp` to agree.
-- Do not let a squad write outside the tool roots. squads may write the workspace and
-  `projv_files` (prompts, skills, squads, theme, pytool, `mcp.json`) -- the same roots as the main
-  agent, enforced by `ToolPaths` -- but must report which files they changed, and never touch
-  `projv_files/sessions/` or `projv_files/logs/` (read-only). A squad's own `config.json`
-  decides which tools it gets; a squad with `exec_shell` has the full power of the shell.
-- Prompt text is not a documentation site. The per-turn capability map
-  (`src/core/context/context_assembler.cpp`) is the only list of tools the model reads: do not
-  re-add a tool inventory to `prompts/*.md`, and never let the seed contain the allowlist
-  trigger literally (`parseAvailableTools` would read the prose as a tool list).
-- `include/projv/sdk.h` is the ONE public header and it includes nothing from the tree. A
-  second header under `include/` needs the same rule (self-contained) and a line in
-  `docs/en|zh/engine.md`; the internal glue stays in `projv_harness/sdk/harness_impl.h`,
-  which nothing outside `sdk/` may include (`check_deps.py` module `sdk`).
-- Do not change the version anywhere except `project(proJV VERSION ...)` in `CMakeLists.txt`.
-- Do not modify `external/` (vendored third-party code). A new vendored directory is
-  allowed only by adding a row to the "Vendored dependencies" table below; once it
-  lands it is read-only -- local fixes go upstream, not into the copy.
+- **`IProcessRunner` is not a pool.** One child at a time per runner, and one owner per runner:
+  `Run()` holds the lock for the whole child, `Cancel()` only targets its own. The TUI and the
+  headless path own one for the process, the studio one per pane, a squad worker its own.
+  Adding a runner means adding an owner.
+- **No source file prefixes its include with a tree name.** `projv_harness/` and `application/`
+  are both include roots, so `"core/agent/agent.h"` and `"tui/app_tui.h"` resolve as written.
+  Moving a module edits CMake, not three hundred includes.
+- **Every extension is a file.** Skills, squads, roles, themes, pytool folders, prompt files, and
+  MCP servers declared in `projv_files/mcp.json` (external processes over stdio JSON-RPC). No
+  plugin registry, no package manager, nothing the binary loads as code.
+- **No colour outside the theme system.** A front-end reads `ThemeColors`
+  (`projv_harness/view/theme_colors.h`) or a theme JSON; a new visual element needs a theme field,
+  never a literal RGB.
+- **The two front-ends do not diverge.** Everything a user reads comes from
+  `projv_harness/view/view_model.h`, and `proJV_lib` stays front-end neutral (no FTXUI, no ImGui
+  type in it). A change that alters what is on screen needs `tests/unit/test_view_model.cpp` to
+  agree.
+- **A squad never writes outside the tool roots** (`ToolPaths`): the workspace and `projv_files`,
+  never `sessions/` or `logs/`.
+- **Prompt text is not a tool inventory.** The per-turn capability map is the only list the model
+  reads (`projv_harness/core/context/context_assembler.cpp`); never let a seeded prompt contain
+  the `tools available:` trigger literally -- `parseAvailableTools` would read the prose as a list.
+- **`projv_harness/include/projv/sdk.h` is the one public header** and includes nothing from the
+  tree. A second one needs the same rule plus a line in `docs/<lang>/05_engine.md`; the internal
+  glue (`projv_harness/sdk/harness_impl.h`) is included by nothing outside `sdk/`.
+- **The version lives in one place**: `project(proJV VERSION ...)` in `CMakeLists.txt`.
+- **`projv_harness/external/` is read-only.** A new directory needs a row in the table below, and
+  the row is part of the change; local fixes go upstream.
 
 ## Vendored dependencies
-
-One row per directory in `external/`: version, license, and the target that needs it.
-A directory without a row is a review rejection.
 
 | Directory | Version | License | Used by |
 |---|---|---|---|
 | `FTXUI-7.0.3` | 7.0.3 | MIT | `proJV_tui` |
-| `imgui-1.93.0-docking` | 1.93.0 (docking branch) | MIT | `proJV_studio` |
+| `imgui-1.93.0-docking` | 1.93.0 (docking) | MIT | `proJV_studio` |
 | `SQLiteCpp-3.3.3` | 3.3.3 | MIT | `proJV_lib` |
 | `curl-8.21.0` | 8.21.0 | curl | `proJV_lib` (Windows only) |
 
-`proJV_studio`'s Linux half links the SYSTEM SDL2 (`libsdl2-dev`), the same
-treatment libcurl gets there, so SDL2 is not a vendored directory.
+Linux links the system SDL2 (`libsdl2-dev`) the way it links the system curl, so SDL2 is not a
+vendored directory.
 
-## Docs and commits
+## Commits and docs
 
-- Every user-facing change lands in both `docs/en/` and `docs/zh/` (same for `README.md` and
-  `README_zh.md`). A one-language change is incomplete.
+- A user-facing change lands in `docs/en/` and `docs/zh/` (same for `README.md` and
+  `README_zh.md`). One language is incomplete.
 - Never commit an API key, `config.toml`, `projv_files/sessions/` or logs.
-- `CONTRIBUTING.md` / `CONTRIBUTING_zh.md` stay the full human-facing guide; this file is the
-  short version for agents. When build steps or prohibitions change there, change them here too.
-- `docs/archive/` is gitignored design notes: never commit it (no `git add -f`,
-  no `!` exception) and never link it from a committed file (`README*`, code
-  comments, release notes, CMake comments). Rationale that must be public goes
-  to `docs/en/` + `docs/zh/`.
+- `docs/archive/` is local design notes: never commit it, never link it from a committed file.
+  Rationale that has to be public goes to `docs/en/` + `docs/zh/`.
 
-## Layout
+## Where to look
 
-```
-projv_harness/            # the library: everything a host links
-  external/               # vendored deps, beside the code that is built against them
-  include/projv/sdk.h     # the installed header
-  common/ client/ core/ platform/ sdk/ tools/ view/
-application/              # the hosts
-  tui/                    # FTXUI + the `run` subcommand (headless shares the binary)
-  studio/                 # ImGui
-example/                  # the numbered demos (01_ask .. 11_daily) + README.md
-application/projv_files/  # what the program READS at run time (prompts, squads, skills...)
-tests/                    # ctest targets; tests/baseline/ owns the runner AND its expected files
-scripts/                  # one command for a person: clean_and_build.{bat,sh}
-
-docs/  cmake/  assets/
-```
-
-Three points that are easy to get wrong:
-
-- **No source file prefixes its includes with a tree name.** `SRC_DIR` is `projv_harness/` and
-  `APP_DIR` is `application/`, both on the include path, so `"core/agent/agent.h"` and
-  `"tui/app_tui.h"` resolve as written. Moving a module means editing CMake, not 300 includes.
-- **`cmake/` stays at the root.** It is the build *of the whole tree* (one `CMakeLists.txt`
-  includes `cmake/sources/*.cmake`), so it cannot live inside the library it also builds the
-  hosts for. A shipped package is unaffected: it carries `projv_files/` next to the binary,
-  which is why the source copy lives under `assets/`.
-- **`scripts/` holds one thing.** `clean_and_build.{bat,sh}` is the only command a person needs.
-  A repository rule that a contributor has to obey by hand does not belong in one: it is either
-  automated (`ctest`, the baseline gate) or dropped.
+| If you are | Read |
+|---|---|
+| building it, or the build says no | `docs/en/01_build.md` |
+| changing the TUI or the window | `docs/en/04_front_end.md` |
+| changing the engine, or adding a tool | `docs/en/05_engine.md` and `docs/en/advanced/` |
+| looking for the rule behind a review comment | `docs/en/07_decisions.md` |
