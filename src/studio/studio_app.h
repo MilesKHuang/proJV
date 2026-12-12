@@ -25,7 +25,7 @@
 #include <vector>
 
 #include "core/store/config.h"
-#include "core/runtime/engine.h"
+#include "core/runtime/session_runtime.h"
 #include "view/view_model.h"
 #include "core/runtime/daily_routine.h"
 #include "studio/design/file_tree.h"
@@ -108,7 +108,7 @@ struct Pane {
     // Declared BEFORE rt so it is destroyed AFTER it: ~Engine() cancels a
     // running turn through the runner, and that pointer must still be alive.
     std::unique_ptr<IProcessRunner> runner;
-    std::unique_ptr<Engine> rt;
+    std::unique_ptr<SessionRuntime> rt;
     std::vector<bubble_model::Bubble> chat;
     // One fold key per bubble, appended and trimmed with it. Bubble is the TUI's
     // type and has no room for an id, so the identity a click needs lives here:
@@ -469,13 +469,13 @@ class App {
 
     // The active pane's runtime, cached by bindActive() so the turn-driving code
     // reads exactly like the single-pane version it grew out of.
-    Engine* runtime_ = nullptr;
+    SessionRuntime* runtime_ = nullptr;
 
     // The daily assistant: its own runner, runtime, driver and view. Declared after
     // the runtime it feeds so the runner outlives the runtime's destructor (which
     // cancels a running turn through it).
     std::unique_ptr<daily::Driver> dailyDriver_;
-    std::unique_ptr<Engine> dailyRt_;
+    std::unique_ptr<SessionRuntime> dailyRt_;
     std::unique_ptr<IProcessRunner> dailyRunner_;
     // The view of the daily session. It is a Pane so every renderer (chat rows,
     // status line, dock, fold keys, clock) works unchanged, but nothing ever owns a

@@ -326,6 +326,12 @@ std::vector<Message> SessionRuntime::messagesSince(long long afterId) const {
 
 bool SessionRuntime::wishActive() const { return harness_ && state().wishActive; }
 
+WishView SessionRuntime::wish() const { return harness_ ? harness_->wish() : WishView{}; }
+
+void SessionRuntime::setRoleText(const std::string& text) {
+    if (harness_) harness_->setRole(text);
+}
+
 AgentStatus SessionRuntime::status() const {
     AgentStatus st;
     if (!harness_) return st;

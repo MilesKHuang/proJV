@@ -361,6 +361,18 @@ struct ChatItem {
     int durationMs = 0;
 };
 
+// The wish, as a panel paints it (design 02, 3.6). Small on purpose: five numbers and a
+// sentence, which is what the status panel shows.
+struct WishView {
+    bool active = false;
+    bool blocked = false;
+    std::string blockReason;
+    std::string objective;
+    int passes = 0;
+    int idleRounds = 0;
+    int decisions = 0;
+};
+
 // The command waiting for an answer, for a host that draws the dialog itself. Empty
 // command = nothing is waiting.
 struct PendingApproval {
@@ -467,6 +479,8 @@ class Harness {
     // Rows of the transcript after `afterId`, oldest first. The primitive behind a chat
     // view: the host paints these, it never sees a Message.
     std::vector<ChatItem> transcriptSince(long long afterId) const;
+    // The wish, if one is running.
+    WishView wish() const;
     // What is waiting for an approval answer right now (empty command = nothing).
     PendingApproval pendingApproval() const;
     // The checklist, as values.

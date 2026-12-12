@@ -151,6 +151,20 @@ HarnessState Harness::state() const { return snapshotOf(impl_->rt); }std::vector
 // The transcript, as rows a host paints. The engine already hands out "messages after id";
 // this copies the fields a chat view reads and stops there -- a host never holds a Message,
 // so a turn that appends to the session cannot invalidate what it is drawing.
+WishView Harness::wish() const {
+    WishView out;
+    if (!impl_->ok || !impl_->rt.agent()) return out;
+    const Wish w = impl_->rt.agent()->wishSnapshot();
+    out.active = w.active;
+    out.blocked = w.blocked;
+    out.blockReason = w.blockReason;
+    out.objective = w.objective;
+    out.passes = w.passes;
+    out.idleRounds = w.idleRounds;
+    out.decisions = w.decisions;
+    return out;
+}
+
 std::vector<ChatItem> Harness::transcriptSince(long long afterId) const {
     std::vector<ChatItem> out;
     if (!impl_->ok || !impl_->rt.agent()) return out;

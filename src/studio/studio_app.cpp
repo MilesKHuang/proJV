@@ -222,13 +222,16 @@ bool App::newPane(const std::string& workspace, std::string* why, bool syncNow) 
         return false;
     }
     auto pane = std::make_unique<Pane>();
-    pane->rt = std::make_unique<Engine>();
+    // One runner per pane: created here, destroyed with the Pane. The shell borrows it
+    // and hands it to the harness, which keeps one runner per owner.
+    pane->runner.reset(CreateProcessRunner());
+    SessionRuntime::Options opts;
+    opts.workspace = workspace;
+    opts.runner = pane->runner.get();
+    pane->rt = std::make_unique<SessionRuntime>(opts);
     // One runner per pane: created here, destroyed with the Pane. A pane whose
     // process cannot be spawned still gets a runtime -- the shell tool reports the
     // missing runner the same way the headless paths do.
-    pane->runner.reset(CreateProcessRunner());
-    pane->rt->setProcessRunner(pane->runner.get());
-    if (!workspace.empty()) pane->rt->setWorkspace(workspace);
     pane->workspace = workspace.empty() ? getWorkspaceDir() : workspace;
     pane->title = paneTitleFor(pane->workspace);
     pane->state.store(Pane::State::Starting);
@@ -358,7 +361,7 @@ std::string App::dailyPromptPath() const {
 }
 
 void App::applyDailyPrompt() {
-    if (!dailyRt_ || !dailyRt_->agent()) return;
+    if (!dailyRt_) return;
     const std::string text = readTextFile(dailyPromptPath());
     if (text.empty()) {
         debugLogWarn("[daily] projv_files/daily/prompt.md is missing; the default role stands");
@@ -367,22 +370,23 @@ void App::applyDailyPrompt() {
     // Replaces the first system message, which re-parses the "tools available:"
     // line -- so the daily tool set (no exec_shell) comes from the file, not from
     // a special case in code.
-    dailyRt_->agent()->replaceSystemPrompt(text);
+    dailyRt_->setRoleText(text);
 }
 
 void App::ensureDaily() {
     if (dailyReady_ || dailyStarting_) return;
     dailyStarting_ = true;
     dailyRunner_.reset(CreateProcessRunner());
-    dailyRt_ = std::make_unique<Engine>();
-    dailyRt_->setProcessRunner(dailyRunner_.get());
     const std::filesystem::path root = std::filesystem::path(getProjvDir()) / "daily";
+    SessionRuntime::Options dailyOpts;
+    dailyOpts.runner = dailyRunner_.get();
     // Its own database directory: a stray lazy-create can never show up in the
     // user's session list.
-    dailyRt_->setSessionsDir((root / "db").string());
+    dailyOpts.sessionsDir = (root / "db").string();
     // Resident: owns projv_files/daily (writable, not a hidden root) and keeps no
     // /undo snapshot store.
-    dailyRt_->setResident(true);
+    dailyOpts.resident = true;
+    dailyRt_ = std::make_unique<SessionRuntime>(dailyOpts);
     // BEFORE initialize(): the role file decides the tool allowlist, and the first
     // run has no file yet. Seeding after initialize() would run the first turn with
     // the default role -- which has exec_shell, the one thing this pane must not.
@@ -473,7 +477,7 @@ const std::string& App::dailyTitle() const {
 }
 
 void App::refreshDailyChat() {
-    if (!dailyReady_ || !dailyRt_ || !dailyRt_->agent()) return;
+    if (!dailyReady_ || !dailyRt_) return;
     // Driver notices (a task submitted, a report absorbed) belong in the transcript:
     // they are the only trace of what the schedule did while nobody was looking.
     for (const auto& text : dailyNotices_)
@@ -481,7 +485,7 @@ void App::refreshDailyChat() {
     dailyNotices_.clear();
 
     // Incremental, like a pane: only what arrived since the last frame.
-    for (const auto& msg : dailyRt_->agent()->getNewMessagesSince(dailyView_.lastMessageId))
+    for (const auto& msg : dailyRt_->messagesSince(dailyView_.lastMessageId))
         appendDerived(dailyView_, msg);
     if (dailyView_.chat.size() > kMaxBubbles) {
         const long drop = static_cast<long>(dailyView_.chat.size() - kMaxBubbles);
@@ -603,9 +607,11 @@ void App::fillSource() {
         s.squadStatus = runtime_->squadStatus();
         s.queued = static_cast<int>(runtime_->pendingCount());
     }
-    if (runtime_ && runtime_->agent()) {
-        Agent* a = runtime_->agent();
-        s.status = a->getStatus();
+    if (runtime_) {
+        // Everything the panel paints comes from the shell: one status value, one state
+        // snapshot, and the transcript rows.
+        s.status = runtime_->status();
+        const HarnessState st = runtime_->state();
         // Throughput has to come from the text ARRIVING: the provider reports usage
         // only when the stream ends, so completionTokens() sits at 0 for the whole
         // answer and a window over it can never produce a rate. Estimate from the
@@ -638,15 +644,15 @@ void App::fillSource() {
             if (rate > 0.0) pane.heldRate = rate;
         }
 
-        s.msgCount = a->getSession().messageCount();
+        const std::vector<Message> rows = runtime_->messagesSince(0);
+        s.msgCount = static_cast<int>(rows.size());
         int toolCount = 0;
-        for (const auto& m : a->getSession().getContextMessages()) {
+        for (const Message& m : rows)
             if (m.role == "tool") ++toolCount;
-        }
         s.toolCount = toolCount;
-        s.pressure = static_cast<int>(a->getContextPressure());
-        s.estimatedTokens = a->getEstimatedContextTokens();
-        s.windowTokens = a->getContextWindowSize();
+        s.pressure = st.pressure;
+        s.estimatedTokens = static_cast<int>(st.estimatedTokens);
+        s.windowTokens = static_cast<int>(st.windowTokens);
     }
     s.bubbles = active().chat;
     s.bubbleKeys = active().chatKeys;
@@ -783,22 +789,22 @@ void App::fillModalSource(view_model::Source& s) {
     }
     if (modal_ == "mcp") {
         s.mcp.visible = true;
-        if (mcp::Manager* m = runtime_ ? runtime_->mcpManager() : nullptr) {
-            for (const auto& name : m->serverNames()) {
-                view_model::McpRow r;
-                r.enabled = m->enabledOf(name);
-                r.trusted = m->trustedOf(name);
-                r.name = name;
-                r.protocol = m->protocolOf(name);
-                r.state = mcp::connStateName(m->connState(name));
-                r.tools = static_cast<int>(m->toolCount(name));
-                s.mcp.rows.push_back(std::move(r));
-            }
-            const auto names = m->serverNames();
-            if (listSelected_ >= 0 && listSelected_ < static_cast<int>(names.size())) {
-                s.mcp.purpose = m->descriptionOf(names[static_cast<size_t>(listSelected_)]);
-                s.mcp.error = m->lastError(names[static_cast<size_t>(listSelected_)]);
-            }
+        // The rows come from the shell's snapshot: the same six fields the panel paints.
+        const std::vector<McpServerState> servers =
+            runtime_ ? runtime_->mcpServers() : std::vector<McpServerState>{};
+        for (const McpServerState& srv : servers) {
+            view_model::McpRow r;
+            r.enabled = srv.enabled;
+            r.trusted = srv.trusted;
+            r.name = srv.name;
+            r.protocol = srv.protocol;
+            r.state = srv.connState;
+            r.tools = static_cast<int>(srv.tools.size());
+            s.mcp.rows.push_back(std::move(r));
+        }
+        if (listSelected_ >= 0 && listSelected_ < static_cast<int>(servers.size())) {
+            s.mcp.purpose = servers[static_cast<size_t>(listSelected_)].description;
+            s.mcp.error = servers[static_cast<size_t>(listSelected_)].lastError;
         }
         s.mcp.selected = listSelected_;
         s.mcp.hint = busy() ? "busy -- finish the current turn first"
@@ -875,10 +881,9 @@ void App::fillModalSource(view_model::Source& s) {
         s.approval.visible = true;
         s.approval.title = "COMMAND APPROVAL";
         s.approval.intro = "This command deletes or overwrites files:";
-        std::optional<ToolCall> call;
-        if (runtime_ && runtime_->agent()) call = runtime_->agent()->pendingApproval();
-        std::string cmd;
-        if (call) cmd = approval_logic::extractCommand(call->arguments);
+        const PendingApproval pending =
+            runtime_ ? runtime_->pendingApproval() : PendingApproval{};
+        std::string cmd = pending.command;
         s.approval.command = cmd.empty() ? "(arguments unreadable)" : cmd;
         const auto files = approval_logic::extractDeleteFiles(cmd);
         const size_t shown = std::min<size_t>(files.size(), 10);
@@ -1012,11 +1017,11 @@ void App::insertChoose(int index) {
 
 std::vector<App::WishRow> App::wishRows() const {
     std::vector<WishRow> out;
-    if (!runtime_ || !runtime_->agent()) {
+    if (!runtime_) {
         out.push_back({"state", "no agent yet"});
         return out;
     }
-    const Wish w = runtime_->agent()->wishSnapshot();
+    const WishView w = runtime_->wish();
     out.push_back({"state", w.active ? (w.blocked ? "blocked" : "running") : "idle"});
     out.push_back({"objective", w.objective.empty() ? "(none)" : w.objective});
     out.push_back({"pass", std::to_string(w.passes)});
@@ -1157,7 +1162,7 @@ void App::saveConfigFromForm() {
 
 void App::clearGrants() {
     form_.cfg.approvalGrants.clear();
-    if (runtime_ && runtime_->agent()) runtime_->agent()->clearGrants();
+    if (runtime_) runtime_->clearGrants();
 }
 
 void App::openWelcomeModal() {
@@ -1261,8 +1266,7 @@ void App::listMove(int delta) {
                       : modal_ == "model"   ? static_cast<int>(modelRows_.size())
                       : modal_ == "palette" ? static_cast<int>(themeRows_.size())
                       : modal_ == "mcp"     ? [&] {
-                            mcp::Manager* m = runtime_ ? runtime_->mcpManager() : nullptr;
-                            return m ? static_cast<int>(m->serverNames().size()) : 0;
+                            return runtime_ ? static_cast<int>(runtime_->mcpServers().size()) : 0;
                         }()
                                             : 0;
     if (modal_ == "palette" && paletteEdit_) {
@@ -1312,12 +1316,10 @@ void App::listActivate() {
     }
     if (modal_ == "mcp") {
         if (busy() || !runtime_) return;
-        mcp::Manager* m = runtime_->mcpManager();
-        if (!m) return;
-        const auto names = m->serverNames();
-        if (listSelected_ < 0 || listSelected_ >= static_cast<int>(names.size())) return;
-        const std::string name = names[static_cast<size_t>(listSelected_)];
-        setMcpEnabled(name, !m->enabledOf(name));
+        const std::vector<McpServerState> servers = runtime_->mcpServers();
+        if (listSelected_ < 0 || listSelected_ >= static_cast<int>(servers.size())) return;
+        const McpServerState& row = servers[static_cast<size_t>(listSelected_)];
+        setMcpEnabled(row.name, !row.enabled);
     }
 }
 
@@ -1400,7 +1402,7 @@ void App::approveTool(int action) {
 }
 
 bool App::approvedAlways() const {
-    return runtime_ && runtime_->agent() && runtime_->agent()->canAlways();
+    return runtime_ && runtime_->canAlways();
 }
 
 void App::newChat() {
@@ -1450,7 +1452,7 @@ void App::restartMcp(const std::string& name) {
         setReceipt(view_model::busyRefusal());
         return;
     }
-    if (mcp::Manager* m = runtime_->mcpManager()) m->restart(name);
+    runtime_->restartMcp(name);
 }
 
 void App::refreshModels() {
@@ -1685,12 +1687,12 @@ void App::appendDerived(Pane& pane, const Message& msg) {
 }
 
 void App::refreshChat(Pane& pane) {
-    if (!pane.rt || pane.state.load() != Pane::State::Ready || !pane.rt->agent()) return;
+    if (!pane.rt || pane.state.load() != Pane::State::Ready) return;
     pane.chat.clear();
     pane.chatKeys.clear();
     pane.lastMessageId = 0;
     harvestSpeakers(pane);
-    auto msgs = pane.rt->agent()->getNewMessagesSince(0);
+    auto msgs = pane.rt->messagesSince(0);
     for (const auto& msg : msgs)
         appendDerived(pane, msg);
 }
@@ -1967,11 +1969,8 @@ void App::tick() {
         if (pane.state.load() != Pane::State::Ready) continue;
         drainNotices(pane);
         harvestSpeakers(pane);
-        if (Agent* a = pane.rt->agent()) {
-            auto newMsgs = a->getNewMessagesSince(pane.lastMessageId);
-            for (const auto& msg : newMsgs)
-                appendDerived(pane, msg);
-        }
+        for (const Message& msg : pane.rt->messagesSince(pane.lastMessageId))
+            appendDerived(pane, msg);
         if (pane.chat.size() > kMaxBubbles) {
             const long drop = static_cast<long>(pane.chat.size() - kMaxBubbles);
             pane.chat.erase(pane.chat.begin(), pane.chat.begin() + drop);
@@ -2076,10 +2075,8 @@ void App::tick() {
                     if (task.state == bg_task::State::Running && task.pid > 0)
                         group.pids.push_back(task.pid);
                 }
-                if (mcp::Manager* mcp = pane.rt->mcpManager()) {
-                    const std::vector<int> pids = mcp->serverPids();
-                    group.pids.insert(group.pids.end(), pids.begin(), pids.end());
-                }
+                for (const McpServerState& srv : pane.rt->mcpServers())
+                    if (srv.pid > 0) group.pids.push_back(srv.pid);
                 // This pane's own runner holds at most one child, and it is this
                 // pane's: no "is exactly one pane busy?" guess any more.
                 if (pane.runner) {

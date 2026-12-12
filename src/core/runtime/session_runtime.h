@@ -46,6 +46,7 @@ using SquadAgentState = projv::SquadAgentState;
 using PendingApproval = projv::PendingApproval;
 using TodoView = projv::TodoView;
 using McpServerState = projv::McpServerState;
+using WishView = projv::WishView;
 
 class SessionRuntime {
   public:
@@ -104,6 +105,9 @@ class SessionRuntime {
     // A front-end paints these; the shell is core, so it may name Message (a host may not).
     std::vector<Message> messagesSince(long long afterId) const;
     bool wishActive() const;
+    WishView wish() const;
+    // The role prompt as text (the daily pane reads its own prompt.md).
+    void setRoleText(const std::string& text);
     // The old value shapes, built from the engine's snapshot. The view model and the status
     // line already speak these, and a shell is the right place to keep one adapter rather
     // than teach two front-ends a second vocabulary.
