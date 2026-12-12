@@ -1,0 +1,30 @@
+# proJV docs
+
+Five things people actually come here to do. One page each; nothing else to read first.
+
+| You want to | Read |
+|---|---|
+| **build it** — clone → build → package, on Windows or Linux, app or SDK | [build](build.md) |
+| **use it now** — unzip, paste a key, start working | [first-run](first-run.md) |
+| **change its behaviour** — prompt, skill, squad, theme, MCP server, daily routine | [customize](customize.md) |
+| **work on the TUI or the window** — where to edit, how to see the change | [front-end](front-end.md) |
+| **work on the engine** — turns, sessions, tools, the SDK surface | [engine](engine.md) |
+| look something up — a slash command, a key, a config field | [reference](reference.md) |
+| the rules a change must keep | [decisions](dev-guide/decisions.md) |
+| which test covers what | [test map](dev-guide/test-map.md) (generated) |
+
+Two rules this set keeps, because the previous set broke them:
+
+- **One audience per page.** A first run is not a build, and neither is a refactor.
+- **A fact is stated where it is checked.** Paths, commands and defaults here were taken from
+  the tree at the commit that wrote them; when one moves, this page moves with it.
+
+The `zh/` tree mirrors this one file for file.
+
+## What proJV is, in one paragraph
+
+A native C++20 agent for the DeepSeek API. One engine (`projv_harness/`) drives three
+front-ends: a terminal UI (`proJV_tui`), a desktop window (`proJV_studio`), and a headless
+`run` subcommand for scripts. The same engine is also a library — `projv::sdk` — so another
+program can embed it, with six numbered demos in `example/` to copy from. Everything
+extensible is a file under `projv_files/`, and the program loads no code from disk.

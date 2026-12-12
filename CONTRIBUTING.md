@@ -7,13 +7,11 @@ lives in the dev guide.
 
 ## Before you start
 
-1. Read [docs/en/dev-guide/README.md](docs/en/dev-guide/README.md) -- request
-   path, build commands, code conventions (threading, cancellation, error
-   format, test seams).
-2. Skim [module-map.md](docs/en/dev-guide/module-map.md) to find the module your
-   change belongs to.
-3. Find your change in [recipes.md](docs/en/dev-guide/recipes.md) -- it lists the
-   files to touch, in order.
+1. [docs/en/build.md](docs/en/build.md) -- the two commands, and the gates.
+2. [docs/en/engine.md](docs/en/engine.md) -- which module your change belongs to, and the
+   test that will tell you.
+3. [docs/en/customize.md](docs/en/customize.md) -- if the change is a file rather than C++
+   (a prompt, a skill, a squad, a theme), it belongs there and not in the code.
 
 ## Build and test
 
@@ -44,7 +42,7 @@ whether it is stale.
 The SDK has its own two folders. `tests/sdk/` is the acceptance -- a sixth label, `sdk`:
 six goal files that assert, exit non-zero on failure and need no API key.
 `examples/` is the demo set a reader copies from: no assertions, five to twenty lines
-each (`docs/en/dev-guide/sdk.md`).
+each (`docs/en/engine.md`).
 
 ```bash
 cmake --build build --config Release --target projv_demos   # the demos

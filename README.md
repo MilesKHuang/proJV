@@ -54,13 +54,13 @@
    `/monica D:\path\to\project`.
 
 Two front-ends, one engine: `proJV_tui` (terminal) and `proJV_studio` (window) do
-the same thing, with the same keys; see [the studio](docs/en/dev-guide/studio-gui.md).
+the same thing, with the same keys; see [the studio](docs/en/front-end.md).
 
 Windows may warn about the unsigned binary (SmartScreen -> "More info" ->
 "Run anyway"). Linux needs `libcurl4-openssl-dev` and `libsdl2-dev` if you build
 from source.
 
-Prefer to build? -> [install guide](docs/en/user-guide/01-install.md)
+Prefer to build? -> [install guide](docs/en/build.md)
 
 ---
 
@@ -93,7 +93,7 @@ Prefer to build? -> [install guide](docs/en/user-guide/01-install.md)
 | **MCP servers** | point `projv_files/mcp.json` at an external process and its tools become callable as `mcp__server__tool`; the process is spawned once and reused across turns, `F5` to toggle it |
 | **Cost awareness** | live token counts and a price estimate from `config.toml` |
 
-Details -> [user guide](docs/en/user-guide/README.md) · [squads](docs/en/user-guide/06-squads.md) · [pytool](docs/en/user-guide/07-pytool.md) · [MCP](docs/en/user-guide/10-mcp.md)
+Details -> [user guide](docs/en/README.md) · [squads](docs/en/customize.md) · [pytool](docs/en/customize.md) · [MCP](docs/en/customize.md)
 
 ---
 
@@ -101,16 +101,16 @@ Details -> [user guide](docs/en/user-guide/README.md) · [squads](docs/en/user-g
 
 - File tools are confined to the workspace and `projv_files/`; `sessions/` and `logs/` are read-only to the model.
 - Shell commands that delete or overwrite ask first; disk formatting and partitioning are refused outright.
-- There is **no OS sandbox**: `exec_shell`, squads and MCP servers run as your user. Full detail and a Docker recipe: [security model](docs/en/dev-guide/security-model.md).
+- There is **no OS sandbox**: `exec_shell`, squads and MCP servers run as your user. Full detail and a Docker recipe: [security model](docs/en/reference.md).
 
 ## Where to go next
 
 | You want to | Go to |
 |-------------|-------|
-| use it daily | [user guide](docs/en/user-guide/README.md) |
-| run or write squads | [squads](docs/en/user-guide/06-squads.md) |
-| define your own workflow | [authoring a squad](docs/en/user-guide/09-squads-authoring.md) |
-| change the code | [dev guide](docs/en/dev-guide/README.md) · [module map](docs/en/dev-guide/module-map.md) · [recipes](docs/en/dev-guide/recipes.md) |
+| use it daily | [user guide](docs/en/README.md) |
+| run or write squads | [squads](docs/en/customize.md) |
+| define your own workflow | [authoring a squad](application/projv_files/squads/_authoring/squad-authoring.md) |
+| change the code | [dev guide](docs/en/README.md) · [module map](docs/en/engine.md) · [recipes](docs/en/customize.md) |
 | contribute | [CONTRIBUTING](CONTRIBUTING.md) |
 
 ---

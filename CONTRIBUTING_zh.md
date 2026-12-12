@@ -6,10 +6,10 @@
 
 ## 动手之前
 
-1. 先读 [docs/zh/dev-guide/README.md](docs/zh/dev-guide/README.md)：请求链路、
-   编译命令、代码约定（线程模型、取消、错误格式、测试缝）。
-2. 翻一下 [module-map.md](docs/zh/dev-guide/module-map.md)，找到你的改动属于哪个模块。
-3. 在 [recipes.md](docs/zh/dev-guide/recipes.md) 里找对应配方 —— 它按顺序列出要改的文件。
+1. [docs/zh/build.md](docs/zh/build.md) —— 两条命令，以及几道闸门。
+2. [docs/zh/engine.md](docs/zh/engine.md) —— 你的改动属于哪个模块，哪条测试会告诉你结果。
+3. [docs/zh/customize.md](docs/zh/customize.md) —— 如果这个改动是一个文件（提示词、skill、
+   squad、主题）而不是 C++，它属于那里，不属于代码。
 
 ## 编译与测试
 
@@ -36,7 +36,7 @@ ctest --test-dir build -C Release -L engine       # 单个模块（engine|tools|
 
 SDK 有两个目录、两种读者。`tests/sdk/` 是验收，第六个标签 `sdk`：六个 goal 文件，带断言、
 失败退出非零、不需要 API key。`examples/` 是给人抄的范例：不带断言，每个五到二十行
-（见 `docs/zh/dev-guide/sdk.md`）。
+（见 `docs/zh/engine.md`）。
 
 ```bash
 cmake --build build --config Release --target projv_demos   # 范例

@@ -53,12 +53,12 @@
 3. **发一条消息**：让它读文件、改 bug，或者跑 `/monica D:\path\to\project`。
 
 一套引擎、两个前端：`proJV_tui`（终端）与 `proJV_studio`（窗口）功能与键位一致，
-见 [studio](docs/zh/dev-guide/studio-gui.md)。
+见 [studio](docs/zh/front-end.md)。
 
 Windows 可能提示二进制未签名（SmartScreen ->「更多信息」->「仍要运行」）。
 Linux 自行编译时需要 `libcurl4-openssl-dev` 与 `libsdl2-dev`。
 
-想自己编译？-> [安装指南](docs/zh/user-guide/01-install.md)
+想自己编译？-> [安装指南](docs/zh/build.md)
 
 ---
 
@@ -91,7 +91,7 @@ Linux 自行编译时需要 `libcurl4-openssl-dev` 与 `libsdl2-dev`。
 | **MCP server** | 在 `projv_files/mcp.json` 里指向一个外部进程，它的工具就能以 `mcp__server__tool` 被调用；进程只拉一次、跨回合复用，`F5` 开关 |
 | **成本可见** | 实时 token 数与 `config.toml` 里价格表的费用估算 |
 
-细节 -> [用户指南](docs/zh/user-guide/README.md) · [编排](docs/zh/user-guide/06-squads.md) · [pytool](docs/zh/user-guide/07-pytool.md) · [MCP](docs/zh/user-guide/10-mcp.md)
+细节 -> [用户指南](docs/zh/README.md) · [编排](docs/zh/customize.md) · [pytool](docs/zh/customize.md) · [MCP](docs/zh/customize.md)
 
 ---
 
@@ -100,16 +100,16 @@ Linux 自行编译时需要 `libcurl4-openssl-dev` 与 `libsdl2-dev`。
 - 文件工具只能在 工作区 与 `projv_files/` 内活动；`sessions/`、`logs/` 对模型只读。
 - 会删除或覆盖的 shell 命令先问一次；格式化与分区类命令直接拒绝。
 - **没有 OS 沙箱**：`exec_shell`、编排、MCP 服务器都以你的身份运行。细节与 Docker 方案见
-  [安全边界](docs/zh/dev-guide/security-model.md)。
+  [安全边界](docs/zh/reference.md)。
 
 ## 接下来去哪儿
 
 | 你想 | 去这里 |
 |------|-------|
-| 日常使用 | [用户指南](docs/zh/user-guide/README.md) |
-| 跑 / 写编排 | [编排](docs/zh/user-guide/06-squads.md) |
-| 定义自己的流程 | [编写 squad](docs/zh/user-guide/09-squads-authoring.md) |
-| 改代码 | [开发指南](docs/zh/dev-guide/README.md) · [模块地图](docs/zh/dev-guide/module-map.md) · [recipes](docs/zh/dev-guide/recipes.md) |
+| 日常使用 | [用户指南](docs/zh/README.md) |
+| 跑 / 写编排 | [编排](docs/zh/customize.md) |
+| 定义自己的流程 | [编写 squad](application/projv_files/squads/_authoring/squad-authoring.md) |
+| 改代码 | [开发指南](docs/zh/README.md) · [模块地图](docs/zh/engine.md) · [recipes](docs/zh/customize.md) |
 | 参与贡献 | [CONTRIBUTING_zh](CONTRIBUTING_zh.md) |
 
 ---

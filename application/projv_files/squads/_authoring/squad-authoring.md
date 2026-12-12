@@ -13,14 +13,12 @@ tree; the same content is on the project's documentation site.
 
 ---
 
-# 09 - Authoring a squad: the sub-agent orchestra, without reading the source
-
-> [中文](../../zh/user-guide/09-squads-authoring.md) | **English**
+# Authoring a squad: the sub-agent orchestra, without reading the source
 
 > Audience: a person or an agent that must produce a **working** squad folder.
 > Everything you need is on this page. No C++ knowledge required.
-> Deep dive: [module map](../dev-guide/module-map.md) (where the engine lives),
-> [recipes](../dev-guide/recipes.md).
+> Deep dive: [module map](../../../../docs/en/engine.md) (where the engine lives),
+> [recipes](../../../../docs/en/customize.md).
 
 ---
 

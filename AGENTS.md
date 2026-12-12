@@ -78,11 +78,10 @@ Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
   (`src/core/context/context_assembler.cpp`) is the only list of tools the model reads: do not
   re-add a tool inventory to `prompts/*.md`, and never let the seed contain the allowlist
   trigger literally (`parseAvailableTools` would read the prose as a tool list).
-- `include/projv/sdk.h` is the ONE public header and it includes nothing from `src/`. A
+- `include/projv/sdk.h` is the ONE public header and it includes nothing from the tree. A
   second header under `include/` needs the same rule (self-contained) and a line in
-  `docs/en+zh/dev-guide/sdk.md`; the internal glue belongs in `src/sdk/harness_impl.h`.
-  Nothing outside `src/sdk/` may include that glue, and `src/sdk/` may not include
-  `tools/` or `view/` (`check_deps.py` module `sdk`).
+  `docs/en|zh/engine.md`; the internal glue stays in `projv_harness/sdk/harness_impl.h`,
+  which nothing outside `sdk/` may include (`check_deps.py` module `sdk`).
 - Do not change the version anywhere except `project(proJV VERSION ...)` in `CMakeLists.txt`.
 - Do not modify `external/` (vendored third-party code). A new vendored directory is
   allowed only by adding a row to the "Vendored dependencies" table below; once it
