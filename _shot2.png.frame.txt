@@ -1,2 +1,0 @@
-frames 29
-ms_per_frame 3.143
