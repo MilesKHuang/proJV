@@ -413,6 +413,20 @@ install(FILES
         "${CMAKE_SOURCE_DIR}/LICENSE"
         DESTINATION .)
 
+# --- The SDK half of the release -----------------------------------------
+# A release is an application AND a library: the header and the static library travel with the
+# binaries, under sdk/, so a consumer who downloads the archive can also embed the engine.
+# sdk/ is deliberately outside the dependency pruning below (which removes include/ and lib/ at
+# the root, where the vendored projects put THEIR artifacts).
+set_target_properties(proJV_lib PROPERTIES EXPORT_NAME sdk)
+install(TARGETS proJV_lib ARCHIVE DESTINATION sdk/lib)
+install(FILES "${CMAKE_SOURCE_DIR}/projv_harness/include/projv/sdk.h"
+        DESTINATION sdk/include/projv)
+install(FILES "${CMAKE_SOURCE_DIR}/cmake/sdk/README.md"
+        DESTINATION sdk)
+install(FILES "${CMAKE_SOURCE_DIR}/cmake/sdk/projv-config.cmake"
+        DESTINATION sdk/lib/cmake/projv)
+
 # Prune dependency install artifacts. The bundled dep subprojects (FTXUI /
 # SQLiteCpp / libcurl) register install() rules that drop their headers and
 # static libs under include/ lib/ bin/ share/ in the staging tree. Our own

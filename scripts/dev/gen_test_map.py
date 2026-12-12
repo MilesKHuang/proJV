@@ -57,6 +57,9 @@ ZH_HEAD = '''# 测试地图
 | 单个模块 | `ctest --test-dir build -C Release -L engine` |
 | 全部 | `ctest --test-dir build -C Release` |
 | 单个用例 | `build/tests/Release/proJV_tests_engine.exe -tc="<name>"` |
+
+「用例」是这个文件里 `TEST_CASE` 的数量；「钉住什么」引用的是测试文件自己的首行注释
+（源码里是英文），没有注释时取第一个用例标题——所以这一列是代码的原话，不是译文。
 '''
 
 
@@ -91,11 +94,21 @@ def parse_sdk_goals():
     return ['sdk/%s.cpp' % l.strip() for l in m.group(1).splitlines() if l.strip()]
 
 
+ZH_DESC = {
+    'engine': 'agent、skill、上下文、会话、运行时、MCP、每日例行',
+    'tools': '内建工具与路径矩阵',
+    'client': 'DeepSeek 客户端、错误文本、命令行参数',
+    'view': '视图模型、共享推导、golden 渲染',
+    'studio': 'studio 设计系统与文字层',
+    'examples': 'SDK 的 goal 文件——每个都带断言、失败退出非零，且不需要 API key',
+}
+
+
 CASE_RE = re.compile(r'TEST_CASE\("([^"]{3,90})"')
 LEAD_RE = re.compile(r'^\s*//\s*(\S.*)$')
 
 
-def describe(root, rel):
+def describe(root, rel, lang='en'):
     """(cases, pins) for one test file: count, and the file's own one-liner."""
     path = os.path.join(root, 'tests', rel)
     try:
@@ -114,27 +127,40 @@ def describe(root, rel):
     if not lead and cases:
         lead = cases[0]
     if len(cases) > 1:
-        lead += " (and " + str(len(cases) - 1) + " more case" + ("" if len(cases) == 2 else "s") + ")"
+        more = len(cases) - 1
+        if lang == 'zh':
+            lead += "（还有 %d 个用例）" % more
+        else:
+            lead += " (and " + str(more) + " more case" + ("" if more == 1 else "s") + ")"
     return len(cases), lead
 
 
-def render(lists, head, col_name, note, examples_note, root):
+def render(lists, head, col_name, note, examples_note, root, lang='en'):
     lines = [head, '']
     for var, exe, label, desc in TARGETS:
         files = lists[var]
         lines.append('## `%s` (%s)' % (exe, label))
         lines.append('')
-        lines.append('%s: %s.' % (note, examples_note if label == 'examples' else desc))
+        if lang == 'zh':
+            lines.append('覆盖：%s。' % ZH_DESC.get(label, desc))
+        else:
+            lines.append('%s: %s.' % (note, examples_note if label == 'examples' else desc))
         lines.append('')
-        lines.append('| File | Cases | %s |' % ('Pins' if col_name == 'files' else '钉住什么'))
+        if lang == 'zh':
+            lines.append('| 文件 | 用例 | 钉住什么 |')
+        else:
+            lines.append('| File | Cases | Pins |')
         lines.append('|---|---|---|')
         total = 0
         for f in files:
-            n, pins = describe(root, f)
+            n, pins = describe(root, f, lang)
             total += n
             lines.append('| `%s` | %d | %s |' % (f, n, pins.replace('|', '\\|')))
         lines.append('')
-        lines.append('%d file(s), %d case(s).' % (len(files), total))
+        if lang == 'zh':
+            lines.append('%d 个文件，%d 个用例。' % (len(files), total))
+        else:
+            lines.append('%d file(s), %d case(s).' % (len(files), total))
         lines.append('')
     return '\n'.join(lines)
 
@@ -148,10 +174,10 @@ def main():
         os.path.join(root, 'docs', 'en', '08_test_map.md'):
             render(lists, EN_HEAD, 'files', 'Covers',
                    'the SDK goal files -- each one asserts, exits non-zero on failure '
-                   'and needs no API key.', root),
+                   'and needs no API key.', root, 'en'),
         os.path.join(root, 'docs', 'zh', '08_test_map.md'):
             render(lists, ZH_HEAD, '文件', '覆盖',
-                   'SDK 的 goal 文件——每个都带断言、失败退出非零，且不需要 API key。', root),
+                   'SDK 的 goal 文件——每个都带断言、失败退出非零，且不需要 API key。', root, 'zh'),
     }
     stale = []
     for path, text in outputs.items():

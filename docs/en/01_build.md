@@ -69,20 +69,34 @@ README.md  README_zh.md  LICENSE
 Created on first run, deliberately not shipped: `config.toml` (your key), `prompts/` (you may
 have edited it), `mcp.json`, `memory.md`, `sessions/`, `logs/`.
 
-**Headers and static library are NOT in the release.** There is no `include/projv/`, no
-`libprojv.a`, no `.lib`, no CMake package config — so `find_package(projv)` does not work today.
-A release is an application: two binaries and their data folder.
+**The release also carries the library half**, under `sdk/`:
 
-If you want the library half, there are two honest routes:
+```
+sdk/include/projv/sdk.h                    the whole public surface, one header
+sdk/lib/libprojv_lib.a | proJV_lib.lib     the engine as a static library
+sdk/lib/cmake/projv/projv-config.cmake     a package config
+sdk/README.md                              the link line per platform
+```
 
-| You want | Do |
-|---|---|
-| to embed the engine in your own program | vendor this repository and `add_subdirectory(projv)`, then `target_link_libraries(app PRIVATE projv::sdk)` — the alias points at the same `proJV_lib`, and `include/` is already a `PUBLIC` include dir |
-| a real `find_package(projv)` install | not implemented: `cmake --install` installs the binaries only. Adding it means an `install(FILES include/projv/sdk.h)`, an `install(TARGETS proJV_lib EXPORT ...)` and a `projvConfig.cmake`; the work is listed in [07_decisions](07_decisions.md) as open |
+So a consumer who downloads the archive can embed the engine without cloning anything:
 
-What the library needs at link time is what the app needs: curl (`libcurl` on Windows, the
-system's on Linux) and SQLite (vendored, built into the library). See
-[05_engine](05_engine.md) for what is inside it.
+```cmake
+find_package(projv REQUIRED)      # -Dprojv_DIR=<release>/sdk/lib/cmake/projv
+target_link_libraries(myapp PRIVATE projv::sdk)
+```
+
+```cpp
+#include <projv/sdk.h>
+projv::Harness h({.apiKey = key, .workspace = "."});
+```
+
+The library needs what the app needs at link time — curl (the vendored static lib on Windows, the
+system's on Linux) and the system frameworks listed in `sdk/README.md`; SQLite is compiled in. The
+window half (Dear ImGui, SDL2, OpenGL) is **not** in the library: a host draws its own interface.
+
+What is not promised: ABI stability. The header is source-compatible, the library is C++20 built
+with MSVC 2019+ or gcc 11 — rebuild it with the same toolchain as your program. Inside:
+[05_engine](05_engine.md).
 
 ## 4. Options worth knowing
 

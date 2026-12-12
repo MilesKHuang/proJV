@@ -65,19 +65,33 @@ README.md  README_zh.md  LICENSE
 首次运行时生成、故意不打进包：`config.toml`（你的 key）、`prompts/`（你可能改过）、`mcp.json`、
 `memory.md`、`sessions/`、`logs/`。
 
-**头文件与静态库不在 release 里。** 没有 `include/projv/`、没有 `libprojv.a`/`.lib`、没有 CMake
-package config —— 所以今天 `find_package(projv)` 是**不可用**的。**release 是一个应用**：两个二进制
-和它们的数据文件夹。
+**release 里也带库那一半**，放在 `sdk/`：
 
-要库那一半，只有两条诚实的路：
+```
+sdk/include/projv/sdk.h                    整个公开界面，一个头文件
+sdk/lib/libprojv_lib.a | proJV_lib.lib     引擎，静态库
+sdk/lib/cmake/projv/projv-config.cmake     package config
+sdk/README.md                              各平台的链接行
+```
 
-| 你想要 | 做法 |
-|---|---|
-| 把引擎嵌进自己的程序 | vendor 本仓库，`add_subdirectory(projv)`，再 `target_link_libraries(app PRIVATE projv::sdk)`；别名指向同一个 `proJV_lib`，`include/` 已经是 `PUBLIC` 的 include 目录 |
-| 真正的 `find_package(projv)` | **没实现**：`cmake --install` 只装二进制。要做需要 `install(FILES include/projv/sdk.h)`、`install(TARGETS proJV_lib EXPORT ...)` 和一个 `projvConfig.cmake`；这件事在 [07_decisions](07_decisions.md) 里列为未完成 |
+所以下载压缩包的人不用 clone 就能嵌入引擎：
 
-链接期需要的东西和应用一样：curl（Windows 上 vendored，Linux 用系统的）和 SQLite（vendored，编进库里）。
-库里面是什么见 [05_engine](05_engine.md)。
+```cmake
+find_package(projv REQUIRED)      # -Dprojv_DIR=<release>/sdk/lib/cmake/projv
+target_link_libraries(myapp PRIVATE projv::sdk)
+```
+
+```cpp
+#include <projv/sdk.h>
+projv::Harness h({.apiKey = key, .workspace = "."});
+```
+
+链接期需要和应用一样的东西 —— curl（Windows 用 vendored 的静态库，Linux 用系统的）以及
+`sdk/README.md` 里列的系统库；SQLite 已经编进库里。窗口那一半（Dear ImGui、SDL2、OpenGL）**不在**
+库里：宿主自己画界面。
+
+不承诺的：ABI 稳定。头文件源码兼容，库是 C++20、用 MSVC 2019+ 或 gcc 11 编的 —— 用和你的程序相同的
+工具链重新编译它。里面是什么见 [05_engine](05_engine.md)。
 
 ## 4. 值得知道的编译开关
 
