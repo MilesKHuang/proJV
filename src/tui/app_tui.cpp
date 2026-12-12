@@ -1,5 +1,6 @@
 // proJV TUI -- the view shell (design 08). Everything that is not drawing lives
-// in core/Engine; this file only forwards, plus the bubble list.
+// in the shell (core/runtime/session_runtime.h); this file only forwards, plus the
+// bubble list.
 #include "tui/app_tui.h"
 
 #include "core/store/config.h"

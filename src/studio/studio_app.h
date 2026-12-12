@@ -1,6 +1,6 @@
 // proJV studio -- the ImGui front-end's state and actions (design 08.5).
 //
-// Same split as the TUI: Engine owns the work, this class owns what is on
+// Same split as the TUI: the shell owns the work, this class owns what is on
 // screen. It never calls Agent or SquadRunner internals; it submits lines, drives
 // the runtime's actions, and projects the result through view_model.
 //
@@ -9,7 +9,7 @@
 // from view_model::build(), which is the same derivation the TUI is pinned to.
 //
 // Since the left column landed, a window can own SEVERAL panes. A pane is one
-// Engine plus the state that belongs to it alone (its chat, its prompt
+// shell plus the state that belongs to it alone (its chat, its prompt
 // line, its derived Screen); the chrome (header, footer, modals, the file tree, the
 // resource gauges) is shared and reads the ACTIVE pane. `runtime_` is a cached
 // pointer to the active pane's runtime, which is why the turn-driving code still
@@ -105,7 +105,7 @@ struct Pane {
     // used to cancel pane B's shell, because both panes shared one runner and
     // Cancel() targets "the current process" of that shared object.
     //
-    // Declared BEFORE rt so it is destroyed AFTER it: ~Engine() cancels a
+    // Declared BEFORE rt so it is destroyed AFTER it: ~SessionRuntime() cancels a
     // running turn through the runner, and that pointer must still be alive.
     std::unique_ptr<IProcessRunner> runner;
     std::unique_ptr<SessionRuntime> rt;

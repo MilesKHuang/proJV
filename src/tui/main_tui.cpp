@@ -1,3 +1,4 @@
+#include "core/mcp/mcp_manager.h"  // --mcp-check: a probe
 // proJV TUI -- FTXUI event loop + App wiring (replaces the ImGui/GLFW main loop).
 #include "tui/terminal.h"
 #include "tui/app_tui.h"
@@ -34,7 +35,6 @@
 #include "core/runtime/events.h"
 #include "view/view_model.h"
 #include "core/runtime/help_text.h"
-#include "core/runtime/engine.h"
 #include "platform/app/terminal_status.h"
 
 #include <ftxui/component/component.hpp>
@@ -447,7 +447,7 @@ static int runMcpCheck(int argc, char** argv) {
 // ---- `run`: the headless front-end (design 08) --------------------------
 //
 // No terminal is touched: no initTerminal, no FTXUI, no OSC 7501. Everything it
-// does goes through Engine, so this function is a printer, nothing else.
+// does goes through the shell, so this function is a printer, nothing else.
 namespace {
 
 int runHeadless(const cli_args::RunOptions& o, IProcessRunner* runner) {
