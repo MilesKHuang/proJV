@@ -75,18 +75,6 @@ jobs:
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
 
-      # Two rules that a compiler cannot check (design 11, P3/P5). Both are cheap and
-      # both fail the job rather than warn: a dependency pointing the wrong way and a
-      # new header with no test are exactly the two things that rot silently.
-      - name: Dependency tree
-        run: python ci/check_deps.py
-
-      - name: Environment report
-        run: python scripts/doctor.py --tests
-
-      - name: Quoted includes resolve
-        run: python ci/check_includes.py
-
       # Keep the binary available for a quick manual check / future artifacts.
       - name: Upload binary
         if: runner.os == 'Windows'

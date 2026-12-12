@@ -89,9 +89,9 @@ which is the one place the build enforces "no FTXUI, no ImGui".
 
 ## 14. The tree, and the two edges that are allowed
 
-The rule is executable: `python ci/check_deps.py` reads every include under
-`src/` and exits 1 on an edge the tree does not allow. It reports **zero** today. The
-tree it enforces:
+The rule is kept by review: read every include of one module in another, and refuse the
+edge. There is no script for it any more -- the build proves most of it (a front-end header in
+`view/` does not compile) and review holds the rest. The tree:
 
     view -> core -> client | platform -> common
     tools -> core

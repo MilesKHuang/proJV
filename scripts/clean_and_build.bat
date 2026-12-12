@@ -2,7 +2,7 @@
 chcp 65001 >nul
 setlocal
 
-set BUILD_DIR=%~dp0..\build
+for %%I in ("%~dp0..\build") do set BUILD_DIR=%%~fI
 set REPO=%~dp0..
 set VCVARS="C:\Program Files (x86)\Microsoft Visual Studio\2019\Community\VC\Auxiliary\Build\vcvarsall.bat"
 
@@ -63,7 +63,7 @@ if errorlevel 1 (
     echo [FAIL] cpack not found
     exit /b 1
 )
-cpack --config "%BUILD_DIR%\CPackConfig.cmake" -G ZIP -C Release
+cpack --config "%BUILD_DIR%\CPackConfig.cmake" -G ZIP -C Release -B "%BUILD_DIR%\dist"
 if errorlevel 1 (
     echo [FAIL] Packaging failed
     exit /b 1
@@ -71,6 +71,6 @@ if errorlevel 1 (
 
 echo.
 echo Build OK  - Exe:  %BUILD_DIR%\Release\proJV_tui.exe
-echo Package  - Zip:  see the CPack line above (%BUILD_DIR%\proJV-*.zip)
+echo Package  - Zip:  %BUILD_DIR%\dist\proJV-*.zip
 echo The zip contains the binaries + a complete projv_files\ (copy both to run).
 endlocal

@@ -31,11 +31,11 @@ ctest --test-dir build -C Release -L engine       # 单个模块（engine|tools|
 
 新行为要配新测试，放进 `tests/CMakeLists.txt` 里对应的那份清单（`ENGINE_TESTS`、
 `TOOLS_TESTS`、`CLIENT_TESTS`、`VIEW_TESTS`、`STUDIO_TESTS`）——它们不是通配。修 bug
-要先有能复现的测试。哪个目标覆盖哪一块看 `docs/zh/08_test_map.md`，那份地图是
-生成的：动了清单就跑 `python scripts/gen_test_map.py`，`--check` 看它是否过期。
+要先有能复现的测试。哪块测什么看 `docs/zh/08_test_map.md`（那是一份快照；当前清单读
+`tests/CMakeLists.txt`）。
 
 SDK 有两个目录、两种读者。`tests/sdk/` 是验收，第六个标签 `sdk`：六个 goal 文件，带断言、
-失败退出非零、不需要 API key。`examples/` 是给人抄的范例：不带断言，每个五到二十行
+失败退出非零、不需要 API key。`example/` 是给人抄的范例：不带断言，每个五到二十行
 （见 `docs/zh/05_engine.md`）。
 
 ```bash
@@ -43,16 +43,13 @@ cmake --build build --config Release --target projv_demos   # 范例
 ctest --test-dir build -C Release -L sdk                    # 验收
 ```
 
-编译器查不了的三件事，同样属于"可合并"的一部分：
+编译器查不了的那一件事，同样属于"可合并"的一部分 —— 行为回归：
 
 ```bash
-python ci/check_deps.py       # 哪个模块可以 include 哪个
-python scripts/doctor.py      # 新头文件必须被某个测试包含
-python ci/check_includes.py   # 每个引号 include 都能解析
+python tests/baseline/run.py --check   # 事件流、视图模型、请求形状、用例数
 ```
 
-CI 在 `ctest` 之后跑这三条；当一次改动声称"行为不变"时，用
-`scripts/baselines.ps1 -Check` 比对事件流、视图模型和用例数。
+当一次改动声称"行为不变"时，这四份必须逐字节相同；真的变了，读 diff 之后再 `--record`。
 
 ## 分支与提交
 

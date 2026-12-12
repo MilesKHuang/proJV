@@ -79,8 +79,8 @@ assistant 消息里含 tool call 时，推理文本要在下一次请求里带�
 
 ## 14. 树的规则，以及允许保留的两条边
 
-树的规则是可执行的：`python ci/check_deps.py` 读 `src/` 下每一个 include，
-出现树不允许的边就以 1 退出。今天它报 **0 条**。它守的树是：
+这条规则靠人读、靠评审守：看每一处 include，出现树不允许的边就要在评审里被拦下。
+它守的树是：
 
     view -> core -> client | platform -> common
     tools -> core

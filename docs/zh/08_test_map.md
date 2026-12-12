@@ -1,5 +1,8 @@
 # 测试地图
 
+**这是一份快照，不是生成页。** 它描述 `b10f179` 时的树；之后新增的测试不会出现在这里。
+当前清单看 `tests/CMakeLists.txt`，当前目标看 `ctest -N`。
+
 哪个可执行覆盖哪一块，以及跑它的命令。由 `scripts/dev/gen_test_map.py` 从
 `tests/CMakeLists.txt` 生成——不要手改。
 

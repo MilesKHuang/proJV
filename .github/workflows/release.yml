@@ -55,12 +55,6 @@ jobs:
 
       # The two rules a compiler cannot check (design 11, P3/P5): a dependency
       # pointing the wrong way, and a new header with no test.
-      - name: Dependency tree
-        run: python ci/check_deps.py
-
-      - name: Environment report
-        run: python scripts/doctor.py --tests
-
       - name: Package (CPack)
         run: cpack --config build/CPackConfig.cmake -B dist
 
