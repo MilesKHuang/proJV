@@ -322,6 +322,10 @@ struct HarnessState {
     int toolProgressCurrent = 0;
     int toolProgressTotal = 0;
     bool cancelling = false;
+    // How much conversation there is. Counts, not rows: a host that paints "42 messages"
+    // must not translate forty-two messages to find out.
+    int messageCount = 0;
+    int toolMessageCount = 0;
     // Context pressure, for a gauge: 0 low .. 3 critical, plus the two sizes it came from.
     int pressure = 0;
     size_t estimatedTokens = 0;

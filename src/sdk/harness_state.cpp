@@ -53,6 +53,10 @@ HarnessState snapshotOf(Engine& rt) {
         break;
     }
     s.activity = st.statusMessage;
+    s.messageCount = static_cast<int>(rt.agent()->getSession().messageCount());
+    // One pass over the context, no translation: what the panel counts.
+    for (const Message& m : rt.agent()->getSession().getContextMessages())
+        if (m.role == "tool") ++s.toolMessageCount;
     s.streamingText = st.streamingText;
     s.reasoningText = st.reasoningText;
     s.errorText = st.errorMessage;

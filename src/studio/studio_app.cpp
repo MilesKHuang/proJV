@@ -661,12 +661,10 @@ void App::fillSource() {
             if (rate > 0.0) pane.heldRate = rate;
         }
 
-        const std::vector<Message> rows = runtime_->messagesSince(0);
-        s.msgCount = static_cast<int>(rows.size());
-        int toolCount = 0;
-        for (const Message& m : rows)
-            if (m.role == "tool") ++toolCount;
-        s.toolCount = toolCount;
+        // Counters, not rows: the panel wants two numbers, and translating the whole
+        // transcript per frame to count them is what made a long session crawl.
+        s.msgCount = st.messageCount;
+        s.toolCount = st.toolMessageCount;
         s.pressure = st.pressure;
         s.estimatedTokens = static_cast<int>(st.estimatedTokens);
         s.windowTokens = static_cast<int>(st.windowTokens);

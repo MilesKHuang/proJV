@@ -140,6 +140,7 @@ void TuiApp::drainNotices() {
 
 void TuiApp::syncChatFromAgent() {
     if (!runtime_) return;
+    frameState_ = runtime_->state(); // one snapshot per frame, not one per getter
     drainNotices();
     harvestSpeakers();
 
@@ -187,8 +188,8 @@ status_bar::Data TuiApp::getStatusBarData() const {
     }
     // Five numbers, all of them from the engine's snapshot: no Agent, no Session, and no
     // second derivation of what "pressure" means.
-    const HarnessState st = runtime_->state();
-    d.msgCount = static_cast<int>(runtime_->messagesSince(0).size());
+    const HarnessState& st = frameState_;
+    d.msgCount = st.messageCount;
     d.pressure = static_cast<Session::PressureLevel>(st.pressure);
     d.estimatedTokens = st.estimatedTokens;
     d.windowTokens = st.windowTokens;

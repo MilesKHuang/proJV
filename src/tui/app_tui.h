@@ -57,6 +57,8 @@ class TuiApp {
 
     // Live agent status / phase (forwarded for streaming rendering).
     AgentStatus getStatus() const { return runtime_ ? runtime_->status() : AgentStatus{}; }
+    const HarnessState& frameState() const { return frameState_; }
+
     AgentPhase getPhase() const {
         if (!runtime_) return AgentPhase::Idle;
         const std::string p = runtime_->state().phase;
@@ -154,6 +156,9 @@ class TuiApp {
     void drainNotices();
 
     std::unique_ptr<SessionRuntime> runtime_;
+    // Rebuilt once per frame (syncChatFromAgent) and read by every getter: building the
+    // snapshot is not free -- its pressure estimate walks the conversation.
+    HarnessState frameState_;
 
     std::vector<bubble_model::Bubble> chatHistory;
     int64_t lastMessageId_ = 0;
