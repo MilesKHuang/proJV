@@ -32,7 +32,11 @@ void Agent::publishStatus(bool force) {
     if (!force && now - lastPublishMs_.load(std::memory_order_relaxed) < kStatusPublishIntervalMs)
         return;
     lastPublishMs_.store(now, std::memory_order_relaxed);
-    status_.store(std::make_shared<const AgentStatus>(statusDraft_), std::memory_order_release);
+    {
+        auto next = std::make_shared<const AgentStatus>(statusDraft_);
+        std::lock_guard<std::mutex> lk(statusMutex_);
+        status_ = std::move(next);
+    }
 }
 
 void Agent::publishIdleStatus() {
@@ -43,7 +47,11 @@ void Agent::publishIdleStatus() {
     AgentStatus idle;
     idle.state = AgentState::Idle;
     idle.statusMessage = "Ready";
-    status_.store(std::make_shared<const AgentStatus>(std::move(idle)), std::memory_order_release);
+    {
+        auto next = std::make_shared<const AgentStatus>(std::move(idle));
+        std::lock_guard<std::mutex> lk(statusMutex_);
+        status_ = std::move(next);
+    }
 }
 
 void Agent::updateSnapshot() {

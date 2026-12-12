@@ -20,7 +20,7 @@ projv::TestReply scripted(const std::vector<projv::TestMessage>& msgs, const std
         r.calls.push_back({"write_file", "{\"path\":" + ex::json(file) + ",\"content\":\"x\"}"});
     else if (round == 1)
         r.calls.push_back(
-            {"exec_shell", "{\"command\":" + ex::json("del /q \"" + file + "\"") + "}"});
+            {"exec_shell", "{\"command\":" + ex::json(ex::deleteCommand(file)) + "}"});
     else
         r.text = "done";
     return r;

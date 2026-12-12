@@ -532,7 +532,11 @@ class Agent {
     // contract there, and it is only safe because both run when no turn is in
     // flight; test_agent_status.cpp pins that.
     std::shared_ptr<const AgentStatus> loadStatus() const {
-        auto p = status_.load(std::memory_order_acquire);
+        std::shared_ptr<const AgentStatus> p;
+        {
+            std::lock_guard<std::mutex> lk(statusMutex_);
+            p = status_;
+        }
         return p ? p : std::make_shared<const AgentStatus>();
     }
     // Publish `statusDraft_`. Throttled to one publish per frame unless `force`
@@ -542,7 +546,11 @@ class Agent {
     // untouched. Turn boundaries only.
     void publishIdleStatus();
     AgentStatus statusDraft_; // working thread only
-    std::atomic<std::shared_ptr<const AgentStatus>> status_{std::make_shared<const AgentStatus>()};
+    // Published by the turn thread, read by whoever paints. A pointer plus a mutex
+    // rather than std::atomic<std::shared_ptr>: that form needs a specialization
+    // libstdc++ 11 does not have, and the lock guards one pointer copy either way.
+    mutable std::mutex statusMutex_;
+    std::shared_ptr<const AgentStatus> status_{std::make_shared<const AgentStatus>()};
     std::atomic<int64_t> lastPublishMs_{-1000000};
     std::function<void(AgentPhase, const std::string&)> phaseCallback_;
     // The host's tool hook (see setToolInterceptor). Empty on the main agent.

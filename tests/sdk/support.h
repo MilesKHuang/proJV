@@ -78,6 +78,25 @@ inline std::string json(const std::string& raw) {
     return out;
 }
 
+// A shell command that takes far longer than the test: the cancel_goal needs the turn to
+// still be running when the brake is pulled, and "ping -n 30" is Windows-only.
+inline std::string slowCommand() {
+#ifdef _WIN32
+    return "cmd /c ping -n 30 127.0.0.1 >nul";
+#else
+    return "sleep 30";
+#endif
+}
+
+// Delete one file, the way this platform spells it.
+inline std::string deleteCommand(const std::string& path) {
+#ifdef _WIN32
+    return "del /q \"" + path + "\"";
+#else
+    return "rm -f '" + path + "'";
+#endif
+}
+
 // How many times the assistant has spoken, i.e. which round this is. Every scripted
 // fake in these files is "round 1 does this, round 2 does that".
 inline size_t rounds(const std::vector<projv::TestMessage>& msgs) {

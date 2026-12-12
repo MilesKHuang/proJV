@@ -9,6 +9,9 @@
 // nothing to add on round 2 -- the report turn is the engine's, not the model's.
 #include "support.h"
 
+#include <chrono>
+#include <thread>
+
 int main(int argc, char** argv) {
     ex::Checks c;
     const std::filesystem::path ws = ex::tmpDir("projv_tasks_goal");

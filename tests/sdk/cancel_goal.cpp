@@ -22,7 +22,7 @@ int main(int argc, char** argv) {
         if (ex::rounds(msgs) == 0) {
             r.text = "sleeping";
             r.calls.push_back({"exec_shell", std::string("{\"command\":") +
-                                                 ex::json("cmd /c ping -n 30 127.0.0.1 >nul") +
+                                                 ex::json(ex::slowCommand()) +
                                                  "}"});
         } else {
             r.text = "afterwards";

@@ -248,16 +248,31 @@ set(STUDIO_BACKEND_SOURCES
     ${IMGUI_DIR}/backends/imgui_impl_opengl3.cpp
 )
 
+# The window is one of three hosts. A machine without a window backend (a Linux CI image,
+# a server, a headless container) must still be able to build the library, the TUI and the
+# tests -- which is what "multi-platform" means for a project whose acceptance is a suite.
+option(PROJV_BUILD_STUDIO "Build the ImGui window" ON)
+set(PROJV_STUDIO_OK ${PROJV_BUILD_STUDIO})
 if(WIN32)
-    find_package(OpenGL REQUIRED)
+    find_package(OpenGL QUIET)
 else()
     # D1: SDL2, because GLFW has no IME support at all. System library, the same
     # treatment libcurl gets on Linux (see docs/en/user-guide/01-install.md).
     # CONFIG mode: SDL2 ships sdl2-config.cmake in libsdl2-dev; CMake itself has
     # no FindSDL2 module, so the explicit form says what is actually looked for.
-    find_package(SDL2 CONFIG REQUIRED)
-    find_package(OpenGL REQUIRED)
+    find_package(SDL2 CONFIG QUIET)
+    find_package(OpenGL QUIET)
+    if(NOT SDL2_FOUND)
+        set(PROJV_STUDIO_OK OFF)
+        message(STATUS "studio: skipped (no SDL2; install libsdl2-dev to build the window)")
+    endif()
 endif()
+if(PROJV_STUDIO_OK AND NOT OPENGL_FOUND AND NOT WIN32)
+    set(PROJV_STUDIO_OK OFF)
+    message(STATUS "studio: skipped (no OpenGL)")
+endif()
+
+if(PROJV_STUDIO_OK)
 
 add_executable(proJV_studio ${PROJV_STUDIO_SOURCES} ${STUDIO_BACKEND_SOURCES})
 target_include_directories(proJV_studio PRIVATE
@@ -286,16 +301,19 @@ else()
         target_link_libraries(proJV_studio PRIVATE ${SDL2_LIBRARIES})
     endif()
 endif()
+endif()  # PROJV_STUDIO_OK
 
 # The studio reads the same projv_files/ layout; a build tree has to carry it next
 # to BOTH binaries or the two front-ends see different worlds.
-add_custom_command(TARGET proJV_studio POST_BUILD
-    COMMAND ${CMAKE_COMMAND}
-            -DSRC=${CMAKE_SOURCE_DIR}/projv_files
-            -DDST=$<TARGET_FILE_DIR:proJV_studio>/projv_files
-            -P ${CMAKE_SOURCE_DIR}/cmake/sync_projv_files.cmake
-    COMMENT "Syncing projv_files/ -> build tree (studio)"
-)
+if(PROJV_STUDIO_OK)
+    add_custom_command(TARGET proJV_studio POST_BUILD
+        COMMAND ${CMAKE_COMMAND}
+                -DSRC=${CMAKE_SOURCE_DIR}/projv_files
+                -DDST=$<TARGET_FILE_DIR:proJV_studio>/projv_files
+                -P ${CMAKE_SOURCE_DIR}/cmake/sync_projv_files.cmake
+        COMMENT "Syncing projv_files/ -> build tree (studio)"
+    )
+endif()
 
 # --- Tests ---------------------------------------------------------------
 option(PROJV_BUILD_TESTS "Build proJV unit tests" ON)
@@ -368,7 +386,11 @@ endif()
 # this install set is exactly what ships.
 # NOTE: projv_files/prompts/ and projv_files/sessions/ are created and seeded
 # by the exe on first launch, so they are intentionally not shipped.
-install(TARGETS proJV_tui proJV_studio RUNTIME DESTINATION .)
+if(PROJV_STUDIO_OK)
+    install(TARGETS proJV_tui proJV_studio RUNTIME DESTINATION .)
+else()
+    install(TARGETS proJV_tui RUNTIME DESTINATION .)
+endif()
 
 install(DIRECTORY "${CMAKE_SOURCE_DIR}/projv_files/"
         DESTINATION projv_files
