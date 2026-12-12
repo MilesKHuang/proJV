@@ -115,3 +115,34 @@ treatment libcurl gets there, so SDL2 is not a vendored directory.
   comments, release notes, CMake comments). Rationale that must be public goes
   to `docs/en/` + `docs/zh/`.
 
+## Target layout (the one thing still out of step with the code)
+
+The refactor left the code in three layers and the tree in one: `src/` still holds the
+harness, the two front-ends and the tests' include roots side by side. The layout below is
+what design 02 describes; it is mechanical work, not a design question.
+
+```
+projv_harness/            # the library: everything a host links
+  external/               # vendored deps (FTXUI, ImGui, curl, SQLiteCpp, json, doctest)
+  include/projv/sdk.h     # the installed header
+  common/ client/ core/ platform/ sdk/ view/
+application/              # the hosts
+  tui/                    # FTXUI + the `run` subcommand (headless shares the binary)
+  studio/                 # ImGui
+example/                  # the numbered demos (01_ask .. 11_daily) + README.md
+tests/  scripts/  docs/  cmake/
+```
+
+How to get there without a broken tree, in four commits:
+
+1. `git mv external projv_harness/external`; point `EXTERNAL_DIR` at it. Build, tests.
+2. `git mv src/{common,client,core,platform,sdk,view} projv_harness/`; `SRC_DIR` becomes
+   `projv_harness`, and the include root stays `projv_harness/`, so NO source file changes
+   an `#include` line. Build, tests.
+3. `git mv src/{tui,studio} application/`; add `APP_DIR` and move the front-end source lists
+   there. Build, tests, baselines (they exercise both binaries).
+4. `git mv examples example`; update `add_subdirectory` and the docs' paths. Build, demos.
+
+`check_deps.py`'s module table moves with step 2 (its roots are path prefixes), and
+`.github/workflows` paths with step 3. Each step ends with `ctest`, the four baselines and
+`check_deps` green, because the only thing that can go wrong is a path.
