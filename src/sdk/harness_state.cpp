@@ -185,6 +185,8 @@ std::vector<ChatItem> Harness::transcriptSince(long long afterId) const {
         c.durationMs = static_cast<int>(m.durationMs);
         for (const ToolCall& call : m.toolCalls)
             c.calls.push_back(ScriptedCall{call.name, call.arguments});
+        for (const ImageAttachment& img : m.images)
+            c.images.push_back(ChatItem::Image{img.path, img.mime, img.detail});
         out.push_back(std::move(c));
     }
     return out;
@@ -193,13 +195,13 @@ std::vector<ChatItem> Harness::transcriptSince(long long afterId) const {
 PendingApproval Harness::pendingApproval() const {
     PendingApproval out;
     if (!impl_->ok || !impl_->rt.agent()) return out;
-    const auto call = impl_->rt.agent()->pendingApproval();
-    if (!call) return out;
-    out.command = call->name;
-    // The dialog draws the command text, which for exec_shell is the argument. The engine
-    // keeps the "which call" detail to itself; a host only needs a line and an answer.
-    out.command = call->arguments.empty() ? call->name : call->arguments;
-    out.summary = call->name;
+    // The engine formats it: command text plus the one-line reason, the same pair
+    // awaitApproval hands a callback. Filling `command` with the raw arguments JSON (the
+    // first version of this) put `{"command":...}` in front of the user.
+    const auto req = impl_->rt.agent()->pendingApprovalRequest();
+    if (!req) return out;
+    out.command = req->command;
+    out.summary = req->summary;
     out.canAlways = impl_->rt.agent()->canAlways();
     return out;
 }

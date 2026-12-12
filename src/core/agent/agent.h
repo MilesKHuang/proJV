@@ -228,6 +228,9 @@ class Agent {
     // happens to hold the same batch, but it is not the source of truth and
     // reading it couples the UI to whatever the agent thread last wrote.
     std::optional<ToolCall> pendingApproval() const;
+    // The same call, formatted the way a host must read it (command text + one-line
+    // reason). One formatter, so a dialog and a callback cannot disagree.
+    std::optional<ApprovalRequest> pendingApprovalRequest() const;
     void cancel();
     AgentStatus getStatus() const;
     AgentPhase getPhase() const { return phase_.load(); }

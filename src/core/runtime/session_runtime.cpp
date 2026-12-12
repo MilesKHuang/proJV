@@ -312,6 +312,8 @@ std::vector<Message> SessionRuntime::messagesSince(long long afterId) const {
         m.toolCallId = c.toolCallId;
         m.reasoningContent = c.reasoning;
         m.diff = c.diff;
+        for (const ChatItem::Image& img : c.images)
+            m.images.push_back(ImageAttachment{img.path, img.detail, img.mime, {}});
         m.squadRunId = c.squadRunId;
         m.durationMs = c.durationMs;
         for (const projv::ScriptedCall& call : c.calls) {

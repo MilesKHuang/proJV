@@ -105,10 +105,17 @@ bool Agent::awaitApproval(const ToolCall& call) {
         return granted && !cancelRequested_.load();
     }
     std::unique_lock<std::mutex> lk(approvalMutex_);
+    // (the rendezvous below is unchanged)
     approvalCv_.wait(lk, [this]() { return approvalDone_ || cancelRequested_.load(); });
     const bool granted = approvalGranted_;
     pendingApproval_.reset();
     return granted;
+}
+
+std::optional<ApprovalRequest> Agent::pendingApprovalRequest() const {
+    std::lock_guard<std::mutex> lk(approvalMutex_);
+    if (!pendingApproval_) return std::nullopt;
+    return ApprovalRequest{commandOf(*pendingApproval_), approvalSummary()};
 }
 
 void Agent::startWish(const std::string& objective) {

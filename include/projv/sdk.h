@@ -362,6 +362,14 @@ struct ChatItem {
     std::string diff;       // unified diff of a write, may be empty
     std::string squadRunId; // groups a squad's rows into one block
     std::vector<ScriptedCall> calls; // the assistant row's tool calls
+    // An attached image, as the row carries it: path, mime, and the data URL a renderer
+    // needs. Dropping these made an attached image vanish from the transcript.
+    struct Image {
+        std::string path;
+        std::string mime;
+        std::string detail;
+    };
+    std::vector<Image> images;
     int durationMs = 0;
 };
 
