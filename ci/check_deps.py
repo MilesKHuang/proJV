@@ -61,7 +61,7 @@ EXCEPTIONS = {
 
 def repo_root():
     here = os.path.dirname(os.path.abspath(__file__))
-    return os.path.dirname(os.path.dirname(here))
+    return os.path.dirname(here)          # ci/ is one level below the root
 
 
 def module_of(rel):

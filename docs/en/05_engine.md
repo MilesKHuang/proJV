@@ -120,10 +120,10 @@ you are about to change; each one says why it exists.
 
 ```bash
 ctest --test-dir build -C Release                     # 21 targets: 5 modules + copy probe + 15 sdk goals
-python scripts/dev/check_deps.py                      # module boundaries (two roots)
-python scripts/dev/check_includes.py                  # every quoted include resolves
-python scripts/dev/check_tests.py                     # every header is reachable from a test
-scripts/dev/baselines.py --check                      # event stream, view model, request shape, counts
+python ci/check_deps.py                      # module boundaries (two roots)
+python ci/check_includes.py                  # every quoted include resolves
+python scripts/doctor.py                     # every header is reachable from a test
+tests/baseline/run.py --check                      # event stream, view model, request shape, counts
 ```
 
 A behaviour change moves one baseline on purpose. A change that claims to be neutral leaves all

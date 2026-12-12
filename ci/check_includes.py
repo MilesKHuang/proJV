@@ -46,7 +46,7 @@ SKIP_DIRS = ('build', 'external', '__pycache__', '.git')
 
 
 def repo_root():
-    return os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
+    return os.path.abspath(os.path.join(os.path.dirname(__file__), '..'))
 
 
 def source_files(root):

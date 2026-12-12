@@ -9,7 +9,7 @@
 # binary and a package that contains a complete projv_files (both are needed to run).
 set -euo pipefail
 
-root="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 build="${root}/build"
 type="${CMAKE_BUILD_TYPE:-Release}"
 package=1

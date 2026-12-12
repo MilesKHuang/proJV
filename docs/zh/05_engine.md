@@ -116,10 +116,10 @@ if (!h.ok()) return 1;                                // h.error() 说明原因
 
 ```bash
 ctest --test-dir build -C Release                     # 21 个目标：5 模块 + copy probe + 15 sdk goal
-python scripts/dev/check_deps.py                      # 模块边界（两个根）
-python scripts/dev/check_includes.py                  # 每个引号 include 都能解析
-python scripts/dev/check_tests.py                     # 每个头文件都能被测试摸到
-scripts/dev/baselines.py --check                      # 事件流、视图模型、请求形状、用例数
+python ci/check_deps.py                      # 模块边界（两个根）
+python ci/check_includes.py                  # 每个引号 include 都能解析
+python scripts/doctor.py                     # 每个头文件都能被测试摸到
+tests/baseline/run.py --check                      # 事件流、视图模型、请求形状、用例数
 ```
 
 行为改动**故意**推动一份基线；声称中性的改动让四份逐字节相同。哪条测试覆盖哪块：

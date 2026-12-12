@@ -79,13 +79,13 @@ jobs:
       # both fail the job rather than warn: a dependency pointing the wrong way and a
       # new header with no test are exactly the two things that rot silently.
       - name: Dependency tree
-        run: python scripts/dev/check_deps.py
+        run: python ci/check_deps.py
 
       - name: Untested headers
-        run: python scripts/dev/check_tests.py
+        run: python scripts/doctor.py
 
       - name: Quoted includes resolve
-        run: python scripts/dev/check_includes.py
+        run: python ci/check_includes.py
 
       # Keep the binary available for a quick manual check / future artifacts.
       - name: Upload binary

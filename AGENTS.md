@@ -26,11 +26,11 @@ Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
   `TOOLS_TESTS`, `CLIENT_TESTS`, `VIEW_TESTS`, `STUDIO_TESTS`. Each becomes its own
   executable with a ctest label, so `ctest -L engine` runs one module. A header with
   no test at all is grandfathered in `tests/unit/NO_TEST.md`; a *new* one fails
-  `python scripts/dev/check_tests.py`.
+  `python scripts/doctor.py`.
 - Two more gates, both cheap and both about the tree rather than the code:
-  `python scripts/dev/check_deps.py` (which module may include which; the rule is in
-  `docs/en/07_decisions.md` 14) and `python scripts/dev/check_includes.py`
-  (a quoted include that resolves to nothing). `scripts/dev/baselines.ps1 -Check`
+  `python ci/check_deps.py` (which module may include which; the rule is in
+  `docs/en/07_decisions.md` 14) and `python ci/check_includes.py`
+  (a quoted include that resolves to nothing). `scripts/baselines.ps1 -Check`
   compares the event stream, the view model and the test counts against the recorded
   baselines -- the gate for a change that claims to be behaviour-neutral.
 - First Windows build compiles libcurl and FTXUI from source: expect 15-25 minutes.
@@ -125,8 +125,11 @@ application/              # the hosts
   tui/                    # FTXUI + the `run` subcommand (headless shares the binary)
   studio/                 # ImGui
 example/                  # the numbered demos (01_ask .. 11_daily) + README.md
-assets/projv_files/       # what the program READS at run time (prompts, squads, skills...)
-tests/  scripts/  docs/  cmake/
+application/projv_files/  # what the program READS at run time (prompts, squads, skills...)
+tests/                    # ctest targets; tests/baseline/ owns the runner AND its expected files
+scripts/                  # for a person: doctor.py, clean_and_build, the doc generator
+ci/                       # for the gate: module boundaries, include resolution
+docs/  cmake/  assets/
 ```
 
 Three points that are easy to get wrong:
@@ -138,6 +141,7 @@ Three points that are easy to get wrong:
   includes `cmake/sources/*.cmake`), so it cannot live inside the library it also builds the
   hosts for. A shipped package is unaffected: it carries `projv_files/` next to the binary,
   which is why the source copy lives under `assets/`.
-- **`scripts/` is not a junk drawer.** Each file there has a caller, listed in
-  `scripts/README.md`; the gates are Python because both platforms run them, and the two
-  baseline wrappers exist so neither shell needs the other's dialect.
+- **`scripts/` is for a person, `ci/` is for the gate.** `scripts/doctor.py` checks a machine
+  against what the build needs; `scripts/clean_and_build.*` is the one build command; `ci/` holds
+  the two rules CI enforces. A third folder of checks would be a second place to keep true, so a
+  new rule goes in `ci/` only when a user can observe what it protects.

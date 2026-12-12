@@ -36,7 +36,7 @@ New behaviour needs a new test, filed in the matching list in
 `tests/CMakeLists.txt` (`ENGINE_TESTS`, `TOOLS_TESTS`, `CLIENT_TESTS`, `VIEW_TESTS`,
 `STUDIO_TESTS`) -- they are not globs. A bug fix needs a test that fails before it.
 `docs/en/08_test_map.md` says which target covers what. That map is generated:
-run `python scripts/dev/gen_test_map.py` after touching a list, and `--check` to see
+run `python scripts/gen_test_map.py` after touching a list, and `--check` to see
 whether it is stale.
 
 The SDK has its own two folders. `tests/sdk/` is the acceptance -- a sixth label, `sdk`:
@@ -52,12 +52,12 @@ ctest --test-dir build -C Release -L sdk                    # the acceptance
 Three checks a compiler cannot do, also part of a mergeable PR:
 
 ```bash
-python scripts/dev/check_deps.py       # which module may include which
-python scripts/dev/check_tests.py      # a new header must be included by a test
-python scripts/dev/check_includes.py   # every quoted include resolves
+python ci/check_deps.py       # which module may include which
+python scripts/doctor.py      # a new header must be included by a test
+python ci/check_includes.py   # every quoted include resolves
 ```
 
-CI runs all three after `ctest`, and `scripts/dev/baselines.ps1 -Check` compares the
+CI runs all three after `ctest`, and `scripts/baselines.ps1 -Check` compares the
 event stream, the view model and the test counts when a change claims to be
 behaviour-neutral.
 

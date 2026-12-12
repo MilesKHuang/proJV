@@ -89,7 +89,7 @@ which is the one place the build enforces "no FTXUI, no ImGui".
 
 ## 14. The tree, and the two edges that are allowed
 
-The rule is executable: `python scripts/dev/check_deps.py` reads every include under
+The rule is executable: `python ci/check_deps.py` reads every include under
 `src/` and exits 1 on an edge the tree does not allow. It reports **zero** today. The
 tree it enforces:
 

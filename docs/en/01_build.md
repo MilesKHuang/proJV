@@ -1,6 +1,6 @@
 # 01 · Build
 
-**The short version: run `clean_and_build.bat` (Windows) or `./clean_and_build.sh` (Linux).** It
+**The short version: run `scripts/clean_and_build.bat` (Windows) or `./scripts/clean_and_build.sh` (Linux).** It
 checks the environment, configures, builds, runs the 21 test targets and packs a release. The
 rest of this page is what to do when one of those steps says no.
 
@@ -13,7 +13,7 @@ column is the fix.
 |---|---|---|---|
 | CMake 3.16+ | `cmake --version` | `cmake --version` | install CMake, or `winget install Kitware.CMake` |
 | a C++20 compiler | `cl` (from a VS prompt) | `g++ --version` (11+) | install VS 2019+ Build Tools / `apt install build-essential` |
-| the VS environment | `vcvarsall.bat x64` already called | — | `clean_and_build.bat` calls it for you; a bare `cmake` from a plain prompt has no compiler |
+| the VS environment | `vcvarsall.bat x64` already called | — | `scripts/clean_and_build.bat` calls it for you; a bare `cmake` from a plain prompt has no compiler |
 | python 3 (tests only) | `py -3 --version` | `python3 --version` | optional: without it the end-to-end harness and the docs map are skipped, the suite still runs |
 | SDL2 (window only) | bundled via ImGui + Win32, nothing to install | `pkg-config --exists sdl2` | `apt install libsdl2-dev`; without it the window is skipped (`-DPROJV_BUILD_STUDIO=OFF`) |
 | libcurl (Linux only) | built from `projv_harness/external/` | `curl-config --version` | `apt install libcurl4-openssl-dev` |
@@ -27,7 +27,7 @@ clone plus the table above is a complete build environment.
 - *"cmake: command not found"* → CMake is not on `PATH`. Reinstall it "for all users", or use the
   full path; do not copy a `cmake.exe` into the tree.
 - *"No CMAKE_CXX_COMPILER could be found"* → the VS environment was not loaded. Run
-  `clean_and_build.bat`, or `call vcvarsall.bat x64` in this shell first.
+  `scripts/clean_and_build.bat`, or `call vcvarsall.bat x64` in this shell first.
 - *"Could not find SDL2"* → the window cannot build here. Either install it, or pass
   `-DPROJV_BUILD_STUDIO=OFF` and everything else still builds.
 
@@ -37,14 +37,14 @@ Windows, from a plain prompt (the script loads the VS environment itself):
 
 ```bat
 git clone https://github.com/MilesKHuang/proJV && cd proJV
-clean_and_build.bat
+scripts/clean_and_build.bat
 ```
 
 Linux:
 
 ```bash
 git clone https://github.com/MilesKHuang/proJV && cd proJV
-./clean_and_build.sh
+./scripts/clean_and_build.sh
 ```
 
 Both end with `ctest` and `cpack`. The first Windows build compiles libcurl and FTXUI from

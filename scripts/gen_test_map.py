@@ -17,7 +17,7 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
 from test_map_zh import ZH  # noqa: E402  (data, kept beside the generator)
 
-root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 TARGETS = [
     ('ENGINE_TESTS', 'proJV_tests_engine', 'engine',

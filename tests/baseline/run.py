@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The four "behaviour must not change" baselines, in one cross-platform script.
 
-    python scripts/dev/baselines.py --record
-    python scripts/dev/baselines.py --check
+    python tests/baseline/run.py --record
+    python tests/baseline/run.py --check
 
 This is the same gate the PowerShell version implemented, ported so a Linux CI can run it:
 the differences between the two shells (paths, hashing, process control) were the only
@@ -22,7 +22,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[2]  # repo root
 BUILD = ROOT / "build"
 RELEASE = BUILD / "Release"
 BASE = BUILD / "baseline"
@@ -139,7 +139,7 @@ def artifact_view_model() -> None:
 
 def artifact_request_shape(captures: Path) -> None:
     out = RUN / "request_shape.jsonl"
-    subprocess.run([sys.executable, str(ROOT / "scripts" / "dev" / "request_shape.py"),
+    subprocess.run([sys.executable, str(Path(__file__).resolve().parent / "request_shape.py"),
                     str(captures), str(out)], capture_output=True)
     if not out.exists():
         raise SystemExit("request_shape.py wrote nothing")

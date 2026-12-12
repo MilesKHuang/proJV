@@ -1,6 +1,6 @@
 # 01 · 编译
 
-**短版本：跑 `clean_and_build.bat`（Windows）或 `./clean_and_build.sh`（Linux）。** 它会检查环境、
+**短版本：跑 `scripts/clean_and_build.bat`（Windows）或 `./scripts/clean_and_build.sh`（Linux）。** 它会检查环境、
 配置、编译、跑 21 个测试目标并打包一个 release。本页其余部分是其中某一步说"不行"时该做什么。
 
 ## 1. 环境：需要什么，怎么确认
@@ -11,7 +11,7 @@
 |---|---|---|---|
 | CMake 3.16+ | `cmake --version` | `cmake --version` | 装 CMake，或 `winget install Kitware.CMake` |
 | C++20 编译器 | `cl`（要在 VS 提示符里） | `g++ --version`（11+） | 装 VS 2019+ Build Tools / `apt install build-essential` |
-| VS 环境 | 已执行 `vcvarsall.bat x64` | — | `clean_and_build.bat` 会替你调用；普通命令提示符里直接 `cmake` 是没有编译器的 |
+| VS 环境 | 已执行 `vcvarsall.bat x64` | — | `scripts/clean_and_build.bat` 会替你调用；普通命令提示符里直接 `cmake` 是没有编译器的 |
 | python 3（仅测试） | `py -3 --version` | `python3 --version` | 可选：没有它只会跳过端到端测试台和文档地图，测试集照跑 |
 | SDL2（仅窗口） | ImGui + Win32，无需安装 | `pkg-config --exists sdl2` | `apt install libsdl2-dev`；不装就跳过窗口（`-DPROJV_BUILD_STUDIO=OFF`） |
 | libcurl（仅 Linux） | 从 `projv_harness/external/` 编译 | `curl-config --version` | `apt install libcurl4-openssl-dev` |
@@ -23,7 +23,7 @@
 
 - *"cmake: command not found"* → CMake 不在 `PATH`。重装并勾"为所有用户"，或用全路径；不要往仓库里
   拷一个 `cmake.exe`。
-- *"No CMAKE_CXX_COMPILER could be found"* → 没加载 VS 环境。跑 `clean_and_build.bat`，或先在本
+- *"No CMAKE_CXX_COMPILER could be found"* → 没加载 VS 环境。跑 `scripts/clean_and_build.bat`，或先在本
   shell 里 `call vcvarsall.bat x64`。
 - *"Could not find SDL2"* → 这台机器编不了窗口。装上它，或加 `-DPROJV_BUILD_STUDIO=OFF`，其余照常。
 
@@ -33,14 +33,14 @@ Windows，普通命令提示符即可（脚本自己加载 VS 环境）：
 
 ```bat
 git clone https://github.com/MilesKHuang/proJV && cd proJV
-clean_and_build.bat
+scripts/clean_and_build.bat
 ```
 
 Linux：
 
 ```bash
 git clone https://github.com/MilesKHuang/proJV && cd proJV
-./clean_and_build.sh
+./scripts/clean_and_build.sh
 ```
 
 两者最后都会跑 `ctest` 和 `cpack`。Windows 首次编译会从源码编 libcurl 和 FTXUI（15–25 分钟），之后
