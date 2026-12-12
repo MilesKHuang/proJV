@@ -1,6 +1,8 @@
 set(PROJV_VIEW_SOURCES
     ${SRC_DIR}/view/approval_logic.cpp
     ${SRC_DIR}/view/bubble_model.cpp
+    ${SRC_DIR}/view/chat_anchor.cpp
+    ${SRC_DIR}/view/chat_anchor.h
     ${SRC_DIR}/view/diff_rows.cpp
     ${SRC_DIR}/view/diff_rows.h
     ${SRC_DIR}/view/markdown_text.cpp
