@@ -67,3 +67,4 @@ docs/reports/
 
 # Source recordings for the README GIF (frames are extracted from these; they are not shipped)
 assets/raw/*.mp4
+build-linux/
