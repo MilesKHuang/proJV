@@ -39,7 +39,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: build
-          key: ${{ runner.os }}-release-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt', 'src/**', 'projv_harness/external/**') }}
+          key: ${{ runner.os }}-release-${{ hashFiles('CMakeLists.txt', 'tests/**', 'projv_harness/**', 'application/**', 'cmake/**') }}
           restore-keys: |
             ${{ runner.os }}-release-
 
@@ -58,8 +58,8 @@ jobs:
       - name: Dependency tree
         run: python ci/check_deps.py
 
-      - name: Untested headers
-        run: python scripts/doctor.py
+      - name: Environment report
+        run: python scripts/doctor.py --tests
 
       - name: Package (CPack)
         run: cpack --config build/CPackConfig.cmake -B dist
