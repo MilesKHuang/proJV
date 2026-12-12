@@ -21,9 +21,13 @@ import os
 import re
 import sys
 
-EXEMPT_DIRS = ('src/platform/', 'src/tui/', 'src/studio/')
+# Headers whose behaviour is a platform call rather than logic: nothing to assert
+# without the platform in the loop. Paths are relative to the repository root.
+EXEMPT_DIRS = ('projv_harness/platform/', 'application/tui/', 'application/studio/')
 BASELINE = 'tests/unit/NO_TEST.md'
-INCLUDE_RE = re.compile(r'^\s*#\s*include\s+"([^"]+)"')
+# Both spellings: a project header is quoted, an INSTALLED one (projv/sdk.h) is
+# written with angle brackets, and both are a test naming a header.
+INCLUDE_RE = re.compile(r'^\s*#\s*include\s+[<"]([^>"\n]+)[>"]')
 
 
 def root_dir():
@@ -33,7 +37,10 @@ def root_dir():
 
 def walk(base, exts):
     for dirpath, dirnames, filenames in os.walk(base):
-        dirnames[:] = [d for d in dirnames if d not in ('build', '__pycache__')]
+        # external/ is vendored: its headers are exercised by using them, and a
+        # repository that claimed to test curl's internals would be lying.
+        dirnames[:] = [d for d in dirnames
+                       if d not in ('build', '__pycache__', 'external')]
         for name in filenames:
             if name.endswith(exts):
                 yield os.path.join(dirpath, name)
@@ -45,8 +52,11 @@ def main():
     args = ap.parse_args()
     root = root_dir()
 
-    headers = [os.path.relpath(p, root).replace('\\', '/')
-               for p in walk(os.path.join(root, 'src'), ('.h', '.hpp'))]
+    # Two roots since the layout split the library from its hosts (design 02, section 9).
+    headers = []
+    for base in ('projv_harness', 'application'):
+        headers += [os.path.relpath(p, root).replace('\\', '/')
+                    for p in walk(os.path.join(root, base), ('.h', '.hpp'))]
     test_sources = list(walk(os.path.join(root, 'tests'), ('.cpp',)))
     test_includes = set()
     for path in test_sources:
@@ -57,8 +67,13 @@ def main():
                     test_includes.add(m.group(1))
 
     def tested(rel):
-        rel_from_src = rel[len('src/'):]
-        return rel_from_src in test_includes
+        # Two names can match: the path without its tree prefix (core/agent/agent.h) and,
+        # for the installable headers, the name a host writes (projv/sdk.h).
+        stripped = rel.split('/', 1)[1] if '/' in rel else rel
+        if stripped in test_includes:
+            return True
+        marker = rel.find('include/')
+        return marker >= 0 and rel[marker + len('include/'):] in test_includes
 
     baseline_path = os.path.join(root, BASELINE)
     baseline = set()

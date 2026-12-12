@@ -5,19 +5,18 @@ introduced (design 11, P5). A header listed here has no test that
 includes it; the list only shrinks. Delete a line when you add the
 test -- never add one to make the check pass.
 
-14 header(s).
+13 header(s).
 
-- `src/client/request.h`
-- `src/common/debug_log.h`
-- `src/common/json_utils.h`
-- `src/core/agent/agent_internal.h`
-- `src/core/agent/agent_types.h`
-- `src/core/agent/squad_runner_internal.h`
-- `src/core/agent/sub_agent.h`
-- `src/core/agent/wish_tool.h`
-- `src/core/context/memory.h`
-- `src/core/mcp/mcp_process.h`
-- `src/core/tool/pytool_cache.h`
-- `src/tools/shell/python_tool_manager.h`
-- `src/tools/web/web_tools.h`
-- `src/view/diff_rows.h`
+- `projv_harness/client/request.h`
+- `projv_harness/common/debug_log.h`
+- `projv_harness/common/json_utils.h`
+- `projv_harness/core/agent/agent_internal.h`
+- `projv_harness/core/agent/squad_runner_internal.h`
+- `projv_harness/core/agent/sub_agent.h`
+- `projv_harness/core/agent/wish_tool.h`
+- `projv_harness/core/context/memory.h`
+- `projv_harness/core/mcp/mcp_process.h`
+- `projv_harness/core/tool/pytool_cache.h`
+- `projv_harness/tools/shell/python_tool_manager.h`
+- `projv_harness/tools/web/web_tools.h`
+- `projv_harness/view/diff_rows.h`

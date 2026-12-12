@@ -23,6 +23,21 @@ behaviour. The implementation is Python because it is present on both (the build
 needs it for the e2e fake server); the two three-line wrappers exist so the command a person
 types is the one their shell understands, without two implementations to drift apart.
 
+## Two ways a gate can lie, and how they are closed
+
+Both happened during the layout split, and both looked like success:
+
+- **A gate that walks a directory which no longer exists** opens nothing and prints
+  `0 violations`. `check_deps.py` now counts what it opened and returns 2 when that is zero;
+  `check_tests.py` walks the two real roots and would otherwise report `0 header(s)`.
+- **An exception naming a file that no longer exists** silently stops checking the one edge it
+  exists for. A stale exception is a violation now, so it fails instead of printing a line
+  people learn to skip.
+
+`check_tests.py` also reads `#include <projv/sdk.h>`: the installable header is named with
+angle brackets, and a checker that only read quoted includes called it untested while fifteen
+SDK tests used it.
+
 ## What these gates do NOT do
 
 They check the **tree**, not a platform. Whether a platform actually works is shown by

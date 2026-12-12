@@ -23,10 +23,10 @@ cmake-build*/
 *.user
 *.swp
 
-# External (not needed for build)
-external/*.tar.gz
-external/*.zip
-external/*.tar
+# External (not needed for build). The deps live inside the library now.
+projv_harness/external/*.tar.gz
+projv_harness/external/*.zip
+projv_harness/external/*.tar
 
 # Session files
 *.pjs
@@ -68,3 +68,9 @@ docs/reports/
 # Source recordings for the README GIF (frames are extracted from these; they are not shipped)
 assets/raw/*.mp4
 build-linux/
+
+# Scratch: a throwaway script at the repository root, or an editor's emacs lock.
+/_*.py
+/_*.txt
+*.orig
+*.rej
