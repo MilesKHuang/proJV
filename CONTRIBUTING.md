@@ -7,10 +7,10 @@ lives in the dev guide.
 
 ## Before you start
 
-1. [docs/en/build.md](docs/en/build.md) -- the two commands, and the gates.
-2. [docs/en/engine.md](docs/en/engine.md) -- which module your change belongs to, and the
+1. [docs/en/build.md](docs/en/01_build.md) -- the two commands, and the gates.
+2. [docs/en/engine.md](docs/en/05_engine.md) -- which module your change belongs to, and the
    test that will tell you.
-3. [docs/en/customize.md](docs/en/customize.md) -- if the change is a file rather than C++
+3. [docs/en/customize.md](docs/en/03_customize.md) -- if the change is a file rather than C++
    (a prompt, a skill, a squad, a theme), it belongs there and not in the code.
 
 ## Build and test
@@ -35,14 +35,14 @@ ctest --test-dir build -C Release -L engine       # one module (engine|tools|cli
 New behaviour needs a new test, filed in the matching list in
 `tests/CMakeLists.txt` (`ENGINE_TESTS`, `TOOLS_TESTS`, `CLIENT_TESTS`, `VIEW_TESTS`,
 `STUDIO_TESTS`) -- they are not globs. A bug fix needs a test that fails before it.
-`docs/en/dev-guide/test-map.md` says which target covers what. That map is generated:
+`docs/en/08_test_map.md` says which target covers what. That map is generated:
 run `python scripts/dev/gen_test_map.py` after touching a list, and `--check` to see
 whether it is stale.
 
 The SDK has its own two folders. `tests/sdk/` is the acceptance -- a sixth label, `sdk`:
 six goal files that assert, exit non-zero on failure and need no API key.
 `examples/` is the demo set a reader copies from: no assertions, five to twenty lines
-each (`docs/en/engine.md`).
+each (`docs/en/05_engine.md`).
 
 ```bash
 cmake --build build --config Release --target projv_demos   # the demos

@@ -49,7 +49,7 @@ cpack --config build/CPackConfig.cmake -B dist      # proJV-<版本>-<平台>.zi
 
 包里是 `proJV_tui`、`proJV_studio`、`projv_files/{squads,theme,pytool}`、`README*.md`、`LICENSE`。
 `prompts/`、`mcp.json`、`memory.md`、`sessions/`、`logs/` 在首次运行时生成 —— 打进去等于把别人的历史
-一起发出去。解压的人看到什么见 [first-run](first-run.md)。
+一起发出去。解压的人看到什么见 [first-run](02_first_run.md)。
 
 ## 把引擎嵌进自己的程序
 
@@ -67,7 +67,7 @@ std::puts(h.ask("Hello proJV").c_str());
 ```
 
 include 路径已经在目标上（`include/` 是 `PUBLIC`），`example/` 里十一个能跑的程序从六行到二十行。
-哪一份先看，`example/README.md` 有索引；各部分是什么见 [engine](engine.md)。
+哪一份先看，`example/README.md` 有索引；各部分是什么见 [engine](05_engine.md)。
 
 **还没做的，写明白**：`cmake --install` 装的是二进制，**不装头文件、也没有 `projv::sdk` 的 package
 config**。现在的用法是 vendor 这个仓库 + `add_subdirectory`。要 `find_package(projv)` 的话，那件事没做。

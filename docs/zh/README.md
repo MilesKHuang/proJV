@@ -4,14 +4,14 @@
 
 | 你想 | 看 |
 |---|---|
-| **编译它** —— clone → 构建 → 打包；Windows/Linux、应用或 SDK | [build](build.md) |
-| **马上用它** —— 解压、贴 key、开始干活 | [first-run](first-run.md) |
-| **改它的行为** —— 提示词、skill、squad、主题、MCP、每日例行 | [customize](customize.md) |
-| **改 TUI 或窗口** —— 改哪里、怎么立刻看到 | [front-end](front-end.md) |
-| **改引擎** —— 回合、会话、工具、SDK 界面 | [engine](engine.md) |
-| 查某个斜杠命令、快捷键、配置项 | [reference](reference.md) |
-| 一次改动必须守的规矩 | [decisions](dev-guide/decisions.md) |
-| 哪条测试覆盖哪一块 | [测试地图](dev-guide/test-map.md)（生成） |
+| **编译它** —— clone → 构建 → 打包；Windows/Linux、应用或 SDK | [build](01_build.md) |
+| **马上用它** —— 解压、贴 key、开始干活 | [first-run](02_first_run.md) |
+| **改它的行为** —— 提示词、skill、squad、主题、MCP、每日例行 | [customize](03_customize.md) |
+| **改 TUI 或窗口** —— 改哪里、怎么立刻看到 | [front-end](04_front_end.md) |
+| **改引擎** —— 回合、会话、工具、SDK 界面 | [engine](05_engine.md) |
+| 查某个斜杠命令、快捷键、配置项 | [reference](06_reference.md) |
+| 一次改动必须守的规矩 | [decisions](07_decisions.md) |
+| 哪条测试覆盖哪一块 | [测试地图](08_test_map.md)（生成） |
 
 两条这一套要守住的规矩（上一套没守住）：
 

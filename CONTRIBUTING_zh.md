@@ -6,9 +6,9 @@
 
 ## 动手之前
 
-1. [docs/zh/build.md](docs/zh/build.md) —— 两条命令，以及几道闸门。
-2. [docs/zh/engine.md](docs/zh/engine.md) —— 你的改动属于哪个模块，哪条测试会告诉你结果。
-3. [docs/zh/customize.md](docs/zh/customize.md) —— 如果这个改动是一个文件（提示词、skill、
+1. [docs/zh/build.md](docs/zh/01_build.md) —— 两条命令，以及几道闸门。
+2. [docs/zh/engine.md](docs/zh/05_engine.md) —— 你的改动属于哪个模块，哪条测试会告诉你结果。
+3. [docs/zh/customize.md](docs/zh/03_customize.md) —— 如果这个改动是一个文件（提示词、skill、
    squad、主题）而不是 C++，它属于那里，不属于代码。
 
 ## 编译与测试
@@ -31,12 +31,12 @@ ctest --test-dir build -C Release -L engine       # 单个模块（engine|tools|
 
 新行为要配新测试，放进 `tests/CMakeLists.txt` 里对应的那份清单（`ENGINE_TESTS`、
 `TOOLS_TESTS`、`CLIENT_TESTS`、`VIEW_TESTS`、`STUDIO_TESTS`）——它们不是通配。修 bug
-要先有能复现的测试。哪个目标覆盖哪一块看 `docs/zh/dev-guide/test-map.md`，那份地图是
+要先有能复现的测试。哪个目标覆盖哪一块看 `docs/zh/08_test_map.md`，那份地图是
 生成的：动了清单就跑 `python scripts/dev/gen_test_map.py`，`--check` 看它是否过期。
 
 SDK 有两个目录、两种读者。`tests/sdk/` 是验收，第六个标签 `sdk`：六个 goal 文件，带断言、
 失败退出非零、不需要 API key。`examples/` 是给人抄的范例：不带断言，每个五到二十行
-（见 `docs/zh/engine.md`）。
+（见 `docs/zh/05_engine.md`）。
 
 ```bash
 cmake --build build --config Release --target projv_demos   # 范例

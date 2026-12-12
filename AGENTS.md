@@ -1,8 +1,8 @@
 ﻿# AGENTS.md
 
 proJV is a native C++20 terminal agent for the DeepSeek API: one binary, deps vendored
-under `external/`. Architecture and module walkthroughs live in `docs/en/dev-guide/`
-(mirror: `docs/zh/dev-guide/`); this file only carries what you cannot infer from code.
+under `external/`. The pages live in `docs/en/` (mirror: `docs/zh/`), numbered 01-08; this file
+only carries what you cannot infer from code.
 
 ## Build and test
 
@@ -29,7 +29,7 @@ Linux (needs `libcurl4-openssl-dev` and, for the GUI, `libsdl2-dev`):
   `python scripts/dev/check_tests.py`.
 - Two more gates, both cheap and both about the tree rather than the code:
   `python scripts/dev/check_deps.py` (which module may include which; the rule is in
-  `docs/en/dev-guide/decisions.md` 14) and `python scripts/dev/check_includes.py`
+  `docs/en/07_decisions.md` 14) and `python scripts/dev/check_includes.py`
   (a quoted include that resolves to nothing). `scripts/dev/baselines.ps1 -Check`
   compares the event stream, the view model and the test counts against the recorded
   baselines -- the gate for a change that claims to be behaviour-neutral.

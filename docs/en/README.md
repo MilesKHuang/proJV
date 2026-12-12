@@ -4,14 +4,14 @@ Five things people actually come here to do. One page each; nothing else to read
 
 | You want to | Read |
 |---|---|
-| **build it** — clone → build → package, on Windows or Linux, app or SDK | [build](build.md) |
-| **use it now** — unzip, paste a key, start working | [first-run](first-run.md) |
-| **change its behaviour** — prompt, skill, squad, theme, MCP server, daily routine | [customize](customize.md) |
-| **work on the TUI or the window** — where to edit, how to see the change | [front-end](front-end.md) |
-| **work on the engine** — turns, sessions, tools, the SDK surface | [engine](engine.md) |
-| look something up — a slash command, a key, a config field | [reference](reference.md) |
-| the rules a change must keep | [decisions](dev-guide/decisions.md) |
-| which test covers what | [test map](dev-guide/test-map.md) (generated) |
+| **build it** — clone → build → package, on Windows or Linux, app or SDK | [build](01_build.md) |
+| **use it now** — unzip, paste a key, start working | [first-run](02_first_run.md) |
+| **change its behaviour** — prompt, skill, squad, theme, MCP server, daily routine | [customize](03_customize.md) |
+| **work on the TUI or the window** — where to edit, how to see the change | [front-end](04_front_end.md) |
+| **work on the engine** — turns, sessions, tools, the SDK surface | [engine](05_engine.md) |
+| look something up — a slash command, a key, a config field | [reference](06_reference.md) |
+| the rules a change must keep | [decisions](07_decisions.md) |
+| which test covers what | [test map](08_test_map.md) (generated) |
 
 Two rules this set keeps, because the previous set broke them:
 

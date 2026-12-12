@@ -51,7 +51,7 @@ cpack --config build/CPackConfig.cmake -B dist      # proJV-<version>-<platform>
 
 The archive holds `proJV_tui`, `proJV_studio`, `projv_files/{squads,theme,pytool}`, `README*.md`
 and `LICENSE`. `prompts/`, `mcp.json`, `memory.md`, `sessions/` and `logs/` are created on the
-first run — shipping them would ship somebody's history. See [first-run](first-run.md) for what
+first run — shipping them would ship somebody's history. See [first-run](02_first_run.md) for what
 the person unzipping it sees.
 
 ## Embedding the engine in your own program
@@ -71,7 +71,7 @@ std::puts(h.ask("Hello proJV").c_str());
 
 The include path is already on the target (`include/` is `PUBLIC`), and `example/` holds eleven
 working programs from six lines to twenty. `example/README.md` says which one to open for what;
-[engine](engine.md) explains what each part is.
+[engine](05_engine.md) explains what each part is.
 
 **Not there yet, stated plainly:** `cmake --install` ships the binaries, not the header and not a
 `projv::sdk` package config. A consumer vendors this repository and uses `add_subdirectory`. If

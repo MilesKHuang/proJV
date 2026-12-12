@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  A native C++ AI agent core — one core, two front-ends, built on DeepSeek.<br/>
+  A native C++ AI agent core — one engine, three front-ends, built on DeepSeek.<br/>
   <code>proJV = Project Just Vibing</code>
 </p>
 
@@ -25,7 +25,7 @@
 <p align="center">
   <a href="assets/demo.gif"><img src="assets/demo.gif" width="820" alt="proJV studio: a question, a streamed answer, the dock on the right"/></a>
   <br/>
-  <sub>the window front-end &nbsp;·&nbsp; one core, two front-ends &nbsp;·&nbsp; click for full size</sub>
+  <sub>the window front-end &nbsp;·&nbsp; one engine, three front-ends &nbsp;·&nbsp; click for full size</sub>
 </p>
 
 <p align="center">
@@ -34,118 +34,99 @@
 
 ---
 
-## Four things that make it different
+## 1. Install
 
-- **Separated core and front-end: build your own UI.** The terminal and window front-ends share one core, and the core's tests build without either of them.
-- **Text-driven multi-agent workflows.** Five ready examples covering the core scenarios: a round table, a squad swarm, an expert vote, and a dev/test pair.
-- **Full prefix caching, hit rate normally above 95%.** A fixed system prompt and fine context management keep the prefix hit rate high.
-- **One file, no runtime, no complex setup.** A single 4 MB file; paste an API key and start.
+**Download and run** — [Releases](https://github.com/MilesKHuang/proJV/releases), unzip, keep
+`proJV_tui` / `proJV_studio` next to `projv_files/`. That pair is the installation;
 
----
+**or build it** (CMake 3.16+, MSVC 2019+ or gcc 11+, every dependency vendored):
 
-## Start in three steps
+```bat
+cmake -S . -B build -G "Visual Studio 16 2019" -A x64
+cmake --build build --config Release --parallel
+```
 
-1. **Download** the release for your platform from
-   [Releases](https://github.com/MilesKHuang/proJV/releases) and unpack it
-   (`proJV_tui` / `proJV_studio` + `projv_files/` must stay together).
-2. **Paste your DeepSeek API key** into the config dialog on first launch
-   ([get one](https://platform.deepseek.com/api_keys)).
-3. **Type a message.** Ask it to read a file, fix a bug, or run
-   `/monica D:\path\to\project`.
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel
+```
 
-Two front-ends, one engine: `proJV_tui` (terminal) and `proJV_studio` (window) do
-the same thing, with the same keys; see [the studio](docs/en/front-end.md).
+`clean_and_build.bat` / `clean_and_build.sh` do configure → build → test → `cpack` in one go.
+Full detail, both platforms, and the package contents: [docs/en/01_build.md](docs/en/01_build.md).
 
-Windows may warn about the unsigned binary (SmartScreen -> "More info" ->
-"Run anyway"). Linux needs `libcurl4-openssl-dev` and `libsdl2-dev` if you build
-from source.
+## 2. Quick start
 
-Prefer to build? -> [install guide](docs/en/build.md)
+1. Start it: `proJV_tui` in a terminal, or double-click `proJV_studio`.
+2. Paste your DeepSeek API key into the dialog that greets you — it is the only setup step, and
+   it is saved to `projv_files/config.toml`.
+3. Ask something.
 
----
+Then: `/` is the command menu, `F2` is settings, `/wish <goal>` decides the details itself and
+works until its checklist is empty, `/<squad> <topic>` runs a five-role workflow.
+What is in the box and what appears on first run: [docs/en/02_first_run.md](docs/en/02_first_run.md).
 
-## Installs as a command, reports to the terminal
+## 3. Features
 
-| What | Why you care |
+- **One engine, three front-ends.** The terminal (`proJV_tui`), the window (`proJV_studio`) and a
+  headless `run` share one engine, and the engine's tests build without either UI.
+- **The engine is a library too.** `projv::sdk` embeds it in another program: `ask`,
+  `submitAsync`, events, approval, sessions, tools, a scheduler — eleven runnable demos in
+  `example/`.
+- **Text-driven multi-agent workflows.** Five ready squads (round table, research swarm, expert
+  vote, dev/test pair, tidy-up) and a schema you can write your own in.
+- **Everything extensible is a file.** Prompts, skills, squads, themes, python tools, MCP
+  servers — edit a file under `projv_files/`, no plugin, no rebuild, no code loaded from disk.
+- **Full prefix caching, hit rate normally above 95%.** A fixed system prompt and deliberate
+  context management keep the cached prefix stable turn after turn.
+- **One binary, no runtime.** ~4 MB, no package install, no service; the key is the only setup.
+
+## 4. Three ways to use it
+
+**Terminal** — a mouse-and-key TUI: streaming, tool rows with diffs, a squad dock, TODO, themes.
+
+```bash
+proJV_tui
+```
+
+**Window** — the same session in Dear ImGui: fold rows, drag panes, right-hand dock.
+
+```bash
+proJV_studio
+proJV_studio --demo-chat --screenshot shot.png     # no model, no key: a fixed transcript
+```
+
+**Headless** — one prompt in, a JSONL event stream out; for scripts and CI.
+
+```bash
+proJV_tui run -p "review the diff in src/" --jsonl --max-turns 4
+```
+
+**As a library** — four lines, then build on it:
+
+```cpp
+#include <projv/sdk.h>
+projv::Harness h({.apiKey = key, .workspace = "."});
+h.onApproval = [](const projv::ApprovalRequest& r) { return true; };
+std::puts(h.ask("Hello proJV").c_str());
+```
+
+## Docs
+
+Six numbered pages, one per thing you came to do:
+
+| | |
 |---|---|
-| **`projv` on PATH** | `proJV_tui --install` writes a four-line forwarder - no admin rights - so `projv` runs from any directory in cmd, PowerShell or a shell. `--uninstall` removes only the forwarder, `--purge` the install directory; your config and sessions are never touched. |
-| **OSC 7501 status** | proJV reports `working` / `blocked` / `done` to the host terminal, so Windows Terminal, Ghostty or cmux can paint it on the tab. A redirected stdout gets no extra bytes; `osc_status = false` or `PROJV_NO_OSC=1` switches it off |
-| **Ostlr** | the companion multi-window agent manager reads that same status, so a proJV session shows up there as a first-class agent - no glue code on either side |
-| **`--version` / `--help`** | Print the version, or the two command groups (install / MCP), and exit without starting the TUI or touching the session store. |
-| **`--mcp-check` / `--mcp-call`** | Headless MCP smoke test: spawn every configured server, or call one tool and print its result. Built for scripts and CI. |
+| [01 build](docs/en/01_build.md) | clone → binary → package; app or SDK |
+| [02 first run](docs/en/02_first_run.md) | unzip → key → working |
+| [03 customize](docs/en/03_customize.md) | prompts, skills, squads, themes, MCP, python tools |
+| [04 front-end](docs/en/04_front_end.md) | where to change the TUI or the window |
+| [05 engine](docs/en/05_engine.md) | turns, sessions, tools, the SDK surface |
+| [06 reference](docs/en/06_reference.md) | commands, keys, config fields, tools |
 
----
+Contributing: [CONTRIBUTING.md](CONTRIBUTING.md) · rules a change must keep:
+[docs/en/07_decisions.md](docs/en/07_decisions.md) · security: no OS sandbox — `exec_shell`,
+squads and MCP servers run as your user, and the sandbox you have is the workspace boundary
+([reference](docs/en/06_reference.md)).
 
-## What it can do
+## License
 
-| Capability | Detail |
-|-----------|--------|
-| **Tool orchestration** | read / write / edit files, targeted line ranges, directory trees, regex grep, shell, todo, squads — the model decides |
-| **squads** | `/monica <dir>` (10 concurrent workers tidy up a repo), `/bigbang` (three-role debate -> one execution doc); new ones are plain folders -- ask the agent to write one, guide at `projv_files/squads/_authoring/` |
-| **Vision input** | `@path` attaches screenshots or images; directories expand to their images |
-| **Thinking chain** | reasoning streamed live, collapsible, `F8` for the full trace; `reasoning_effort` sets the depth (none / low / high / max) |
-| **1M context** | the full DeepSeek V4 1M-token window, with automatic compression when pressure builds |
-| **Web** | DeepSeek's own Search and Fetch APIs (structured results, Markdown pages) |
-| **Sessions** | SQLite per conversation, crash-safe, `/compress` to shrink long ones |
-| **Terminal status** | reports `working` / `blocked` / `done` to the host terminal over **OSC 7501** (Program Status Protocol), so Windows Terminal, Ghostty or Ostlr can show a tab badge; a redirected stdout gets no extra bytes, `osc_status = false` or `PROJV_NO_OSC=1` turns it off |
-| **Themes** | 2 built-in + 6 curated, visual editor with live preview, JSON import/export |
-| **Python tools** | drop a folder with `tool.json` + `main.py` and the agent can call it |
-| **MCP servers** | point `projv_files/mcp.json` at an external process and its tools become callable as `mcp__server__tool`; the process is spawned once and reused across turns, `F5` to toggle it |
-| **Cost awareness** | live token counts and a price estimate from `config.toml` |
-
-Details -> [user guide](docs/en/README.md) · [squads](docs/en/customize.md) · [pytool](docs/en/customize.md) · [MCP](docs/en/customize.md)
-
----
-
-## Safety
-
-- File tools are confined to the workspace and `projv_files/`; `sessions/` and `logs/` are read-only to the model.
-- Shell commands that delete or overwrite ask first; disk formatting and partitioning are refused outright.
-- There is **no OS sandbox**: `exec_shell`, squads and MCP servers run as your user. Full detail and a Docker recipe: [security model](docs/en/reference.md).
-
-## Where to go next
-
-| You want to | Go to |
-|-------------|-------|
-| use it daily | [user guide](docs/en/README.md) |
-| run or write squads | [squads](docs/en/customize.md) |
-| define your own workflow | [authoring a squad](application/projv_files/squads/_authoring/squad-authoring.md) |
-| change the code | [dev guide](docs/en/README.md) · [module map](docs/en/engine.md) · [recipes](docs/en/customize.md) |
-| contribute | [CONTRIBUTING](CONTRIBUTING.md) |
-
----
-
-## Why these choices
-
-**Native C++ and a terminal UI.** Small binary, no runtime, runs over SSH and in
-tmux, and lets you call system APIs directly. When something genuinely needs a
-big library, a Python tool covers it.
-
-**MCP is a config line, not a plugin system.** A built-in tool is still a struct
-with a JSON schema and a function, and a pytool is still a file in a folder. What
-`projv_files/mcp.json` adds is a third way to get a tool: point it at an external
-process and proJV talks to it over stdio JSON-RPC, the same way `exec_shell` talks
-to a command -- except the process stays alive between calls. Nothing is loaded
-as code, no registry is consulted, no package manager is involved. If a few dozen
-lines of pytool do the job, write the pytool; reach for MCP when the tool already
-exists as an MCP server.
-
-**DeepSeek (for now).** It is simply very cheap for an agent that reads and
-writes files all day, which makes multi-agent runs affordable.
-
----
-
-## Credits
-
-[DeepSeek](https://deepseek.com) · [FTXUI](https://github.com/ArthurSonzogni/FTXUI)
-· [SQLiteCpp](https://github.com/SRombauts/SQLiteCpp) · [libcurl](https://curl.se/)
-· [loguru](https://github.com/emilk/loguru) · every open-source maintainer whose
-work made this possible.
-
-## Support
-
-If proJV saves you time, a coffee is appreciated (WeChat):
-
-<p align="left">
-  <img src="assets/wechat_donate.jpg" width="150" alt="WeChat donate"/>
-</p>
+[MIT](LICENSE)

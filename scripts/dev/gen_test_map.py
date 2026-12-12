@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate docs/{en,zh}/dev-guide/test-map.md from the five test targets.
+"""Generate docs/{en,zh}/08_test_map.md from the five test targets.
 
 Design 11, P5: "which test covers this?" should be a lookup, not a grep. The source
 of truth is `tests/CMakeLists.txt` -- the file is parsed, never duplicated by hand,
@@ -121,11 +121,11 @@ def main():
     args = ap.parse_args()
     lists = parse()
     outputs = {
-        os.path.join(root, 'docs', 'en', 'dev-guide', 'test-map.md'):
+        os.path.join(root, 'docs', 'en', '08_test_map.md'):
             render(lists, EN_HEAD, 'files', 'Covers',
                    'the SDK goal files -- each one asserts, exits non-zero on failure '
                    'and needs no API key.'),
-        os.path.join(root, 'docs', 'zh', 'dev-guide', 'test-map.md'):
+        os.path.join(root, 'docs', 'zh', '08_test_map.md'):
             render(lists, ZH_HEAD, '文件', '覆盖',
                    'SDK 的 goal 文件——每个都带断言、失败退出非零，且不需要 API key。'),
     }

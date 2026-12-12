@@ -41,12 +41,12 @@ of three things:
 ## First five things worth knowing
 
 - **`/` is the command menu.** Type `/` and read; every command is listed in
-  [reference](reference.md).
+  [reference](06_reference.md).
 - **F2 opens the config form** in the TUI (model, key, approval mode, toolchain paths); the
   studio has the same form behind its gear.
 - **`/wish <goal>`** is the mode that decides details itself and keeps working until its
   checklist is empty — the difference between "answer me" and "get this done".
-- **`/<squad> <topic>`** hands the job to a five-role workflow (see [customize](customize.md) to
+- **`/<squad> <topic>`** hands the job to a five-role workflow (see [customize](03_customize.md) to
   add your own).
 - **Everything it can be told to do differently is a file** under `projv_files/`, and the next
   page is that file list.

@@ -1,15 +1,15 @@
 <h1 align="center">proJV</h1>
 
 <p align="center">
-  <img src="assets/social-preview.png" width="780" alt="proJV：原生 C++ AI agent 核心"/>
+  <img src="assets/social-preview.png" width="780" alt="proJV: a native C++ AI agent core"/>
 </p>
 
 <p align="center">
-  <b>简体中文</b> | <a href="README.md">English</a>
+  <a href="README.md">English</a> | <b>简体中文</b>
 </p>
 
 <p align="center">
-  一个原生的 C++ AI agent 核心：一份核心、两个前端，基于 DeepSeek。<br/>
+  原生 C++ 的 AI agent 内核 —— 一个引擎、三个前端，基于 DeepSeek。<br/>
   <code>proJV = Project Just Vibing</code>
 </p>
 
@@ -23,117 +23,107 @@
 </p>
 
 <p align="center">
-  <a href="assets/demo.gif"><img src="assets/demo.gif" width="820" alt="proJV studio：一个问题、一段流式回答，右侧是 dock"/></a>
+  <a href="assets/demo.gif"><img src="assets/demo.gif" width="820" alt="proJV 窗口：一个提问、流式回答、右侧 dock"/></a>
   <br/>
-  <sub>窗口前端 &nbsp;·&nbsp; 一个核心，两个前端 &nbsp;·&nbsp; 点开看原尺寸</sub>
+  <sub>窗口前端 &nbsp;·&nbsp; 一个引擎、三个前端 &nbsp;·&nbsp; 点击看原图</sub>
 </p>
 
 <p align="center">
-  <b>proJV 里的每一行代码都是 proJV 自己写的。</b>
+  <b>proJV 的每一行代码都是 proJV 写的。</b>
 </p>
 
 ---
 
-## 四个不一样的地方
+## 1. 安装
 
-- **核心与前端分离，可以建立属于你自己的 UI。** 终端版与窗口版共用一份核心，核心测试可脱离前端构建。
-- **文本编辑，就能驱动 Multi-Agent 工作流。** 五个现成范例，覆盖圆桌会议 / 分队蜂群 / 专家投票 / 编程测试配对开发等核心场景。
-- **完整前缀缓存，命中率常态 >95%。** 固定的 system prompt 与良好的上下文管理，让缓存命中保持在高位。
-- **单文件无运行时，无需复杂配置。** 4 MB，配好 api key 直接开始使用。
+**下载即用** —— [Releases](https://github.com/MilesKHuang/proJV/releases) 下载、解压，
+`proJV_tui` / `proJV_studio` 与 `projv_files/` 放在一起。这一对就是安装；
 
----
+**或者自己编译**（CMake 3.16+，MSVC 2019+ 或 gcc 11+，依赖全部随仓库）：
 
-## 三步用起来
+```bat
+cmake -S . -B build -G "Visual Studio 16 2019" -A x64
+cmake --build build --config Release --parallel
+```
 
-1. **下载**对应平台的发布包并解压
-   （[Releases](https://github.com/MilesKHuang/proJV/releases)；`proJV_tui` /
-   `proJV_studio` 和 `projv_files/` 必须放在一起）。
-2. **填 DeepSeek API Key**：首次启动的配置窗里粘贴
-   （[在这里申请](https://platform.deepseek.com/api_keys)）。
-3. **发一条消息**：让它读文件、改 bug，或者跑 `/monica D:\path\to\project`。
+```bash
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel
+```
 
-一套引擎、两个前端：`proJV_tui`（终端）与 `proJV_studio`（窗口）功能与键位一致，
-见 [studio](docs/zh/front-end.md)。
+`clean_and_build.bat` / `clean_and_build.sh` 一次做完配置 → 编译 → 测试 → `cpack`。
+两个平台的细节与包内容见 [docs/zh/01_build.md](docs/zh/01_build.md)。
 
-Windows 可能提示二进制未签名（SmartScreen ->「更多信息」->「仍要运行」）。
-Linux 自行编译时需要 `libcurl4-openssl-dev` 与 `libsdl2-dev`。
+## 2. 快速开始
 
-想自己编译？-> [安装指南](docs/zh/build.md)
+1. 启动：终端里 `proJV_tui`，或双击 `proJV_studio`。
+2. 把 DeepSeek API key 贴进迎接你的那个对话框 —— 这是唯一的设置步骤，存进 `projv_files/config.toml`。
+3. 问点什么。
 
----
+之后：`/` 是命令菜单，`F2` 是设置，`/wish <目标>` 自己拿主意一直干到清单为空，
+`/<squad> <主题>` 跑一个多角色流程。包里有什么、首次运行生成什么见
+[docs/zh/02_first_run.md](docs/zh/02_first_run.md)。
 
-## 装成一条命令，还能向终端汇报状态
+## 3. 特性
 
-| 什么 | 为什么值得在意 |
+- **一个引擎、三个前端。** 终端（`proJV_tui`）、窗口（`proJV_studio`）和 headless `run` 共用一份
+  引擎，引擎的测试不需要任何一个前端就能编译。
+- **引擎同时是库。** `projv::sdk` 可以嵌进别的程序：`ask`、`submitAsync`、事件、审批、会话、工具、
+  定时器 —— `example/` 里有十一个能跑的范例。
+- **文件驱动的多 agent 流程。** 五个现成 squad（圆桌、调研蜂群、专家投票、开发/测试对、整理），
+  加上你自己写的 schema。
+- **所有可扩展的都是文件。** 提示词、skill、squad、主题、python 工具、MCP 服务器 —— 改
+  `projv_files/` 下的文件，没有插件、不用重编、不从磁盘加载代码。
+- **完整前缀缓存，命中率通常 95% 以上。** 固定的系统提示词加克制的上下文管理，让被缓存的前缀
+  一轮轮保持稳定。
+- **一个二进制，没有运行时。** 约 4 MB，不用装包、不起服务；key 是唯一的配置。
+
+## 4. 三种用法
+
+**终端** —— 鼠标键盘都好用的 TUI：流式输出、带 diff 的工具行、squad dock、TODO、主题。
+
+```bash
+proJV_tui
+```
+
+**窗口** —— 同一份会话放在 Dear ImGui 里：可折叠行、可拖动分栏、右侧 dock。
+
+```bash
+proJV_studio
+proJV_studio --demo-chat --screenshot shot.png     # 不用模型、不用 key：固定对话
+```
+
+**Headless** —— 一句提问进去，JSONL 事件流出来；给脚本和 CI 用。
+
+```bash
+proJV_tui run -p "review the diff in src/" --jsonl --max-turns 4
+```
+
+**当库用** —— 四行，然后在上面搭：
+
+```cpp
+#include <projv/sdk.h>
+projv::Harness h({.apiKey = key, .workspace = "."});
+h.onApproval = [](const projv::ApprovalRequest& r) { return true; };
+std::puts(h.ask("Hello proJV").c_str());
+```
+
+## 文档
+
+六页编号文档，一事一页：
+
+| | |
 |---|---|
-| **把 `projv` 装进 PATH** | `proJV_tui --install` 只写一个四行转发器，不需要管理员权限；之后在 cmd、PowerShell 或任意 shell、任意目录敲 `projv` 就能起来。`--uninstall` 只删转发器，`--purge` 删安装目录；你的配置和会话永远不动。 |
-| **OSC 7501 状态** | proJV 把 `working` / `blocked` / `done` 报给宿主终端，Windows Terminal、Ghostty、cmux 可以直接画在标签上。输出被重定向时一个字节都不多写；`osc_status = false` 或 `PROJV_NO_OSC=1` 可关闭 |
-| **配套 Ostlr** | 多窗口 agent 管理器，读的就是这份状态：proJV 会话在 Ostlr 里是原生可见的 agent，两边都不需要胶水代码 |
-| **`--version` / `--help`** | 打印版本号，或打印两组命令（安装 / MCP）后直接退出，不启动 TUI、不碰会话库。 |
-| **`--mcp-check` / `--mcp-call`** | 无头 MCP 冒烟测试：拉起所有已配置的服务器，或调用一个工具并打印结果。给脚本和 CI 用。 |
+| [01 编译](docs/zh/01_build.md) | clone → 二进制 → 打包；应用或 SDK |
+| [02 首次运行](docs/zh/02_first_run.md) | 解压 → key → 开始用 |
+| [03 定制](docs/zh/03_customize.md) | 提示词、skill、squad、主题、MCP、python 工具 |
+| [04 前端](docs/zh/04_front_end.md) | 改 TUI 或窗口该动哪里 |
+| [05 引擎](docs/zh/05_engine.md) | 回合、会话、工具、SDK 界面 |
+| [06 参考](docs/zh/06_reference.md) | 命令、快捷键、配置项、工具 |
 
----
+参与开发：[CONTRIBUTING_zh.md](CONTRIBUTING_zh.md) · 改动必须守的规矩：
+[docs/zh/07_decisions.md](docs/zh/07_decisions.md) · 安全边界：没有 OS 沙箱 —— `exec_shell`、
+squad 和 MCP 服务器以你的身份运行，你有的沙箱是工作区边界（[参考](docs/zh/06_reference.md)）。
 
-## 能做什么
+## 许可
 
-| 能力 | 说明 |
-|------|------|
-| **工具调度** | 读写改文件、按行区间读取、目录树、正则搜索、shell、todo、编排 —— 由模型决定 |
-| **编排** | `/monica <目录>`（十个 worker 并发整理项目）、`/bigbang`（三方圆桌辩论 -> 一份执行文档）；新编排就是普通文件夹 —— 一句话让 agent 写，指南见 `projv_files/squads/_authoring/` |
-| **图片输入** | `@路径` 附加截图或图片；给一个目录会自动展开其中的图片 |
-| **思考链** | 实时流式显示、可折叠，`F8` 看完整思考；`reasoning_effort` 控制深度（none / low / high / max） |
-| **1M 上下文** | DeepSeek V4 完整的 1M token 窗口，压力高时自动压缩长会话 |
-| **网页** | DeepSeek 官方 Search / Fetch API（结构化结果、Markdown 页面） |
-| **会话** | 每个对话一个 SQLite，崩溃不丢，`/compress` 压缩长会话 |
-| **终端状态** | 通过 **OSC 7501**（Program Status Protocol）向宿主终端上报 `working` / `blocked` / `done`，Windows Terminal、Ghostty、Ostlr 都能在标签上显示；输出被重定向时不多写一个字节，`osc_status = false` 或 `PROJV_NO_OSC=1` 可关闭 |
-| **主题** | 2 个内置 + 6 个精选，可视化编辑器带实时预览，JSON 导入/导出 |
-| **Python 工具** | 放一个含 `tool.json` + `main.py` 的目录，agent 就能调用 |
-| **MCP server** | 在 `projv_files/mcp.json` 里指向一个外部进程，它的工具就能以 `mcp__server__tool` 被调用；进程只拉一次、跨回合复用，`F5` 开关 |
-| **成本可见** | 实时 token 数与 `config.toml` 里价格表的费用估算 |
-
-细节 -> [用户指南](docs/zh/README.md) · [编排](docs/zh/customize.md) · [pytool](docs/zh/customize.md) · [MCP](docs/zh/customize.md)
-
----
-
-## 安全边界
-
-- 文件工具只能在 工作区 与 `projv_files/` 内活动；`sessions/`、`logs/` 对模型只读。
-- 会删除或覆盖的 shell 命令先问一次；格式化与分区类命令直接拒绝。
-- **没有 OS 沙箱**：`exec_shell`、编排、MCP 服务器都以你的身份运行。细节与 Docker 方案见
-  [安全边界](docs/zh/reference.md)。
-
-## 接下来去哪儿
-
-| 你想 | 去这里 |
-|------|-------|
-| 日常使用 | [用户指南](docs/zh/README.md) |
-| 跑 / 写编排 | [编排](docs/zh/customize.md) |
-| 定义自己的流程 | [编写 squad](application/projv_files/squads/_authoring/squad-authoring.md) |
-| 改代码 | [开发指南](docs/zh/README.md) · [模块地图](docs/zh/engine.md) · [recipes](docs/zh/customize.md) |
-| 参与贡献 | [CONTRIBUTING_zh](CONTRIBUTING_zh.md) |
-
----
-
-## 为什么这么选
-
-**原生 C++ 加终端界面。** 二进制小、没有运行时，SSH 里、tmux 里都能跑，还能直接调系统 API。真需要一个大库时，用 Python 工具补上。
-
-**MCP 是一行配置，不是插件系统。** 内置工具仍然是一个带 JSON schema 的结构体加一个函数，pytool 仍然是文件夹里的一个文件。`projv_files/mcp.json` 增加的是第三种获得工具的方式：指向一个外部进程，用 stdio JSON-RPC 和它对话——和 `exec_shell` 跟一条命令对话是一回事，区别只是这个进程在两次调用之间一直活着。不加载任何代码，不查注册表，不经过包管理器。几十行 pytool 能解决的就写 pytool；工具已经以 MCP server 的形式存在时，才用它。
-
-**只用 DeepSeek（暂时）。** 对一个整天读写文件的 agent 来说它就是便宜，多 agent 并行才跑得起。
-
----
-
-## 致谢
-
-[DeepSeek](https://deepseek.com) · [FTXUI](https://github.com/ArthurSonzogni/FTXUI)
-· [SQLiteCpp](https://github.com/SRombauts/SQLiteCpp) · [libcurl](https://curl.se/)
-· [loguru](https://github.com/emilk/loguru) · 以及每一位让这些成为可能的开源维护者。
-
-## 打赏
-
-如果 proJV 帮你省了时间，欢迎请我喝杯咖啡（微信）：
-
-<p align="left">
-  <img src="assets/wechat_donate.jpg" width="150" alt="微信打赏"/>
-</p>
+[MIT](LICENSE)
