@@ -107,9 +107,11 @@ Pages that answer *when* and *why*, not *where* — read one before changing the
 
 | Page | Answers |
 |---|---|
-| [internals/turn_loop](internals/turn_loop.md) | how a turn actually runs: the outer loop and its five drivers, the inner loop's nine steps, the send gate at 90/95%, where the two loops meet |
-| [internals/approval](internals/approval.md) | the approval chain: what counts as dangerous, what the session asks, who answers, where "always" is remembered, and the two invariants |
-| [internals/squad_engine](internals/squad_engine.md) | the squad interpreter: how roles are built, the A/B tool paths, rounds and votes, when a run ends, where the output goes |
+| [advanced/context](advanced/context.md) | **why the context is cheap**: the fixed prefix and why its length is fixed, the 90/95% gates, what compaction keeps, what to put where |
+| [advanced/tools](advanced/tools.md) | **tools the host adds**: the route from your function to the model, and the five places a tool disappears |
+| [advanced/turn_loop](advanced/turn_loop.md) | how a turn actually runs: the outer loop and its five drivers, the inner loop's nine steps, where the two loops meet |
+| [advanced/approval](advanced/approval.md) | the approval chain: what counts as dangerous, what the session asks, who answers, where "always" is remembered |
+| [advanced/squad_engine](advanced/squad_engine.md) | the squad interpreter: how roles are built, the A/B tool paths, rounds and votes, when a run ends |
 
 Everything else about behaviour is in the code's own comments — start with the header of the file
 you are about to change; each one says why it exists.
