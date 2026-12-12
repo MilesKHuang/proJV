@@ -125,4 +125,12 @@ The second one went away with `SubAgent`: its `turn()` is now `Agent::runRoleTur
 a role's tools run through the registry against a local whitelist, and no file in
 `core/agent` includes `tools/` any more.
 
+## 15. One public header, and one place for the version
 
+`projv_harness/include/projv/sdk.h` is the only installed header and it includes nothing from the
+tree: an embedder compiles against that one file. A second header under `include/` needs the same
+rule and a line in `docs/<lang>/05_engine.md`. The internal glue
+(`projv_harness/sdk/harness_impl.h`) is included by nothing outside `sdk/`.
+
+The version lives in exactly one place, `project(proJV VERSION ...)` in `CMakeLists.txt`; the rest
+of the tree reads the generated macro.

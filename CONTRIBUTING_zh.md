@@ -72,10 +72,10 @@ python tests/baseline/run.py --check   # 事件流、视图模型、请求形状
 ## 会被拒绝的改动
 
 - 把唯一的进程 runner 改成进程池，或去掉它的锁 —— 串行是刻意的
-  （见 `src/platform/process/iprocess_runner.h`）。
+  （见 `projv_harness/platform/process/iprocess_runner.h`）。
 - 插件注册表、包管理器，或任何被二进制加载的代码。MCP server 不属于这类：
   它是 `projv_files/mcp.json` 里声明的外部进程，通过 stdio 对话。
-- 在主题系统之外写死颜色。前端只能读 `ThemeColors`（`src/view/theme_colors.h`）或
+- 在主题系统之外写死颜色。前端只能读 `ThemeColors`（`projv_harness/view/theme_colors.h`）或
   `projv_files/theme/` 里的主题 JSON，各自负责自己的转换；新增视觉元素要加主题字段，
   不许写字面 RGB。
 - 在 AGENTS.md 的「Vendored dependencies」表里没有对应行的情况下，新增或改动
@@ -84,7 +84,7 @@ python tests/baseline/run.py --check   # 事件流、视图模型、请求形状
   文件 —— workspace 与 `projv_files` —— 但必须报告改了什么；`projv_files/sessions` 和
   `projv_files/logs` 对所有人只读。）
 - 在 `prompts/*.md` 里重新手写工具清单，或让提示词里出现 allowlist 触发串的字面量。
-  模型读到的唯一工具清单是每轮生成的能力地图（`src/core/context/context_assembler.cpp`）。
+  模型读到的唯一工具清单是每轮生成的能力地图（`projv_harness/core/context/context_assembler.cpp`）。
 - `docs/archive/` 是被忽略的设计稿：不要提交它（不用 `git add -f`，不开 `!` 例外），
   也不要在任何提交内的文件（`README*`、代码注释、发布说明、CMake 注释）里链接它。
   需要公开的理由写到 `docs/en/` 与 `docs/zh/`。

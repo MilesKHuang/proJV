@@ -105,3 +105,10 @@ assistant 消息里含 tool call 时，推理文本要在下一次请求里带�
 |---|---|
 | `core/runtime/session_runtime_tools.cpp` | 组装点：把工具装进注册表，并持有 pytool 管理器 |
 
+## 15. 只有一个公开头，版本只有一处
+
+`projv_harness/include/projv/sdk.h` 是唯一被安装的头，且不 include 树里任何东西：宿主只对这一个
+文件编译。`include/` 下再加一个头，就要守同一条规矩，并在 `docs/<lang>/05_engine.md` 写一行。内部
+胶水（`projv_harness/sdk/harness_impl.h`）不允许被 `sdk/` 之外的任何地方 include。
+
+版本只存在于一处：`CMakeLists.txt` 里的 `project(proJV VERSION ...)`，其余地方读生成的宏。
