@@ -29,15 +29,35 @@ the model calls it                    execute(...) on the turn thread; your run(
 Nothing else is involved: no plugin registry, no code loaded from disk except `pytool/` (which is
 a python folder, not this path).
 
-## 2. A host tool in two lines
+## 2. Turn a function you already have into a tool
+
+You have this, and it works:
 
 ```cpp
-cfg.customTools.push_back({"greet", "Say hello. Call it when the user says hi.", {},
-                           [](const std::string&) { return std::string("hello from the host"); }});
+std::string room_temperature() { return "21 C"; }
 ```
 
-That is a working tool: a name, the sentence the model decides by, no parameters, and what it
-returns. `example/03_tool.cpp` is the same thing with one parameter and a real answer.
+Give it a name the model can call, and one sentence that tells it *when*:
+
+```cpp
+projv::CustomTool tool;
+tool.name        = "room_temperature";
+tool.description = "Report the temperature of this machine's room. "
+                   "Call it when the user asks how warm or cold it is.";
+tool.run         = [](const std::string&) { return room_temperature(); };
+cfg.customTools.push_back(tool);            // before the Harness is constructed
+```
+
+Three things, and only the middle one is easy to get wrong:
+
+- `name` is what the model calls — letters, digits and `_`, no spaces.
+- `description` is how the model decides. "Returns the temperature" gets guessed instead of
+  called; "call it when the user asks how warm it is" gets called.
+- `run` takes the arguments as JSON text and returns a string — that string is the tool result the
+  model reads, so write it the way you would answer a person.
+
+A tool that needs arguments adds `tool.parameters` (name, type, description, required) and parses
+its JSON inside `run`; `example/03_tool.cpp` is that version, runnable.
 
 Two rules that are not obvious:
 

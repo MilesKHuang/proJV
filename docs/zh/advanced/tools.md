@@ -27,15 +27,33 @@
 
 没有别的环节：没有插件注册表，也不从磁盘加载代码——`pytool/` 除外（那是一个 python 文件夹，不走这条路）。
 
-## 2. 两行加一个宿主工具
+## 2. 把你已经有的函数变成工具
+
+你本来就有这个，而且它好用：
 
 ```cpp
-cfg.customTools.push_back({"greet", "Say hello. Call it when the user says hi.", {},
-                           [](const std::string&) { return std::string("hello from the host"); }});
+std::string room_temperature() { return "21 C"; }
 ```
 
-这已经是一个能用的工具：一个名字、一句让模型判断何时调用的话、没有参数、以及它返回什么。
-`example/03_tool.cpp` 是同一个东西，多一个参数、给一个真实答案。
+给它一个模型能调用的名字，再给它一句话说清**什么时候**用：
+
+```cpp
+projv::CustomTool tool;
+tool.name        = "room_temperature";
+tool.description = "报告这台机器所在房间的温度。当用户问冷暖、多少度时调用它。";
+tool.run         = [](const std::string&) { return room_temperature(); };
+cfg.customTools.push_back(tool);            // 在构造 Harness 之前
+```
+
+三件事，只有中间那件容易做错：
+
+- `name` 是模型调用的名字——字母、数字、下划线，不带空格。
+- `description` 是模型判断的依据。"返回温度"会让它去猜；"用户问冷暖时调用"才会被调用。
+- `run` 收到的是 JSON 文本形式的参数，返回一个字符串——那个字符串就是模型读到的工具结果，所以照着
+  "回答一个人"的方式去写。
+
+需要参数的工具再加 `tool.parameters`（名字、类型、描述、是否必需），并在 `run` 里解析 JSON；
+`example/03_tool.cpp` 就是那一版，可以直接跑。
 
 两条不明显但重要的规矩：
 
