@@ -35,7 +35,40 @@ projv::ApprovalMode toSdk(::ApprovalMode m) {
     }
 }
 
-events::Kind toEvents(projv::EventKind k) { return static_cast<events::Kind>(k); }
+// An explicit mapping, not a cast: the two enums list the same kinds in a DIFFERENT
+// order (projv::EventKind is the SDK's public order), and a cast silently relabels every
+// event after the second one.
+events::Kind toEvents(projv::EventKind k) {
+    switch (k) {
+    case projv::EventKind::TurnStart:
+        return events::Kind::TurnStart;
+    case projv::EventKind::TurnEnd:
+        return events::Kind::TurnEnd;
+    case projv::EventKind::TextDelta:
+        return events::Kind::TextDelta;
+    case projv::EventKind::ThinkingDelta:
+        return events::Kind::ThinkingDelta;
+    case projv::EventKind::ToolCall:
+        return events::Kind::ToolCall;
+    case projv::EventKind::ToolResult:
+        return events::Kind::ToolResult;
+    case projv::EventKind::Diff:
+        return events::Kind::Diff;
+    case projv::EventKind::Notice:
+        return events::Kind::Notice;
+    case projv::EventKind::Phase:
+        return events::Kind::Phase;
+    case projv::EventKind::Usage:
+        return events::Kind::Usage;
+    case projv::EventKind::Error:
+        return events::Kind::Error;
+    case projv::EventKind::Task:
+        return events::Kind::Task;
+    case projv::EventKind::SquadEvent:
+        return events::Kind::SquadEvent;
+    }
+    return events::Kind::Notice;
+}
 
 } // namespace
 
@@ -103,6 +136,9 @@ bool SessionRuntime::initialize() {
     cfg.dailyPane = options_.resident;
     cfg.role = activePromptContent();
     cfg.builtin = projv::BuiltinTools::All;
+    // A shell paints a transcript: it wants every delta. (The SDK defaults to off so a
+    // library that only counts turns does not pay for a callback per token.)
+    cfg.stream = true;
     cfg.runner = options_.runner;
     cfg.terminalStatus = options_.terminalStatus;
     cfg.dirs.root = root;
@@ -124,7 +160,10 @@ bool SessionRuntime::initialize() {
     // --- the engine's callbacks, forwarded --------------------------------
     harness_->onEvent = [this](const projv::Event& e) {
         if (!onEvent) return;
-        events::Event out(toEvents(e.kind), 0);
+        events::Event out(toEvents(e.kind), e.seq);
+        out.turn = e.turn;
+        out.session = e.session;
+        out.model = e.model;
         out.text = e.text;
         out.name = e.name;
         out.role = e.role;
@@ -227,6 +266,10 @@ void SessionRuntime::wakeForFinishedTasks() {}
 
 size_t SessionRuntime::pendingCount() const { return harness_ ? harness_->pendingCount() : 0; }
 bool SessionRuntime::isBusy() const { return harness_ && harness_->isBusy(); }
+
+void SessionRuntime::waitIdle() {
+    if (harness_) harness_->waitIdle();
+}
 
 void SessionRuntime::cancel() {
     if (!harness_) return;

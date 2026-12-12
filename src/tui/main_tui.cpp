@@ -456,9 +456,11 @@ int runHeadless(const cli_args::RunOptions& o, IProcessRunner* runner) {
         return 0;
     }
 
-    Engine rt;
-    rt.setProcessRunner(runner);
-    rt.setTerminalStatusEnabled(false); // OSC bytes would land inside the stream
+    SessionRuntime::Options opts;
+    opts.workspace = getWorkspaceDir();
+    opts.runner = runner;        // borrowed: the caller owns it
+    opts.terminalStatus = false; // OSC bytes would land inside the stream
+    SessionRuntime rt(opts);
 
     // Output: JSONL when asked, else a readable transcript. One flush per event --
     // a CI job that sees nothing until the end cannot watch progress.
@@ -523,7 +525,6 @@ int runHeadless(const cli_args::RunOptions& o, IProcessRunner* runner) {
     };
 
     if (!rt.initialize()) return 1;
-    if (!rt.agent()) return 1;
     // `run --session PATH`: keep one session across invocations. The snapshot
     // index and /undo are keyed on the session database name, so without this a
     // second `run` cannot undo what the first one did.
@@ -535,7 +536,7 @@ int runHeadless(const cli_args::RunOptions& o, IProcessRunner* runner) {
     // There is no dialog here, so the dial is set before the first tool runs.
     // "always" == Loose: destructive commands run (the red line is still refused).
     const bool allow = (o.approve == "always");
-    if (allow) rt.agent()->setApprovalMode(ApprovalMode::Loose);
+    if (allow) rt.harness().setApprovalMode(projv::ApprovalMode::Loose);
 
     // --approve never / ask-without-a-terminal: answer every dialog the moment it
     // appears, from a second thread -- exactly what the TUI's button does. Without
@@ -546,9 +547,9 @@ int runHeadless(const cli_args::RunOptions& o, IProcessRunner* runner) {
     if (!allow) {
         watch = std::thread([&] {
             while (!stopWatch.load(std::memory_order_relaxed)) {
-                if (rt.agent()->pendingApproval()) {
+                if (!rt.pendingApproval().command.empty()) {
                     refusedAny.store(true, std::memory_order_relaxed);
-                    rt.agent()->approveTool(0); // deny
+                    rt.approveTool(0); // deny
                 }
                 std::this_thread::sleep_for(std::chrono::milliseconds(50));
             }
@@ -557,7 +558,7 @@ int runHeadless(const cli_args::RunOptions& o, IProcessRunner* runner) {
 
     if (o.dumpRequest) {
         auto dumped = std::make_shared<std::atomic<bool>>(false);
-        rt.agent()->onRequestBody = [dumped](const std::string& body) {
+        rt.onRequestBody = [dumped](const std::string& body) {
             if (dumped->exchange(true)) return; // first request of the run only
             std::fprintf(stderr, "%s\n", body.c_str());
             std::fflush(stderr);
@@ -565,14 +566,11 @@ int runHeadless(const cli_args::RunOptions& o, IProcessRunner* runner) {
     }
 
     int result = 0;
+    // The pump inside the harness runs the turn; this host hands the line over and waits.
     if (rt.submit(o.prompt)) {
-        int turns = 0;
-        do {
-            rt.run();
-            ++turns;
-        } while (turns < o.maxTurns && rt.pendingCount() > 0);
+        rt.waitIdle();
         if (rt.phase() == AgentPhase::Error) result = 1;
-        if (rt.agent()->turnFailed()) result = 1;
+        if (rt.harness().turnFailed()) result = 1;
     }
 
     stopWatch.store(true);

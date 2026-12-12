@@ -78,7 +78,7 @@ Component makeConfigDialog(TuiApp& app, std::function<void()> onClose) {
     // into something the user forgets about.
     Component clearGrantsBtn = Button("Clear remembered commands", [cfg, app = &app] {
         cfg->approvalGrants.clear();
-        if (app->getAgent()) app->getAgent()->clearGrants();
+        app->clearGrants();
     });
     Component oscBox =
         Checkbox("osc_status -- report state to the terminal (OSC 7501)", &cfg->oscStatus);
@@ -278,9 +278,8 @@ Component makeApprovalDialog(TuiApp& app, std::function<void()> onClose) {
         // The agent owns the truth: one call at a time. Reading the session's
         // last message here used to work only because the whole batch happened
         // to be in it.
-        std::optional<ToolCall> call;
-        if (auto* agent = app.getAgent()) call = agent->pendingApproval();
-        const std::string cmd = call ? approval_logic::extractCommand(call->arguments) : "";
+        const PendingApproval pending = app.approval();
+        const std::string cmd = pending.command;
         const auto files = approval_logic::extractDeleteFiles(cmd);
 
         els.push_back(text("COMMAND APPROVAL") | bold);
@@ -304,7 +303,7 @@ Component makeApprovalDialog(TuiApp& app, std::function<void()> onClose) {
         els.push_back(separator());
         // Strict mode has nothing to remember, so the button is not offered at all --
         // hiding it is the honest signal, a disabled button invites clicking.
-        const bool canAlways = app.getAgent() && app.getAgent()->canAlways();
+        const bool canAlways = app.canAlways();
         els.push_back(text(canAlways
                                ? "ALWAYS remembers this exact command in config.toml; NO drops "
                                  "the whole batch."

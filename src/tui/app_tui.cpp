@@ -30,8 +30,10 @@ TuiApp::~TuiApp() {
 }
 
 bool TuiApp::initialize(IProcessRunner* procRunner) {
-    runtime_ = std::make_unique<Engine>();
-    runtime_->setProcessRunner(procRunner);
+    SessionRuntime::Options opts;
+    opts.workspace = getWorkspaceDir();
+    opts.runner = procRunner; // borrowed: main owns one runner for the process
+    runtime_ = std::make_unique<SessionRuntime>(opts);
 
     // The runtime reports; the shell paints. No widget is touched from here:
     // every callback below runs on the turn thread.
@@ -106,12 +108,12 @@ void TuiApp::harvestSpeakers() {
 }
 
 void TuiApp::buildBubblesFromMessages() {
-    if (!runtime_ || !runtime_->agent()) return;
+    if (!runtime_) return;
     chatHistory.clear();
     lastMessageId_ = 0;
     harvestSpeakers();
 
-    auto msgs = runtime_->agent()->getNewMessagesSince(0);
+    auto msgs = runtime_->messagesSince(0);
     for (const auto& msg : msgs) {
         auto derived = bubble_model::deriveBubbles(msg, knownSpeakers_);
         chatHistory.insert(chatHistory.end(), derived.begin(), derived.end());
@@ -136,11 +138,11 @@ void TuiApp::drainNotices() {
 }
 
 void TuiApp::syncChatFromAgent() {
-    if (!runtime_ || !runtime_->agent()) return;
+    if (!runtime_) return;
     drainNotices();
     harvestSpeakers();
 
-    auto newMsgs = runtime_->agent()->getNewMessagesSince(lastMessageId_);
+    auto newMsgs = runtime_->messagesSince(lastMessageId_);
     if (!newMsgs.empty()) resetChatScroll(); // new content -> scroll back to bottom
     for (const auto& msg : newMsgs) {
         auto derived = bubble_model::deriveBubbles(msg, knownSpeakers_);
@@ -181,17 +183,13 @@ status_bar::Data TuiApp::getStatusBarData() const {
         if (d.roleName.size() > 3 && d.roleName.substr(d.roleName.size() - 3) == ".md")
             d.roleName = d.roleName.substr(0, d.roleName.size() - 3);
     }
-    if (const Agent* a = runtime_->agent()) {
-        d.msgCount = a->getSession().messageCount();
-        int toolCount = 0;
-        for (const auto& m : a->getSession().getContextMessages()) {
-            if (m.role == "tool") ++toolCount;
-        }
-        d.toolCount = toolCount;
-        d.pressure = a->getContextPressure();
-        d.estimatedTokens = a->getEstimatedContextTokens();
-        d.windowTokens = a->getContextWindowSize();
-    }
+    // Five numbers, all of them from the engine's snapshot: no Agent, no Session, and no
+    // second derivation of what "pressure" means.
+    const HarnessState st = runtime_->state();
+    d.msgCount = static_cast<int>(runtime_->messagesSince(0).size());
+    d.pressure = static_cast<Session::PressureLevel>(st.pressure);
+    d.estimatedTokens = st.estimatedTokens;
+    d.windowTokens = st.windowTokens;
     return d;
 }
 
@@ -285,10 +283,6 @@ void TuiApp::refreshModels() {
 
 std::vector<ModelInfo> TuiApp::getAvailableModels() const {
     return runtime_ ? runtime_->getAvailableModels() : std::vector<ModelInfo>{};
-}
-
-void TuiApp::setMcpEnabled(const std::string& name, bool enabled) {
-    if (runtime_) runtime_->setMcpEnabled(name, enabled);
 }
 
 void TuiApp::toggleReasoning() {

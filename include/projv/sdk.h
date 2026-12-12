@@ -265,6 +265,13 @@ enum class EventKind {
 // same rule the JSONL stream follows, so a host can render both with one switch.
 struct Event {
     EventKind kind = EventKind::Notice;
+    // The four fields that make a stream readable, not just parseable: a monotonically
+    // increasing sequence per session, which turn it belongs to, which session and model.
+    // Without them a host's JSONL is a pile of unlabelled lines.
+    int seq = 0;
+    std::string turn;
+    std::string session;
+    std::string model;
     std::string text;     // prose, notice text, error text, tool-argument head
     std::string name;     // tool name
     std::string role;     // squad role

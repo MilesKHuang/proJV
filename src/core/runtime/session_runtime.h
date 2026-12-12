@@ -90,6 +90,9 @@ class SessionRuntime {
     void wakeForFinishedTasks();
     size_t pendingCount() const;
     bool isBusy() const;
+    // Wait until the engine's queue is empty and no turn is running. A blocking host
+    // (the `run` subcommand) waits here instead of driving the pump itself.
+    void waitIdle();
     void cancel();
 
     // --- state, as values ---------------------------------------------------

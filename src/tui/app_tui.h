@@ -1,6 +1,7 @@
 // proJV TUI -- the view shell (design 08).
 //
-// The orchestration is gone: it lives in core/Engine now. This class owns
+// The orchestration is gone: it lives in the shell (core/runtime/session_runtime.h),
+// which owns the harness. This class owns
 // the bubbles on screen, the scroll position, the models list for the F10 dialog
 // and the theme, and it forwards every action to the runtime. It never calls
 // Agent or SquadRunner internals.
@@ -12,7 +13,7 @@
 
 #include "client/models.h"
 #include "core/store/config.h"
-#include "core/runtime/engine.h"
+#include "core/runtime/session_runtime.h"
 #include "view/bubble_model.h"
 #include "view/status.h"
 
@@ -37,9 +38,22 @@ class TuiApp {
         return runtime_ && runtime_->config().loaded && !runtime_->config().apiKey.empty();
     }
 
-    Agent* getAgent() { return runtime_ ? runtime_->agent() : nullptr; }
+    // The approval dialog and the grant list, forwarded from the shell: no Agent pointer
+    // leaves this class any more.
+    PendingApproval approval() const {
+        return runtime_ ? runtime_->pendingApproval() : PendingApproval{};
+    }
+    bool canAlways() const { return runtime_ && runtime_->canAlways(); }
+    void clearGrants() {
+        if (runtime_) runtime_->clearGrants();
+    }
     bool snapshotsAvailable() const { return runtime_ && runtime_->snapshotsAvailable(); }
-    mcp::Manager* mcpManager() { return runtime_ ? runtime_->mcpManager() : nullptr; }
+    std::vector<McpServerState> mcpServers() const {
+        return runtime_ ? runtime_->mcpServers() : std::vector<McpServerState>{};
+    }
+    void restartMcp(const std::string& name) {
+        if (runtime_) runtime_->restartMcp(name);
+    }
 
     // Live agent status / phase (forwarded for streaming rendering).
     AgentStatus getStatus() const { return runtime_ ? runtime_->status() : AgentStatus{}; }
@@ -122,14 +136,16 @@ class TuiApp {
     void shutdown();
 
     // MCP (F5). Idle only: a process change must never interleave with a turn.
-    void setMcpEnabled(const std::string& name, bool enabled);
+    void setMcpEnabled(const std::string& name, bool enabled) {
+        if (runtime_) runtime_->setMcpEnabled(name, enabled);
+    }
 
   private:
     void harvestSpeakers();
     void buildBubblesFromMessages();
     void drainNotices();
 
-    std::unique_ptr<Engine> runtime_;
+    std::unique_ptr<SessionRuntime> runtime_;
 
     std::vector<bubble_model::Bubble> chatHistory;
     int64_t lastMessageId_ = 0;

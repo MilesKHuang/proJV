@@ -260,6 +260,10 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
             return;
         Event out;
         out.kind = toSdk(e.kind);
+        out.seq = e.seq;
+        out.turn = e.turn;
+        out.session = e.session;
+        out.model = e.model;
         out.text = e.text;
         out.name = e.name;
         out.role = e.role;
