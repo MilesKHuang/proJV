@@ -247,21 +247,24 @@ std::vector<std::string> Harness::installedSquads() const { return impl_->rt.ins
 std::vector<McpServerState> Harness::mcpServers() const {
     std::vector<McpServerState> out;
     if (!impl_->ok || !impl_->rt.mcpManager()) return out;
-    const std::vector<int> pids = impl_->rt.mcpManager()->serverPids();
+    mcp::Manager* m = impl_->rt.mcpManager();
+    const std::vector<int> pids = m->serverPids();
+    // serverNames() is the CONFIGURED list: a disabled server is still a row, which is what
+    // a dialog needs to switch it back on. `enabled`/`trusted` come from the manager -- the
+    // first version of this filled them with `true`, so every toggle wrote "disable" and the
+    // server disappeared after one Enter.
     size_t i = 0;
-    for (const auto& purpose : impl_->rt.mcpManager()->serverPurposes()) {
+    for (const std::string& name : m->serverNames()) {
         McpServerState s;
-        s.name = purpose.name;
-        s.description = purpose.description;
-        s.tools = purpose.tools;
-        // A server in the list is one this session loaded and started; the manager only
-        // ever holds the enabled+trusted ones.
-        s.enabled = true;
-        s.trusted = true;
+        s.name = name;
+        s.description = m->descriptionOf(name);
+        s.enabled = m->enabledOf(name);
+        s.trusted = m->trustedOf(name);
+        s.protocol = m->protocolOf(name);
+        s.connState = mcp::connStateName(m->connState(name));
+        s.lastError = m->lastError(name);
+        s.tools = m->toolNames(name);
         if (i < pids.size()) s.pid = pids[i];
-        s.protocol = impl_->rt.mcpManager()->protocolOf(purpose.name);
-        s.connState = mcp::connStateName(impl_->rt.mcpManager()->connState(purpose.name));
-        s.lastError = impl_->rt.mcpManager()->lastError(purpose.name);
         ++i;
         out.push_back(std::move(s));
     }

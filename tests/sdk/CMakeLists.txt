@@ -21,6 +21,7 @@ set(SDK_TESTS
     tasks_goal
     context_goal
     cancel_goal
+    mcp_row_goal
     tools_goal
 )
 

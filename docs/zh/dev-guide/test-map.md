@@ -155,7 +155,7 @@
 
 覆盖: SDK 的 goal 文件——每个都带断言、失败退出非零，且不需要 API key。
 
-14 files.
+15 files.
 
 - `sdk/e1_hello.cpp`
 - `sdk/e2_stream.cpp`
@@ -170,4 +170,5 @@
 - `sdk/tasks_goal.cpp`
 - `sdk/context_goal.cpp`
 - `sdk/cancel_goal.cpp`
+- `sdk/mcp_row_goal.cpp`
 - `sdk/tools_goal.cpp`
