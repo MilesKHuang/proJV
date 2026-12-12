@@ -98,6 +98,18 @@ if (!h.ok()) return 1;                                // h.error() 说明原因
 一次改动必须守的规矩（模块边界、一个 runner 一个主人、基线门禁、只从视图模型渲染）在
 [07_decisions](07_decisions.md)，一条一句。
 
+### 三条机制，端到端讲清楚
+
+回答的是**什么时候**和**为什么**（不是在哪里）—— 动它们之前先读对应的那篇：
+
+| 页面 | 讲什么 |
+|---|---|
+| [internals/turn_loop](internals/turn_loop.md) | 一个回合怎么走：外层循环与五个驱动、内层循环的九步、90/95% 的发送闸门、两个循环在哪里相接 |
+| [internals/approval](internals/approval.md) | 审批链：什么算危险、会话问不问、谁来答、"总是允许"记在哪，以及两条铁律 |
+| [internals/squad_engine](internals/squad_engine.md) | squad 解释器：角色怎么建、A/B 两条工具路径、轮次与投票、何时结束、输出去哪 |
+
+其余行为的事实都在代码自己的注释里 —— 从你准备改的那个文件的头部读起，每一份都写了它为什么存在。
+
 ## 5. 说"做完了"之前
 
 ```bash

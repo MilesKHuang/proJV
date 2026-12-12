@@ -101,6 +101,19 @@ header's comment before the code; every one of them says why it exists, not just
 The rules a change must keep — module boundaries, one runner per owner, the baseline gate, the
 `render from the view model` rule — are in [07_decisions](07_decisions.md), one clause each.
 
+### Three mechanisms explained end to end
+
+Pages that answer *when* and *why*, not *where* — read one before changing the thing it describes:
+
+| Page | Answers |
+|---|---|
+| [internals/turn_loop](internals/turn_loop.md) | how a turn actually runs: the outer loop and its five drivers, the inner loop's nine steps, the send gate at 90/95%, where the two loops meet |
+| [internals/approval](internals/approval.md) | the approval chain: what counts as dangerous, what the session asks, who answers, where "always" is remembered, and the two invariants |
+| [internals/squad_engine](internals/squad_engine.md) | the squad interpreter: how roles are built, the A/B tool paths, rounds and votes, when a run ends, where the output goes |
+
+Everything else about behaviour is in the code's own comments — start with the header of the file
+you are about to change; each one says why it exists.
+
 ## 5. Before you call it done
 
 ```bash
