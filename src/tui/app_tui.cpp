@@ -153,7 +153,8 @@ void TuiApp::syncChatFromAgent() {
     }
 
     // Cap visible bubbles at 200 to bound rendering cost.
-    constexpr size_t kMaxBubbles = 200;
+    // Same number as the studio, for the same measured reason (design 02, 10.5).
+    constexpr size_t kMaxBubbles = 1200;
     if (chatHistory.size() > kMaxBubbles) {
         size_t excess = chatHistory.size() - kMaxBubbles;
         chatHistory.erase(chatHistory.begin(), chatHistory.begin() + excess);

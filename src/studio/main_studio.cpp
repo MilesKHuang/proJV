@@ -414,7 +414,7 @@ int runStudio(int argc, char** argv) {
         } else {
             std::fprintf(stderr, "cannot write %s\n", dumpPath.c_str());
         }
-        app.shutdown();
+    app.shutdown();
         return 0;
     }
 
@@ -425,7 +425,7 @@ int runStudio(int argc, char** argv) {
     ImGui_ImplWin32_EnableDpiAwareness();
     if (!createWindow(L"proJV (studio)")) {
         std::fputs("proJV studio: cannot create the window / GL context\n", stderr);
-        app.shutdown();
+    app.shutdown();
         return 1;
     }
     if (!shot.path.empty()) {
@@ -497,6 +497,11 @@ int runStudio(int argc, char** argv) {
 
     bool done = false;
     int frames = 0; // --screenshot only
+    // Render cost, measured inside the loop. The loop sleeps to a 30 fps deadline, so a
+    // stopwatch outside it times the deadline, not the work -- which is why the cap on
+    // retained bubbles was never measured.
+    double frameMsTotal = 0.0;
+    int frameMsCount = 0;
     // The desktop notifier, and nothing else: this build has no notification-area
     // icon, so closing the window is the way out (see WM_CLOSE). Best effort -- a
     // platform that cannot notify leaves the turn-end cue to the beep.
@@ -527,6 +532,7 @@ int runStudio(int argc, char** argv) {
         }
         if (done) break;
 
+        const auto frameStart = std::chrono::steady_clock::now();
         ImGui_ImplOpenGL3_NewFrame();
         ImGui_ImplWin32_NewFrame();
         ImGui::NewFrame();
@@ -589,6 +595,10 @@ int runStudio(int argc, char** argv) {
             SwapBuffers(g_hdc);
         }
 
+        ++frameMsCount;
+        frameMsTotal += std::chrono::duration<double, std::milli>(
+                            std::chrono::steady_clock::now() - frameStart)
+                            .count();
         // The turn thread posts nothing, so the loop redraws on its own deadline and
         // picks up streamed text without an event to wait for.
         nextFrame += std::chrono::milliseconds(kFrameBudgetMs);
@@ -599,6 +609,17 @@ int runStudio(int argc, char** argv) {
             nextFrame = now; // behind: drop the missed slots, never draw a burst
     }
 
+    // A WINDOWS-subsystem binary has no stdout to print to, so the measurement is written
+    // beside the screenshot: same directory, same name, .frame.txt.
+    if (frameMsCount > 0) {
+        const std::string out = shot.path.empty() ? std::string("frame_cost.txt")
+                                                  : (shot.path + ".frame.txt");
+        if (FILE* f = std::fopen(out.c_str(), "wb")) {
+            std::fprintf(f, "frames %d\nms_per_frame %.3f\n", frameMsCount,
+                         frameMsTotal / frameMsCount);
+            std::fclose(f);
+        }
+    }
     app.shutdown();
     ImGui_ImplOpenGL3_Shutdown();
     ImGui_ImplWin32_Shutdown();
