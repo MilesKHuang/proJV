@@ -7,15 +7,14 @@
 <p align="center">
   <b>Make your C++ app agent-native.</b><br/>
   The agent runtime C++ never had: one header, one static library, no runtime to install.<br/>
-  Build your agent in ten lines — and ship a real one on top of it.
+  Six calls, each ten lines or fewer — and an app in this repository that runs on every one of them.
 </p>
 
 <p align="center">
   <b>English</b> | <a href="README_zh.md">简体中文</a> &nbsp;·&nbsp;
-  <a href="#ten-lines">Ten lines</a> ·
-  <a href="#beyond-ask">Beyond ask</a> ·
+  <a href="#six-calls">Six calls</a> ·
   <a href="#embed-it">Embed it</a> ·
-  <a href="#proof-it-ships">Proof it ships</a> ·
+  <a href="#why-it-is-4-mb">Why 4 MB</a> ·
   <a href="#docs">Docs</a>
 </p>
 
@@ -30,13 +29,13 @@
 </p>
 
 <p align="center">
-  <a href="assets/demo.gif"><img src="assets/demo.gif" width="820" alt="proJV: ask, watch it stream, open a tool row"/></a>
+  <a href="assets/demo.gif"><img src="assets/demo.gif" width="820" alt="proJV studio: ask, watch it stream, open a tool row"/></a>
   <br/>
-  <sub><b>the app that runs on it</b> &nbsp;·&nbsp; the same library this page is about</sub>
+  <sub><b>the app in this repository</b> &nbsp;·&nbsp; running on the library this page is about</sub>
 </p>
 
-> Every line of code in proJV — the engine, the terminal UI, the window, this SDK — was written by
-> proJV. Four hundred commits, one agent, no human typing.
+> **Nothing on this page is a mock-up.** Every code block is a program in `example/` that compiles
+> and runs with no API key; every screen is the app in this repository, built from the same library.
 
 ---
 
@@ -56,13 +55,14 @@ owns its UI and its business logic; it does not own a turn loop.
 | **No runtime to install** | one `.lib`/`.a` and a header; no Python, no Node, no service |
 | **No ABI bridge** | the agent is C++ in your process; your types are already there |
 | **No plugin registry** | extensions are files: prompts, skills, squads, themes, MCP servers |
-| **No re-implementation** | the same library drives a shipped terminal app and a shipped desktop app |
+| **No re-implementation** | the same library drives the shipped terminal app and the shipped window |
 
-*`assets/tour-sdk.gif` — to record: `example/01_ask` with no key (canned reply), then with one.*
+## Six calls
 
-## Ten lines
+Each row is a whole program body, then the same capability running in the app — so the code and the
+evidence sit next to each other.
 
-The whole integration, from nothing to an answer:
+### 1 · Ask
 
 ```cpp
 #include <projv/sdk.h>
@@ -74,9 +74,9 @@ int main() {
 }
 ```
 
-Everything below is the same harness, and each block is the whole program body.
+> **In the app** — *`assets/p-ask.gif` to record: the composer, the answer streaming in, done.*
 
-**A tool your program already knows how to run** — the model decides when to call it:
+### 2 · A tool your program already knows how to run
 
 ```cpp
 std::string room_temperature() { return "21 C"; }
@@ -88,7 +88,9 @@ tool.run         = [](const std::string&) { return room_temperature(); };
 h.use(tool);           // or cfg.customTools.push_back(tool) before construction
 ```
 
-**Approval you answer, three ways:**
+> **In the app** — *`assets/p-tool.gif` to record: the tool row appears with `room_temperature`, open it, the result shows.*
+
+### 3 · Approval you answer, three ways
 
 ```cpp
 h.onApprovalAnswer = [](const projv::ApprovalRequest& r) {
@@ -97,7 +99,9 @@ h.onApprovalAnswer = [](const projv::ApprovalRequest& r) {
 };
 ```
 
-**A squad** — a multi-agent workflow whose roles and rounds live in `config.json`:
+> **In the app** — *`assets/p-approval.gif` to record: `del` a file, the dialog shows the exact command, choose Always, repeat — no dialog.*
+
+### 4 · A squad: a multi-agent workflow from a `config.json`
 
 ```cpp
 h.onEvent = [](const projv::Event& e) {     // watch the debate as it happens
@@ -107,14 +111,18 @@ h.activate(projv::Func::Squad, h.listSquads()[0], "survey the competition");
 h.waitIdle();
 ```
 
-**A wish** — the turn loop keeps going until the agent's own checklist is empty:
+> **In the app** — *`assets/p-squad.gif` to record: `/monica` on a real folder, five role cards appear, one round finishes, the report opens.*
+
+### 5 · A wish: the loop keeps going until the checklist is empty
 
 ```cpp
 h.activate(projv::Func::Wish, "make the test suite pass without changing its assertions");
 h.waitIdle();          // ask() stops after one turn; a wish does not
 ```
 
-**A schedule that drives it** — a resident assistant:
+> **In the app** — *`assets/p-wish.gif` to record: `/wish …`, the TODO list filling and ticking, then "Wish stopped (todo:done)".*
+
+### 6 · A schedule that drives it: a resident assistant
 
 ```cpp
 projv::DailyScheduler daily(h, projv::parseRoutine(projv::readFileText("routine.json")), "daily");
@@ -122,18 +130,11 @@ daily.onDue = [](const projv::DueTask& t) { std::printf("due: %s\n", t.id.c_str(
 daily.start();         // leave onDue unset and it submits t.submission itself
 ```
 
-## Beyond `ask`
+> **In the app** — *`assets/p-daily.gif` to record: 09:00 arrives, the daily pane runs its brief and writes `reports/daily/<date>.md`.*
 
-| You get | Because a host needs it |
-|---|---|
-| a queue (`submitAsync`, `pendingCount`, `waitIdle`) | one turn at a time is the engine's rule; the waiting is not your problem |
-| events (`onEvent`, `onPhase`, `onTask`, `onState`) | a UI needs progress, not a promise |
-| three-state approval | a destructive command is the one thing a host must answer, not delegate |
-| sessions with `/undo` (`sessions`, `openSession`, `canUndo`) | history is a product feature, not a log file |
-| a tool table you fill (`builtin` dial + `customTools` + `use`) | your program knows things the model does not |
-| A/B tool inheritance for squads | one lane's tools stay in that lane, or are shared on purpose |
-| context that stays cheap | a byte-stable system prefix keeps the provider's cache warm ([why](docs/en/07_decisions.md)) |
-| `BuiltinTools::None` | embed the engine with none of proJV's tools, if your product has its own |
+**Three hosts, one call path:** the terminal (`proJV_tui`), the window (`proJV_studio`) and the
+headless `run` subcommand (`run -p "…" --jsonl --max-turns 4`) are assemblies of the same engine,
+which is why the screens above and the code beside them cannot drift apart.
 
 ## Embed it
 
@@ -155,32 +156,20 @@ target_link_libraries(myapp PRIVATE projv::sdk)
 Dependencies at link time: curl (vendored on Windows, the system's on Linux). SQLite is compiled
 in. The window half — Dear ImGui, SDL2 — is **not** in the library: a host draws its own interface.
 
-## Proof it ships
+## What you get beyond `ask`
 
-A library with no product on top of it is a promise. This one drives three hosts, all in this
-repository.
-
-**A terminal agent.** Streaming answers, tool rows you can open, diffs, a TODO checklist, a squad
-dock, nine themes, `/wish`.
-
-*`assets/tour-tui.gif` — to record: a task, the stream, F5 on a tool row, then `/wish`.*
-
-**A desktop window.** The same session in Dear ImGui: fold rows, drag panes, a right-hand dock.
-Same engine, same transcript, same shortcuts.
-
-*`assets/tour-studio.gif` — to record: ask, open the dock, switch the theme.*
-
-**Headless**, for scripts and CI — one prompt in, a JSONL event stream out:
-
-```bash
-proJV_tui run -p "review the diff in example/" --jsonl --max-turns 4
-```
-
-*`assets/tour-squad.gif` — to record: `/monica` on a real folder, five roles argue, the report lands.*
+| You get | Because a host needs it |
+|---|---|
+| a queue (`submitAsync`, `pendingCount`, `waitIdle`) | one turn at a time is the engine's rule; the waiting is not your problem |
+| events (`onEvent`, `onPhase`, `onTask`, `onState`) | a UI needs progress, not a promise |
+| three-state approval | a destructive command is the one thing a host must answer, not delegate |
+| sessions with `/undo` (`sessions`, `openSession`, `canUndo`) | history is a product feature, not a log file |
+| a tool table you fill (`builtin` dial + `customTools` + `use`) | your program knows things the model does not |
+| A/B tool inheritance for squads | one lane's tools stay in that lane, or are shared on purpose |
+| context that stays cheap | a byte-stable system prefix keeps the provider's cache warm ([why](docs/en/07_decisions.md)) |
+| `BuiltinTools::None` | embed the engine with none of proJV's tools, if your product has its own |
 
 ## Why it is 4 MB
-
-The same three decisions that make it embeddable make it small:
 
 | Decision | Effect |
 |---|---|
@@ -191,6 +180,8 @@ The same three decisions that make it embeddable make it small:
 No Electron, no Node, no Python runtime, no service: a C++20 binary that links curl and SQLite. The
 architecture, and what each split bought:
 [docs/en/advanced/architecture.md](docs/en/advanced/architecture.md).
+
+*`assets/p-size.gif` to record — optional: the release page beside `ls -lh` on both binaries.*
 
 ## Docs
 
@@ -203,7 +194,8 @@ architecture, and what each split bought:
 | [06 reference](docs/en/06_reference.md) | commands, keys, config fields, tools |
 
 `example/` holds eleven runnable programs, six to twenty-two lines, each answering one question and
-none needing an API key.
+none needing an API key. Every line of proJV — engine, terminal UI, window, this SDK — was written
+by proJV itself: four hundred commits, one agent.
 
 ## Contributing
 
@@ -217,15 +209,21 @@ review comment: [docs/en/07_decisions.md](docs/en/07_decisions.md).
 ---
 
 <!--
-  Recording notes (for the person making the GIFs)
+  Recording notes — one GIF per capability, each next to its code block.
   -------------------------------------------------
-  12-20 s each, 820 px wide, looping, no audio, dark theme, real work. Under ~4 MB per file so
-  GitHub plays them inline. Replace the italic placeholder line with:
-      <img src="assets/tour-XXX.gif" width="820" alt="..."/>
+  12-20 s, 820 px wide, looping, no audio, dark theme, real work, under ~4 MB each.
+  Replace the italic placeholder under each `> **In the app**` line with:
+      <img src="assets/p-XXX.gif" width="820" alt="..."/>
 
-  tour-sdk.gif     two panes: example/01_ask without a key (canned reply), then with a real one.
-  tour-tui.gif     terminal: type a task, let it stream, press F5 on the read_file row, then /wish.
-  tour-studio.gif  window: same question in the composer, open the right dock, click a theme card.
-  tour-squad.gif   "/monica tidy the docs folder": five role cards appear, one round finishes, the
-                   report file opens.
+  p-ask.gif       studio: type the question from section 1, watch it stream, stop when done.
+  p-tool.gif      terminal: ask for the temperature, the tool row `room_temperature` appears,
+                  press F5 to open the returned text.
+  p-approval.gif  terminal: `del` a temp file, the dialog shows the exact command, choose Always,
+                  then repeat the same command -- no dialog.
+  p-squad.gif     terminal or studio: "/monica tidy the docs folder", role cards appear, one
+                  round completes, open the produced report.
+  p-wish.gif      terminal: "/wish make the tests pass", TODO panel filling and ticking,
+                  ends with "Wish stopped (todo:done)".
+  p-daily.gif     studio: the daily pane fires at its slot and writes reports/daily/<date>.md.
+  p-size.gif      optional: release page beside ls -lh of the two binaries.
 -->

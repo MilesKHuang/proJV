@@ -7,15 +7,14 @@
 <p align="center">
   <b>让你的 C++ 应用变成 agent-native。</b><br/>
   C++ 一直没有的那个 agent 运行时：一个头文件、一个静态库，不需要安装任何运行时。<br/>
-  十行接进来 —— 再在它上面发布一个真正的产品。
+  六个调用，每个不超过十行 —— 而仓库里的这个应用，每一段代码都在它上面跑。
 </p>
 
 <p align="center">
   <a href="README.md">English</a> | <b>简体中文</b> &nbsp;·&nbsp;
-  <a href="#十行">十行</a> ·
-  <a href="#ask-之外">ask 之外</a> ·
+  <a href="#六个调用">六个调用</a> ·
   <a href="#嵌进去">嵌进去</a> ·
-  <a href="#它真的能发布">它真的能发布</a> ·
+  <a href="#为什么只有-4-mb">为什么 4 MB</a> ·
   <a href="#文档">文档</a>
 </p>
 
@@ -30,13 +29,13 @@
 </p>
 
 <p align="center">
-  <a href="assets/demo.gif"><img src="assets/demo.gif" width="820" alt="proJV：提问、看它流式回答、展开工具行"/></a>
+  <a href="assets/demo.gif"><img src="assets/demo.gif" width="820" alt="proJV 窗口：提问、看它流式回答、展开工具行"/></a>
   <br/>
-  <sub><b>跑在它上面的应用</b> &nbsp;·&nbsp; 与这一页讲的是同一个库</sub>
+  <sub><b>仓库里的这个应用</b> &nbsp;·&nbsp; 跑的就是这一页讲的库</sub>
 </p>
 
-> proJV 的每一行代码 —— 引擎、终端界面、窗口、这个 SDK —— 都是 proJV 写的。四百次提交，一个 agent，
-> 没有人类敲键。
+> **这一页没有一张是效果图。** 每段代码都是 `example/` 里能编译、能运行、不需要 API key 的程序；
+> 每一屏截图都来自这个仓库的应用，而它构建于同一个库。
 
 ---
 
@@ -54,13 +53,13 @@ proJV 就是缺的那一层：**一个 C++20 的 harness，拥有整个回合** 
 | **不用装运行时** | 一个 `.lib`/`.a` 加一个头；没有 Python、没有 Node、没有服务 |
 | **没有 ABI 桥** | agent 就在你的进程里、是 C++；你的类型本来就在那儿 |
 | **没有插件注册表** | 扩展就是文件：提示词、skill、squad、主题、MCP 服务器 |
-| **不用重写一遍** | 同一个库驱动一个已发布的终端应用和一个已发布的桌面应用 |
+| **不用重写一遍** | 同一个库驱动已发布的终端应用和已发布的窗口应用 |
 
-*`assets/tour-sdk.gif` —— 待录：`example/01_ask` 不带 key（内置假回复）跑一次，再带 key 跑一次。*
+## 六个调用
 
-## 十行
+每一节先是一段完整的程序主体，然后是同一个能力在应用里的样子 —— 让代码和证据挨在一起。
 
-从零到拿到答案，整个接入：
+### 1 · Ask
 
 ```cpp
 #include <projv/sdk.h>
@@ -72,9 +71,9 @@ int main() {
 }
 ```
 
-下面每一个都是同一个 harness，每段都是完整的程序主体。
+> **在应用里** —— *`assets/p-ask.gif` 待录：输入区、回答流式出现、结束。*
 
-**一个你程序里本来就会跑的函数据** —— 什么时候调它由模型决定：
+### 2 · 把你程序里已有的函数变成工具
 
 ```cpp
 std::string room_temperature() { return "21 C"; }
@@ -86,7 +85,9 @@ tool.run         = [](const std::string&) { return room_temperature(); };
 h.use(tool);           // 或者在构造前 cfg.customTools.push_back(tool)
 ```
 
-**审批，你来回答，三种答案：**
+> **在应用里** —— *`assets/p-tool.gif` 待录：工具行出现 `room_temperature`，展开它，看到返回的文字。*
+
+### 3 · 审批：你来回答，三种答案
 
 ```cpp
 h.onApprovalAnswer = [](const projv::ApprovalRequest& r) {
@@ -95,7 +96,9 @@ h.onApprovalAnswer = [](const projv::ApprovalRequest& r) {
 };
 ```
 
-**一个 squad** —— 多 agent 工作流，角色和轮次写在 `config.json` 里：
+> **在应用里** —— *`assets/p-approval.gif` 待录：删除一个文件，对话框显示那条命令原文，选"总是允许"，再执行同一条 —— 不再问。*
+
+### 4 · 一个 squad：多 agent 工作流写在 `config.json` 里
 
 ```cpp
 h.onEvent = [](const projv::Event& e) {     // 边跑边看这场辩论
@@ -105,14 +108,18 @@ h.activate(projv::Func::Squad, h.listSquads()[0], "调研一下竞品");
 h.waitIdle();
 ```
 
-**一个 wish** —— 回合循环一直继续，直到 agent 自己的清单为空：
+> **在应用里** —— *`assets/p-squad.gif` 待录：`/monica` 作用于真实目录，五张角色卡出现，跑完一轮，报告被打开。*
+
+### 5 · 一个 wish：循环一直继续，直到清单为空
 
 ```cpp
 h.activate(projv::Func::Wish, "让测试全部通过，但不许改断言");
 h.waitIdle();          // ask() 一个回合就停；wish 不会
 ```
 
-**一个驱动它的定时器** —— 一个常驻助手：
+> **在应用里** —— *`assets/p-wish.gif` 待录：`/wish …`，TODO 清单逐条填上、逐条勾掉，最后停在 "Wish stopped (todo:done)"。*
+
+### 6 · 一个定时器驱动它：常驻助手
 
 ```cpp
 projv::DailyScheduler daily(h, projv::parseRoutine(projv::readFileText("routine.json")), "daily");
@@ -120,18 +127,11 @@ daily.onDue = [](const projv::DueTask& t) { std::printf("到期：%s\n", t.id.c_
 daily.start();         // 不设 onDue 的话，它会自己提交 t.submission
 ```
 
-## `ask` 之外
+> **在应用里** —— *`assets/p-daily.gif` 待录：09:00 到点，daily 面板跑它的简报，并写出 `reports/daily/<日期>.md`。*
 
-| 你得到 | 因为宿主需要 |
-|---|---|
-| 一条队列（`submitAsync`、`pendingCount`、`waitIdle`） | 一次一个回合是引擎的规矩，等待不该是你的问题 |
-| 事件（`onEvent`、`onPhase`、`onTask`、`onState`） | UI 要的是进度，不是承诺 |
-| 三态审批 | 危险命令是宿主**必须自己回答**的那件事，不能外包 |
-| 带 `/undo` 的会话（`sessions`、`openSession`、`canUndo`） | 历史是产品功能，不是日志文件 |
-| 你自己填的工具表（`builtin` 挡位 + `customTools` + `use`） | 你的程序知道模型不知道的事 |
-| squad 的 A/B 工具继承 | 一条车道的工具留在那条车道，或者你有意共享 |
-| 便宜的上下文 | 逐字节稳定的系统前缀让服务商的缓存一直热着（[为什么](docs/zh/07_decisions.md)） |
-| `BuiltinTools::None` | 如果你的产品自带工具，可以带着零个内置工具嵌入 |
+**三个宿主，一条调用路径：** 终端（`proJV_tui`）、窗口（`proJV_studio`）和 headless 的 `run`
+子命令（`run -p "…" --jsonl --max-turns 4`）都是同一个引擎的装配 —— 所以上面的截图和旁边的代码不可能
+对不上。
 
 ## 嵌进去
 
@@ -152,30 +152,20 @@ target_link_libraries(myapp PRIVATE projv::sdk)
 链接期依赖：curl（Windows 上 vendored，Linux 用系统的），SQLite 已编进库里。窗口那一半
 （Dear ImGui、SDL2）**不在**库里：宿主自己画界面。
 
-## 它真的能发布
+## `ask` 之外
 
-一个没有产品压在上面的库只是承诺。这一个驱动三个宿主，都在这个仓库里。
-
-**一个终端 agent。** 流式回答、可展开的工具行、diff、TODO 清单、squad 停靠面板、九个主题、`/wish`。
-
-*`assets/tour-tui.gif` —— 待录：一个任务、流式输出、在工具行上按 F5、然后 `/wish`。*
-
-**一个桌面窗口。** 同一份会话放在 Dear ImGui 里：折叠行、拖动分栏、右侧停靠面板。同一个引擎、同一份
-对话、同一套快捷键。
-
-*`assets/tour-studio.gif` —— 待录：提问、打开面板、切换主题。*
-
-**Headless**，给脚本和 CI —— 一句提问进去，JSONL 事件流出来：
-
-```bash
-proJV_tui run -p "review the diff in example/" --jsonl --max-turns 4
-```
-
-*`assets/tour-squad.gif` —— 待录：`/monica` 作用于真实目录，五个角色辩论，报告落盘。*
+| 你得到 | 因为宿主需要 |
+|---|---|
+| 一条队列（`submitAsync`、`pendingCount`、`waitIdle`） | 一次一个回合是引擎的规矩，等待不该是你的问题 |
+| 事件（`onEvent`、`onPhase`、`onTask`、`onState`） | UI 要的是进度，不是承诺 |
+| 三态审批 | 危险命令是宿主**必须自己回答**的那件事，不能外包 |
+| 带 `/undo` 的会话（`sessions`、`openSession`、`canUndo`） | 历史是产品功能，不是日志文件 |
+| 你自己填的工具表（`builtin` 挡位 + `customTools` + `use`） | 你的程序知道模型不知道的事 |
+| squad 的 A/B 工具继承 | 一条车道的工具留在那条车道，或者你有意共享 |
+| 便宜的上下文 | 逐字节稳定的系统前缀让服务商的缓存一直热着（[为什么](docs/zh/07_decisions.md)） |
+| `BuiltinTools::None` | 如果你的产品自带工具，可以带着零个内置工具嵌入 |
 
 ## 为什么只有 4 MB
-
-让它可嵌入的三个决定，同时让它小：
 
 | 决定 | 效果 |
 |---|---|
@@ -185,6 +175,8 @@ proJV_tui run -p "review the diff in example/" --jsonl --max-turns 4
 
 没有 Electron、没有 Node、没有 Python 运行时、没有服务：一个 C++20 二进制，链接 curl 和 SQLite。
 架构，以及每个决定换来了什么：[docs/zh/advanced/architecture.md](docs/zh/advanced/architecture.md)。
+
+*`assets/p-size.gif` 待录（可选）：release 页面旁边 `ls -lh` 两个二进制。*
 
 ## 文档
 
@@ -196,7 +188,8 @@ proJV_tui run -p "review the diff in example/" --jsonl --max-turns 4
 | [advanced/](docs/zh/advanced/architecture.md) | 上下文预算、自定义工具、回合循环、审批、squad、架构 |
 | [06 参考](docs/zh/06_reference.md) | 命令、快捷键、配置项、工具 |
 
-`example/` 里十一个能跑的程序，六到二十二行，每个只回答一个问题，都不需要 API key。
+`example/` 里十一个能跑的程序，六到二十二行，每个只回答一个问题，都不需要 API key。proJV 的每一行
+—— 引擎、终端界面、窗口、这个 SDK —— 都是 proJV 自己写的：四百次提交，一个 agent。
 
 ## 参与
 
@@ -210,14 +203,17 @@ proJV_tui run -p "review the diff in example/" --jsonl --max-turns 4
 ---
 
 <!--
-  录制说明（给录 GIF 的人）
+  录制说明 —— 一个能力一支 GIF，各自贴在自己那段代码下面
   ---------------------------------
-  每个 12–20 秒、宽 820 px、循环、无音轨、暗色主题、做真事。每个文件 < ~4 MB，GitHub 才会内联播放。
-  录好后把那一行斜体占位换成：
-      <img src="assets/tour-XXX.gif" width="820" alt="..."/>
+  每个 12–20 秒、宽 820 px、循环、无音轨、暗色主题、做真事、每个文件 < ~4 MB。
+  录好后把 `> **在应用里**` 那一行下面的斜体占位换成：
+      <img src="assets/p-XXX.gif" width="820" alt="..."/>
 
-  tour-sdk.gif     两栏：example/01_ask 不带 key（内置假回复），再带真 key。
-  tour-tui.gif     终端：输入一个任务、让它流式输出、在 read_file 行按 F5、然后 /wish。
-  tour-studio.gif  窗口：在输入区问同一个问题、打开右侧面板、点一张主题卡。
-  tour-squad.gif   「/monica 整理一下 docs 目录」：五张角色卡出现、跑完一轮、报告文件打开。
+  p-ask.gif      窗口：输入第 1 节那句话，看它流式输出。
+  p-tool.gif     终端：问温度，出现 `room_temperature` 工具行，按 F5 展开返回的文字。
+  p-approval.gif 终端：删一个临时文件，对话框显示命令原文，选"总是允许"，再删同一条 —— 不再问。
+  p-squad.gif    终端或窗口：`/monica 整理一下 docs 目录`，角色卡出现，跑完一轮，打开产出的报告。
+  p-wish.gif     终端：`/wish 让测试全部通过`，TODO 面板逐条勾掉，最后 "Wish stopped (todo:done)"。
+  p-daily.gif    窗口：daily 面板到点跑简报，写出 reports/daily/<日期>.md。
+  p-size.gif     可选：release 页面旁边 ls -lh 两个二进制。
 -->
