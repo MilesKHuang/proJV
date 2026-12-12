@@ -207,14 +207,14 @@ if(MSVC)
     target_compile_options(proJV_tui PRIVATE /utf-8)
 endif()
 
-# --- Deploy assets/projv_files/ into the build tree ---------------------
+# --- Deploy application/projv_files/ into the build tree ----------------
 # The engine reads projv_files/ from {exeDir}. A released package gets it from
 # install(); a build tree has to get it too, or a local run has no themes and no
 # skills and looks healthy while it is not (design 11, P1). Only the editable
 # subtrees are synced -- never config.toml, sessions/ or logs/.
 add_custom_command(TARGET proJV_tui POST_BUILD
     COMMAND ${CMAKE_COMMAND}
-            -DSRC=${CMAKE_SOURCE_DIR}/assets/projv_files
+            -DSRC=${CMAKE_SOURCE_DIR}/application/projv_files
             -DDST=$<TARGET_FILE_DIR:proJV_tui>/projv_files
             -P ${CMAKE_SOURCE_DIR}/cmake/sync_projv_files.cmake
     COMMENT "Syncing projv_files/ -> build tree"
@@ -308,7 +308,7 @@ endif()  # PROJV_STUDIO_OK
 if(PROJV_STUDIO_OK)
     add_custom_command(TARGET proJV_studio POST_BUILD
         COMMAND ${CMAKE_COMMAND}
-                -DSRC=${CMAKE_SOURCE_DIR}/assets/projv_files
+                -DSRC=${CMAKE_SOURCE_DIR}/application/projv_files
                 -DDST=$<TARGET_FILE_DIR:proJV_studio>/projv_files
                 -P ${CMAKE_SOURCE_DIR}/cmake/sync_projv_files.cmake
         COMMENT "Syncing projv_files/ -> build tree (studio)"
@@ -392,7 +392,7 @@ else()
     install(TARGETS proJV_tui RUNTIME DESTINATION .)
 endif()
 
-install(DIRECTORY "${CMAKE_SOURCE_DIR}/assets/projv_files/"
+install(DIRECTORY "${CMAKE_SOURCE_DIR}/application/projv_files/"
         DESTINATION projv_files
         PATTERN "__pycache__" EXCLUDE
         PATTERN "*.pyc" EXCLUDE

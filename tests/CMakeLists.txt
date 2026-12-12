@@ -193,7 +193,7 @@ function(projv_test_target name label sources extra)
     target_link_libraries(${name} PRIVATE proJV_lib ftxui::dom ftxui::component SQLiteCpp)
     # The example skills ship with the package, and the tests read them from there.
     target_compile_definitions(${name} PRIVATE
-        PROJV_EXAMPLE_SQUADS_DIR="${CMAKE_SOURCE_DIR}/assets/projv_files/squads")
+        PROJV_EXAMPLE_SQUADS_DIR="${CMAKE_SOURCE_DIR}/application/projv_files/squads")
     if(WIN32)
         target_compile_definitions(${name} PRIVATE
             UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX)
