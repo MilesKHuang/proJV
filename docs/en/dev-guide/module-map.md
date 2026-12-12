@@ -403,10 +403,11 @@ the workspace.
 
 ## 14. The SDK assembly (`src/sdk/`, `include/projv/`)
 
-- **Responsibility.** Let another program use the engine. Not a second engine: the
-  same `SessionRuntime`, assembled from a `HarnessConfig` instead of a window. The
-  judgement criterion is the module's whole design -- *there is one engine; the TUI,
-  the studio and `projv::Harness` are three assemblies of it*.
+- **Responsibility.** Let another program use the engine, and give proJV's own hosts the
+  same door. Three layers, one engine: `Engine` (core/runtime) runs a turn; `Harness` is its
+  only public door and owns the turn queue; `SessionRuntime` (the shell, also core/runtime)
+  is what an application builds on -- role prompt, config.toml, F3/F4, the resident daily
+  pane -- and owns one Harness. The TUI, the studio and `run` are three hosts of that shell.
 - **Entry.** `include/projv/sdk.h` is the only public header and includes nothing from
   `src/`: an embedder compiles against that one file. `src/sdk/harness_session.cpp`
   builds the runtime (directories, persistence, the tool dial, the no-key responder),

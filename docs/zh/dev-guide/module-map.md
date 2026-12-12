@@ -289,9 +289,11 @@
 
 ## 14. SDK 装配（`src/sdk/`、`include/projv/`）
 
-- **职责。** 让另一个程序用上这个引擎。它不是第二个引擎：同一份 `SessionRuntime`，只是从
-  `HarnessConfig` 装配而不是从窗口装配。判据就是这一块的全部设计——*引擎只有一份；TUI、
-  studio 和 `projv::Harness` 是它的三种装配*。
+- **职责。** 让另一个程序用上这个引擎，同时也给 proJV 自己的宿主同一扇门。三层，一个引擎：
+  `Engine`（core/runtime）跑回合；`Harness` 是它唯一的公开门，拥有那条回合队列；
+  `SessionRuntime`（壳，也在 core/runtime）是应用建在上面的东西——角色提示、
+  config.toml、F3/F4、常驻 daily 面板——并持有一个 Harness。TUI、studio、`run` 是这层壳
+  的三个宿主，所以壳本身就是那个可照着写的最佳实践。
 - **入口。** `include/projv/sdk.h` 是唯一的公开头，且不 include `src/` 里任何东西：宿主
   只对这一个文件编译。`src/sdk/harness_session.cpp` 负责装 runtime（目录、持久化、工具
   挡位、无 key 响应缝），`harness_api.cpp` 是三个入口（`ask`/`submitAsync`/`appendImage`）

@@ -11,10 +11,13 @@ links `projv::sdk`; the three differ in what they assemble, not in what runs a t
 The public header is `include/projv/sdk.h` and it includes nothing from `src/` -- a
 host compiles against that one file.
 
-`SessionRuntime` is the engine's assembly (factory, turn loop, events, cancellation,
-persistence, tools, resources). `projv::Harness` is the SDK's assembly of the same
-thing: it turns a `HarnessConfig` into what the engine takes, owns one turn queue per
-instance, and maps the engine's events out to the SDK's.
+Three layers, and the names say which is which: `Engine` runs a turn (factory, turn loop,
+events, cancellation, persistence, tools, resources); `projv::Harness` is its only door --
+it turns a `HarnessConfig` into what the engine takes, owns the one turn queue, and maps the
+engine's events out; `SessionRuntime` is the **shell** an application builds on top (which
+role prompt, `config.toml`, F3, the resident daily pane). proJV's own TUI, its window and its
+`run` subcommand are three hosts of the same shell, which is why the shell is also the
+worked example.
 
 ## The smallest thing that works
 
@@ -200,12 +203,13 @@ the reasoning travels with the code.
 | the E5 sample submitted `t.prompt` through `activate(Wish, …)` | `DueTask::submission` carries the exact line the scheduler built | the built line names the output path and the format; the raw prompt loses both, and the report then lands nowhere |
 | `model = "deepseek-pro"` | empty = the engine's default | that id does not exist; a default nobody can resolve is worse than none |
 
-Two clauses are true in a narrower form than written, and both are deliberate: the TUI
-keeps `approveTool()` (its dialog offers "always", which a yes/no callback cannot
-express -- the callback is the seam, and one `awaitApproval` serves both), and
-`SessionRuntime` was not split into "core" plus "app": the engine already was one
-engine, and the design's own criterion -- *HarnessCore is the only engine* -- holds
-literally, with the three front-ends and the SDK as four assemblies of it.
+Two clauses are true in a narrower form than written, and both are deliberate. The TUI's
+dialog keeps its own buttons: it answers through the shell's `approveTool()`, which parks the
+question until a person clicks -- the engine's `onApprovalAnswer` is the seam underneath, and
+one `awaitApproval` serves both. And the shell's surface is wider than the fifteen the plan
+asked for: nine of its methods rebuild the value shapes the two front-ends already paint
+(`AgentStatus`, `TodoData`, `bg_task::Snapshot`, `Message`). They return values, never engine
+pointers, and they are what keeps two skins from inventing their own vocabulary.
 
 ## What the SDK does not do
 - **No themes.** A theme is a front-end rendering concept; the engine uses no colour.
