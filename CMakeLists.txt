@@ -141,12 +141,12 @@ target_include_directories(proJV_lib PRIVATE
     ${CURL_INCLUDE_DIR}
 )
 
-# The SDK's public header (include/projv/sdk.h) is the one include that is NOT
-# relative to src/: an embedder writes `#include <projv/sdk.h>` and installs that
+# The SDK's public header (projv_harness/include/projv/sdk.h) is the one include that is
+# NOT relative to the harness root: an embedder writes `#include <projv/sdk.h>` and installs that
 # one directory. PUBLIC so a target that links proJV_lib -- the examples, a future
 # projv::sdk consumer -- resolves it without repeating the path.
 target_include_directories(proJV_lib PUBLIC
-    $<BUILD_INTERFACE:${PROJECT_ROOT}/include>
+    $<BUILD_INTERFACE:${PROJECT_ROOT}/projv_harness/include>
 )
 
 # --- The SDK's link name ---------------------------------------------------
@@ -341,7 +341,7 @@ endif()
 # file that must assert and a file that must be readable are two different files.
 option(PROJV_BUILD_EXAMPLES "Build the SDK demos (examples/)" ON)
 if(PROJV_BUILD_EXAMPLES)
-    add_subdirectory(examples)
+    add_subdirectory(example)
 endif()
 
 # --- Release payload: install rules + CPack ------------------------------
