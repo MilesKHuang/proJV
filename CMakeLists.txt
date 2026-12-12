@@ -11,10 +11,12 @@ add_compile_definitions(PROJV_VERSION="${PROJECT_VERSION}")
 # --- Paths ---------------------------------------------------------------
 set(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 set(EXTERNAL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/projv_harness/external")
-set(SRC_DIR      "${CMAKE_CURRENT_SOURCE_DIR}/src")
+set(SRC_DIR      "${CMAKE_CURRENT_SOURCE_DIR}/projv_harness")
+# The hosts are their own tree (design 02); until step 3 they still live under src/.
+set(APP_DIR      "${CMAKE_CURRENT_SOURCE_DIR}/src")
 # Both are needed by the per-module source lists below, so they are defined with
 # the other paths rather than next to the targets that use them.
-set(STUDIO_DIR   "${SRC_DIR}/studio")
+set(STUDIO_DIR   "${APP_DIR}/studio")
 set(IMGUI_DIR    "${EXTERNAL_DIR}/imgui-1.93.0-docking")
 
 # --- Third-party dependencies --------------------------------------------
@@ -192,6 +194,7 @@ target_include_directories(proJV_tui PRIVATE
     ${EXTERNAL_DIR}/FTXUI-7.0.3/include
     ${EXTERNAL_DIR}
     ${SRC_DIR}
+    ${APP_DIR}
 )
 target_link_libraries(proJV_tui PRIVATE proJV_lib ftxui::component)
 
@@ -260,6 +263,7 @@ add_executable(proJV_studio ${PROJV_STUDIO_SOURCES} ${STUDIO_BACKEND_SOURCES})
 target_include_directories(proJV_studio PRIVATE
     ${EXTERNAL_DIR}
     ${SRC_DIR}
+    ${APP_DIR}
 )
 target_link_libraries(proJV_studio PRIVATE proJV_lib projv_imgui)
 
@@ -299,18 +303,18 @@ option(PROJV_BUILD_E2E "Build the headless end-to-end harness (dev only)" OFF)
 if(PROJV_BUILD_E2E)
     set(E2E_SOURCES
         ${CMAKE_SOURCE_DIR}/tests/e2e/main_e2e.cpp
-        ${SRC_DIR}/tui/terminal.cpp
-        ${SRC_DIR}/tui/app_tui.cpp
-        ${SRC_DIR}/tui/chat_view.cpp
-        ${SRC_DIR}/tui/diff_view.cpp
-        ${SRC_DIR}/tui/speaker_colors.cpp
-        ${SRC_DIR}/tui/markdown_view.cpp
-        ${SRC_DIR}/tui/todo_view.cpp
-        ${SRC_DIR}/tui/config_view.cpp
-        ${SRC_DIR}/tui/mcp_view.cpp
-        ${SRC_DIR}/tui/theme_map.cpp
-        ${SRC_DIR}/tui/theme_editor_view.cpp
-        ${SRC_DIR}/tui/clipboard.cpp
+        ${APP_DIR}/tui/terminal.cpp
+        ${APP_DIR}/tui/app_tui.cpp
+        ${APP_DIR}/tui/chat_view.cpp
+        ${APP_DIR}/tui/diff_view.cpp
+        ${APP_DIR}/tui/speaker_colors.cpp
+        ${APP_DIR}/tui/markdown_view.cpp
+        ${APP_DIR}/tui/todo_view.cpp
+        ${APP_DIR}/tui/config_view.cpp
+        ${APP_DIR}/tui/mcp_view.cpp
+        ${APP_DIR}/tui/theme_map.cpp
+        ${APP_DIR}/tui/theme_editor_view.cpp
+        ${APP_DIR}/tui/clipboard.cpp
     )
     add_executable(proJV_e2e ${E2E_SOURCES})
     target_include_directories(proJV_e2e PRIVATE

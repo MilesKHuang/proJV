@@ -122,43 +122,43 @@ set(STUDIO_TESTS
     unit/test_studio_copy.cpp
     unit/test_studio_design.cpp
     unit/test_studio_select.cpp
-    ${SRC_DIR}/studio/png_writer.cpp
-    ${SRC_DIR}/studio/design/actions.cpp
-    ${SRC_DIR}/studio/design/agents.cpp
-    ${SRC_DIR}/studio/design/chrome.cpp
-    ${SRC_DIR}/studio/design/file_tree.cpp
-    ${SRC_DIR}/studio/design/fit.cpp
-    ${SRC_DIR}/studio/design/focus.cpp
-    ${SRC_DIR}/studio/design/gauges.cpp
-    ${SRC_DIR}/studio/design/layout.cpp
-    ${SRC_DIR}/studio/design/path_text.cpp
-    ${SRC_DIR}/studio/design/text_runs.cpp
-    ${SRC_DIR}/studio/design/text_select.cpp
-    ${SRC_DIR}/studio/design/tokens.cpp
-    ${SRC_DIR}/studio/design/toolbar.cpp
-    ${SRC_DIR}/studio/design/work_clock.cpp
+    ${APP_DIR}/studio/png_writer.cpp
+    ${APP_DIR}/studio/design/actions.cpp
+    ${APP_DIR}/studio/design/agents.cpp
+    ${APP_DIR}/studio/design/chrome.cpp
+    ${APP_DIR}/studio/design/file_tree.cpp
+    ${APP_DIR}/studio/design/fit.cpp
+    ${APP_DIR}/studio/design/focus.cpp
+    ${APP_DIR}/studio/design/gauges.cpp
+    ${APP_DIR}/studio/design/layout.cpp
+    ${APP_DIR}/studio/design/path_text.cpp
+    ${APP_DIR}/studio/design/text_runs.cpp
+    ${APP_DIR}/studio/design/text_select.cpp
+    ${APP_DIR}/studio/design/tokens.cpp
+    ${APP_DIR}/studio/design/toolbar.cpp
+    ${APP_DIR}/studio/design/work_clock.cpp
 )
 
 # The golden renders and the view tests draw FTXUI elements; the studio copy test
 # needs the real text surface. Both sets are compiled per target on purpose: a
 # shared object file would need its own library, and design 11 keeps one.
 set(VIEW_EXTRA_SOURCES
-    ${SRC_DIR}/tui/speaker_colors.cpp
-    ${SRC_DIR}/tui/chat_view.cpp
-    ${SRC_DIR}/tui/diff_view.cpp
-    ${SRC_DIR}/tui/markdown_view.cpp
-    ${SRC_DIR}/tui/theme_editor_view.cpp
-    ${SRC_DIR}/tui/theme_map.cpp
-    ${SRC_DIR}/tui/todo_view.cpp
+    ${APP_DIR}/tui/speaker_colors.cpp
+    ${APP_DIR}/tui/chat_view.cpp
+    ${APP_DIR}/tui/diff_view.cpp
+    ${APP_DIR}/tui/markdown_view.cpp
+    ${APP_DIR}/tui/theme_editor_view.cpp
+    ${APP_DIR}/tui/theme_map.cpp
+    ${APP_DIR}/tui/todo_view.cpp
 )
 set(STUDIO_EXTRA_SOURCES
-    ${SRC_DIR}/studio/studio_markdown.cpp
-    ${SRC_DIR}/studio/studio_text.cpp
-    ${SRC_DIR}/studio/studio_theme.cpp
-    ${SRC_DIR}/studio/design/fit.cpp
-    ${SRC_DIR}/studio/design/text_runs.cpp
-    ${SRC_DIR}/studio/design/text_select.cpp
-    ${SRC_DIR}/studio/design/tokens.cpp
+    ${APP_DIR}/studio/studio_markdown.cpp
+    ${APP_DIR}/studio/studio_text.cpp
+    ${APP_DIR}/studio/studio_theme.cpp
+    ${APP_DIR}/studio/design/fit.cpp
+    ${APP_DIR}/studio/design/text_runs.cpp
+    ${APP_DIR}/studio/design/text_select.cpp
+    ${APP_DIR}/studio/design/tokens.cpp
 )
 
 # -- MCP test fixture -----------------------------------------------------
@@ -187,6 +187,7 @@ function(projv_test_target name label sources extra)
         ${EXTERNAL_DIR}/doctest
         ${EXTERNAL_DIR}/FTXUI-7.0.3/include
         ${SRC_DIR}
+        ${APP_DIR}
         ${EXTERNAL_DIR}/SQLiteCpp-3.3.3/include
     )
     target_link_libraries(${name} PRIVATE proJV_lib ftxui::dom ftxui::component SQLiteCpp)
@@ -230,17 +231,18 @@ target_link_libraries(proJV_tests_engine PRIVATE SQLiteCpp)
 # Latin cells.
 add_executable(proJV_copy_probe
     ${CMAKE_SOURCE_DIR}/tests/copy_selftest.cpp
-    ${SRC_DIR}/studio/studio_text.cpp
-    ${SRC_DIR}/studio/studio_markdown.cpp
-    ${SRC_DIR}/studio/studio_theme.cpp
-    ${SRC_DIR}/studio/design/tokens.cpp
-    ${SRC_DIR}/studio/design/fit.cpp
-    ${SRC_DIR}/studio/design/text_select.cpp
-    ${SRC_DIR}/studio/design/text_runs.cpp
+    ${APP_DIR}/studio/studio_text.cpp
+    ${APP_DIR}/studio/studio_markdown.cpp
+    ${APP_DIR}/studio/studio_theme.cpp
+    ${APP_DIR}/studio/design/tokens.cpp
+    ${APP_DIR}/studio/design/fit.cpp
+    ${APP_DIR}/studio/design/text_select.cpp
+    ${APP_DIR}/studio/design/text_runs.cpp
 )
 target_include_directories(proJV_copy_probe PRIVATE
     ${EXTERNAL_DIR}
     ${SRC_DIR}
+    ${APP_DIR}
 )
 target_link_libraries(proJV_copy_probe PRIVATE proJV_lib projv_imgui)
 if(WIN32)

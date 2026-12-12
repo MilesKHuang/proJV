@@ -1,7 +1,7 @@
 set(PROJV_STUDIO_SOURCES
     # tui::beepIdle(): the studio makes the TUI's own "a turn ended" sound rather
     # than a second MessageBeep that can drift from it.
-    ${SRC_DIR}/tui/terminal.cpp
+    ${APP_DIR}/tui/terminal.cpp
     ${STUDIO_DIR}/design/actions.cpp
     # A published role status as one card: the mapping design 03, section 4.1 needs
     # the supervisor badge to travel through, kept out of the draw path so it is
