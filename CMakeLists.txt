@@ -13,7 +13,7 @@ set(PROJECT_ROOT "${CMAKE_CURRENT_SOURCE_DIR}")
 set(EXTERNAL_DIR "${CMAKE_CURRENT_SOURCE_DIR}/projv_harness/external")
 set(SRC_DIR      "${CMAKE_CURRENT_SOURCE_DIR}/projv_harness")
 # The hosts are their own tree (design 02); until step 3 they still live under src/.
-set(APP_DIR      "${CMAKE_CURRENT_SOURCE_DIR}/src")
+set(APP_DIR      "${CMAKE_CURRENT_SOURCE_DIR}/application")
 # Both are needed by the per-module source lists below, so they are defined with
 # the other paths rather than next to the targets that use them.
 set(STUDIO_DIR   "${APP_DIR}/studio")
