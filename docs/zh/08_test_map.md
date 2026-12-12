@@ -1,23 +1,19 @@
-# 测试地图
+# 08 · 测试地图
 
-**这是一份快照，不是生成页。** 它描述 `b10f179` 时的树；之后新增的测试不会出现在这里。
-当前清单看 `tests/CMakeLists.txt`，当前目标看 `ctest -N`。
+**这是一份快照，不是生成页。** 它记的是 `b10f179` 那一刻的树；之后新加的测试不会出现在这里。
+当前清单直接读 `tests/CMakeLists.txt`，当前有哪些目标跑 `ctest -N`。
 
-哪个可执行覆盖哪一块，以及跑它的命令。由 `scripts/dev/gen_test_map.py` 从
-`tests/CMakeLists.txt` 生成——不要手改。
+每个可执行都链接 `proJV_lib`，所以归在某个模块下的测试其实到处都能跑；标签说的是"改这里，预期会弄坏
+哪一块"。
 
-每个可执行都链接 `proJV_lib`，所以归在某个模块下的测试到处都能跑；标签说的是
-"改这里预期会弄坏哪一块"。
-
-| 跑法 | 命令 |
+| 想怎么跑 | 命令 |
 |---|---|
-| 单个模块 | `ctest --test-dir build -C Release -L engine` |
+| 一个模块 | `ctest --test-dir build -C Release -L engine` |
 | 全部 | `ctest --test-dir build -C Release` |
-| 单个用例 | `build/tests/Release/proJV_tests_engine.exe -tc="<name>"` |
+| 一个用例 | `build/tests/Release/proJV_tests_engine.exe -tc="<用例名>"` |
 
-「用例」是这个文件里 `TEST_CASE` 的数量；「钉住什么」引用的是测试文件自己的首行注释
-（源码里是英文），没有注释时取第一个用例标题——所以这一列是代码的原话，不是译文。
-
+「用例」是那个文件里 `TEST_CASE` 的条数；「钉住什么」一句中文说明，讲的是这个文件在守哪条行为 ——
+可以拿它对着你手里的答案核。
 
 ## `proJV_tests_engine` (engine)
 
