@@ -26,11 +26,12 @@
 namespace studio {
 namespace {
 
-// How much history a pane keeps, measured rather than guessed (design 02, 10.5): a
-// bubble costs about 3.3 us of frame time, so 1200 of them is ~4 ms against a 33 ms
-// budget. The old 200 was never measured and is why a long conversation looked like
-// it had no history.
-constexpr size_t kMaxBubbles = 1200;
+// How much history a pane keeps, measured rather than guessed (design 02, 10.5). The
+// largest real session here is 3362 messages, about 6700 bubbles, so the window has to
+// cover that or the first turns stay out of reach. A bubble costs ~3.3 us of frame time:
+// 7000 is ~22 ms against a 33 ms budget (the old 200 was never measured, and is why a long
+// conversation looked like it had no history at all).
+constexpr size_t kMaxBubbles = 7000;
 constexpr int kMaxPanes = 5;        // the reference window's MAX_PANES
 
 std::string stripMd(const std::string& name) {
