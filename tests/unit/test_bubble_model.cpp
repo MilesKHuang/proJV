@@ -32,11 +32,11 @@ TEST_CASE("deriveBubbles: system messages are filtered") {
     CHECK(ws[0].role == "system");
     CHECK(ws[0].content == "[Workspace] /workspace set to D:/repo");
 
-    // [Context compacted: marker is shown.
-    auto compacted = deriveBubbles(Message::System("[Context compacted: 3 messages]"));
+    // [Earlier work, summarized: marker is shown.
+    auto compacted = deriveBubbles(Message::System("[Earlier work, summarized: a checkpoint, room to spare. Keep going.]\n\n3 messages"));
     REQUIRE(compacted.size() == 1);
     CHECK(compacted[0].role == "system");
-    CHECK(compacted[0].content.find("[Context compacted:") != std::string::npos);
+    CHECK(compacted[0].content.find("[Earlier work, summarized:") != std::string::npos);
 }
 
 TEST_CASE("deriveBubbles: user message is a single bubble") {

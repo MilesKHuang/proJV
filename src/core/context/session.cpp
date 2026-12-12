@@ -10,7 +10,7 @@
 // Truncation / compaction strings (moved from prompts.h)
 // ============================================================================
 static constexpr const char* CONTEXT_COMPACT_SUMMARY_FULL_PREFIX =
-    "\xe2\x9a\xa0\xef\xb8\x8f [Context compacted: ";
+    "\xf0\x9f\x93\x8c [Earlier work, summarized: ";  // a bookmark, not an alarm
 
 // The one place the compaction message is worded (design 02, sections 3.3 and 3.5).
 // It is rebuilt by Session::loadMessages()'s caller after a restart, so it must not
@@ -21,8 +21,7 @@ std::string Session::compactionMessage(const std::string& summary) {
     // previous wording ("do not treat it as tight") read as a caution and was honoured
     // as one, which is the opposite of useful.
     return std::string(CONTEXT_COMPACT_SUMMARY_FULL_PREFIX) +
-           "earlier work summarized below -- a routine checkpoint, room to spare. "
-           "Keep going.]\n\n" +
+           "a routine checkpoint, room to spare. Keep going.]\n\n" +
            summary;
 }
 
@@ -238,7 +237,7 @@ void Session::pruneForContext(size_t maxTokens) {
     // -- Build compact summary of what was pruned ----------------
     if (truncatedUserTextCount > 0 || deletedMsgCount > 0 || !truncatedToolNames.empty()) {
         std::string summary;
-        summary += "[!] [Context compacted: ";
+        summary += "[!] [Earlier work, summarized: ";
         if (deletedMsgCount > 0)
             summary += std::to_string(deletedMsgCount) + " old msgs deleted (" +
                        std::to_string(deletedTokenCount / 1000) + "K), ";

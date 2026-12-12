@@ -557,7 +557,7 @@ std::vector<ChatRow> deriveChat(const Source& src) {
             row.text = b.content;
             row.textColor = cToolResult;
         } else if (b.role == "system") {
-            const bool compacted = b.content.find("[Context compacted:") != std::string::npos;
+            const bool compacted = b.content.find("[Earlier work, summarized:") != std::string::npos;
             if (compacted) {
                 // Design 02, section 3.5: the compaction is a FOLDED separator, not an
                 // assistant bubble and not a wall of system text. One row kind, read by

@@ -255,7 +255,7 @@ Element renderBubbles(const std::vector<bubble_model::Bubble>& bubbles, bool rea
                 markdown_view::renderPlainText(b.content) | ftxui::color(P.toolResult),
             });
         } else if (b.role == "system") {
-            bool compacted = b.content.find("[Context compacted:") != std::string::npos;
+            bool compacted = b.content.find("[Earlier work, summarized:") != std::string::npos;
             Color labelColor = compacted ? P.warning : P.text;
             block = ftxui::vbox({
                 label("── System ──", labelColor),

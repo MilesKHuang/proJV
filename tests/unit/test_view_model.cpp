@@ -155,12 +155,12 @@ TEST_CASE("view_model: speaker, vote and dissent colours come from the theme tab
 }
 
 TEST_CASE("view_model: a compacted-context system line is a folded separator, not a bubble") {
-    // Design 02, section 3.5: the compaction is a fold ("context compacted" + the
+    // Design 02, section 3.5: the checkpoint is a fold (its marker + the
     // summary behind it), and it is not drawn as an assistant bubble. One row kind,
     // derived here, so a front-end cannot decide to show it differently.
     const auto chat =
-        rows({mk("system", "[Context compacted: earlier work summarized below -- a routine "
-                           "checkpoint, room to spare. Keep going.]\n\nthe summary body")});
+        rows({mk("system", "[Earlier work, summarized: a routine checkpoint, room to spare. "
+                           "Keep going.]\n\nthe summary body")});
     REQUIRE(chat.size() == 1);
     CHECK(chat[0].kind == "compaction");
     CHECK(chat[0].labelColor == "todoInProgress"); // the warning colour, as before
