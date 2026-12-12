@@ -568,32 +568,21 @@ void drawChat(App& app, const Frame& f) {
     // the rows are added, a newly arrived bubble has already pushed the distance
     // past any sane threshold, and the pulse would be refused one frame too late.
     const float distBefore = open ? ui::scrollFromBottom() : 0.0f;
+    bool clipBandTop = false;
 
     if (open) {
         if (req != 0) ui::scrollBy(-static_cast<float>(req) * tokens::linePx(m, Type::Body));
-        // The role cards float over this card, so the transcript gives up their height
-        // at the TOP of its scroll content. Section 4.1 wants them out of the layout
-        // (a squad starting must not shove the conversation down), but "no band" is
-        // not the same as "over the text": the first line of a conversation is where
-        // a reader starts, and a card sitting on it is a line nobody read.
-        {
-            // The band's height follows the number of role cards -- one row when a squad
-            // starts, another when the fifth role joins, none when it ends -- so the block it
-            // reserves at the top of the scroll content grows and shrinks under the reader.
-            // That block is what moved the transcript. The offset takes the same delta, so the
-            // viewport keeps showing exactly what it showed (the invariant chat_anchor states
-            // for pages: content added or removed above must not move the top row).
-            const float clear =
-                f.agentStrip.empty()
-                    ? 0.0f
-                    : std::max(0.0f, f.agentStrip.bottom() + tokens::spacePx(m, Space::Sm) -
-                                         ImGui::GetCursorScreenPos().y);
-            const float reserve = app.chatBandReserve();
-            if (std::fabs(clear - reserve) > 0.5f) {
-                ImGui::SetScrollY(ImGui::GetScrollY() + (clear - reserve));
-                app.setChatBandReserve(clear);
-            }
-            if (clear > 0.0f) ImGui::Dummy(ImVec2(1.0f, clear));
+        // The team band is an OVERLAY, not part of the layout, not part of the layout: nothing is reserved, so a band
+        // whose height changes (a squad starting, a role joining, a run ending) cannot move the
+        // transcript -- and, unlike a reservation whose height is measured with a screen
+        // coordinate, it cannot feed the scroll offset back into itself either. The transcript
+        // is clipped to the band's bottom, so rows scroll UNDER the cards; at the very top the
+        // first line sits under them until the reader scrolls, which is the price of the model.
+        if (!f.agentStrip.empty()) {
+            const float clipTop = f.agentStrip.bottom() + tokens::spacePx(m, Space::Sm);
+            ImGui::PushClipRect(ImVec2(inner.x, clipTop), ImVec2(inner.x + inner.w, inner.y + inner.h),
+                                true);
+            clipBandTop = true;
         }
         const float avail = ImGui::GetContentRegionAvail().x;
         const float colW = std::min(avail, m.readingMax);
@@ -679,6 +668,7 @@ void drawChat(App& app, const Frame& f) {
         // after a minute of streaming), and repeating it costs one call.
         if (app.followEnabled()) ui::scrollToBottom();
     }
+    if (clipBandTop) ImGui::PopClipRect();
     ui::endScroll(false);
 }
 
