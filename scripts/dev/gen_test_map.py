@@ -14,6 +14,9 @@ import os
 import re
 import sys
 
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__))))
+from test_map_zh import ZH  # noqa: E402  (data, kept beside the generator)
+
 root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 TARGETS = [
@@ -154,6 +157,8 @@ def render(lists, head, col_name, note, examples_note, root, lang='en'):
         total = 0
         for f in files:
             n, pins = describe(root, f, lang)
+            if lang == 'zh' and f in ZH:
+                pins = ZH[f] + ('（还有 %d 个用例）' % (n - 1) if n > 1 else '')
             total += n
             lines.append('| `%s` | %d | %s |' % (f, n, pins.replace('|', '\\|')))
         lines.append('')
