@@ -11,18 +11,19 @@
 # The ACCEPTANCE (assertions, no key, non-zero exit) lives in tests/sdk/ and runs as
 # `ctest -L sdk`: same capabilities, different reader. Keeping the two apart is what
 # lets a demo be this small.
+# Numbered in reading order: the number is the chapter in examples/README.md.
 set(PROJV_DEMO_SOURCES
-    ask
-    stream
-    tool
-    approve
-    squad
-    daily
-    sessions
-    state
-    tasks
-    context
-    cancel
+    01_ask
+    02_stream
+    03_tool
+    04_approve
+    05_state
+    06_context
+    07_sessions
+    08_tasks
+    09_cancel
+    10_squad
+    11_daily
 )
 
 add_custom_target(projv_demos)
