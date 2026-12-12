@@ -1,61 +1,94 @@
-# Work on the TUI or the window
+# 04 · Front-end: architecture, then a map of the pixels
 
-Two front-ends, one derivation. Anything a user *reads* comes from the shared view model, never
-from a front-end's own copy — that rule is what keeps them from drifting, and it is the first
-thing to check when a change has to appear in both.
+Read this when something on screen is wrong, or when you are about to move something on screen.
+
+## 1. The architecture in one screen
 
 ```
-application/tui/       proJV_tui   FTXUI, plus the headless `run` subcommand
-application/studio/    proJV_studio  Dear ImGui
-projv_harness/view/    THE shared derivation: view_model, bubble_model, markdown_text,
-                       status, chat_anchor, speaker_slots, theme_colors/manager
+projv_harness/view/            ONE derivation. Every string, label, colour name, row order
+                               and count the user reads is decided here.
+   view_model.{h,cpp}          Frame -> what the panes contain: rows, dock, bands, modals
+   bubble_model.{h,cpp}        a message -> the bubble a user sees (markdown, tool rows, diff)
+   chat_anchor.{h,cpp}         scroll arithmetic: which row starts the viewport
+   theme_colors.h/.cpp         the complete colour vocabulary (a Theme's fields)
+   theme_manager, theme JSON    which theme is active, and what a theme file may set
+   status, status_bar, speaker_slots, diff_rows, markdown_text, slash_menu, paste_flatten
+
+application/tui/               FTXUI: draws Frame, collects keys, and nothing else
+application/studio/            Dear ImGui: same, plus the docking layout
 ```
 
-## Where to change what
+**The rule that keeps the two honest:** a front-end may not invent content. If a label, a count,
+a row order or a colour decision has to change, it changes in `view/` and both front-ends get it.
+A hardcoded RGB in a front-end is a bug: every colour is a field of `ThemeColors`.
 
-| You want to | TUI | Window | Shared |
+**Three decisions worth knowing before you touch a pixel:**
+
+| Decision | Why |
+|---|---|
+| The derivation is a pure function (`view_model::build(Frame)`) | it is testable without a window, and `tests/baseline/view_model.json` compares the whole result byte for byte |
+| The team band is an **overlay** over the chat card | reserving its height in the scroll content made a squad starting shift every bubble (fixed twice; the second fix removed the reservation) |
+| The studio takes **one state snapshot per frame** | a getter that asks the engine again is an invisible per-frame cost; the panel counts come from the same snapshot |
+
+## 2. Where is that thing on screen?
+
+Run the window with a fabricated session — no model, no key — and turn on parts one at a time.
+Each flag lights one region, so the map below is a thing you can see rather than imagine:
+
+```bash
+proJV_studio --demo-chat --screenshot shot.png                     # the plain frame
+proJV_studio --demo-chat --agents 5 --todo --task --screenshot b.png
+proJV_studio --demo-chat --composer --insert --screenshot c.png
+proJV_studio --demo-chat --palette --screenshot d.png
+```
+
+| Region (what you see) | Flag that produces it | Drawn by | Derived by |
 |---|---|---|---|
-| a new/changed bubble or row | `application/tui/chat_view.cpp` | `application/studio/studio_ui.cpp` | `projv_harness/view/bubble_model.cpp`, `view_model.cpp` |
-| the status line | `application/tui/status_line*` | `studio_ui.cpp` (`statusBand`) | `projv_harness/view/status.cpp` |
-| markdown rendering | `application/tui/markdown_view.cpp` | `studio_markdown.cpp` | `projv_harness/view/markdown_text.cpp` |
-| a theme or a colour | `theme_map.cpp` | `studio_theme.cpp` | `projv_harness/view/theme_manager.cpp`; field list `theme_colors.h` |
-| the fold/click behaviour of a tool row | `chat_view.cpp` | `studio_input.cpp` | `view_model::build` |
-| scrolling | `chat_view.cpp` | `studio_ui.cpp` + `view/chat_anchor.h` | `chat_anchor` (pure arithmetic) |
-| the composer / modal | `app_tui.cpp`, `config_view.cpp` | `studio_input.cpp`, `studio_modals.cpp` | — |
+| header: wordmark + four system icons | always | `studio_ui.cpp` `drawHeader`, `drawSystemIcons` | `view_model` (title, tokens, theme) |
+| role cards above the transcript | `--agents N` | `drawAgentStrip`, `drawRoleCard` | `view_model::AgentRow` (from the squad status snapshot) |
+| transcript: markdown, tool rows, diffs, folds | `--demo-chat` | `drawChat`, `drawRowBody`, `drawFoldedTool`, `drawDiff*`, `drawSpinner`, `drawStreaming` | `bubble_model` + `view_model::ChatRow` |
+| the right dock (TODO, tasks, agents) | `--todo`, `--task` | `drawDock` | `view_model` dock rows |
+| the composer strip and text field | `--composer` | `studio_input.cpp` | `view_model` composer state |
+| the insert selector | `--insert` | `studio_modals.cpp` | `slash_menu` |
+| theme cards over the editor | `--palette`, `--paletteEditor` | `studio_theme.cpp` | `theme_manager` + `ThemeColors` |
+| modals: settings, sessions, models, MCP | in the app | `studio_modals.cpp` | `view_model::Modal` |
 
-Every colour is a field of `ThemeColors`; a literal RGB in a front-end is a bug, not a shortcut.
+The TUI has the same regions with its own painters: `application/tui/chat_view.cpp` (transcript),
+`status_line*` (header), `todo_view.cpp` (dock), `markdown_view.cpp`, `diff_view.cpp`,
+`config_view.cpp`, `mcp_view.cpp`, `theme_editor_view.cpp`.
 
-## How to see the change in ten seconds
+## 3. Symptom → where to look
 
-**Window, no model, no key** — a fixed transcript through the real derivation, then a PNG:
+| What is wrong | First file |
+|---|---|
+| a row's text, order, fold state, or which rows merge | `projv_harness/view/view_model.cpp` |
+| a bubble's markdown, tool block or diff rendering | `bubble_model.cpp` (content) and the front-end's `drawRowBody` (paint) |
+| scrolling jumps, or cannot scroll | `view/chat_anchor.h` (arithmetic) + the front-end's scroll site (`drawChat` / `chat_view.cpp`) |
+| a colour is wrong in both front-ends | `theme_colors.h` (the field) + the theme JSON |
+| a colour is wrong in one front-end only | that front-end's map: `theme_map.cpp` / `studio_theme.cpp` |
+| a key does nothing, or does the wrong thing | the front-end's input file (`studio_input.cpp`, `app_tui.cpp`) → the action it calls |
+| the window's layout at a size | `application/studio/tokens.h` (spacing, radii, type scale) + `studio_ui.cpp` |
+| the terminal's layout at a width | `application/tui/` + `view/status_bar.cpp` |
+
+## 4. See the change, then prove it
 
 ```bash
-proJV_studio --demo-chat --screenshot shot.png
-proJV_studio --demo-chat --agents 5 --todo --task        # more bands in the frame
+proJV_studio --demo-chat --screenshot shot.png     # the pixels
+proJV_studio --frame-stats                         # ms per frame, to stdout
+proJV_tui --bench-frames 300 --bench-out f.json    # fps over a run of frames
+
+ctest --test-dir build -C Release -L view          # derivation + golden text renders
+ctest --test-dir build -C Release -L studio        # design tokens + text surface
+scripts/dev/baselines.py --check                   # view_model.json: the studio's own derivation
 ```
 
-**Window, frame time** — `--frame-stats` prints ms/frame to stdout; measured today 1.2 ms static,
-1.7 ms while streaming, so a layout change that doubles it shows up immediately.
+A change that alters what is on screen must move one of those on purpose; a change that claims to
+be neutral must leave all four baseline files identical. When a golden render or
+`view_model.json` legitimately changes, `--record` after reading the diff.
 
-**TUI** — `proJV_tui --bench-frames 300 --bench-out f.json` prints fps for a run of frames.
+## 5. Two traps
 
-## What has to stay green
-
-```bash
-ctest --test-dir build -C Release -L view     # the derivation and the golden renders
-ctest --test-dir build -C Release -L studio   # the design system and the text surface
-scripts/dev/baselines.py --check              # view_model.json is the studio's own derivation
-```
-
-`tests/golden/` renders text frames and compares them; `tests/baseline/view_model.json` is the
-whole derivation for a fixed transcript. A change that alters what is on screen must show up in
-one of those two, deliberately — and if it does, `--record` after reading the diff.
-
-## Two traps worth knowing
-
-- **The team band is an overlay.** It reserves no room in the transcript; the chat content is
-  clipped to its bottom. Reserving height instead makes a squad starting shift every bubble (we
-  fixed that twice; the second time by removing the reservation).
-- **A frame loop that re-derives per frame costs more than it looks.** The studio takes one
-  state snapshot per frame; a getter added to `TuiApp` that asks the engine again is a hidden
-  cost per call.
+- **Re-deriving per frame is the expensive mistake.** Counts, labels and rows come from the one
+  snapshot; an accessor that walks the conversation looks harmless and costs milliseconds.
+- **The band is not in the layout.** Anything that needs room reserved at the top of the
+  transcript will move every bubble when it appears — say it in the design before writing it.

@@ -39,6 +39,9 @@ everywhere; the label says what a change is *expected* to break.
 | one module | `ctest --test-dir build -C Release -L engine` |
 | everything | `ctest --test-dir build -C Release` |
 | one case | `build/tests/Release/proJV_tests_engine.exe -tc="<name>"` |
+
+`Cases` is the number of `TEST_CASE`s in the file; `Pins` is the file's own first
+comment line, or its first case title when it has none.
 '''
 
 ZH_HEAD = '''# 测试地图
@@ -88,29 +91,50 @@ def parse_sdk_goals():
     return ['sdk/%s.cpp' % l.strip() for l in m.group(1).splitlines() if l.strip()]
 
 
-def render(lists, head, col_name, note, examples_desc):
+CASE_RE = re.compile(r'TEST_CASE\("([^"]{3,90})"')
+LEAD_RE = re.compile(r'^\s*//\s*(\S.*)$')
+
+
+def describe(root, rel):
+    """(cases, pins) for one test file: count, and the file's own one-liner."""
+    path = os.path.join(root, 'tests', rel)
+    try:
+        lines = io.open(path, encoding="utf-8", errors="replace").read().splitlines()
+    except OSError:
+        return 0, ""
+    cases = [m.group(1) for m in (CASE_RE.search(l) for l in lines) if m]
+    lead = ""
+    for line in lines[:6]:
+        m = LEAD_RE.match(line)
+        if m and not m.group(1).startswith("Tests:"):
+            lead = m.group(1).strip()
+            break
+    if lead.endswith("."):
+        lead = lead[:-1]
+    if not lead and cases:
+        lead = cases[0]
+    if len(cases) > 1:
+        lead += " (and " + str(len(cases) - 1) + " more case" + ("" if len(cases) == 2 else "s") + ")"
+    return len(cases), lead
+
+
+def render(lists, head, col_name, note, examples_note, root):
     lines = [head, '']
     for var, exe, label, desc in TARGETS:
         files = lists[var]
         lines.append('## `%s` (%s)' % (exe, label))
         lines.append('')
-        lines.append('%s: %s.' % (note, desc))
+        lines.append('%s: %s.' % (note, examples_note if label == 'examples' else desc))
         lines.append('')
-        lines.append('%d files.' % len(files))
-        lines.append('')
+        lines.append('| File | Cases | %s |' % ('Pins' if col_name == 'files' else '钉住什么'))
+        lines.append('|---|---|---|')
+        total = 0
         for f in files:
-            lines.append('- `%s`' % f)
+            n, pins = describe(root, f)
+            total += n
+            lines.append('| `%s` | %d | %s |' % (f, n, pins.replace('|', '\\|')))
         lines.append('')
-    examples = parse_sdk_goals()
-    if examples:
-        lines.append('## SDK goal files (`ctest -L sdk`)')
-        lines.append('')
-        lines.append('%s: %s' % (note, examples_desc))
-        lines.append('')
-        lines.append('%d files.' % len(examples))
-        lines.append('')
-        for f in examples:
-            lines.append('- `%s`' % f)
+        lines.append('%d file(s), %d case(s).' % (len(files), total))
         lines.append('')
     return '\n'.join(lines)
 
@@ -124,10 +148,10 @@ def main():
         os.path.join(root, 'docs', 'en', '08_test_map.md'):
             render(lists, EN_HEAD, 'files', 'Covers',
                    'the SDK goal files -- each one asserts, exits non-zero on failure '
-                   'and needs no API key.'),
+                   'and needs no API key.', root),
         os.path.join(root, 'docs', 'zh', '08_test_map.md'):
             render(lists, ZH_HEAD, '文件', '覆盖',
-                   'SDK 的 goal 文件——每个都带断言、失败退出非零，且不需要 API key。'),
+                   'SDK 的 goal 文件——每个都带断言、失败退出非零，且不需要 API key。', root),
     }
     stale = []
     for path, text in outputs.items():
