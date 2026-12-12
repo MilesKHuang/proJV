@@ -569,7 +569,7 @@ int runHeadless(const cli_args::RunOptions& o, IProcessRunner* runner) {
     // The pump inside the harness runs the turn; this host hands the line over and waits.
     if (rt.submit(o.prompt)) {
         rt.waitIdle();
-        if (rt.phase() == AgentPhase::Error) result = 1;
+        if (rt.state().phase == "error") result = 1;
         if (rt.harness().turnFailed()) result = 1;
     }
 

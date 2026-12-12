@@ -62,6 +62,8 @@ class SessionRuntime {
         // A borrowed process runner (main owns one per process, the studio one per pane).
         ::IProcessRunner* runner = nullptr;
         bool terminalStatus = true;
+        // Tests only: a canned model instead of HTTP, so a shell test needs no key.
+        std::function<projv::TestReply(const std::vector<projv::TestMessage>&)> testResponder;
     };
 
     explicit SessionRuntime(Options options);
@@ -114,11 +116,8 @@ class SessionRuntime {
     AgentStatus status() const;
     TodoData copyTodoData() const;
     std::vector<bg_task::Snapshot> taskSnapshots() const;
-    AgentPhase phase() const;
     std::vector<AgentStatus> squadAgentStatuses() const;
-    std::string squadsDir() const;
-    int promptTokens() const;
-    int completionTokens() const;    std::vector<SquadAgentState> squadAgents() const;
+    std::string squadsDir() const;    std::vector<SquadAgentState> squadAgents() const;
     std::string squadStatus() const;
     std::vector<std::string> installedSquads() const;
     const std::vector<skill_index::Doc>& skillDocs() const { return skillDocs_; }

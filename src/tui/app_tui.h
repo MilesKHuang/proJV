@@ -57,7 +57,15 @@ class TuiApp {
 
     // Live agent status / phase (forwarded for streaming rendering).
     AgentStatus getStatus() const { return runtime_ ? runtime_->status() : AgentStatus{}; }
-    AgentPhase getPhase() const { return runtime_ ? runtime_->phase() : AgentPhase::Idle; }
+    AgentPhase getPhase() const {
+        if (!runtime_) return AgentPhase::Idle;
+        const std::string p = runtime_->state().phase;
+        if (p == "error") return AgentPhase::Error;
+        if (p == "await_approval") return AgentPhase::AwaitApproval;
+        if (p == "executing_tools") return AgentPhase::ExecutingTools;
+        if (p == "streaming") return AgentPhase::Streaming;
+        return AgentPhase::Idle;
+    }
 
     // Snapshot of the status-bar inputs.
     status_bar::Data getStatusBarData() const;

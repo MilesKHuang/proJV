@@ -48,6 +48,7 @@ set(ENGINE_TESTS
     unit/test_sdk.cpp
     unit/test_sdk_glue.cpp
     unit/test_sdk_tool_paths.cpp
+    unit/test_shell.cpp
     unit/test_shared_context.cpp
     unit/test_skill_index.cpp
     unit/test_squad_budget.cpp

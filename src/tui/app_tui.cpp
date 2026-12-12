@@ -171,8 +171,9 @@ status_bar::Data TuiApp::getStatusBarData() const {
     if (!runtime_) return d;
     const AppConfig& cfg = runtime_->config();
     d.model = cfg.model;
-    d.promptTokens = runtime_->promptTokens();
-    d.completionTokens = runtime_->completionTokens();
+    const HarnessState usage = runtime_->state();
+    d.promptTokens = usage.promptTokens;
+    d.completionTokens = usage.completionTokens;
     d.status = getStatus();
     d.workspace = getWorkspaceDir();
     d.cost = d.promptTokens * lookupModelPrice(cfg.modelPrices, cfg.model, true) * 1e-6 +

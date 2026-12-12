@@ -11,7 +11,6 @@ set(PROJV_CORE_RUNTIME_SOURCES
     ${SRC_DIR}/core/runtime/engine_dirs.cpp
     ${SRC_DIR}/core/runtime/engine_lifecycle.cpp
     ${SRC_DIR}/core/runtime/engine_session.cpp
-    ${SRC_DIR}/core/runtime/engine_tools.cpp
     ${SRC_DIR}/core/runtime/engine_turn_chain.cpp
     ${SRC_DIR}/core/runtime/engine.h
     ${SRC_DIR}/core/runtime/task_registry.cpp

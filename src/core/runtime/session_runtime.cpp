@@ -139,6 +139,7 @@ bool SessionRuntime::initialize() {
     // A shell paints a transcript: it wants every delta. (The SDK defaults to off so a
     // library that only counts turns does not pay for a callback per token.)
     cfg.stream = true;
+    cfg.testResponder = options_.testResponder;
     cfg.runner = options_.runner;
     cfg.terminalStatus = options_.terminalStatus;
     cfg.dirs.root = root;
@@ -369,16 +370,6 @@ TodoData SessionRuntime::copyTodoData() const {
     return d;
 }
 
-AgentPhase SessionRuntime::phase() const {
-    if (!harness_) return AgentPhase::Idle;
-    const std::string p = harness_->state().phase;
-    if (p == "error") return AgentPhase::Error;
-    if (p == "await_approval") return AgentPhase::AwaitApproval;
-    if (p == "executing_tools") return AgentPhase::ExecutingTools;
-    if (p == "streaming") return AgentPhase::Streaming;
-    return AgentPhase::Idle;
-}
-
 std::vector<AgentStatus> SessionRuntime::squadAgentStatuses() const {
     std::vector<AgentStatus> out;
     for (const SquadAgentState& s : squadAgents()) {
@@ -400,11 +391,6 @@ std::string SessionRuntime::squadsDir() const {
     return root.empty() ? std::string() : (fs::path(root) / "squads").string();
 }
 
-int SessionRuntime::promptTokens() const { return harness_ ? harness_->state().promptTokens : 0; }
-
-int SessionRuntime::completionTokens() const {
-    return harness_ ? harness_->state().completionTokens : 0;
-}
 
 std::vector<bg_task::Snapshot> SessionRuntime::taskSnapshots() const {    std::vector<bg_task::Snapshot> out;
     for (const TaskState& t : tasks()) {

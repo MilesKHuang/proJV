@@ -35,7 +35,7 @@ ALLOWED = {
     'view': {'common', 'client', 'platform', 'core'},
     # sdk -- the embedding surface (design "SDK / HarnessCore"). It sits on the
     # engine like view/ does: it may name core, client, platform and common, and it
-    # may NOT name tools/ or view/ (the assembly inside SessionRuntime does the tool
+    # may NOT name tools/ or view/ (the assembly inside the SDK does the tool
     # registration; the SDK must not reach around it).
     'sdk': {'common', 'client', 'platform', 'core'},
     'tui': set(MODULES) - {'tui'},
@@ -45,8 +45,8 @@ ALLOWED = {
 # (file under src/, target under src/ or its prefix, why). The target may be a
 # prefix: ('core/runtime/session_runtime_tools.cpp', 'tools/') allows every tool.
 EXCEPTIONS = {
-    ('core/runtime/session_runtime_tools.cpp', 'tools/'):
-        'the one assembly point: it puts the tools into the registry',
+    ('sdk/tools.cpp', 'tools/'):
+        'the one assembly point: it puts the tools into the registry (design 02 moved it\n         out of core, which may not name tools/)',
 }
 
 

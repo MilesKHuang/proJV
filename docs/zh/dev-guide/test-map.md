@@ -17,7 +17,7 @@
 
 覆盖: agent, skills, context, session, runtime, mcp, daily routine.
 
-65 files.
+66 files.
 
 - `unit/test_agent_request.cpp`
 - `unit/test_compactor.cpp`
@@ -59,6 +59,7 @@
 - `unit/test_sdk.cpp`
 - `unit/test_sdk_glue.cpp`
 - `unit/test_sdk_tool_paths.cpp`
+- `unit/test_shell.cpp`
 - `unit/test_shared_context.cpp`
 - `unit/test_skill_index.cpp`
 - `unit/test_squad_budget.cpp`

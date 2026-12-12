@@ -564,12 +564,29 @@ bool App::closePane(int index) {
     return true;
 }
 
+namespace {
+
+// The engine's phase as the enum the view model already speaks. One mapping, in the host
+// that needs it -- the shell hands out the snapshot, not a second vocabulary.
+AgentPhase phaseOf(const SessionRuntime* rt) {
+    if (!rt) return AgentPhase::Idle;
+    const std::string p = rt->state().phase;
+    if (p == "error") return AgentPhase::Error;
+    if (p == "await_approval") return AgentPhase::AwaitApproval;
+    if (p == "executing_tools") return AgentPhase::ExecutingTools;
+    if (p == "streaming") return AgentPhase::Streaming;
+    return AgentPhase::Idle;
+}
+
+} // namespace
+
 float App::sourceCost() const {
     if (!runtime_) return 0.0f;
     const AppConfig& cfg = runtime_->config();
+    const HarnessState usage = runtime_->state();
     return static_cast<float>(
-        runtime_->promptTokens() * lookupModelPrice(cfg.modelPrices, cfg.model, true) * 1e-6 +
-        runtime_->completionTokens() * lookupModelPrice(cfg.modelPrices, cfg.model, false) * 1e-6);
+        usage.promptTokens * lookupModelPrice(cfg.modelPrices, cfg.model, true) * 1e-6 +
+        usage.completionTokens * lookupModelPrice(cfg.modelPrices, cfg.model, false) * 1e-6);
 }
 
 // ---- chat projection -----------------------------------------------------
@@ -586,15 +603,15 @@ void App::fillSource() {
     s.modal = modal_;
     s.dock = dock_;
     s.phase =
-        demoBusy_ ? AgentPhase::ExecutingTools : (runtime_ ? runtime_->phase() : AgentPhase::Idle);
+        demoBusy_ ? AgentPhase::ExecutingTools : phaseOf(runtime_);
     s.busy = busy() || demoBusy_;
     s.spinnerFrame = spinnerFrame_;
     s.model = runtime_ ? runtime_->config().model : std::string();
     // The pane's own folder, not the launch/configured one: a pane started in
     // another folder showed this window's workspace in its service bar.
     s.workspace = active().workspace.empty() ? getWorkspaceDir() : active().workspace;
-    s.promptTokens = runtime_ ? runtime_->promptTokens() : 0;
-    s.completionTokens = runtime_ ? runtime_->completionTokens() : 0;
+    s.promptTokens = runtime_ ? runtime_->state().promptTokens : 0;
+    s.completionTokens = runtime_ ? runtime_->state().completionTokens : 0;
     s.cost = sourceCost();
 
     if (runtime_) {
@@ -2034,7 +2051,7 @@ void App::tick() {
     // phase, exactly like the TUI's per-frame sync does. A pane waiting in the
     // background pulls itself forward -- a blocked question must never sit invisible
     // behind another pane.
-    if (runtime_ && runtime_->phase() == AgentPhase::AwaitApproval) {
+    if (runtime_ && phaseOf(runtime_) == AgentPhase::AwaitApproval) {
         if (modal_ != "approval") openApprovalModal();
     } else if (modal_ == "approval") {
         modal_ = "none";
@@ -2042,7 +2059,7 @@ void App::tick() {
         for (int i = 0; i < static_cast<int>(panes_.size()); ++i) {
             Pane& pane = *panes_[static_cast<size_t>(i)];
             if (i == active_ || pane.state.load() != Pane::State::Ready) continue;
-            if (pane.rt->phase() == AgentPhase::AwaitApproval) {
+            if (phaseOf(pane.rt.get()) == AgentPhase::AwaitApproval) {
                 activatePane(i);
                 openApprovalModal();
                 setReceipt("pane " + std::to_string(i + 1) + " is waiting for approval");
@@ -2146,7 +2163,7 @@ std::string App::paneActivity(int index) const {
     const Pane& pane = *panes_[static_cast<size_t>(index)];
     if (pane.state.load() == Pane::State::Failed) return "failed";
     if (pane.state.load() != Pane::State::Ready || !pane.rt) return "starting...";
-    return view_model::phaseName(pane.rt->phase());
+    return view_model::phaseName(phaseOf(pane.rt.get()));
 }
 
 bool App::takeBeep() {
