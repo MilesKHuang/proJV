@@ -7,13 +7,13 @@
 <p align="center">
   <b>Make your C++ app agent-native.</b><br/>
   The agent runtime C++ never had: one header, one static library, no runtime to install.<br/>
-  Six calls, each ten lines or fewer — and an app in this repository that runs on every one of them.
+  Use the app, or embed the engine that runs it.
 </p>
 
 <p align="center">
   <b>English</b> | <a href="README_zh.md">简体中文</a> &nbsp;·&nbsp;
-  <a href="#six-calls">Six calls</a> ·
-  <a href="#embed-it">Embed it</a> ·
+  <a href="#what-you-can-achieve">What you can achieve</a> ·
+  <a href="#how-to-start">How to start</a> ·
   <a href="#why-it-is-4-mb">Why 4 MB</a> ·
   <a href="#docs">Docs</a>
 </p>
@@ -31,38 +31,84 @@
 <p align="center">
   <a href="assets/demo.gif"><img src="assets/demo.gif" width="820" alt="proJV studio: ask, watch it stream, open a tool row"/></a>
   <br/>
-  <sub><b>the app in this repository</b> &nbsp;·&nbsp; running on the library this page is about</sub>
+  <sub><b>the window</b> &nbsp;·&nbsp; ask, watch the answer stream, open a tool row</sub>
 </p>
 
-> **Nothing on this page is a mock-up.** Every code block is a program in `example/` that compiles
-> and runs with no API key; every screen is the app in this repository, built from the same library.
+> **Nothing on this page is a mock-up.** Every screen is this repository's app; every code line is
+> from a program in `example/` that compiles and runs with no API key. Both are the same engine.
 
 ---
 
-## Why C++ needs this
+## What you can achieve
 
-Every LLM agent framework lives in Python or Node. Put one in a C++ application and you inherit a
-runtime, an ABI, an installer and a process model you did not choose — or you hand-write HTTP, SSE,
-tool dispatch, retries, context compaction and cancellation yourself, then do it again for the
-second feature.
+### Work until it is done, not until it answers
 
-proJV is that missing layer: **a C++20 harness that owns the whole turn** — request, stream, tools,
-approval, persistence, cancellation — behind one header and one static library. Your application
-owns its UI and its business logic; it does not own a turn loop.
+`/wish` gives the agent a goal instead of a question. It writes its own checklist, decides the open
+questions itself, and keeps taking turns until that checklist is empty — the difference between
+"suggest a fix" and "the fix is in, the tests pass".
 
-| | |
-|---|---|
-| **No runtime to install** | one `.lib`/`.a` and a header; no Python, no Node, no service |
-| **No ABI bridge** | the agent is C++ in your process; your types are already there |
-| **No plugin registry** | extensions are files: prompts, skills, squads, themes, MCP servers |
-| **No re-implementation** | the same library drives the shipped terminal app and the shipped window |
+> *`assets/p-wish.gif` to record: `/wish make the tests pass without changing assertions`, the TODO
+> panel filling and ticking, ending at "Wish stopped (todo:done)".*
 
-## Six calls
+### A team, not a prompt
 
-Each row is a whole program body, then the same capability running in the app — so the code and the
-evidence sit next to each other.
+Five squads ship: a round table, a research swarm, an expert vote, a dev/test pair, a tidy-up. A
+squad is a `config.json` plus one markdown prompt per role — you watch the roles argue in the
+transcript and read the report they leave on disk.
 
-### 1 · Ask
+> *`assets/p-squad.gif` to record: `/monica tidy the docs folder`, five role cards appear, one round
+> finishes, the report file opens.*
+
+### It can use your code
+
+A function your program already has, a name and one sentence, and the model calls it when the
+question needs it — the result comes back into the transcript as a tool row you can open.
+
+> *`assets/p-tool.gif` to record: ask for the temperature, the `room_temperature` row appears, press
+> F5 to open the returned text.*
+
+### Nothing destructive happens behind your back
+
+Deletes, overwrites and pushes stop at a dialog that shows the exact command, and "always allow"
+remembers that one command and nothing else — strict mode refuses even that.
+
+> *`assets/p-approval.gif` to record: delete a file, the dialog shows the command, choose Always,
+> repeat the same command — no dialog.*
+
+### History you can keep, and undo
+
+Each session is a database; sessions list with titles, reopen with their full history, and `/undo`
+puts the workspace files back the way they were before the last turn.
+
+> *`assets/p-sessions.gif` to record: F4 opens the session list, reopen an old one, then `/undo`
+> after an edit.*
+
+### A resident assistant
+
+Point `routine.json` at a time of day and a prompt; the daily pane fires on time and writes its
+report to `reports/daily/<date>.md`, in its own day database.
+
+> *`assets/p-daily.gif` to record: the daily pane firing at its slot and writing the report.*
+
+---
+
+## How to start
+
+### Use the app
+
+1. Download the archive for your platform from [Releases](https://github.com/MilesKHuang/proJV/releases)
+   and unpack it — keep the executable next to `projv_files/`; that pair is the installation.
+2. Run `proJV_tui` in a terminal, or double-click `proJV_studio`.
+3. Paste your DeepSeek API key into the dialog that greets you. That is the only setup step: the
+   squads, the themes, the python tool and the schedule are already in the box.
+
+`/` is the command menu, `F2` is settings, `F4` opens past sessions. What appears on first run, and
+the three things that go wrong: [docs/en/02_first_run.md](docs/en/02_first_run.md).
+
+### Use the SDK
+
+The release archive carries the library half — `sdk/include/projv/sdk.h`, the static library, and a
+CMake package config — or vendor this repository and `add_subdirectory(projv)`. Then, in seven lines:
 
 ```cpp
 #include <projv/sdk.h>
@@ -74,100 +120,22 @@ int main() {
 }
 ```
 
-> **In the app** — *`assets/p-ask.gif` to record: the composer, the answer streaming in, done.*
-
-### 2 · A tool your program already knows how to run
-
-```cpp
-std::string room_temperature() { return "21 C"; }
-
-projv::CustomTool tool;
-tool.name        = "room_temperature";
-tool.description = "Report this room's temperature. Call it when the user asks how warm it is.";
-tool.run         = [](const std::string&) { return room_temperature(); };
-h.use(tool);           // or cfg.customTools.push_back(tool) before construction
-```
-
-> **In the app** — *`assets/p-tool.gif` to record: the tool row appears with `room_temperature`, open it, the result shows.*
-
-### 3 · Approval you answer, three ways
-
-```cpp
-h.onApprovalAnswer = [](const projv::ApprovalRequest& r) {
-    std::printf("%s ? ", r.command.c_str());
-    return projv::ApprovalAnswer::Once;     // or Deny, or Always (refused in Strict mode)
-};
-```
-
-> **In the app** — *`assets/p-approval.gif` to record: `del` a file, the dialog shows the exact command, choose Always, repeat — no dialog.*
-
-### 4 · A squad: a multi-agent workflow from a `config.json`
-
-```cpp
-h.onEvent = [](const projv::Event& e) {     // watch the debate as it happens
-    if (!e.role.empty()) std::printf("[%s] %s\n", e.role.c_str(), e.text.c_str());
-};
-h.activate(projv::Func::Squad, h.listSquads()[0], "survey the competition");
-h.waitIdle();
-```
-
-> **In the app** — *`assets/p-squad.gif` to record: `/monica` on a real folder, five role cards appear, one round finishes, the report opens.*
-
-### 5 · A wish: the loop keeps going until the checklist is empty
-
-```cpp
-h.activate(projv::Func::Wish, "make the test suite pass without changing its assertions");
-h.waitIdle();          // ask() stops after one turn; a wish does not
-```
-
-> **In the app** — *`assets/p-wish.gif` to record: `/wish …`, the TODO list filling and ticking, then "Wish stopped (todo:done)".*
-
-### 6 · A schedule that drives it: a resident assistant
-
-```cpp
-projv::DailyScheduler daily(h, projv::parseRoutine(projv::readFileText("routine.json")), "daily");
-daily.onDue = [](const projv::DueTask& t) { std::printf("due: %s\n", t.id.c_str()); };
-daily.start();         // leave onDue unset and it submits t.submission itself
-```
-
-> **In the app** — *`assets/p-daily.gif` to record: 09:00 arrives, the daily pane runs its brief and writes `reports/daily/<date>.md`.*
-
-**Three hosts, one call path:** the terminal (`proJV_tui`), the window (`proJV_studio`) and the
-headless `run` subcommand (`run -p "…" --jsonl --max-turns 4`) are assemblies of the same engine,
-which is why the screens above and the code beside them cannot drift apart.
-
-## Embed it
-
-The release archive carries the library half — header, static library and a CMake package config,
-so there is nothing to clone:
-
-```
-sdk/include/projv/sdk.h                  the whole public surface, one header
-sdk/lib/libprojv_lib.a | proJV_lib.lib   the engine, static
-sdk/lib/cmake/projv/projv-config.cmake   find_package(projv) works
-sdk/README.md                            the link line per platform
-```
+That is a whole turn: request, stream, tool calls, retries, persistence. What it does *not* do is
+decide what your application decides — approval, UI, which sessions to show, which tools to add.
 
 ```cmake
 find_package(projv REQUIRED)             # -Dprojv_DIR=<release>/sdk/lib/cmake/projv
 target_link_libraries(myapp PRIVATE projv::sdk)
 ```
 
-Dependencies at link time: curl (vendored on Windows, the system's on Linux). SQLite is compiled
-in. The window half — Dear ImGui, SDL2 — is **not** in the library: a host draws its own interface.
+Go deeper in this order: `example/01_ask.cpp` (the program above) → `example/03_tool.cpp` (a host
+tool) → `example/04_approve.cpp` (three answers) → `example/10_squad.cpp` (multi-agent) →
+`example/11_daily.cpp` (a schedule). Eleven programs, six to twenty-two lines, each answering one
+question, none needing a key. Then [docs/en/05_engine.md](docs/en/05_engine.md) for the map, and
+[docs/en/advanced/](docs/en/advanced/architecture.md) for the mechanisms.
 
-## What you get beyond `ask`
-
-| You get | Because a host needs it |
-|---|---|
-| a queue (`submitAsync`, `pendingCount`, `waitIdle`) | one turn at a time is the engine's rule; the waiting is not your problem |
-| events (`onEvent`, `onPhase`, `onTask`, `onState`) | a UI needs progress, not a promise |
-| three-state approval | a destructive command is the one thing a host must answer, not delegate |
-| sessions with `/undo` (`sessions`, `openSession`, `canUndo`) | history is a product feature, not a log file |
-| a tool table you fill (`builtin` dial + `customTools` + `use`) | your program knows things the model does not |
-| A/B tool inheritance for squads | one lane's tools stay in that lane, or are shared on purpose |
-| context that stays cheap | a byte-stable system prefix keeps the provider's cache warm ([why](docs/en/07_decisions.md)) |
-| `BuiltinTools::None` | embed the engine with none of proJV's tools, if your product has its own |
+Dependencies at link time: curl (vendored on Windows, the system's on Linux); SQLite is compiled in.
+The window half — Dear ImGui, SDL2 — is **not** in the library: a host draws its own interface.
 
 ## Why it is 4 MB
 
@@ -188,14 +156,15 @@ architecture, and what each split bought:
 | | |
 |---|---|
 | [01 build](docs/en/01_build.md) | clone → binary → package; app or SDK |
+| [02 first run](docs/en/02_first_run.md) | unzip → key → working, and what appears on first run |
 | [03 customize](docs/en/03_customize.md) | prompts, skills, squads, themes, MCP, python tools |
-| [05 engine](docs/en/05_engine.md) | turns, sessions, tools, the SDK surface, the eleven demos |
+| [04 front-end](docs/en/04_front_end.md) | where to change the TUI or the window |
+| [05 engine](docs/en/05_engine.md) | turns, sessions, tools, the SDK surface |
 | [advanced/](docs/en/advanced/architecture.md) | context budget, custom tools, turn loop, approval, squads, architecture |
 | [06 reference](docs/en/06_reference.md) | commands, keys, config fields, tools |
 
-`example/` holds eleven runnable programs, six to twenty-two lines, each answering one question and
-none needing an API key. Every line of proJV — engine, terminal UI, window, this SDK — was written
-by proJV itself: four hundred commits, one agent.
+Every line of proJV — engine, terminal UI, window, this SDK — was written by proJV itself: four
+hundred commits, one agent.
 
 ## Contributing
 
@@ -209,21 +178,21 @@ review comment: [docs/en/07_decisions.md](docs/en/07_decisions.md).
 ---
 
 <!--
-  Recording notes — one GIF per capability, each next to its code block.
+  Recording notes — one GIF per capability, in the order they appear above.
   -------------------------------------------------
   12-20 s, 820 px wide, looping, no audio, dark theme, real work, under ~4 MB each.
-  Replace the italic placeholder under each `> **In the app**` line with:
+  Replace the italic placeholder under each heading with:
       <img src="assets/p-XXX.gif" width="820" alt="..."/>
 
-  p-ask.gif       studio: type the question from section 1, watch it stream, stop when done.
-  p-tool.gif      terminal: ask for the temperature, the tool row `room_temperature` appears,
-                  press F5 to open the returned text.
-  p-approval.gif  terminal: `del` a temp file, the dialog shows the exact command, choose Always,
-                  then repeat the same command -- no dialog.
-  p-squad.gif     terminal or studio: "/monica tidy the docs folder", role cards appear, one
-                  round completes, open the produced report.
-  p-wish.gif      terminal: "/wish make the tests pass", TODO panel filling and ticking,
-                  ends with "Wish stopped (todo:done)".
-  p-daily.gif     studio: the daily pane fires at its slot and writes reports/daily/<date>.md.
-  p-size.gif      optional: release page beside ls -lh of the two binaries.
+  p-wish.gif      terminal: "/wish make the tests pass without changing assertions", TODO panel
+                  filling and ticking, ends with "Wish stopped (todo:done)".
+  p-squad.gif     "/monica tidy the docs folder": five role cards appear, one round completes,
+                  open the produced report.
+  p-tool.gif      ask for the temperature, the `room_temperature` tool row appears, F5 opens the
+                  returned text.
+  p-approval.gif  delete a file, the dialog shows the exact command, choose Always, repeat the same
+                  command -- no dialog.
+  p-sessions.gif  F4 opens the session list, reopen an old session, then "/undo" after an edit.
+  p-daily.gif     the daily pane fires at its slot and writes reports/daily/<date>.md.
+  p-size.gif      optional: the release page beside ls -lh of the two binaries.
 -->
