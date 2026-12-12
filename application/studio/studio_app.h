@@ -138,6 +138,10 @@ struct Pane {
     // every time the provider emptied the buffer for a new round.
     int emittedTokens = 0;
     int lastBufferEstimate = 0; // the buffer length the count above was updated from
+    // How much room the transcript gave the floating team band last frame. The band's
+    // height follows the number of role cards, so it changes WHILE a squad runs; its delta
+    // is taken out of the scroll so a squad starting cannot move what the reader sees.
+    float chatBandReserve = 0.0f;
     // The last rate the clock actually measured. A quiet window reports 0 by design
     // (work_clock.h), so the bar keeps the last real figure until the next turn --
     // otherwise "0 tok/s" would blink on between two tool calls.
@@ -196,6 +200,12 @@ class App {
 
     int paneCount() const { return static_cast<int>(panes_.size()); }
     int activePane() const { return active_; }
+    // How much room the transcript gave the floating team band on the previous frame.
+    // drawChat reads it, compares with this frame's, and moves the scroll by the delta, so
+    // a band whose height changes (a squad starting, a role joining, a run ending) cannot
+    // move the transcript under the reader.
+    float chatBandReserve() const { return active().chatBandReserve; }
+    void setChatBandReserve(float v) { active().chatBandReserve = v; }
     bool paneBusy(int index) const;
     const std::string& paneTitle(int index) const;
     const std::string& paneWorkspace(int index) const;

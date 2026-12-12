@@ -576,9 +576,23 @@ void drawChat(App& app, const Frame& f) {
         // (a squad starting must not shove the conversation down), but "no band" is
         // not the same as "over the text": the first line of a conversation is where
         // a reader starts, and a card sitting on it is a line nobody read.
-        if (!f.agentStrip.empty()) {
-            const float clear = f.agentStrip.bottom() + tokens::spacePx(m, Space::Sm) -
-                                ImGui::GetCursorScreenPos().y;
+        {
+            // The band's height follows the number of role cards -- one row when a squad
+            // starts, another when the fifth role joins, none when it ends -- so the block it
+            // reserves at the top of the scroll content grows and shrinks under the reader.
+            // That block is what moved the transcript. The offset takes the same delta, so the
+            // viewport keeps showing exactly what it showed (the invariant chat_anchor states
+            // for pages: content added or removed above must not move the top row).
+            const float clear =
+                f.agentStrip.empty()
+                    ? 0.0f
+                    : std::max(0.0f, f.agentStrip.bottom() + tokens::spacePx(m, Space::Sm) -
+                                         ImGui::GetCursorScreenPos().y);
+            const float reserve = app.chatBandReserve();
+            if (std::fabs(clear - reserve) > 0.5f) {
+                ImGui::SetScrollY(ImGui::GetScrollY() + (clear - reserve));
+                app.setChatBandReserve(clear);
+            }
             if (clear > 0.0f) ImGui::Dummy(ImVec2(1.0f, clear));
         }
         const float avail = ImGui::GetContentRegionAvail().x;
