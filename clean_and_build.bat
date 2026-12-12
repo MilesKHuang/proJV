@@ -49,6 +49,13 @@ if errorlevel 1 (
     exit /b 1
 )
 
+echo [4b/5] Testing...
+ctest --test-dir "%BUILD_DIR%" -C Release --output-on-failure
+if errorlevel 1 (
+    echo [FAIL] Tests failed
+    exit /b 1
+)
+
 echo [5/5] Packaging (CPack ZIP)...
 where cpack >nul 2>&1
 if errorlevel 1 (
@@ -63,6 +70,6 @@ if errorlevel 1 (
 
 echo.
 echo Build OK  - Exe:  %BUILD_DIR%\Release\proJV_tui.exe
-echo Package  - Zip:  %BUILD_DIR%\proJV_v*_win64.zip
-echo The zip contains proJV_tui.exe + a complete projv_files\ (copy both to run).
+echo Package  - Zip:  see the CPack line above (build\proJV-*.zip)
+echo The zip contains the binaries + a complete projv_files\ (copy both to run).
 endlocal
