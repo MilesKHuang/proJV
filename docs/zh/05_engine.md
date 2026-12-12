@@ -109,6 +109,7 @@ if (!h.ok()) return 1;                                // h.error() 说明原因
 | [advanced/turn_loop](advanced/turn_loop.md) | 一个回合怎么走：外层循环与五个驱动、内层循环的九步、两个循环在哪里相接 |
 | [advanced/approval](advanced/approval.md) | 审批链：什么算危险、会话问不问、谁来答、"总是允许"记在哪 |
 | [advanced/squad_engine](advanced/squad_engine.md) | squad 解释器：角色怎么建、A/B 两条工具路径、轮次与投票、何时结束 |
+| [advanced/architecture](advanced/architecture.md) | 软件的形状：一个引擎 / 一道门 / 一个壳，这条分界换来了什么，以及代价最大的四条不变量 |
 
 其余行为的事实都在代码自己的注释里 —— 从你准备改的那个文件的头部读起，每一份都写了它为什么存在。
 

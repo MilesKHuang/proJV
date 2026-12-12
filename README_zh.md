@@ -1,16 +1,20 @@
 <h1 align="center">proJV</h1>
 
 <p align="center">
-  <img src="assets/social-preview.png" width="780" alt="proJV: a native C++ AI agent core"/>
+  <img src="assets/social-preview.png" width="760" alt="proJV"/>
 </p>
 
 <p align="center">
-  <a href="README.md">English</a> | <b>简体中文</b>
+  <b>一个能嵌进你程序里的 AI 编码 agent —— 4 MB，无运行时，一个静态库。</b><br/>
+  终端、桌面窗口、headless、或你自己的程序里。同一个引擎，四种形态。
 </p>
 
 <p align="center">
-  原生 C++ 的 AI agent 内核 —— 一个引擎、三个前端，基于 DeepSeek。<br/>
-  <code>proJV = Project Just Vibing</code>
+  <a href="README.md">English</a> | <b>简体中文</b> &nbsp;·&nbsp;
+  <a href="#快速开始">快速开始</a> ·
+  <a href="#你能得到什么">你能得到什么</a> ·
+  <a href="#嵌进你的程序">嵌进你的程序</a> ·
+  <a href="#文档">文档</a>
 </p>
 
 <p align="center">
@@ -20,110 +24,144 @@
   <img src="https://img.shields.io/badge/platform-Windows%20%7C%20Linux-lightgrey" alt="Platform"/>
   <img src="https://img.shields.io/badge/C%2B%2B-20-blue" alt="C++20"/>
   <img src="https://img.shields.io/badge/binary-~4%20MB-green" alt="Binary"/>
+  <img src="https://img.shields.io/badge/runtime-none-brightgreen" alt="No runtime"/>
 </p>
 
+<!--
+  待录 GIF 清单见文末「录制说明」。录好后把那一行斜体占位换成：
+      <img src="assets/tour-studio.gif" width="820" alt="..."/>
+-->
+
 <p align="center">
-  <a href="assets/demo.gif"><img src="assets/demo.gif" width="820" alt="proJV 窗口：一个提问、流式回答、右侧 dock"/></a>
+  <a href="assets/demo.gif"><img src="assets/demo.gif" width="820" alt="proJV：提问、看它流式回答、展开工具行"/></a>
   <br/>
-  <sub>窗口前端 &nbsp;·&nbsp; 一个引擎、三个前端 &nbsp;·&nbsp; 点击看原图</sub>
+  <sub><b>窗口</b> &nbsp;·&nbsp; 提问、看回答流式出现、展开一行工具调用 &nbsp;·&nbsp; 点击看原图</sub>
 </p>
 
-<p align="center">
-  <b>proJV 的每一行代码都是 proJV 写的。</b>
-</p>
+> **proJV 的每一行代码都是 proJV 写的。** agent、它的终端界面、它的窗口、它的 SDK —— 你正在读的
+> 这个工具，在这个仓库里，用四百多次提交把自己写了出来。
 
 ---
 
-## 1. 安装
+## 快速开始
 
-**下载即用** —— [Releases](https://github.com/MilesKHuang/proJV/releases) 下载、解压，
-`proJV_tui` / `proJV_studio` 与 `projv_files/` 放在一起。这一对就是安装；
+1. 到 [Releases](https://github.com/MilesKHuang/proJV/releases) 下载对应平台的压缩包并解压。
+   可执行文件和 `projv_files/` 放在一起 —— 这一对就是安装。
+2. 终端里运行 `proJV_tui`，或双击 `proJV_studio`。
+3. 把 DeepSeek 的 API key 贴进迎接你的那个对话框。这是唯一的设置步骤。
 
-**或者自己编译**（CMake 3.16+，MSVC 2019+ 或 gcc 11+，依赖全部随仓库）：
+这就是完整安装：五个 squad、九个主题、python 工具、每日定时器都已经在包里。想自己编？一条命令：
 
 ```bat
-cmake -S . -B build -G "Visual Studio 16 2019" -A x64
-cmake --build build --config Release --parallel
+scripts\clean_and_build.bat      :: Windows，普通命令提示符即可
 ```
 
 ```bash
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build --parallel
+./scripts/clean_and_build.sh    # Linux
 ```
 
-`clean_and_build.bat` / `clean_and_build.sh` 一次做完配置 → 编译 → 测试 → `cpack`。
-两个平台的细节与包内容见 [docs/zh/01_build.md](docs/zh/01_build.md)。
+## 你能得到什么
 
-## 2. 快速开始
+**一个把活干完的终端 agent。** 流式回答、可展开的工具行、diff、TODO 清单、squad 停靠面板、九个
+主题，以及 `/wish` —— 自己拿主意、一直干到清单为空的模式。
 
-1. 启动：终端里 `proJV_tui`，或双击 `proJV_studio`。
-2. 把 DeepSeek API key 贴进迎接你的那个对话框 —— 这是唯一的设置步骤，存进 `projv_files/config.toml`。
-3. 问点什么。
+*`assets/tour-tui.gif` —— 待录：输入一个任务、看它流式输出、按 F5 展开工具行。*
 
-之后：`/` 是命令菜单，`F2` 是设置，`/wish <目标>` 自己拿主意一直干到清单为空，
-`/<squad> <主题>` 跑一个多角色流程。包里有什么、首次运行生成什么见
-[docs/zh/02_first_run.md](docs/zh/02_first_run.md)。
+**覆盖在同一会话上的桌面窗口。** 可折叠行、可拖动分栏、右侧停靠面板，键盘优先。同一个引擎、同一份
+对话、同一套快捷键。
 
-## 3. 特性
+*`assets/tour-studio.gif` —— 待录：提问、打开右侧面板、切换主题。*
 
-- **一个引擎、三个前端。** 终端（`proJV_tui`）、窗口（`proJV_studio`）和 headless `run` 共用一份
-  引擎，引擎的测试不需要任何一个前端就能编译。
-- **引擎同时是库。** `projv::sdk` 可以嵌进别的程序：`ask`、`submitAsync`、事件、审批、会话、工具、
-  定时器 —— `example/` 里有十一个能跑的范例。
-- **文件驱动的多 agent 流程。** 五个现成 squad（圆桌、调研蜂群、专家投票、开发/测试对、整理），
-  加上你自己写的 schema。
-- **所有可扩展的都是文件。** 提示词、skill、squad、主题、python 工具、MCP 服务器 —— 改
-  `projv_files/` 下的文件，没有插件、不用重编、不从磁盘加载代码。
-- **完整前缀缓存，命中率通常 95% 以上。** 固定的系统提示词加克制的上下文管理，让被缓存的前缀
-  一轮轮保持稳定。
-- **一个二进制，没有运行时。** 约 4 MB，不用装包、不起服务；key 是唯一的配置。
+**读得懂的多 agent 工作流。** 随包五个 squad：圆桌、调研蜂群、专家投票、开发/测试对、整理归档。
+一个 squad 就是一个 `config.json` 加每个角色一份 markdown 提示词 —— 没有 SDK、没有图形编辑器、
+没有 YAML。
 
-## 4. 三种用法
+*`assets/tour-squad.gif` —— 待录：`/monica` 作用于一个真实目录，五个角色辩论，最后产出报告。*
 
-**终端** —— 鼠标键盘都好用的 TUI：流式输出、带 diff 的工具行、squad dock、TODO、主题。
+**给脚本和 CI 用的 headless 模式。** 一句提问进去，JSONL 事件流出来。
 
 ```bash
-proJV_tui
+proJV_tui run -p "review the diff in example/" --jsonl --max-turns 4
 ```
 
-**窗口** —— 同一份会话放在 Dear ImGui 里：可折叠行、可拖动分栏、右侧 dock。
+## 嵌进你的程序
 
-```bash
-proJV_studio
-proJV_studio --demo-chat --screenshot shot.png     # 不用模型、不用 key：固定对话
+同一个引擎就是那个库。release 包里带着 `sdk/`：头文件、静态库、CMake package config ——
+`find_package(projv)` 直接可用，不需要 clone。
+
+```cmake
+find_package(projv REQUIRED)          # -Dprojv_DIR=<release>/sdk/lib/cmake/projv
+target_link_libraries(myapp PRIVATE projv::sdk)
 ```
-
-**Headless** —— 一句提问进去，JSONL 事件流出来；给脚本和 CI 用。
-
-```bash
-proJV_tui run -p "review the diff in src/" --jsonl --max-turns 4
-```
-
-**当库用** —— 四行，然后在上面搭：
 
 ```cpp
 #include <projv/sdk.h>
+
 projv::Harness h({.apiKey = key, .workspace = "."});
 h.onApproval = [](const projv::ApprovalRequest& r) { return true; };
 std::puts(h.ask("Hello proJV").c_str());
 ```
 
-## 文档
+`ask`、一条队列、事件、三态审批、带 `/undo` 的会话、你自己填的工具表、能驱动它的定时器 ——
+`example/` 里十一个能跑的程序，六到二十二行，每个只回答一个问题。
 
-六页编号文档，一事一页：
+*`assets/tour-sdk.gif` —— 待录：`example/01_ask` 不带 key 跑一次（内置假回复），再带 key 跑一次。*
 
-| | |
+## 为什么它能这么小
+
+小在这里不是口号，是架构的结果。三件事让它停在约 4 MB、且不需要安装任何运行时：
+
+| 做法 | 怎么做到的 |
 |---|---|
-| [01 编译](docs/zh/01_build.md) | clone → 二进制 → 打包；应用或 SDK |
-| [02 首次运行](docs/zh/02_first_run.md) | 解压 → key → 开始用 |
-| [03 定制](docs/zh/03_customize.md) | 提示词、skill、squad、主题、MCP、python 工具 |
-| [04 前端](docs/zh/04_front_end.md) | 改 TUI 或窗口该动哪里 |
-| [05 引擎](docs/zh/05_engine.md) | 回合、会话、工具、SDK 界面 |
-| [06 参考](docs/zh/06_reference.md) | 命令、快捷键、配置项、工具 |
+| **一个引擎，四种形态** | 终端、窗口、headless `run` 和你的程序都是同一个 `Engine` 的宿主。宿主只负责画，不重新实现一个回合。 |
+| **前缀缓存是设计出来的** | 系统前缀逐字节稳定（固定条数的固定消息），所以重复的回合复用服务商的缓存，而不是为同样的 token 再付一次钱。[为什么](docs/zh/07_decisions.md) |
+| **所有扩展都是文件** | 提示词、skill、squad、主题、python 工具、MCP 服务器。没有插件注册表、没有包管理器、不从磁盘加载代码。 |
 
-参与开发：[CONTRIBUTING_zh.md](CONTRIBUTING_zh.md) · 改动必须守的规矩：
-[docs/zh/07_decisions.md](docs/zh/07_decisions.md) · 安全边界：没有 OS 沙箱 —— `exec_shell`、
-squad 和 MCP 服务器以你的身份运行，你有的沙箱是工作区边界（[参考](docs/zh/06_reference.md)）。
+没有 Electron、没有 Node、没有 Python 运行时、没有要先起的服务：一个 C++20 二进制，只链接 curl 和
+SQLite。
+
+*`assets/tour-size.gif` —— 待录：下载页旁边跑一次 `ls -lh`，两个二进制的大小。*
+
+## 四种形态，一个引擎
+
+| 你想 | 用 |
+|---|---|
+| 在终端里干活 | `proJV_tui` —— 鼠标、主题、停靠面板 |
+| 要一个窗口 | `proJV_studio` —— ImGui、分栏、折叠 |
+| 写脚本或 CI 任务 | `proJV_tui run -p … --jsonl` |
+| 在它上面做自己的产品 | `projv::sdk` —— release 里的头和静态库 |
+
+## 剩下的在哪
+
+- **`docs/zh/`**（英文镜像 `docs/en/`）—— 六页编号文档，加上深度页：编译、首次运行、定制、前端、
+  引擎、参考、规矩、测试地图，以及 `advanced/` 里的上下文预算、自定义工具、回合循环、审批、squad
+  和软件架构。
+- **`example/`** —— 十一个范例，不带断言，不需要 key。
+- **`application/projv_files/`** —— 所有不用重编就能改的东西。
+
+## 参与
+
+[CONTRIBUTING_zh.md](CONTRIBUTING_zh.md) · 测试：`ctest --test-dir build -C Release` ·
+评审意见背后的规矩：[docs/zh/07_decisions.md](docs/zh/07_decisions.md)。
 
 ## 许可
 
 [MIT](LICENSE)
+
+---
+
+<!--
+  录制说明（给录 GIF 的人）
+  ---------------------------------
+  目标：每个 12–20 秒、宽 820 px、循环、无音轨、暗色主题、做真事（不要空窗口）。
+  每个文件控制在 ~4 MB 以内，GitHub 才会内联播放。
+
+  tour-tui.gif      终端 100x30：输入「列出这里的文件并总结这个项目」，让它流式输出，
+                    在 read_file 那一行按 F5 展开，然后 /wish 一个小任务。
+  tour-studio.gif   窗口：在输入区问同一个问题，打开右侧面板，点一张主题卡。
+  tour-squad.gif    终端或窗口：`/monica 整理一下 docs 目录`，五张角色卡出现，
+                    跑完一轮，打开产出的报告。
+  tour-sdk.gif      终端两栏：example/01_ask 不带 key（内置假回复），再带 key。
+  tour-size.gif     浏览器停在 release 页面，旁边终端 `ls -lh` 两个二进制。
+  star-cta.gif      可选：3 秒点击 Star 按钮，放在「快速开始」之后。
+-->

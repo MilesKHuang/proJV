@@ -112,6 +112,7 @@ Pages that answer *when* and *why*, not *where* — read one before changing the
 | [advanced/turn_loop](advanced/turn_loop.md) | how a turn actually runs: the outer loop and its five drivers, the inner loop's nine steps, where the two loops meet |
 | [advanced/approval](advanced/approval.md) | the approval chain: what counts as dangerous, what the session asks, who answers, where "always" is remembered |
 | [advanced/squad_engine](advanced/squad_engine.md) | the squad interpreter: how roles are built, the A/B tool paths, rounds and votes, when a run ends |
+| [advanced/architecture](advanced/architecture.md) | the shape of the software: one engine / one door / one shell, what the split bought, and the four invariants that cost the most to learn |
 
 Everything else about behaviour is in the code's own comments — start with the header of the file
 you are about to change; each one says why it exists.
