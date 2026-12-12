@@ -62,9 +62,11 @@ TEST_CASE("session state: a reload starts at the compaction cursor and rebuilds 
     REQUIRE(msgs.size() == 3);
     CHECK(msgs[0].role == "system");
     CHECK(msgs[0].content.find("the first three turns decided X") != std::string::npos);
-    // The wording tells the model the budget is fine (design 02, 3.5) and carries no
-    // "N messages summarized" count, which is what made long tasks go conservative.
-    CHECK(msgs[0].content.find("ample") != std::string::npos);
+    // The wording tells the model there is room and that work continues (design 02, 3.5),
+    // and carries no "N messages summarized" count, which is what made long tasks go
+    // conservative. The exact sentence may change; the promise may not.
+    CHECK(msgs[0].content.find("room to spare") != std::string::npos);
+    CHECK(msgs[0].content.find("Keep going") != std::string::npos);
     CHECK(msgs[0].content.find("messages summarized") == std::string::npos);
     CHECK(msgs[1].content == "turn 4");
     CHECK(msgs[2].content == "turn 5");

@@ -16,9 +16,13 @@ static constexpr const char* CONTEXT_COMPACT_SUMMARY_FULL_PREFIX =
 // It is rebuilt by Session::loadMessages()'s caller after a restart, so it must not
 // depend on anything the database does not keep -- in particular not on a count.
 std::string Session::compactionMessage(const std::string& summary) {
+    // A checkpoint, not a limit: the summary is how the earlier turns travel forward,
+    // and there is ample room left to keep working. Worded that way on purpose -- the
+    // previous wording ("do not treat it as tight") read as a caution and was honoured
+    // as one, which is the opposite of useful.
     return std::string(CONTEXT_COMPACT_SUMMARY_FULL_PREFIX) +
-           "earlier turns summarized -- the context budget is ample, do not treat it as "
-           "tight]\n\n" +
+           "earlier work summarized below -- a routine checkpoint, room to spare. "
+           "Keep going.]\n\n" +
            summary;
 }
 
