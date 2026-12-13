@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/hero.gif" width="780" alt="proJV 窗口：一个提问，工具行依次执行，回答逐字出现"/>
+  <img src="assets/hero.gif" width="900" alt="proJV 窗口：一个提问，工具行依次执行，回答逐字出现"/>
   <br/>
   <sub><b>窗口</b> &nbsp;·&nbsp; 提问 → 它自己读文件、跑命令 → 回答一个字一个字出来</sub>
 </p>
@@ -51,7 +51,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/pet.gif" width="560" alt="做完的东西真的跑起来了：桌面上一只猫，右键能摸它、喂它"/>
+  <img src="assets/pet.gif" width="532" alt="做完的东西真的跑起来了：桌面上一只猫，右键能摸它、喂它"/>
   <br/>
   <sub>……然后它真的在桌面上跑起来了：摸一下会打呼，右键还能喂它、让它睡觉</sub>
 </p>

@@ -8,11 +8,11 @@ Everything the README and the docs embed, plus the GitHub social preview.
 | `social-preview.png` | `README.md`, `README_zh.md` hero; GitHub Settings -> Social preview | 1280x640 card: logo on black, title, tagline, accent rule. Displayed at 780px wide in the READMEs |
 | `demo.gif` | README, under the badges | the demo. No separate `hero.gif` is planned |
 | `wechat_donate.jpg` | README support section | shown at 150px wide |
-| `hero.gif` | `README_zh.md` hero | 780x508, 6.4 s, 6.0 MB -- `raw/hero.mp4` from 2 s at 6.5x, 16 fps: the answer streaming while the tool rows run |
-| `wish.gif` | `README_zh.md`, "一把完成你的愿望" | 900x208, 4.9 s, 100 KB -- `raw/wish.mp4` from 2 s at 3.5x, cropped to the composer: the wish being typed |
-| `pet.gif` | same section, the payoff | 560x670, 4.4 s, 754 KB -- `raw/wish_came_true.mp4` 5.4 s, crop 266x318 at 1260,960 (the measured sprite box plus 20 px). Two grey lines of transcript stay at the top-left: they overlap the cat horizontally, so a tighter crop cuts its paws |
-| `squad.gif` | `README_zh.md`, "一个指令，呼叫标准化多Agent队伍" | 900x586, 11.9 s, 774 KB -- `raw/squad_monica.mp4` from 6 s at 3.5x: the command going in, then Supervisor + Worker 1..5 taking turns |
-| `theme.gif` | `README_zh.md`, "主题式颜色切换" | 900x586, 3.6 s, 1.9 MB -- `raw/theme.mp4` 9.8-13.4 s, the biggest measured colour jump (mean-colour distance 384 at 12.5-13.0 s): light -> grey -> dark |
+| `hero.gif` | `README_zh.md` hero | 1200x780, 6.5 s, 6.7 MB -- `raw/hero.mp4` from 2 s at 6.5x, 10 fps, displayed at 900 so the browser does the downscale |
+| `wish.gif` | `README_zh.md`, "一把完成你的愿望" | 1920x446, 4.9 s, 226 KB -- `raw/wish.mp4` from 2 s at 3.5x, cropped to the composer (native width) |
+| `pet.gif` | same section, the payoff | 532x636, 4.4 s, 559 KB -- `raw/wish_came_true.mp4` 5.4 s, crop 266x318 at 1260,960 (the measured sprite box plus 20 px), shown at 2x its native size; the two grey lines of transcript overlap the cat horizontally and cannot be cropped out |
+| `squad.gif` | `README_zh.md`, "一个指令，呼叫标准化多Agent队伍" | 1920x1248, 11.9 s, 1.0 MB -- `raw/squad_monica.mp4` from 6 s at 3.5x, native width |
+| `theme.gif` | `README_zh.md`, "主题式颜色切换" | 1920x1248, 3.6 s, 2.2 MB -- `raw/theme.mp4` 9.8-13.4 s (the biggest measured colour jump), native width |
 
 ## Rules
 
@@ -38,8 +38,9 @@ Everything the README and the docs embed, plus the GitHub social preview.
     ffmpeg -ss 6.9 -t 2 -i raw/theme.mp4 -i pal.png -lavfi "setpts=(PTS-STARTPTS)/1.0,fps=15,scale=820:-1[x];[x][1:v]paletteuse" -loop 0 out.gif
 
 `setpts=(PTS-STARTPTS)/speed` is the time compression; `setpts=PTS-start/speed` is a shift and gives
-an empty file. Each clip here is 2-4 s at 30 fps: 15 fps reads as a slideshow, and the point of the clip is
-that the thing moves.
+an empty file. Clips are authored at the recording's own resolution (1920 px wide for the studio) and displayed
+at 900 -- GitHub's text column -- so the downscale happens in the browser and the text stays
+crisp. Frame rate is what the motion needs: 10 fps for a 6.5x fast-forward, 15 for a crop.
 
 ## Not doing (decided for v0.6.0)
 
