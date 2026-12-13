@@ -37,6 +37,25 @@
 > **Nothing on this page is a mock-up.** Every screen is the app in this repository; every code line is
 > from a program in `example/` that compiles, runs and needs no API key. Both are the same engine.
 
+### Why C++, why DeepSeek, why files
+
+**Why C++.** Because we did not want a runtime between the user and the agent: no Python, no Node, no
+service to start, one binary you can copy somewhere and run. And because the same engine is a library
+small enough to embed later in things that are not desktop computers — appliances, instruments, tools
+on a shop floor. Starting in C++ keeps that door open; starting in Python would have closed it.
+
+**Why DeepSeek — and only DeepSeek.** A deliberate judgement: as of this release, DeepSeek gives the
+most capability per yuan of any API we tested, so the harness talks to it directly instead of pretending
+to abstract every provider behind a lowest common denominator. That is a choice, not an oversight: a
+second provider means a second client and its own quirks (reasoning fields, tool-call shapes), which is
+work we would rather do after someone asks for it. `base_url` in `config.toml` can point at another
+OpenAI-compatible endpoint, but only DeepSeek is tested and supported.
+
+**Why everything is a file.** C++'s real cost is the rebuild, so anything that changes often must not
+live in the binary: prompts, skills, squads, themes, python tools, MCP servers, the daily routine. Edit
+the file, the next turn sees it — no rebuild, no plugin ABI, no registry. Complex behaviour (a five-role
+squad, a scheduled assistant) is switched on by writing a file, not by recompiling.
+
 ---
 
 ## What you can achieve
