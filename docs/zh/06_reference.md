@@ -45,7 +45,7 @@ squad 和 skill 都是文件：`/squad list` 和 `/skill` 是去读文件夹的�
 | `approval_mode` | `strict` / `balanced` / `loose` —— 危险命令问得多严 |
 | `approval_grants` | 你说过"总是允许"的那些命令原文 |
 | `cpp_compiler_path`、`python_path`、`clang_format_path` | 工具用的工具链路径 |
-| `theme_name` | 启动时用哪套主题 |
+| `theme` | 启动时用哪套主题，填显示名（`"proJV"`、`"Monochrome Dark"`）或文件名（`"projv.json"`）都行 |
 | `osc_status` | 往宿主终端上报 working/blocked/done（OSC 7501） |
 | `subagent_fanout`、`subagent_max_parallel` | 只读助手的扇出开关和上限 |
 | `snapshots_max_workspace_gb`、`snapshots_keep_days` | `/undo` 的容量和保留天数 |

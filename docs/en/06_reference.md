@@ -46,7 +46,7 @@ Written by the settings form only. The fields worth knowing:
 | `approval_mode` | `strict`, `balanced`, `loose` — how much asks before a destructive command |
 | `approval_grants` | exact commands you said "always" to |
 | `cpp_compiler_path`, `python_path`, `clang_format_path` | toolchain paths used by the tools |
-| `theme_name` | startup theme |
+| `theme` | startup theme, by display name (`"proJV"`, `"Monochrome Dark"`) or by file (`"projv.json"`) |
 | `osc_status` | report working/blocked/done to the hosting terminal (OSC 7501) |
 | `subagent_fanout`, `subagent_max_parallel` | the read-only helper fan-out and its ceiling |
 | `snapshots_max_workspace_gb`, `snapshots_keep_days` | `/undo` capacity and retention |
