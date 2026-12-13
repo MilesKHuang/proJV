@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/hero.gif" width="900" alt="proJV 窗口：一个提问，工具行依次执行，回答逐字出现"/>
+  <img src="assets/hero.gif" width="720" alt="proJV 窗口：一个提问，工具行依次执行，回答逐字出现"/>
   <br/>
   <sub><b>窗口</b> &nbsp;·&nbsp; 提问 → 它自己读文件、跑命令 → 回答一个字一个字出来</sub>
 </p>
