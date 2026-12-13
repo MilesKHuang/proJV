@@ -74,7 +74,7 @@ The TUI has the same regions with its own painters: `application/tui/chat_view.c
 
 ```bash
 proJV_studio --demo-chat --screenshot shot.png     # the pixels
-proJV_studio --frame-stats                         # ms per frame, to stdout
+proJV_studio --demo-chat --frame-stats --screenshot s.png   # writes s.png.frame.txt (ms/frame)
 proJV_tui --bench-frames 300 --bench-out f.json    # fps over a run of frames
 
 ctest --test-dir build -C Release -L view          # derivation + golden text renders

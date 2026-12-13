@@ -84,6 +84,7 @@ struct ShotArgs {
     bool insert = false;        // the insert selector, open, for a layout shot
     bool palette = false;       // the visual system panel: theme cards over the editor
     bool paletteEditor = false; // the same panel, on its colour-editing layer
+    bool frameStats = false;    // --frame-stats: write ms/frame beside the screenshot, and nowhere else
 };
 
 ShotArgs shotWanted(int argc, char** argv) {
@@ -98,6 +99,8 @@ ShotArgs shotWanted(int argc, char** argv) {
             }
         } else if (std::strcmp(argv[i], "--demo-chat") == 0) {
             a.demo = true;
+        } else if (std::strcmp(argv[i], "--frame-stats") == 0) {
+            a.frameStats = true;
         } else if (std::strcmp(argv[i], "--expand") == 0) {
             if (i + 1 < argc) a.expandKey = argv[i + 1];
         } else if (std::strcmp(argv[i], "--scroll-up") == 0) {
@@ -471,10 +474,10 @@ int runStudio(int argc, char** argv) {
     }
 
     ImGui_ImplWin32_Init(g_hwnd);
-    {
-        // Diagnose the backend handshake: a silently failed Init leaves
-        // BackendPlatformUserData null, and then EVERY key is dropped by the
-        // WndProc handler while the window still paints.
+    if (std::getenv("PROJV_STUDIO_DEBUG_LAYOUT")) {
+        // A silently failed Init leaves BackendPlatformUserData null, and then EVERY key is
+        // dropped by the WndProc handler while the window still paints. That bug is fixed;
+        // the handshake report stays for the next one, behind the same switch as the trace.
         FILE* f = std::fopen("wnd.log", "a");
         if (f) {
             std::fprintf(f, "[init] hwnd=%p platform='%s' userdata=%p\n", (void*)g_hwnd,
@@ -609,9 +612,10 @@ int runStudio(int argc, char** argv) {
             nextFrame = now; // behind: drop the missed slots, never draw a burst
     }
 
-    // A WINDOWS-subsystem binary has no stdout to print to, so the measurement is written
-    // beside the screenshot: same directory, same name, .frame.txt.
-    if (frameMsCount > 0) {
+    // Only with --frame-stats: a WINDOWS-subsystem binary has no stdout to print to, so the
+    // measurement is written beside the screenshot, same name, .frame.txt. A run that did not
+    // ask for a measurement must not leave a file behind.
+    if (shot.frameStats && frameMsCount > 0) {
         const std::string out = shot.path.empty() ? std::string("frame_cost.txt")
                                                   : (shot.path + ".frame.txt");
         if (FILE* f = std::fopen(out.c_str(), "wb")) {

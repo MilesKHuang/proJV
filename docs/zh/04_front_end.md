@@ -73,7 +73,7 @@ TUI 是同样的区域、自己的画法：`application/tui/chat_view.cpp`（对
 
 ```bash
 proJV_studio --demo-chat --screenshot shot.png     # 像素
-proJV_studio --frame-stats                         # 每帧多少毫秒，打到 stdout
+proJV_studio --demo-chat --frame-stats --screenshot s.png   # 写出 s.png.frame.txt（每帧毫秒）
 proJV_tui --bench-frames 300 --bench-out f.json    # 跑一段帧，算 fps
 
 ctest --test-dir build -C Release -L view          # 推导 + golden 文字渲染

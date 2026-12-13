@@ -60,7 +60,7 @@ proJV_tui --help | --version
 proJV_studio                    # the window
 proJV_studio --demo-chat --screenshot shot.png     # a fixed transcript, no key
 proJV_studio --dump-view-model out.json            # the derivation as JSON
-proJV_studio --frame-stats                         # ms per frame, to stdout
+proJV_studio --demo-chat --frame-stats --screenshot s.png   # s.png.frame.txt: ms/frame
 proJV_tui --bench-frames 300 --bench-out f.json    # fps over a run of frames
 ```
 
