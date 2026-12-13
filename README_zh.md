@@ -5,9 +5,9 @@
 </p>
 
 <p align="center">
-  <b>让你的 C++ 应用长出 AI 能力。</b><br/>
-  C++ 一直缺的那个 agent 运行时：一个头文件、一个静态库，不用装任何运行时。<br/>
-  你可以直接当应用来用，也可以把跑它的那个引擎嵌进自己的程序。
+  <b>十行代码让你的C++变为Agent原生应用。</b><br/>
+  一个头文件、一个静态库，不用装任何运行时。<br/>
+  一个引擎驱动两个前端范例，TUI/GUI Windows/Linux开箱即用
 </p>
 
 <p align="center">
@@ -158,7 +158,6 @@ target_link_libraries(myapp PRIVATE projv::sdk)
 没有 Electron、没有 Node、没有 Python 运行时、不用先起服务：一个 C++20 二进制，链 curl 和 SQLite。
 架构长啥样、每个拆分换来了什么：[docs/zh/advanced/architecture.md](docs/zh/advanced/architecture.md)。
 
-*`assets/p-size.gif` 待录（可选）：release 页面旁边 `ls -lh` 一下两个二进制。*
 
 ## 文档
 

@@ -4,9 +4,8 @@ Everything the README and the docs embed, plus the GitHub social preview.
 
 | File | Used by | Notes |
 |------|---------|-------|
-| `logo.jpg` | source image | 779x780, black interior with a #4971B7 frame |
+| `logo.jpg` | the brand art the card is drawn from; not embedded anywhere |
 | `social-preview.png` | `README.md`, `README_zh.md` hero; GitHub Settings -> Social preview | 1280x640 card: logo on black, title, tagline, accent rule. Displayed at 780px wide in the READMEs |
-| `demo.gif` | README, under the badges | the demo. No separate `hero.gif` is planned |
 | `wechat_donate.jpg` | README support section | shown at 150px wide |
 | `hero.gif` | `README_zh.md` hero | 1200x780, 6.5 s, 6.7 MB -- `raw/hero.mp4` from 2 s at 6.5x, 10 fps, displayed at 900 so the browser does the downscale |
 | `wish.gif` | `README_zh.md`, "一把完成你的愿望" | 1920x446, 4.9 s, 226 KB -- `raw/wish.mp4` from 2 s at 3.5x, cropped to the composer (native width) |
