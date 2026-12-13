@@ -39,12 +39,13 @@
 
 ### Why C++, why DeepSeek, why files
 
-- **C++** — no runtime between the user and the agent, and an engine small enough to embed in devices
-  later, not just desktops.
-- **Only DeepSeek** — a judgement, not an oversight: the best capability per yuan of the APIs tested.
-  `base_url` accepts any OpenAI-compatible endpoint; only DeepSeek is tested.
-- **Files over rebuilds** — C++ costs a rebuild, so prompts, skills, squads, themes, tools and schedules
-  are files read at run time. Complex behaviour is switched on by editing one.
+- **C++** — no runtime; and we believe agents will end up in all kinds of devices, where C++ is the
+  common low-level language.
+- **Only DeepSeek** — DeepSeek only for now, because among the models we compared it gives the most
+  capability per yuan. More providers **may** come later.
+- **Files over rebuilds** — in C++ the rebuild and the deploy are the real cost, so prompts, skills,
+  squads, themes, tools and schedules are files read at run time. Complex behaviour is switched on by
+  editing one file.
 
 ---
 
