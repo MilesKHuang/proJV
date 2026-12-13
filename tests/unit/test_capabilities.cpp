@@ -8,14 +8,14 @@
 #include "doctest.h"
 
 #include "client/deepseek.h"
-#include "core/agent.h"
-#include "core/context_assembler.h"
-#include "tools/file_tool.h"
-#include "tools/format_tool.h"
-#include "tools/md_file_tool.h"
-#include "tools/registry.h"
-#include "tools/shell_tool.h"
-#include "tools/tool_paths.h"
+#include "core/agent/agent.h"
+#include "core/context/context_assembler.h"
+#include "tools/file/file_tool.h"
+#include "tools/file/format_tool.h"
+#include "tools/file/md_file_tool.h"
+#include "core/tool/registry.h"
+#include "tools/shell/shell_tool.h"
+#include "core/tool/tool_paths.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -32,7 +32,7 @@ bool has(const std::string& hay, const std::string& needle) {
 }
 
 // The real builtin registration, in the order TuiApp uses (a subset: the Agent's
-// update_todo comes from its constructor, run_skill/view_image live in the TUI).
+// update_todo comes from its constructor, run_squad/view_image live in the TUI).
 void registerBuiltins(ToolRegistry& reg, bool reversed = false) {
     if (!reversed) {
         registerFileTools(reg, ToolPaths());
@@ -51,7 +51,7 @@ void registerBuiltins(ToolRegistry& reg, bool reversed = false) {
     }
 }
 
-void writeSkill(const fs::path& dir, const std::string& name, const std::string& description,
+void writeSquad(const fs::path& dir, const std::string& name, const std::string& description,
                 int agents, int rounds) {
     std::error_code ec;
     fs::create_directories(dir / name, ec);
@@ -87,7 +87,7 @@ TEST_CASE("capabilities: every registered builtin has a group of its own") {
         CHECK_MESSAGE(std::string(ctx::groupOf(d.name)) != "Tool", d.name);
     }
     // The three the TUI registers are covered too, plus the pytool fallback.
-    CHECK(std::string(ctx::groupOf("run_skill")) == "Skill");
+    CHECK(std::string(ctx::groupOf("run_squad")) == "Squad");
     CHECK(std::string(ctx::groupOf("view_image")) == "Image");
     CHECK(std::string(ctx::groupOf("diagram_tool")) == "Tool");
 }
@@ -162,29 +162,29 @@ TEST_CASE("capabilities: byte-identical across turns and registration order") {
     CHECK(ctx::describe(first).find("tokens") != std::string::npos);
 }
 
-TEST_CASE("capabilities: skills carry a real description, then degrade") {
-    const fs::path dir = freshDir("skills");
-    writeSkill(dir, "alpha", "tidy the repository", 11, 10);
-    writeSkill(dir, "beta", "debate a plan", 3, 8);
-    writeSkill(dir, "gamma", "research a field", 9, 8);
+TEST_CASE("capabilities: squads carry a real description, then degrade") {
+    const fs::path dir = freshDir("squads");
+    writeSquad(dir, "alpha", "tidy the repository", 11, 10);
+    writeSquad(dir, "beta", "debate a plan", 3, 8);
+    writeSquad(dir, "gamma", "research a field", 9, 8);
 
     ToolRegistry reg;
     registerFileTools(reg, ToolPaths());
     ctx::CapabilityInputs in;
     in.tools = reg.getToolDefinitions();
-    in.skills = {"alpha", "beta", "gamma"};
-    in.skillsDir = dir.string();
+    in.squads = {"alpha", "beta", "gamma"};
+    in.squadsDir = dir.string();
     const std::string three = ctx::buildCapabilities(in);
     CHECK(has(three, "- alpha -- tidy the repository | 11 agents, 10 rounds"));
-    CHECK(has(three, "_authoring/skill-authoring.md"));
+    CHECK(has(three, "_authoring/squad-authoring.md"));
 
-    // Seven skills: names only, and the block says why.
+    // Seven squads: names only, and the block says why.
     for (const char* n : {"d1", "d2", "d3", "d4"})
-        writeSkill(dir, n, "a very long description that would otherwise take over", 2, 4);
+        writeSquad(dir, n, "a very long description that would otherwise take over", 2, 4);
     ctx::CapabilityInputs many;
     many.tools = reg.getToolDefinitions();
-    many.skills = {"alpha", "beta", "gamma", "d1", "d2", "d3", "d4"};
-    many.skillsDir = dir.string();
+    many.squads = {"alpha", "beta", "gamma", "d1", "d2", "d3", "d4"};
+    many.squadsDir = dir.string();
     const std::string seven = ctx::buildCapabilities(many);
     CHECK(has(seven, "7 installed"));
     CHECK_FALSE(has(seven, "tidy the repository")); // descriptions omitted
@@ -222,7 +222,7 @@ TEST_CASE("capabilities: MCP servers are listed with purpose and tool names") {
 
 TEST_CASE("capabilities: no global truncation, every group survives") {
     // The old rule cut the block at 4000 chars from the tail, which is where
-    // Skills and MCP sit -- so a well-configured project lost exactly the parts it
+    // Squads and MCP sit -- so a well-configured project lost exactly the parts it
     // had configured. Every section is bounded on its own now.
     ToolRegistry reg;
     for (int i = 0; i < 400; ++i) {
@@ -232,7 +232,7 @@ TEST_CASE("capabilities: no global truncation, every group survives") {
     }
     ctx::CapabilityInputs in;
     in.tools = reg.getToolDefinitions();
-    in.skills = {"alpha", "beta", "gamma"};
+    in.squads = {"alpha", "beta", "gamma"};
     in.mcp = {{"big",
                "a server with many tools",
                {"t1", "t2", "t3", "t4", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12"}}};
@@ -269,15 +269,15 @@ TEST_CASE("capabilities: MCP tool names are capped at ten per server") {
 TEST_CASE("capabilities: an extreme but plausible setup stays under 8 KB") {
     // Soft ceiling: not enforced in code, asserted here so a future unbounded
     // section is caught before it eats the conversation. Scenario: every builtin,
-    // 8 skills, 10 MCP servers with 20 tools each -- the shape the old 4000-char
+    // 8 squads, 10 MCP servers with 20 tools each -- the shape the old 4000-char
     // cut was silently mangling.
     ToolRegistry reg;
     registerBuiltins(reg);
     ctx::CapabilityInputs in;
     in.tools = reg.getToolDefinitions();
-    in.skillsDir = "."; // descriptions read as empty; the count still renders
+    in.squadsDir = "."; // descriptions read as empty; the count still renders
     for (int s = 0; s < 8; ++s)
-        in.skills.push_back("skill" + std::to_string(s));
+        in.squads.push_back("squad" + std::to_string(s));
     for (int s = 0; s < 10; ++s) {
         ctx::McpServerInfo st;
         st.name = "server" + std::to_string(s);
@@ -290,5 +290,5 @@ TEST_CASE("capabilities: an extreme but plausible setup stays under 8 KB") {
     CHECK(block.size() <= 8000);
     CHECK(has(block, "(+10 more)"));
     CHECK(has(block, "MCP     10 server(s)"));
-    CHECK(has(block, "Skills  8 installed"));
+    CHECK(has(block, "Squads  8 installed"));
 }

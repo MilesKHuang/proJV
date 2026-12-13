@@ -6,7 +6,7 @@
 // "what a resize respects" is one rule instead of two.
 #include "doctest.h"
 
-#include "design/chrome.h"
+#include "studio/design/chrome.h"
 
 using namespace studio::chrome;
 

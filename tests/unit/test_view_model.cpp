@@ -9,8 +9,8 @@
 //      rather than promised.
 #include "doctest.h"
 
-#include "core/speaker_slots.h"
-#include "core/view_model.h"
+#include "view/speaker_slots.h"
+#include "view/view_model.h"
 #include "tui/chat_view.h"
 
 #include <ftxui/dom/elements.hpp>
@@ -67,12 +67,8 @@ std::string renderTui(const std::vector<Bubble>& bubbles, bool expanded) {
 
 TEST_CASE("view_model: chat labels match the TUI's own render") {
     std::vector<Bubble> bubbles = {
-        mk("user", "hello world"),
-        mk("assistant", "hi there"),
-        mk("tool_call", "exec_shell: ls"),
-        mk("tool_result", "file1"),
-        mk("tool_result", "file2"),
-        mk("system", "note"),
+        mk("user", "hello world"),  mk("assistant", "hi there"), mk("tool_call", "exec_shell: ls"),
+        mk("tool_result", "file1"), mk("tool_result", "file2"),  mk("system", "note"),
     };
     const std::string tui = renderTui(bubbles, false);
     const auto chat = rows(bubbles);
@@ -100,7 +96,8 @@ TEST_CASE("view_model: a synthetic user round is labelled (auto)") {
 
 TEST_CASE("view_model: thinking is a summary when collapsed and a tail when expanded") {
     std::string longReasoning;
-    for (int i = 0; i < 40; ++i) longReasoning += "line " + std::to_string(i) + "\n";
+    for (int i = 0; i < 40; ++i)
+        longReasoning += "line " + std::to_string(i) + "\n";
 
     const auto collapsed = rows({mkThinking(longReasoning, false)}, false);
     REQUIRE(collapsed.size() == 1);
@@ -127,7 +124,8 @@ TEST_CASE("view_model: an assistant answer with reasoning keeps both parts") {
 
 TEST_CASE("view_model: a tool result is capped at five lines") {
     std::string many;
-    for (int i = 0; i < 12; ++i) many += "row" + std::to_string(i) + "\n";
+    for (int i = 0; i < 12; ++i)
+        many += "row" + std::to_string(i) + "\n";
     const auto chat = rows({mk("tool_call", "exec_shell: dump"), mk("tool_result", many)});
     REQUIRE(chat.size() == 1);
     CHECK(chat[0].extra.find("row4") != std::string::npos);
@@ -156,10 +154,23 @@ TEST_CASE("view_model: speaker, vote and dissent colours come from the theme tab
     CHECK(plain[0].label.find("vote") == std::string::npos);
 }
 
-TEST_CASE("view_model: a compacted-context system line is the warning colour") {
-    const auto chat = rows({mk("system", "[Context compacted: 40 messages]")});
+TEST_CASE("view_model: a compacted-context system line is a folded separator, not a bubble") {
+    // Design 02, section 3.5: the checkpoint is a fold (its marker + the
+    // summary behind it), and it is not drawn as an assistant bubble. One row kind,
+    // derived here, so a front-end cannot decide to show it differently.
+    const auto chat =
+        rows({mk("system", "[Earlier work, summarized: a routine checkpoint, room to spare. "
+                           "Keep going.]\n\nthe summary body")});
     REQUIRE(chat.size() == 1);
-    CHECK(chat[0].labelColor == "todoInProgress");
+    CHECK(chat[0].kind == "compaction");
+    CHECK(chat[0].labelColor == "todoInProgress"); // the warning colour, as before
+    CHECK(chat[0].summary == "the summary body");  // the line the fold shows
+    CHECK(chat[0].text == "the summary body");     // and what expanding it reveals
+    // The fold has something to open: one child holding the summary. A row with no
+    // children is a card, not a fold -- which is what this was before.
+    REQUIRE(chat[0].children.size() == 1);
+    CHECK(chat[0].children[0].text == "the summary body");
+    CHECK(chat[0].kind != "assistant");
 }
 
 TEST_CASE("view_model: the status line is status_line's own output") {
@@ -182,14 +193,14 @@ TEST_CASE("view_model: the status line is status_line's own output") {
 
 TEST_CASE("view_model: the status bar segments are status_bar's own output") {
     Source src;
-    src.model = "deepseek-v4-flash";
+    src.model = "deepseek-flash";
     src.promptTokens = 1200;
     src.completionTokens = 300;
     src.msgCount = 7;
     src.toolCount = 2;
     const Screen s = build(src);
     REQUIRE(s.statusBar.size() >= 5);
-    CHECK(s.statusBar[0].text == "deepseek-v4-flash");
+    CHECK(s.statusBar[0].text == "deepseek-flash");
     CHECK(s.statusBar[0].color == "statusModelName");
     CHECK(s.statusBar[1].text.find("1.20K") != std::string::npos);
     CHECK(s.statusBar[3].text.find("tools: 2") != std::string::npos);
@@ -197,7 +208,8 @@ TEST_CASE("view_model: the status bar segments are status_bar's own output") {
 
 TEST_CASE("view_model: the slash window follows the selection") {
     Source src;
-    for (int i = 0; i < 16; ++i) src.slashRows.push_back({"/cmd" + std::to_string(i), "", "desc"});
+    for (int i = 0; i < 16; ++i)
+        src.slashRows.push_back({"/cmd" + std::to_string(i), "", "desc"});
     src.slashOpen = true;
     src.slashSelected = 0;
     Screen s = build(src);
@@ -242,6 +254,73 @@ TEST_CASE("view_model: agent strip rows carry the TUI's cell width and tag") {
     CHECK(s.agents[0].slot == 2);
 }
 
+TEST_CASE("view_model: the supervisor badge is a fact from the backend, not a guess") {
+    // `AgentRow::isSupervisor` drives ONE thing: a crown on the card. It comes from
+    // the runner's drivers_ set (AgentStatus::supervisor), so a front-end can never
+    // decide on its own that the first row looks like a leader.
+    Source src;
+    AgentRow lead;
+    lead.name = "Stark";
+    lead.isSupervisor = true;
+    AgentRow worker;
+    worker.name = "Penny";
+    src.agents = {lead, worker};
+    const Screen s = build(src);
+    REQUIRE(s.agents.size() == 2);
+    CHECK(s.agents[0].isSupervisor);
+    CHECK_FALSE(s.agents[1].isSupervisor);
+    // And it survives into the snapshot a front-end reads.
+    const std::string json = view_model::toJson(s);
+    CHECK(json.find("\"is_supervisor\": true") != std::string::npos);
+    CHECK(json.find("\"is_supervisor\": false") != std::string::npos);
+}
+
+TEST_CASE("view_model: a chip and the typed text compose the one string that is sent") {
+    // The ONLY place a pill becomes text (design 03, 5.3). The backend keeps
+    // receiving one plain command string, so the TUI -- which has no pills -- needs
+    // no change and cannot fall behind.
+    InputView in;
+    in.text = "look at the failing test";
+    CHECK(composeInput(in) == "look at the failing test");
+
+    in.pills.clear();
+    in.pills.push_back({"squad", "monica", "[monica]"});
+    CHECK(composeInput(in) == "/monica look at the failing test");
+
+    in.pills.clear();
+    in.pills.push_back({"skill", "pdf-extract", "[skill: pdf-extract]"});
+    in.text = "page 3";
+    CHECK(composeInput(in) == "/skill pdf-extract page 3");
+
+    // A wish's objective IS the typed text.
+    in.pills.clear();
+    in.pills.push_back({"wish", "", "[wish]"});
+    in.text = "ship the release";
+    CHECK(composeInput(in) == "/wish ship the release");
+
+    // No argument yet: the command still composes, because a chip that silently
+    // vanished between the click and Enter would be worse than a bare command.
+    in.text = "";
+    CHECK(composeInput(in) == "/wish");
+    // Leading blanks the user typed are not part of the argument.
+    in.text = "   ";
+    CHECK(composeInput(in) == "/wish");
+}
+
+TEST_CASE("view_model: pills and the composed line travel in the snapshot") {
+    Source src;
+    src.input.text = "hello";
+    src.input.pills.push_back({"squad", "monica", "[monica]"});
+    const Screen s = build(src);
+    REQUIRE(s.input.pills.size() == 1);
+    CHECK(s.input.pills[0].kind == "squad");
+    CHECK(s.input.pills[0].target == "monica");
+    CHECK(s.input.pills[0].label == "[monica]");
+    const std::string json = view_model::toJson(s);
+    CHECK(json.find("\"pills\"") != std::string::npos);
+    CHECK(json.find("\"composed\": \"/monica hello\"") != std::string::npos);
+}
+
 TEST_CASE("view_model: the keycap bar is the TUI's thirteen hints, in order") {
     const auto caps = keycapHints();
     REQUIRE(caps.size() == 26); // key + label per hint
@@ -259,6 +338,26 @@ TEST_CASE("view_model: todo rows are classified by their mark") {
     CHECK(r[2].kind == "done");
     CHECK(r[3].kind == "pending");
     CHECK(todoRows("").empty());
+}
+
+TEST_CASE("view_model: a todo row's label drops the mark the icon replaces") {
+    // Design 03, 4.2: the state becomes an ICON in the dock. The markdown mark that
+    // said the same thing stays in `text` for the TUI (a terminal has no icon), and
+    // `label` is what a front-end with an icon draws -- otherwise one row says "done"
+    // twice: a tick and a "[x]".
+    const auto r = todoRows("- [x] read the design\n- [*] port the rail\n- [ ] measure the split"
+                            "\n- take a screenshot\nno mark at all");
+    REQUIRE(r.size() == 5);
+    CHECK(r[0].text == "- [x] read the design"); // the TUI's line is untouched
+    CHECK(r[0].label == "read the design");
+    CHECK(r[1].label == "port the rail");
+    CHECK(r[2].label == "measure the split");
+    CHECK(r[3].label == "take a screenshot"); // a bullet with no checkbox
+    CHECK(r[3].kind == "pending");
+    CHECK(r[4].label == "no mark at all"); // nothing to strip, nothing lost
+    // A mark with no bullet, an upper-case one and an indented one read the same way.
+    CHECK(todoRows("[X] upper-case done")[0].label == "upper-case done");
+    CHECK(todoRows("   - [ ] indented")[0].label == "indented");
 }
 
 TEST_CASE("view_model: truncateToCols counts a CJK glyph as two columns") {
@@ -360,7 +459,8 @@ TEST_CASE("view_model: the open body is uncapped while `extra` keeps the TUI's c
     // lines); `body` is the result itself, which only an opened row shows.
     Bubble res = mk("tool_result", "exec_shell (400 bytes)  -> row0\nrow1\nrow2\nrow3\nrow4\n"
                                    "row5\nrow6");
-    for (int i = 0; i < 40; ++i) res.body += "row" + std::to_string(i) + "\n";
+    for (int i = 0; i < 40; ++i)
+        res.body += "row" + std::to_string(i) + "\n";
     const auto chat = rows({call, res});
     REQUIRE(chat.size() == 1);
     CHECK(chat[0].extra.find("row4") != std::string::npos);
@@ -390,18 +490,18 @@ TEST_CASE("view_model: a skill run folds into one block per role") {
     const auto ran = [](const std::string& role, const std::string& text, const std::string& run,
                         bool vote = false) {
         Bubble b = mkSpeaker(role, text, vote);
-        b.skillRunId = run;
+        b.squadRunId = run;
         return b;
     };
     Source src;
     src.bubbles = {
-        ran("Analyst", "first", "run-a"),      ran("Analyst", "second", "run-a"),
-        ran("Critic", "objection", "run-a"),   ran("Critic", "DISSENT: no", "run-a", true),
-        ran("Writer", "plan", "run-a"),        ran("Analyst", "next run", "run-b"),
+        ran("Analyst", "first", "run-a"),    ran("Analyst", "second", "run-a"),
+        ran("Critic", "objection", "run-a"), ran("Critic", "DISSENT: no", "run-a", true),
+        ran("Writer", "plan", "run-a"),      ran("Analyst", "next run", "run-b"),
     };
     Screen s = build(src);
     REQUIRE(s.chat.size() == 4); // three role blocks for run-a, one for run-b
-    CHECK(s.chat[0].kind == "skillrun");
+    CHECK(s.chat[0].kind == "squadrun");
     CHECK(s.chat[0].speaker == "Analyst");
     CHECK(s.chat[0].children.size() == 2);
     CHECK(s.chat[1].children.size() == 2); // the vote is a child, not a block of its own
@@ -411,7 +511,7 @@ TEST_CASE("view_model: a skill run folds into one block per role") {
     // The key carries the persisted run id, so a replay regroups identically.
     CHECK(s.chat[0].key == "s:run-a:Analyst");
 
-    src.skillsCollapsed = true;
+    src.squadsCollapsed = true;
     s = build(src);
     REQUIRE(s.chat.size() == 4);
     CHECK(s.chat[0].collapsed);
@@ -421,7 +521,7 @@ TEST_CASE("view_model: a skill run folds into one block per role") {
     CHECK(s.chat[1].collapsed);
 
     // Without a run id the messages stay flat rows, exactly as before.
-    src.skillsCollapsed = false;
+    src.squadsCollapsed = false;
     src.bubbles = {mkSpeaker("Analyst", "loose", false)};
     REQUIRE(build(src).chat.size() == 1);
     CHECK(build(src).chat[0].kind == "speaker");

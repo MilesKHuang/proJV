@@ -1,4 +1,4 @@
-// SessionRuntime::initialize(): the three things a "no behaviour change" commit
+// Engine::initialize(): the three things a "no behaviour change" commit
 // deleted by accident (74f782d). Each CHECK below is one of them, so the failure
 // says which invariant came back:
 //
@@ -16,14 +16,15 @@
 // one slot early. None of those throw, so only a test catches them.
 #include "doctest.h"
 
-#include "core/session_runtime.h"
-#include "core/snapshot.h"
-#include "platform/isystem_util.h"
+#include "core/runtime/engine.h"
+#include "core/store/snapshot.h"
+#include "platform/process/isystem_util.h"
 
 #include <chrono>
 #include <filesystem>
 #include <string>
 #include <vector>
+#include "platform/app/paths.h"
 
 namespace fs = std::filesystem;
 
@@ -67,14 +68,15 @@ TEST_CASE("runtime initialize: role prompt list is populated") {
     SnapshotGuard snap;
     const fs::path ws = makeTempWorkspace("prompts");
 
-    SessionRuntime rt;
+    Engine rt;
     rt.setWorkspace(ws.string());
     REQUIRE(rt.initialize());
 
     // (1) A fresh install has at least the seeded role, and compactor.md is not a
     // role: it is the /compress prompt and is filtered out of the picker.
     CHECK_FALSE(rt.promptFiles().empty());
-    for (const std::string& f : rt.promptFiles()) CHECK(f != "compactor.md");
+    for (const std::string& f : rt.promptFiles())
+        CHECK(f != "compactor.md");
     CHECK(rt.activePromptIndex() >= 0);
     CHECK(rt.activePromptIndex() < static_cast<int>(rt.promptFiles().size()));
 
@@ -85,7 +87,7 @@ TEST_CASE("runtime initialize: the fixed prefix is three system messages") {
     SnapshotGuard snap;
     const fs::path ws = makeTempWorkspace("prefix");
 
-    SessionRuntime rt;
+    Engine rt;
     rt.setWorkspace(ws.string());
     REQUIRE(rt.initialize());
     REQUIRE(rt.agent() != nullptr);
@@ -107,7 +109,7 @@ TEST_CASE("runtime initialize: a new session is stored under projv_files/session
     SnapshotGuard snap;
     const fs::path ws = makeTempWorkspace("sessions");
 
-    SessionRuntime rt;
+    Engine rt;
     rt.setWorkspace(ws.string());
     REQUIRE(rt.initialize());
 
@@ -138,11 +140,11 @@ TEST_CASE("runtime initialize: two sessions both get their own prompt list") {
     const fs::path ws1 = makeTempWorkspace("two_a");
     const fs::path ws2 = makeTempWorkspace("two_b");
 
-    SessionRuntime a;
+    Engine a;
     a.setWorkspace(ws1.string());
     REQUIRE(a.initialize());
 
-    SessionRuntime b;
+    Engine b;
     b.setWorkspace(ws2.string());
     REQUIRE(b.initialize());
 
@@ -163,7 +165,7 @@ TEST_CASE("runtime: opening a database file keeps the fixed prefix") {
     SnapshotGuard snap;
     const fs::path ws = makeTempWorkspace("open_file");
 
-    SessionRuntime rt;
+    Engine rt;
     rt.setWorkspace(ws.string());
     REQUIRE(rt.initialize());
     rt.agent()->replaceSystemPrompt(
@@ -183,7 +185,7 @@ TEST_CASE("runtime: opening a database file keeps the fixed prefix") {
 
     // And the database holds them: a second runtime that opens the same file reads
     // the prefix back instead of depending on the first one's memory.
-    SessionRuntime again;
+    Engine again;
     again.setWorkspace(ws.string());
     REQUIRE(again.initialize());
     REQUIRE(again.useSessionFile(db.string()));
@@ -195,4 +197,34 @@ TEST_CASE("runtime: opening a database file keeps the fixed prefix") {
 
     rt.shutdown();
     again.shutdown();
+}
+
+TEST_CASE("runtime initialize: setSessionsDir moves the databases, the daily pane's override") {
+    // Design 12, 2a: the resident daily pane points its databases at
+    // projv_files/daily/db so a stray lazy-create never lands in the user's session
+    // list. The default path is covered above; this is the override.
+    SnapshotGuard snap;
+    const fs::path ws = makeTempWorkspace("daily_db");
+    const fs::path dbDir = ws / "projv_files" / "daily" / "db";
+    std::error_code ec;
+    fs::create_directories(dbDir, ec);
+
+    Engine rt;
+    rt.setWorkspace(ws.string());
+    rt.setSessionsDir(dbDir.string());
+    REQUIRE(rt.initialize());
+
+    rt.submit("hello");
+    const std::vector<SessionInfo> sessions = rt.listSessions();
+    REQUIRE_FALSE(sessions.empty());
+
+    bool underDbDir = false;
+    for (const SessionInfo& session : sessions) {
+        if (!contains(session.path, ".db")) continue;
+        if (contains(session.path, "/daily/db/") || contains(session.path, "\\daily\\db\\"))
+            underDbDir = true;
+    }
+    CHECK(underDbDir);
+
+    rt.shutdown();
 }

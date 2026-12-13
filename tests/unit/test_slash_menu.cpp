@@ -6,7 +6,7 @@
 //   * a space or a missing slash closes the menu;
 //   * two calls with the same input are byte-identical (stable order).
 #include "doctest/doctest.h"
-#include "tui/slash_menu.h"
+#include "view/slash_menu.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -19,12 +19,6 @@ namespace {
 bool hasName(const std::vector<slash_menu::Command>& v, const std::string& name) {
     return std::any_of(v.begin(), v.end(),
                        [&](const slash_menu::Command& c) { return c.name == name; });
-}
-
-size_t indexOf(const std::vector<slash_menu::Command>& v, const std::string& name) {
-    for (size_t i = 0; i < v.size(); ++i)
-        if (v[i].name == name) return i;
-    return v.size();
 }
 
 fs::path freshDir(const std::string& leaf) {
@@ -48,7 +42,7 @@ void writeSkill(const fs::path& root, const std::string& name, const std::string
 TEST_CASE("slash_menu: every implemented command is listed") {
     const auto all = slash_menu::builtins();
     for (const char* name :
-         {"/help", "/clear", "/compress", "/undo", "/undo!", "/restore", "/wish", "/wish cancel",
+         {"/help", "/compress", "/undo", "/undo!", "/restore", "/wish", "/wish cancel",
           "/end_task", "/workspace", "/skill", "/approval", "/approval clear"}) {
         CHECK_MESSAGE(hasName(all, name), name);
     }
@@ -59,7 +53,7 @@ TEST_CASE("slash_menu: entries carry an argument hint only when they take one") 
     for (const auto& c : all) {
         if (c.name == "/wish")
             CHECK(c.args == "<what you want built>");
-        else if (c.name == "/help" || c.name == "/clear" || c.name == "/compress")
+        else if (c.name == "/help" || c.name == "/compress")
             CHECK(c.args.empty());
         CHECK_FALSE(c.desc.empty());
         CHECK(c.desc.find('\n') == std::string::npos);
@@ -117,9 +111,9 @@ TEST_CASE("slash_menu: filtering twice gives identical bytes") {
 }
 
 TEST_CASE("slash_menu: installed skills are listed with their real description") {
-    // Against the shipped example skills: this is the format the menu must read,
+    // Against the shipped example squads: this is the format the menu must read,
     // not a simplified one invented for the test.
-    const std::string examples = PROJV_EXAMPLE_SKILLS_DIR;
+    const std::string examples = PROJV_EXAMPLE_SQUADS_DIR;
     const auto all = slash_menu::all({"monica", "musk"}, examples);
     REQUIRE(hasName(all, "/monica"));
     REQUIRE(hasName(all, "/musk"));

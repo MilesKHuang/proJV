@@ -38,4 +38,4 @@ paste here
 
 ## Anything else
 
-<!-- Skill config, screenshots, whether it is reproducible. -->
+<!-- squad config, screenshots, whether it is reproducible. -->

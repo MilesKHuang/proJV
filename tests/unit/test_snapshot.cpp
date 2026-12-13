@@ -5,9 +5,9 @@
 // modifies, adds and deletes a file and then undoes all three.
 #include "doctest.h"
 
-#include "core/snapshot.h"
-#include "platform/isystem_util.h"
-#include "tools/sha256.h"
+#include "core/store/snapshot.h"
+#include "platform/process/isystem_util.h"
+#include "common/sha256.h"
 
 #include <chrono>
 #include <filesystem>
@@ -40,9 +40,21 @@ fs::path makeTempDir(const std::string& tag) {
     return p;
 }
 
+// A distinct mtime per write. The scanner decides "changed" from mtime + size, and some filesystems
+// (WSL2's, for one) hand out the same stamp for several writes inside one tick -- measured, not
+// assumed. A human edit is seconds apart, so this is what the code is expected to see.
 void writeFile(const fs::path& p, const std::string& text) {
-    std::ofstream ofs(p, std::ios::binary | std::ios::trunc);
-    ofs << text;
+    static std::int64_t tick = 0;
+    {
+        std::ofstream ofs(p, std::ios::binary | std::ios::trunc);
+        ofs << text;
+    }
+    ++tick;
+    std::error_code ec;
+    fs::last_write_time(p,
+                        fs::file_time_type(std::chrono::seconds(1700000000)) +
+                            std::chrono::milliseconds(10 * tick),
+                        ec);
 }
 
 std::string readFile(const fs::path& p) {
@@ -220,7 +232,6 @@ TEST_CASE("snapshot: two sessions in one workspace keep their own files") {
     std::error_code ec;
     fs::remove_all(ws, ec);
 }
-
 TEST_CASE("snapshot: a build tree is not tracked, a folder that merely starts with 'build' is") {
     const fs::path ws = makeTempDir("ws_skip");
     fs::create_directories(ws / "build-e2e");

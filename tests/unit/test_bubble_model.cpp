@@ -1,8 +1,8 @@
 // Bubble derivation unit tests -- lock the 1:1 rules from legacy render_chat.cpp.
 #include "doctest.h"
 
-#include "tui/bubble_model.h"
-#include "models.h"
+#include "view/bubble_model.h"
+#include "client/models.h"
 
 #include <set>
 #include <string>
@@ -32,11 +32,11 @@ TEST_CASE("deriveBubbles: system messages are filtered") {
     CHECK(ws[0].role == "system");
     CHECK(ws[0].content == "[Workspace] /workspace set to D:/repo");
 
-    // [Context compacted: marker is shown.
-    auto compacted = deriveBubbles(Message::System("[Context compacted: 3 messages]"));
+    // [Earlier work, summarized: marker is shown.
+    auto compacted = deriveBubbles(Message::System("[Earlier work, summarized: a checkpoint, room to spare. Keep going.]\n\n3 messages"));
     REQUIRE(compacted.size() == 1);
     CHECK(compacted[0].role == "system");
-    CHECK(compacted[0].content.find("[Context compacted:") != std::string::npos);
+    CHECK(compacted[0].content.find("[Earlier work, summarized:") != std::string::npos);
 }
 
 TEST_CASE("deriveBubbles: user message is a single bubble") {
@@ -114,7 +114,7 @@ TEST_CASE("formatToolMsg: tool_result summary (read_file)") {
     CHECK(text == "read_file (2 lines, 17 bytes)  -> line1");
 }
 
-TEST_CASE("deriveBubbles: registered skill role is detected and stripped") {
+TEST_CASE("deriveBubbles: registered squad role is detected and stripped") {
     std::set<std::string> roles = {"Supervisor", "DeadCode Auditor"};
 
     auto b = deriveBubbles(Message::Assistant("**[Supervisor]** round 1 summary"), roles);

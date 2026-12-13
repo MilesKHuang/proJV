@@ -1,0 +1,19 @@
+set(PROJV_VIEW_SOURCES
+    ${SRC_DIR}/view/approval_logic.cpp
+    ${SRC_DIR}/view/bubble_model.cpp
+    ${SRC_DIR}/view/chat_anchor.cpp
+    ${SRC_DIR}/view/chat_anchor.h
+    ${SRC_DIR}/view/diff_rows.cpp
+    ${SRC_DIR}/view/diff_rows.h
+    ${SRC_DIR}/view/markdown_text.cpp
+    ${SRC_DIR}/view/paste_flatten.cpp
+    ${SRC_DIR}/view/slash_menu.cpp
+    ${SRC_DIR}/view/speaker_slots.cpp
+    ${SRC_DIR}/view/speaker_slots.h
+    ${SRC_DIR}/view/status.cpp
+    ${SRC_DIR}/view/theme_colors.cpp
+    ${SRC_DIR}/view/theme_manager.cpp
+    ${SRC_DIR}/view/view_model.cpp
+    ${SRC_DIR}/view/view_model_json.cpp
+    ${SRC_DIR}/view/view_model.h
+)

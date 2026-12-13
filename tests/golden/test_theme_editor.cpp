@@ -2,7 +2,7 @@
 #include "doctest.h"
 
 #include "tui/theme_editor_view.h"
-#include "tui/theme_manager.h"
+#include "view/theme_manager.h"
 
 #include <ftxui/component/component.hpp>
 #include <ftxui/component/event.hpp>

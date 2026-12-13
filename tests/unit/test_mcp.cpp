@@ -13,11 +13,11 @@
 
 #include "client/deepseek.h"
 #include "client/models.h"
-#include "core/agent.h"
-#include "core/mcp_config.h"
-#include "core/mcp_manager.h"
-#include "core/mcp_protocol.h"
-#include "tools/registry.h"
+#include "core/agent/agent.h"
+#include "core/mcp/mcp_config.h"
+#include "core/mcp/mcp_manager.h"
+#include "core/mcp/mcp_protocol.h"
+#include "core/tool/registry.h"
 
 #include <atomic>
 #include <chrono>

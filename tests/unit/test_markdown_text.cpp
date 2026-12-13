@@ -1,7 +1,7 @@
 // Markdown parsing unit tests -- lock the 1:1 rules from legacy markdown_render.
 #include "doctest.h"
 
-#include "tui/markdown_text.h"
+#include "view/markdown_text.h"
 
 #include <string>
 

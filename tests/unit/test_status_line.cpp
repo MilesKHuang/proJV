@@ -1,8 +1,7 @@
 // Status line / status bar text tests.
 #include "doctest.h"
 
-#include "tui/status_line.h"
-#include "tui/status_bar.h"
+#include "view/status.h"
 
 #include <string>
 
@@ -15,8 +14,8 @@ TEST_CASE("status_line: a cancel request wins over every running state") {
     // Esc must be visible on the next frame, whatever the turn was doing: this is
     // the line the user reads to know the request landed. Both front-ends render it
     // through this function, so one case covers the TUI and the window.
-    for (AgentState state : {AgentState::Thinking, AgentState::ExecutingTool,
-                             AgentState::AwaitingApproval}) {
+    for (AgentState state :
+         {AgentState::Thinking, AgentState::ExecutingTool, AgentState::AwaitingApproval}) {
         AgentStatus st;
         st.state = state;
         st.streamingText = "some text";
@@ -65,13 +64,13 @@ TEST_CASE("status_line: awaiting approval") {
 
 TEST_CASE("status_bar: model/token/msgs/workspace") {
     status_bar::Data d;
-    d.model = "deepseek-v4-flash";
+    d.model = "deepseek-flash";
     d.promptTokens = 1500;
     d.completionTokens = 500;
     d.msgCount = 10;
     d.workspace = "";
     std::string s = status_bar::render(d);
-    CHECK(s.find("deepseek-v4-flash") != std::string::npos);
+    CHECK(s.find("deepseek-flash") != std::string::npos);
     CHECK(s.find("1.50K+500") != std::string::npos);
     CHECK(s.find("msgs: 10") != std::string::npos);
     CHECK(s.find("[ws: exe dir]") != std::string::npos);

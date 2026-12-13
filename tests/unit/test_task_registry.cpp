@@ -7,7 +7,7 @@
 // A real child process is spawned (echo) because the whole point is the file-backed
 // output path; the fake_mcp_server fixture proves the harness can do that.
 #include "doctest/doctest.h"
-#include "core/task_registry.h"
+#include "core/runtime/task_registry.h"
 
 #include <chrono>
 #include <mutex>
@@ -20,8 +20,8 @@ namespace {
 bool waitFinished(TaskRegistry& reg, int id, int timeoutMs) {
     const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
     while (std::chrono::steady_clock::now() < deadline) {
-        for (int done : reg.takeFinished())
-            if (done == id) return true;
+        for (const auto& s : reg.snapshots())
+            if (s.id == id && s.state != bg_task::State::Running) return true;
         std::this_thread::sleep_for(std::chrono::milliseconds(20));
     }
     return false;
@@ -34,7 +34,8 @@ struct HookSink {
     std::vector<int> ids;
 
     bool waitFor(int id, int timeoutMs) {
-        const auto deadline = std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
+        const auto deadline =
+            std::chrono::steady_clock::now() + std::chrono::milliseconds(timeoutMs);
         while (std::chrono::steady_clock::now() < deadline) {
             {
                 std::lock_guard<std::mutex> lk(mutex);
@@ -106,7 +107,8 @@ TEST_CASE("bg_task: a real child's output is readable after it exits") {
         CHECK(s.outputBytes > 0);
     }
     CHECK(found);
-    CHECK(reg.runningCount() == 0);
+    for (const auto& s : reg.snapshots())
+        CHECK(s.state != bg_task::State::Running); // nothing left running
 }
 
 TEST_CASE("bg_task: ids increment and unknown ids fail loudly") {
@@ -202,8 +204,8 @@ TEST_CASE("bg_task: a task stopped by end() reports as finished") {
     // report again.
     CHECK(sink.waitFor(id, 5000));
     bool listed = false;
-    for (int done : reg.takeFinished())
-        if (done == id) listed = true;
+    for (const auto& s : reg.snapshots())
+        if (s.id == id && s.state != bg_task::State::Running) listed = true;
     CHECK(listed);
 }
 

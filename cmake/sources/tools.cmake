@@ -1,0 +1,17 @@
+set(PROJV_TOOLS_SOURCES
+    ${SRC_DIR}/tools/agent/absorb_tool.cpp
+    ${SRC_DIR}/tools/agent/absorb_tool.h
+    ${SRC_DIR}/tools/agent/memory_tool.cpp
+    ${SRC_DIR}/tools/agent/memory_tool.h
+    ${SRC_DIR}/tools/file/edit_file_tool.cpp
+    ${SRC_DIR}/tools/file/file_search_tool.cpp
+    ${SRC_DIR}/tools/file/file_tool.cpp
+    ${SRC_DIR}/tools/file/file_tool.h
+    ${SRC_DIR}/tools/file/format_tool.cpp
+    ${SRC_DIR}/tools/file/md_file_tool.cpp
+    ${SRC_DIR}/tools/shell/python_tool_manager.cpp
+    ${SRC_DIR}/tools/shell/python_tool_manager.h
+    ${SRC_DIR}/tools/shell/shell_tool.cpp
+    ${SRC_DIR}/tools/shell/task_output_tool.cpp
+    ${SRC_DIR}/tools/web/web_tools.cpp
+)

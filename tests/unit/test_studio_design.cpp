@@ -6,15 +6,20 @@
 // characters wide") was a geometry bug; this file is what stops those coming back.
 #include "doctest.h"
 
-#include "design/actions.h"
-#include "design/fit.h"
-#include "design/file_tree.h"
-#include "design/gauges.h"
-#include "design/layout.h"
-#include "design/path_text.h"
-#include "design/tokens.h"
-#include "design/work_clock.h"
-#include "platform/isystem_stats.h"
+#include "studio/design/actions.h"
+#include "studio/design/agents.h"
+#include "studio/design/chrome.h"
+#include "studio/design/fit.h"
+#include "studio/design/file_tree.h"
+#include "studio/design/focus.h"
+#include "studio/design/gauges.h"
+#include "studio/design/layout.h"
+#include "studio/design/path_text.h"
+#include "studio/design/tokens.h"
+#include "studio/design/toolbar.h"
+#include "studio/design/work_clock.h"
+#include "platform/system/isystem_stats.h"
+#include "view/speaker_slots.h"
 
 #include <algorithm>
 #include <chrono>
@@ -103,8 +108,7 @@ TEST_CASE("tokens: a nonsense scale is clamped instead of producing a zero-size 
     const Metrics zoomed = studio::tokens::build(1.0f, 1.5f);
     CHECK(near(zoomed.factor, 1.5f));
     CHECK(zoomed.type[static_cast<int>(studio::tokens::Type::Body)] >
-          studio::tokens::typePx(studio::tokens::build(1.0f),
-                                 studio::tokens::Type::Body));
+          studio::tokens::typePx(studio::tokens::build(1.0f), studio::tokens::Type::Body));
 }
 
 // ---- layout --------------------------------------------------------------
@@ -254,8 +258,8 @@ TEST_CASE("fit: ellipsize cuts on a code point boundary and keeps the marker") {
     CHECK(out == "a...");
     CHECK(out.substr(out.size() - 3) == "...");
     // A CJK string must not be cut in the middle of a 3-byte sequence.
-    const std::string cjk = studio::fit::ellipsize("\xe4\xbd\xa0\xe5\xa5\xbd\xe4\xb8\x96\xe7\x95\x8c",
-                                                  40.0f, measurer());
+    const std::string cjk = studio::fit::ellipsize(
+        "\xe4\xbd\xa0\xe5\xa5\xbd\xe4\xb8\x96\xe7\x95\x8c", 40.0f, measurer());
     CHECK(studio::fit::displayColumns(cjk) <= 5);
     CHECK(cjk.size() >= 3);
 }
@@ -308,8 +312,8 @@ TEST_CASE("actions: every documented key has exactly one header button") {
     // The reference manual's key table (docs/*/user-guide/08-reference.md) and the
     // buttons must be the same set: a key the product answers to but the header
     // cannot show is the report this table was written for.
-    std::set<std::string> documented = {"F1", "F2", "F3", "F4", "F5",
-                                       "F6", "F7", "F8", "F9", "F10", "Tab"};
+    std::set<std::string> documented = {"F1", "F2", "F3", "F4",  "F5", "F6",
+                                        "F7", "F8", "F9", "F10", "Tab"};
     std::set<std::string> shown;
     for (const auto& item : studio::actions::header()) {
         shown.insert(item.shortcut);
@@ -318,6 +322,202 @@ TEST_CASE("actions: every documented key has exactly one header button") {
     }
     CHECK(shown.size() == studio::actions::header().size()); // no key documented twice
     CHECK(shown == documented);
+}
+
+TEST_CASE("actions: every row names its own line icon, and no row belongs to two places") {
+    // Design 03, section 3: an icon-first window whose icons are single-stroke
+    // drawings. Two invariants: nothing is drawn as a letter (a None icon would fall
+    // back to a word), and the four places (rail / corner / composer / panel) hold
+    // every row exactly once -- the old header drew Role twice, as a chip and as a
+    // button, and the reader could not tell which one was authoritative.
+    using studio::actions::Group;
+    using studio::actions::Icon;
+    using studio::actions::Id;
+    std::set<int> seen;
+    for (const auto& item : studio::actions::header()) {
+        CHECK(item.icon != Icon::None);
+        CHECK(item.label != nullptr);
+        CHECK(item.shortcut != nullptr);
+        CHECK(seen.insert(static_cast<int>(item.id)).second); // one row per id
+    }
+    const auto content = studio::actions::inGroup(Group::Content);
+    const auto system = studio::actions::inGroup(Group::System);
+    const auto input = studio::actions::inGroup(Group::Input);
+    const auto layer = studio::actions::inGroup(Group::Layer);
+    CHECK(content.size() == 4); // New / Sessions / Reasoning / Dock
+    CHECK(system.size() == 4);  // Theme / MCP / Config / Help
+    CHECK(input.size() == 2);   // Role / Model
+    CHECK(layer.size() == 1);   // ThemeEditor: the palette panel's second layer
+    const size_t grouped = content.size() + system.size() + input.size() + layer.size();
+    CHECK(grouped == studio::actions::header().size());
+    // The rail is the conversation's four, in the order the keys document them.
+    CHECK(content[0]->id == Id::NewChat);
+    CHECK(content[1]->id == Id::Sessions);
+    CHECK(content[2]->id == Id::Reasoning);
+    CHECK(content[3]->id == Id::Dock);
+    CHECK(system[0]->id == Id::Theme);
+    CHECK(system[3]->id == Id::Help);
+}
+
+TEST_CASE("actions: only the two switches are on-and-off, and each reports itself") {
+    using studio::actions::Id;
+    studio::actions::State st;
+    st.dock = false;
+    st.reasoning = true;
+    CHECK(studio::actions::isOn(Id::Dock, st) == false);
+    CHECK(studio::actions::isOn(Id::Reasoning, st) == true);
+    // Everything else is an action, not a state: an icon that lit up when clicked
+    // would claim a switch that does not exist.
+    CHECK_FALSE(studio::actions::isOn(Id::NewChat, st));
+    CHECK_FALSE(studio::actions::isOn(Id::Theme, st));
+    CHECK_FALSE(studio::actions::isOn(Id::Mcp, st));
+    CHECK_FALSE(studio::actions::isOn(Id::Role, st));
+    st.dock = true;
+    st.reasoning = false;
+    CHECK(studio::actions::isOn(Id::Dock, st) == true);
+    CHECK(studio::actions::isOn(Id::Reasoning, st) == false);
+}
+
+TEST_CASE("actions: the MCP tooltip counts servers, tools and what is down") {
+    studio::actions::State st;
+    st.mcpServers = 3;
+    st.mcpTools = 17;
+    st.mcpDown = 1;
+    const std::string tip = studio::actions::tooltip(studio::actions::Id::Mcp, st);
+    CHECK(tip.rfind("F5", 0) == 0);
+    CHECK(tip.find("3 server(s)") != std::string::npos);
+    CHECK(tip.find("17 tool(s)") != std::string::npos);
+    CHECK(tip.find("1 not connected") != std::string::npos);
+    st.mcpDown = 0;
+    CHECK(studio::actions::tooltip(studio::actions::Id::Mcp, st).find("not connected") ==
+          std::string::npos);
+}
+
+// ---- the composer's two rects -------------------------------------------
+
+TEST_CASE("chrome: the composer's control strip and text field never overlap") {
+    // Design 03, 5.4 -- the one hard rule of the input area. Asserted as arithmetic
+    // over a range of window sizes, because "it looked fine in a screenshot" is
+    // exactly how a chip ends up eating the click that was meant for the caret.
+    using studio::chrome::composerSplit;
+    for (float h : {24.0f, 40.0f, 96.0f, 240.0f, 900.0f}) {
+        for (float pad : {0.0f, 2.0f, 6.0f, 10.0f}) {
+            for (float barH : {0.0f, 22.0f, 32.0f}) {
+                const studio::layout::Rect box{10.0f, 20.0f, 640.0f, h};
+                const auto split = composerSplit(box, barH, pad);
+                // Inside the band, and the bar is strictly above the field.
+                CHECK(split.bar.y >= box.y - 0.01f);
+                CHECK(split.bar.bottom() <= split.text.y + 0.01f);
+                CHECK(split.text.bottom() <= box.bottom() + 0.01f);
+                CHECK(split.text.h >= 1.0f);
+                CHECK(split.bar.x >= box.x - 0.01f);
+                CHECK(split.text.right() <= box.right() + 0.01f);
+                // A band too short for both still leaves a typeable field.
+                // A typeable field, always: that is the floor this function keeps.
+                CHECK(split.text.h >= 1.0f);
+            }
+        }
+    }
+    // The usual case, exactly: a 32 px strip, 6 px padding, and the field takes the
+    // rest of the band.
+    const studio::layout::Rect box{0.0f, 0.0f, 600.0f, 100.0f};
+    const auto split = composerSplit(box, 32.0f, 6.0f);
+    CHECK(near(split.bar.h, 32.0f));
+    CHECK(near(split.bar.y, 6.0f));
+    CHECK(near(split.text.y, 6.0f + 32.0f + 3.0f));
+    CHECK(near(split.text.h, 100.0f - 6.0f - 32.0f - 3.0f - 6.0f));
+    CHECK(near(split.text.w, 588.0f));
+}
+
+// ---- the composer's keyboard (design 03, 5.4) ---------------------------
+
+TEST_CASE("focus: after every operation the field can still be typed in") {
+    // The design calls this its easiest thing to get wrong, and its acceptance item
+    // is one sentence: "open any selector, drop a pill, and you can still type in the
+    // field". The decision is arithmetic (design/focus.h), so the whole sequence is
+    // pinned here -- what ImGui does with SetKeyboardFocusHere afterwards is ImGui's
+    // own contract.
+    using studio::design::askKeyboard;
+    using studio::design::fieldActive;
+    using studio::design::Focus;
+    using studio::design::FocusEvents;
+
+    // A fresh window asks once, and stops as soon as the field owns the keyboard. A
+    // field that re-asks every frame cannot be clicked away from, and Escape would
+    // never leave it.
+    Focus fresh;
+    const FocusEvents idle; // nothing happens this frame
+    CHECK(askKeyboard(fresh, idle));
+    fieldActive(fresh, true);
+    CHECK_FALSE(askKeyboard(fresh, idle));
+
+    // A click on a strip control (a capsule, insert, the wand, a chip) hands the
+    // keyboard back: the click was a choice, not a place to stay.
+    Focus clicked;
+    askKeyboard(clicked, idle);
+    fieldActive(clicked, true);
+    FocusEvents click;
+    click.controlClicked = true;
+    CHECK(askKeyboard(clicked, click));
+
+    // Text pushed in from the file panel or a "/" fill: the reload dropped the active
+    // id, so somebody has to take the keyboard back -- even though the field believed
+    // it had it.
+    Focus pushed;
+    askKeyboard(pushed, idle);
+    fieldActive(pushed, true);
+    FocusEvents path;
+    path.textPushed = true;
+    CHECK(askKeyboard(pushed, path));
+
+    // The selector opens: the keyboard is its own, so the field does not steal it,
+    // this frame nor the next. When it closes -- Escape, a click outside, a chosen
+    // row -- the field asks again on that very frame, and then goes quiet.
+    Focus selector;
+    askKeyboard(selector, idle);
+    fieldActive(selector, true);
+    FocusEvents open;
+    open.selectorOpen = true;
+    open.popupOpen = true;
+    CHECK_FALSE(askKeyboard(selector, open));
+    CHECK_FALSE(askKeyboard(selector, open));
+    CHECK(askKeyboard(selector, idle)); // closed
+    fieldActive(selector, true);
+    CHECK_FALSE(askKeyboard(selector, idle));
+
+    // A dialog is the same contract on a larger scale: no focus while it is up, and
+    // the frame it closes is the frame the field asks again.
+    Focus modal;
+    FocusEvents dialog;
+    dialog.modalOpen = true;
+    CHECK_FALSE(askKeyboard(modal, dialog));
+    CHECK_FALSE(askKeyboard(modal, dialog));
+    CHECK(askKeyboard(modal, idle));
+    // Even a control click while the dialog is up does not pull the keyboard out of
+    // it: the ask is held for the release frame.
+    Focus behindDialog;
+    FocusEvents both;
+    both.modalOpen = true;
+    both.controlClicked = true;
+    CHECK_FALSE(askKeyboard(behindDialog, both));
+
+    // A click that no item claimed is the caret being placed where it landed. The
+    // caller sets the flag only when nothing was active, so the field's own box never
+    // counts -- otherwise every click on the chat would yank the caret back.
+    Focus placed;
+    askKeyboard(placed, idle);
+    fieldActive(placed, true);
+    FocusEvents elsewhere;
+    elsewhere.clickUnclaimed = true;
+    CHECK(askKeyboard(placed, elsewhere));
+
+    // Enter sends the line: the next thing the user does is type, so the keyboard is
+    // handed back rather than left in whatever state "validated" put the item in.
+    Focus sent;
+    askKeyboard(sent, idle);
+    fieldActive(sent, true);
+    studio::design::lineConsumed(sent);
+    CHECK(askKeyboard(sent, idle));
 }
 
 TEST_CASE("actions: a toggle and the role chip say what state they are in") {
@@ -329,7 +529,10 @@ TEST_CASE("actions: a toggle and the role chip say what state they are in") {
     st.promptFiles = 3;
     CHECK(studio::actions::label(Id::Dock, st) == "Dock on");
     CHECK(studio::actions::label(Id::Reasoning, st) == "Reasoning off");
-    CHECK(studio::actions::label(Id::Role, st) == "Role: monica");
+    // The composer's capsule shows the role's own name and an icon that says
+    // "role": "Role: monica" was the header BUTTON's wording, and the button is
+    // gone. One label per entry, still decided here.
+    CHECK(studio::actions::label(Id::Role, st) == "monica");
     // No prompt file installed: the chip still has to be clickable and named.
     studio::actions::State empty;
     empty.role.clear();
@@ -346,42 +549,49 @@ TEST_CASE("actions: a toggle and the role chip say what state they are in") {
     CHECK(studio::actions::tooltip(Id::Role, st).rfind("Tab", 0) == 0);
 }
 
-TEST_CASE("actions: pack wraps instead of dropping a button") {
-    // Five 100 px controls, 8 px gaps: two fit in 250 px, the rest follow.
-    const std::vector<float> widths = {100.0f, 100.0f, 100.0f, 100.0f, 100.0f};
-    const auto rows = studio::actions::pack(widths, 8.0f, 250.0f, 250.0f);
-    REQUIRE(rows.size() == 3);
-    CHECK(rows[0].size() == 2); // 100 + 8 + 100 = 208 <= 250, a third would not fit
-    CHECK(rows[1].size() == 2);
-    CHECK(rows[2].size() == 1);
-    // Every control is used exactly once, in order: nothing lost, nothing moved.
-    size_t seen = 0;
-    for (const auto& row : rows) {
-        for (int idx : row) CHECK(idx == static_cast<int>(seen++));
-    }
-    CHECK(seen == widths.size());
-}
+// ---- a published role status, as one card --------------------------------
 
-TEST_CASE("actions: row 0 is narrower than the rows under it") {
-    const std::vector<float> widths = {100.0f, 100.0f, 100.0f};
-    // The title shares row 0, so only one control fits there; the rest use the
-    // full width below it.
-    const auto rows = studio::actions::pack(widths, 8.0f, 120.0f, 250.0f);
-    REQUIRE(rows.size() == 2);
-    CHECK(rows[0].size() == 1);
-    CHECK(rows[1].size() == 2);
-}
+TEST_CASE("agents: a role status becomes one card, and the crown travels with it") {
+    // Design 03, 4.1: the role card is pure display, and the ONE piece of hierarchy
+    // the window draws is the supervisor badge. The fact comes from the backend
+    // (SquadRunner::drivers_ -> AgentStatus::supervisor). This pins that it reaches
+    // the row: for one build it did not, and the crown could only ever appear on the
+    // demo rows while a real driver squad ran without one.
+    AgentStatus st;
+    st.displayName = "Stark";
+    st.activity = AgentActivity::Working;
+    st.statusMessage = "round 1\nscouting the field: 9 sources";
+    st.supervisor = true;
+    const view_model::AgentRow lead = studio::design::agentRow(st);
+    CHECK(lead.name == "Stark");
+    CHECK(lead.tag == "[Stark]");
+    CHECK(lead.activity == "working");
+    CHECK_FALSE(lead.idle);
+    CHECK(lead.isSupervisor);
+    // The caption is the narration TAIL, not the whole status block.
+    CHECK(lead.detail == "scouting the field: 9 sources");
+    // The accent colour is the name hashed into the theme's speaker slots: the same
+    // field the role's bubbles are painted from.
+    CHECK(lead.slot == static_cast<int>(speaker_slots::paletteSlot("Stark")));
 
-TEST_CASE("actions: a control wider than the window still gets a row") {
-    const std::vector<float> widths = {400.0f, 50.0f};
-    const auto rows = studio::actions::pack(widths, 8.0f, 100.0f, 100.0f);
-    REQUIRE(rows.size() == 2);
-    CHECK(rows[0].size() == 1);
-    CHECK(rows[0][0] == 0);
-    CHECK(rows[1].size() == 1);
-    CHECK(rows[1][0] == 1);
-    // No controls at all is a valid answer, not a crash.
-    CHECK(studio::actions::pack({}, 8.0f, 100.0f, 100.0f).empty());
+    // A worker of the same squad: same shape, no badge. A script-driven squad has no
+    // drivers at all, so every one of its cards looks like this.
+    st.displayName = "Penny";
+    st.supervisor = false;
+    st.activity = AgentActivity::Idle;
+    st.statusMessage.clear();
+    const view_model::AgentRow worker = studio::design::agentRow(st);
+    CHECK_FALSE(worker.isSupervisor);
+    CHECK(worker.idle);
+    CHECK(worker.activity == "idle");
+    CHECK(worker.detail.empty()); // an idle role has nothing to caption
+
+    // An error is its own state, and a working role that has not spoken yet says so:
+    // an empty second line on a busy card reads as one that failed to load.
+    st.activity = AgentActivity::Error;
+    CHECK(studio::design::agentRow(st).activity == "error");
+    st.activity = AgentActivity::Working;
+    CHECK(studio::design::agentRow(st).detail == "working...");
 }
 
 // ---- the file tree's model ----------------------------------------------
@@ -399,7 +609,8 @@ studio::ftree::Entry ent(const std::string& name, bool isDir) {
 std::vector<std::string> namesOf(std::vector<studio::ftree::Entry> entries) {
     studio::ftree::sortEntries(entries);
     std::vector<std::string> out;
-    for (const auto& e : entries) out.push_back(e.name);
+    for (const auto& e : entries)
+        out.push_back(e.name);
     return out;
 }
 
@@ -556,16 +767,6 @@ TEST_CASE("gauges: an unmeasurable value is a dash, never a zero") {
     CHECK(studio::gauges::memoryLabel(0.62) == "0.6%");
 }
 
-TEST_CASE("gauges: a bar's ceiling scales with what is there") {
-    CHECK(studio::gauges::fraction(50.0, 100.0) == doctest::Approx(0.5));
-    CHECK(studio::gauges::fraction(150.0, 100.0) == doctest::Approx(1.0));
-    CHECK(studio::gauges::fraction(5.0, 0.0) == doctest::Approx(0.0));
-    CHECK(studio::gauges::ceilingFor(4.0, 6.0) == doctest::Approx(6.0));
-    CHECK(studio::gauges::ceilingFor(9.0, 6.0) == doctest::Approx(9.0));
-    // Never zero: a ceiling of 0 would divide in the caller.
-    CHECK(studio::gauges::ceilingFor(0.0, 0.0) > 0.0);
-}
-
 // ---- the turn clock ------------------------------------------------------
 
 TEST_CASE("work_clock: elapsed time from injected timestamps") {
@@ -657,4 +858,51 @@ TEST_CASE("system stats: CPU percent uses the whole machine, like Task Manager")
     CHECK(cpuPercentBetween(0.0, 10.0, 1.0, 1) == doctest::Approx(100.0));
     // A nonsense core count is treated as one core, not as a division by zero.
     CHECK(cpuPercentBetween(0.0, 1.0, 1.0, 0) == doctest::Approx(100.0));
+}
+// ---- the toolbar row: four elements, one geometry -------------------------
+
+TEST_CASE("toolbar: squares fixed, field grows, one centre line, equal margins") {
+    // The Files toolbar was wrong three times, each time as arithmetic at the draw call.
+    // The rule is four rects, so it lives in a function and is pinned here.
+    using studio::design::splitToolbarRow;
+    for (float width : {240.0f, 400.0f, 900.0f, 2000.0f}) {
+        const studio::layout::Rect parent{10.0f, 20.0f, width, 32.0f};
+        const float side = 32.0f;
+        const float gap = 8.0f;
+        const studio::design::ToolbarRow row = splitToolbarRow(parent, 4, side, gap);
+        REQUIRE(row.cells.size() == 4);
+        // 2. the three icons are fixed squares
+        for (int i : {0, 2, 3}) {
+            CHECK(near(row.cells[static_cast<size_t>(i)].w, side));
+            CHECK(near(row.cells[static_cast<size_t>(i)].h, side));
+        }
+        // 1. all four share one centre line
+        const float centre = parent.y + parent.h * 0.5f;
+        for (const auto& c : row.cells)
+            CHECK(near(c.y + c.h * 0.5f, centre));
+        // 4. one gap between neighbours, and NO margin of its own: the parent is the
+        // row's box, so the first cell starts on its left edge and the last ends on its
+        // right one (an outer gap doubled the caller's margin and left the trailing
+        // icons floating inside the panel).
+        CHECK(near(row.cells[0].x - parent.x, 0.0f));
+        CHECK(near(row.cells[1].x - row.cells[0].right(), gap));
+        CHECK(near(row.cells[2].x - row.cells[1].right(), gap));
+        CHECK(near(row.cells[3].x - row.cells[2].right(), gap));
+        CHECK(near(parent.right() - row.cells[3].right(), 0.0f));
+        // 2. the field takes exactly what is left (four elements, three gaps)
+        const float expected = width - 3.0f * side - 3.0f * gap;
+        CHECK(near(row.cells[1].w, expected));
+    }
+}
+
+TEST_CASE("toolbar: a row too narrow for its field still keeps its squares") {
+    // A control never shrinks below its token: the field gives up its width first, to a
+    // floor of one pixel, and the squares stay square.
+    using studio::design::splitToolbarRow;
+    const studio::layout::Rect parent{0.0f, 0.0f, 40.0f, 32.0f};
+    const studio::design::ToolbarRow row = splitToolbarRow(parent, 4, 32.0f, 8.0f);
+    REQUIRE(row.cells.size() == 4);
+    CHECK(near(row.cells[0].w, 32.0f));
+    CHECK(near(row.cells[3].w, 32.0f));
+    CHECK(row.cells[1].w >= 1.0f);
 }

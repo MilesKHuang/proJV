@@ -1,0 +1,15 @@
+{"model":"deepseek-v4-flash","schema":"1","seq":1,"session":"session_FIXED","t":"turn_start","turn":"1"}
+{"phase":"streaming","seq":2,"t":"phase","text":"thinking"}
+{"phase":"executing_tools","seq":3,"t":"phase","text":"tool"}
+{"phase":"executing_tools","seq":4,"t":"phase","text":"tool: view_image"}
+{"id":"call_e2e_1","name":"view_image","seq":5,"t":"tool_call","text":"{\"paths\": [\"shot.png\"]}"}
+{"id":"call_e2e_1","name":"view_image","ok":true,"seq":6,"t":"tool_result"}
+{"phase":"idle","seq":7,"t":"phase","text":"turn finished"}
+{"phase":"idle","seq":8,"t":"phase","text":"turn finished"}
+{"reason":"idle","seq":9,"t":"turn_end"}
+{"model":"deepseek-v4-flash","schema":"1","seq":10,"session":"session_FIXED","t":"turn_start","turn":"2"}
+{"phase":"streaming","seq":11,"t":"phase","text":"thinking"}
+{"seq":12,"t":"text_delta","text":"the image is a 1x1 test PNG; nothing else in it."}
+{"phase":"idle","seq":13,"t":"phase","text":"turn finished"}
+{"phase":"idle","seq":14,"t":"phase","text":"turn finished"}
+{"reason":"idle","seq":15,"t":"turn_end"}

@@ -10,10 +10,10 @@
 // resets all four fields and that the three system-message builders go empty.
 
 #include "doctest.h"
-#include "core/agent.h"
+#include "core/agent/agent.h"
 #include "client/deepseek.h"
-#include "tools/registry.h"
-#include "tools/todo_tool.h"
+#include "core/tool/registry.h"
+#include "core/context/todo.h"
 
 namespace {
 
@@ -26,7 +26,8 @@ void driveTodo(ToolRegistry& tools, const std::string& args) {
 TEST_CASE("R2: clearSession clears overview/TODO/briefs/user-request context") {
     DeepSeekClient client;
     ToolRegistry tools;
-    Agent agent(client, tools); // constructor calls registerTodoTool
+    Agent agent(client, tools); // the assembly point installs the state tools
+    agent.installStateTools();
 
     // 1) Produce an archived overview: init -> update -> done
     agent.startTurn("fix the build");
@@ -92,7 +93,7 @@ TEST_CASE("R2: cleared TodoData produces no injected system messages") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
-
+    agent.installStateTools();
     agent.startTurn("do a task");
     driveTodo(tools, R"({"action":"init","tasks":"1. Task"})");
     driveTodo(tools, R"({"action":"done"})");
@@ -108,15 +109,15 @@ TEST_CASE("R2: cleared TodoData produces no injected system messages") {
 }
 
 TEST_CASE("models: display-only fields never reach the request body") {
-    // duration_ms, skill_run_id and diff exist to be looked at. to_json builds its
+    // duration_ms, squad_run_id and diff exist to be looked at. to_json builds its
     // keys explicitly, so they cannot leak into a request and quietly cost tokens.
     Message t = Message::Tool("call_1", "exec_shell", "done");
     t.durationMs = 12400;
-    t.skillRunId = "skill-1761226800000";
+    t.squadRunId = "squad-1761226800000";
     t.diff = "--- a/x\n+++ b/x\n@@ -1 +1 @@\n-a\n+b\n";
     const nlohmann::json j = t;
     CHECK(j.contains("role"));
     CHECK_FALSE(j.contains("duration_ms"));
-    CHECK_FALSE(j.contains("skill_run_id"));
+    CHECK_FALSE(j.contains("squad_run_id"));
     CHECK_FALSE(j.contains("diff"));
 }

@@ -1,7 +1,7 @@
 // cli_args: the two meta commands that must run before anything else in main().
 #include "doctest.h"
 
-#include "platform/cli_args.h"
+#include "platform/app/cli_args.h"
 
 #include <string>
 #include <vector>

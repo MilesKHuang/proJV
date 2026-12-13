@@ -3,13 +3,13 @@
 // No network, no UI, temp workspace only.
 #include "doctest.h"
 
-#include "tools/registry.h"
-#include "tools/file_tool.h"
-#include "tools/format_tool.h"
-#include "tools/md_file_tool.h"
-#include "tools/shell_tool.h" // registerEditFileTool
-#include "tools/diff_capture.h"
-#include "platform/iprocess_runner.h"
+#include "core/tool/registry.h"
+#include "tools/file/file_tool.h"
+#include "tools/file/format_tool.h"
+#include "tools/file/md_file_tool.h"
+#include "tools/shell/shell_tool.h" // registerEditFileTool
+#include "core/tool/diff_capture.h"
+#include "platform/process/iprocess_runner.h"
 #include "json.hpp"
 
 #include <filesystem>
@@ -370,13 +370,12 @@ TEST_CASE("format_file: clang mode works when a style is given explicitly") {
     // clang-format without it being on PATH. No binary at all: skip, because the
     // clang branch is not what this machine can prove.
     std::vector<std::string> tries = {""};
-    for (const char* c :
-         {"C:\\Program Files (x86)\\Microsoft Visual "
-          "Studio\\2019\\Community\\VC\\Tools\\Llvm\\x64\\bin\\clang-format.exe",
-          "C:\\Program Files\\Microsoft Visual "
-          "Studio\\2022\\Community\\VC\\Tools\\Llvm\\x64\\bin\\clang-format.exe",
-          "C:\\Program Files\\LLVM\\bin\\clang-format.exe", "/usr/bin/clang-format",
-          "/usr/local/bin/clang-format"}) {
+    for (const char* c : {"C:\\Program Files (x86)\\Microsoft Visual "
+                          "Studio\\2019\\Community\\VC\\Tools\\Llvm\\x64\\bin\\clang-format.exe",
+                          "C:\\Program Files\\Microsoft Visual "
+                          "Studio\\2022\\Community\\VC\\Tools\\Llvm\\x64\\bin\\clang-format.exe",
+                          "C:\\Program Files\\LLVM\\bin\\clang-format.exe", "/usr/bin/clang-format",
+                          "/usr/local/bin/clang-format"}) {
         std::error_code ec;
         if (fs::exists(c, ec)) tries.push_back(c);
     }

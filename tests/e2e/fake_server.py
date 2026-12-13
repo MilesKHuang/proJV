@@ -102,6 +102,41 @@ class Handler(BaseHTTPRequestHandler):
             with open(CAPTURES, "a", encoding="utf-8") as fh:
                 fh.write(json.dumps({"n": n, "path": self.path, "body": body}) + "\n")
 
+        # A non-streaming request is the compactor (stream=false, deepseek.cpp:160).
+        # It used to get an SSE body here and fail to parse, so every compaction in a
+        # long run returned Failed and the send gate refused the turn instead -- the
+        # harness, not the product. Answer it with the shape sendMessage() reads:
+        # choices[0].message.content (deepseek.cpp:447).
+        try:
+            ask = json.loads(body)
+        except Exception:
+            ask = {}
+        if ask.get("stream") is False:
+            content = (
+                "Summary of the earlier turns: the session kept asking for the same note, "
+                "and it was always kept in mind. Nothing was lost."
+            )
+            payload = {
+                "id": "chatcmpl-e2e-summary",
+                "object": "chat.completion",
+                "model": "deepseek-v4-flash",
+                "choices": [
+                    {
+                        "index": 0,
+                        "message": {"role": "assistant", "content": content},
+                        "finish_reason": "stop",
+                    }
+                ],
+                "usage": {"prompt_tokens": 1, "completion_tokens": 1, "total_tokens": 2},
+            }
+            raw = json.dumps(payload).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.send_header("Content-Length", str(len(raw)))
+            self.end_headers()
+            self.wfile.write(raw)
+            return
+
         if n == 1:
             self._stream(
                 [tool_call_chunk(), finish_chunk("tool_calls")]

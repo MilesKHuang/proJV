@@ -1,0 +1,27 @@
+set(PROJV_CORE_AGENT_SOURCES
+    ${SRC_DIR}/core/agent/agent_run.cpp
+    ${SRC_DIR}/core/agent/agent_loop.cpp
+    ${SRC_DIR}/core/agent/agent_types.h
+    ${SRC_DIR}/core/agent/agent_internal.h
+    ${SRC_DIR}/core/agent/agent_archetypes.h
+    ${SRC_DIR}/core/agent/agent_factory.cpp
+    ${SRC_DIR}/core/agent/compactor.cpp
+    ${SRC_DIR}/core/agent/persist_sink.h
+    ${SRC_DIR}/core/agent/storage_sink.cpp
+    ${SRC_DIR}/core/agent/storage_sink.h
+    ${SRC_DIR}/core/agent/compactor.h
+    ${SRC_DIR}/core/agent/agent_request.cpp
+    ${SRC_DIR}/core/agent/agent_side.cpp
+    ${SRC_DIR}/core/agent/agent.cpp    ${SRC_DIR}/core/agent/agent_role.cpp
+    ${SRC_DIR}/core/agent/readonly_tools.cpp
+    ${SRC_DIR}/core/agent/readonly_tools.h
+    ${SRC_DIR}/core/agent/agent.h
+    ${SRC_DIR}/core/agent/squad_config.h
+    ${SRC_DIR}/core/agent/squad_runner.cpp
+    ${SRC_DIR}/core/agent/squad_runner_run.cpp
+    ${SRC_DIR}/core/agent/squad_runner.h
+    ${SRC_DIR}/core/agent/squad_text.h
+    ${SRC_DIR}/core/agent/wish.h
+    ${SRC_DIR}/core/agent/wish_tool.cpp
+    ${SRC_DIR}/core/agent/wish_tool.h
+)

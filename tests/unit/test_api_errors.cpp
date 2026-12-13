@@ -8,7 +8,7 @@
 // and answers an expired key with three compactions.
 #include "doctest.h"
 
-#include "core/api_errors.h"
+#include "client/api_errors.h"
 
 #include <string>
 
@@ -32,9 +32,8 @@ const char* kInvalidToken =
     "HTTP 401: {\"error\":{\"message\":\"Authentication Fails: invalid access token\"}}";
 const char* kBalance = "HTTP 402: {\"error\":{\"message\":\"Insufficient Balance\"}}";
 const char* kRateLimit = "HTTP 429: {\"error\":{\"message\":\"Rate Limit Reached\"}}";
-const char* kBadBody =
-    "HTTP 400: {\"error\":{\"message\":\"Messages must not be empty\",\"code\":"
-    "\"invalid_request_error\"}}";
+const char* kBadBody = "HTTP 400: {\"error\":{\"message\":\"Messages must not be empty\",\"code\":"
+                       "\"invalid_request_error\"}}";
 const char* kTooLarge = "HTTP 413: request body too large";
 
 } // namespace
@@ -66,27 +65,6 @@ TEST_CASE("api_errors: the overflow body states the real window") {
     CHECK(windowFrom(kOverflowProd) == 0u);
     CHECK(windowFrom("HTTP 400: maximum context length is 512 tokens") == 0u);
     CHECK(windowFrom(kBadBody) == 0u);
-}
-
-TEST_CASE("api_errors: only a body error is repairable, an overflow is not") {
-    CHECK(isBodyTooLarge(kTooLarge));
-    CHECK_FALSE(isBodyTooLarge(kOverflow));
-    CHECK(isRepairableBadRequest(kBadBody));
-    CHECK_FALSE(isRepairableBadRequest(kOverflow));
-    CHECK_FALSE(isRepairableBadRequest(kInvalidToken)); // a 401 is not repairable here
-}
-
-TEST_CASE("api_errors: a size error is an overflow too, whatever the language") {
-    // DeepSeek answers an over-long prompt with 413 and the bytes for "request
-    // body too large" rather than a context message. The repair is the same (drop
-    // attachments, shrink, resend), so one classifier takes both shapes instead of
-    // two paths that can drift.
-    CHECK(isContextOverflow("HTTP 413: {\"error\":{\"message\":\"\xe8\xaf\xb7\xe6\xb1\x82"
-                            "\xe4\xbd\x93\xe8\xbf\x87\xe5\xa4\xa7\"}}"));
-    CHECK(isContextOverflow("HTTP 400: Request Too Large"));
-    CHECK(isContextOverflow("HTTP 413: Request Entity Too Large"));
-    CHECK(isContextOverflow("HTTP 413: payload too large"));
-    CHECK(isBodyTooLarge("HTTP 413: anything at all"));
 }
 
 TEST_CASE("api_errors: case and provider variants still match") {

@@ -2,6 +2,7 @@
 build/
 build_debug/
 build_fresh/
+build-fresh/
 build-e2e/
 *.exe
 *.obj
@@ -22,10 +23,10 @@ cmake-build*/
 *.user
 *.swp
 
-# External (not needed for build)
-external/*.tar.gz
-external/*.zip
-external/*.tar
+# External (not needed for build). The deps live inside the library now.
+projv_harness/external/*.tar.gz
+projv_harness/external/*.zip
+projv_harness/external/*.tar
 
 # Session files
 *.pjs
@@ -60,9 +61,16 @@ docs/temp/
 # designer prompts and the diagram tool. Not repository content.
 /doc/
 
-# Skill output: avenger and bigbang write their reports here (workspace data,
-# not repository content).
-docs/sop/
+# Squad output: the five examples write their reports here (workspace data, not
+# repository content). It used to be docs/sop/, which read like a pipeline stage.
+docs/reports/
 
 # Source recordings for the README GIF (frames are extracted from these; they are not shipped)
 assets/raw/*.mp4
+build-linux/
+
+# Scratch: a throwaway script at the repository root, or an editor's emacs lock.
+/_*.py
+/_*.txt
+*.orig
+*.rej

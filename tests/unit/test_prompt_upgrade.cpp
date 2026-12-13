@@ -3,7 +3,7 @@
 // they must be idempotent and must never touch a hand-edited prompt.
 #include "doctest.h"
 
-#include "core/prompts.h"
+#include "core/context/prompts.h"
 
 #include <string>
 
@@ -19,33 +19,33 @@ std::string coderWith(const std::string& toolsLine) {
 
 } // namespace
 
-TEST_CASE("prompt upgrade: old coder tool list gains run_skill exactly once") {
+TEST_CASE("prompt upgrade: old coder tool list gains run_squad exactly once") {
     const std::string oldText = coderWith(kOldCoderLine);
     const std::string once = upgradeSeededPrompt("coder.md", oldText);
 
     CHECK(once != oldText);
-    CHECK(once.find(std::string(kOldCoderLine) + ", run_skill, view_image\n") != std::string::npos);
+    CHECK(once.find(std::string(kOldCoderLine) + ", run_squad, view_image\n") != std::string::npos);
 
     // Idempotent: the upgraded line starts with the old one, so a naive
-    // find() would append a second run_skill. It must not.
+    // find() would append a second run_squad. It must not.
     const std::string twice = upgradeSeededPrompt("coder.md", once);
     CHECK(twice == once);
-    CHECK(twice.find("run_skill, run_skill") == std::string::npos);
+    CHECK(twice.find("run_squad, run_squad") == std::string::npos);
 
     // Count occurrences of the suffix.
     size_t pos = 0, hits = 0;
-    while ((pos = twice.find("run_skill", pos)) != std::string::npos) {
+    while ((pos = twice.find("run_squad", pos)) != std::string::npos) {
         ++hits;
         pos += 9;
     }
     CHECK(hits == 1);
 }
 
-TEST_CASE("prompt upgrade: an install that already has run_skill gains view_image once") {
-    const std::string withRun = coderWith(std::string(kOldCoderLine) + ", run_skill");
+TEST_CASE("prompt upgrade: an install that already has run_squad gains view_image once") {
+    const std::string withRun = coderWith(std::string(kOldCoderLine) + ", run_squad");
     const std::string up = upgradeSeededPrompt("coder.md", withRun);
 
-    CHECK(up.find("run_skill, view_image\n") != std::string::npos);
+    CHECK(up.find("run_squad, view_image\n") != std::string::npos);
     CHECK(upgradeSeededPrompt("coder.md", up) == up); // idempotent
     CHECK(up.find("view_image, view_image") == std::string::npos);
 }
@@ -193,13 +193,27 @@ TEST_CASE("prompt upgrade: the daily role gains absorb_report once") {
     CHECK(once.find("read_file", toolsLine) < once.find("absorb_report", toolsLine));
 }
 
+TEST_CASE("prompt upgrade: the daily role gains the read-only fan-out once") {
+    // Design 01, item 9: the daily pane may hand a batch of questions to read-only
+    // helpers. A prompt.md written before that gets the tool appended to the seed's
+    // own tail; a list the user edited keeps exactly its tools (the case below).
+    const std::string v2 =
+        "# daily\n\n"
+        "tools available: read_file, list_dir, grep_files, file_search, web_search, "
+        "fetch_url, md_file, write_file, edit_file, absorb_report, update_todo\n";
+
+    const std::string once = upgradeSeededPrompt("daily.md", v2);
+    CHECK(once != v2);
+    CHECK(once.find("absorb_report, dispatch_agents, update_todo") != std::string::npos);
+    CHECK(upgradeSeededPrompt("daily.md", once) == once); // idempotent
+}
+
 TEST_CASE("prompt upgrade: a rewritten daily role is left alone") {
     const std::string custom = "# my daily\n\n- fetch the news\n- write brief.md\n";
     CHECK(upgradeSeededPrompt("daily.md", custom) == custom);
 
     // An edited tool list keeps the user's own tools and does not grow the new one.
-    const std::string editedTools =
-        "# my daily\n\ntools available: read_file, md_file, my_tool\n";
+    const std::string editedTools = "# my daily\n\ntools available: read_file, md_file, my_tool\n";
     CHECK(upgradeSeededPrompt("daily.md", editedTools) == editedTools);
 }
 
@@ -210,4 +224,42 @@ TEST_CASE("prompt upgrade: another role's file never gets the daily rewrite") {
         "  driver's job, never yours.\n";
     // Same sentence, different file name: no branch claims it, so it stays.
     CHECK(upgradeSeededPrompt("reviewer.md", body) == body);
+}
+
+TEST_CASE("prompt upgrade: the seed stops telling the model about the retired /clear") {
+    // Design 02, 3.7: the command is gone, so a seed line that names it makes the model
+    // tell the user to type something the binary does not have. One anchored line, so a
+    // role the user rewrote keeps its own wording.
+    const std::string old =
+        "# role\n\n- activation:\n- prompts/*.md -> next F3 (new chat) or /clear.\n"
+        "- theme/*.json -> needs a restart.\n";
+    const std::string now = upgradeSeededPrompt("assistant.md", old);
+    CHECK(now.find("/clear") == std::string::npos);
+    CHECK(now.find("- prompts/*.md -> next F3 (new chat).") != std::string::npos);
+    CHECK(now.find("- theme/*.json -> needs a restart.") != std::string::npos);
+    // Idempotent: the anchor is gone from the upgraded text.
+    CHECK(upgradeSeededPrompt("assistant.md", now) == now);
+}
+
+TEST_CASE("prompt upgrade: the compactor is told not to copy the last summary") {
+    // A compaction copied the previous summary's shape, including a "Next step" that
+    // described work already finished. One sentence, inserted after the fabricate rule
+    // -- an anchor every shipped copy has carried since the seed existed.
+    const std::string old =
+        "## Hard Rules\n"
+        "- Keep the summary under 500 words.\n"
+        "- Do NOT fabricate information not present in the input.\n"
+        "\n### Goal\n";
+    const std::string once = upgradeSeededPrompt("compactor.md", old);
+    CHECK(once.find("Do NOT simply copy the last compacted message") != std::string::npos);
+    CHECK(once.find("CURRENT working state") != std::string::npos);
+    // Still one line, still inside the rules, and the rest is untouched.
+    CHECK(once.find("### Goal") != std::string::npos);
+    CHECK(once.find("- Keep the summary under 500 words.\n- Do NOT fabricate") !=
+          std::string::npos);
+
+    // Idempotent, and a prompt without the anchor is left alone.
+    CHECK(upgradeSeededPrompt("compactor.md", once) == once);
+    const std::string mine = "# my compactor\n\n- write what matters\n";
+    CHECK(upgradeSeededPrompt("compactor.md", mine) == mine);
 }

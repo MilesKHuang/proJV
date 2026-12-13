@@ -20,6 +20,6 @@ labels: enhancement
 ## Fits the project?
 
 proJV deliberately stays small: one provider (DeepSeek), no MCP layer, no
-package manager, extension through plain files (skills, roles, themes, Python
+package manager, extension through plain files (squads, roles, themes, Python
 tools). Please say why this belongs in that shape rather than in a pytool or a
-skill.
+squad.

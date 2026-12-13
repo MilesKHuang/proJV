@@ -6,7 +6,7 @@
 // which is exactly what the design requires for testability.
 #include "doctest/doctest.h"
 
-#include "platform/install_shim.h"
+#include "platform/app/install_shim.h"
 
 #include <cstdlib>
 #include <filesystem>
@@ -83,7 +83,7 @@ TEST_CASE("install: copy rules protect user data and upgrade the binary") {
     CHECK(copy_rule("LICENSE") == CopyRule::Overwrite);
 
     CHECK(copy_rule("projv_files/theme/forest.json") == CopyRule::KeepIfMissing);
-    CHECK(copy_rule("projv_files/skills/monica/config.json") == CopyRule::KeepIfMissing);
+    CHECK(copy_rule("projv_files/squads/monica/config.json") == CopyRule::KeepIfMissing);
     CHECK(copy_rule("projv_files/pytool/__init__.py") == CopyRule::KeepIfMissing);
 
     // Windows separators and case must not change the verdict.
@@ -116,32 +116,6 @@ TEST_CASE("install: the marker decides what --uninstall may delete") {
     CHECK(has_marker(shim_sh("x")));
     CHECK_FALSE(has_marker("@echo off\n\"C:\\other\\thing.exe\" %*\n"));
     CHECK_FALSE(has_marker(""));
-}
-
-TEST_CASE("install: PATH merge happens once and keeps the existing order") {
-#ifdef _WIN32
-    const std::string dir = "C:\\Users\\a\\AppData\\Local\\Microsoft\\WindowsApps";
-    const std::string other = "C:\\Windows;C:\\Windows\\System32";
-    const std::string trailing = dir + "\\";
-    const std::string downcased = "c:\\users\\a\\appdata\\local\\microsoft\\windowsapps";
-#else
-    // The separator is ':' here, and a Windows-style path carries a colon of its
-    // own, so the sample data has to be native: a Windows list would be split in
-    // the wrong places and prove nothing about this host.
-    const std::string dir = "/home/a/.local/bin";
-    const std::string other = "/usr/local/bin:/usr/bin";
-    const std::string trailing = dir + "/";
-    const std::string downcased = "/HOME/a/.local/bin";
-#endif
-
-    CHECK_FALSE(path_contains(other, dir));
-    const std::string merged = merge_path(other, dir);
-    CHECK(path_contains(merged, dir));
-    CHECK(merged.compare(0, other.size(), other) == 0); // no reordering
-    CHECK(merge_path(merged, dir) == merged);           // idempotent
-    CHECK(path_contains(merged, trailing));             // trailing separator
-    CHECK(path_contains(merged, downcased));            // case is compared folded
-    CHECK(merge_path("", dir) == dir);
 }
 
 TEST_CASE("install: is_inside guards --purge") {

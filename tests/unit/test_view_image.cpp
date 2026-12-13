@@ -5,10 +5,10 @@
 #include "doctest.h"
 
 #include "client/models.h"
-#include "core/image_input.h"
-#include "core/turn_requests.h"
+#include "core/context/image_input.h"
+#include "core/agent/turn_requests.h"
 #include "json.hpp"
-#include "tui/bubble_model.h"
+#include "view/bubble_model.h"
 
 #include <filesystem>
 #include <fstream>
@@ -148,30 +148,30 @@ TEST_CASE("view_image: a user message without the flag is not marked") {
 TEST_CASE("view_image: follow-up turns queue instead of colliding") {
     turn_requests::State st;
     CHECK_FALSE(st.busy());
-    CHECK(st.claim(turn_requests::Kind::Skill));
-    CHECK(st.peek() == turn_requests::Kind::Skill);
-    // The queue accepts a second request and keeps the order (skill, then image).
+    CHECK(st.claim(turn_requests::Kind::Squad));
+    CHECK(st.peek() == turn_requests::Kind::Squad);
+    // The queue accepts a second request and keeps the order (squad, then image).
     CHECK(st.claim(turn_requests::Kind::Image));
     CHECK(st.peek() == turn_requests::Kind::Image); // image jumps the queue
     CHECK(st.size() == 2);
     st.consume();
-    CHECK(st.peek() == turn_requests::Kind::Skill);
+    CHECK(st.peek() == turn_requests::Kind::Squad);
     st.consume();
     CHECK_FALSE(st.busy());
 
     // Withdrawing a request that is still queued, and one that is not.
-    CHECK(st.claim(turn_requests::Kind::Skill));
-    CHECK(st.drop(turn_requests::Kind::Skill));
-    CHECK_FALSE(st.drop(turn_requests::Kind::Skill));
+    CHECK(st.claim(turn_requests::Kind::Squad));
+    CHECK(st.drop(turn_requests::Kind::Squad));
+    CHECK_FALSE(st.drop(turn_requests::Kind::Squad));
     CHECK_FALSE(st.busy());
 
     st.release();
     CHECK_FALSE(st.busy());
-    CHECK(st.claim(turn_requests::Kind::Skill)); // next round is fine
+    CHECK(st.claim(turn_requests::Kind::Squad)); // next round is fine
     CHECK_FALSE(st.claim(turn_requests::Kind::None));
 }
 
 TEST_CASE("view_image: the capability check still gates the tool") {
-    CHECK(modelSupportsVision("deepseek-v4-flash"));
+    CHECK(modelSupportsVision("deepseek-flash"));
     CHECK_FALSE(modelSupportsVision("deepseek-v4-pro"));
 }

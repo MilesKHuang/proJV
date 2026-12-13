@@ -5,7 +5,7 @@
 // that an oversized paste stops flattening instead of growing forever.
 #include "doctest/doctest.h"
 
-#include "tui/paste_flatten.h"
+#include "view/paste_flatten.h"
 
 #include <chrono>
 

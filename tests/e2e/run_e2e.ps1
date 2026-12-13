@@ -53,10 +53,19 @@ $server = Start-Process -FilePath "py" `
 Start-Sleep -Milliseconds 1200
 if ($server.HasExited) { throw "fake server exited immediately" }
 
+# The exe writes ONE INFO line to stderr when its stdout is not a console
+# ("[OSC7501] stdout is not a TTY"), and this script runs with
+# $ErrorActionPreference = "Stop" -- which makes a native command's stderr a
+# TERMINATING error in PowerShell. So the whole run aborted whenever its own output was
+# captured: a pipe, a log file, CI. Native stderr is not a failure here; the exit code
+# is the verdict. Scope the preference to the call instead of weakening the script.
+$prevPreference = $ErrorActionPreference
 try {
+    $ErrorActionPreference = "Continue"
     & (Join-Path $exeDir "proJV_e2e.exe") $ws $captures
     $code = $LASTEXITCODE
 } finally {
+    $ErrorActionPreference = $prevPreference
     if (-not $server.HasExited) {
         Stop-Process -Id $server.Id -Force
     }

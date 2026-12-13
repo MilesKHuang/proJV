@@ -5,8 +5,8 @@
 // the other two readers.
 #include "doctest/doctest.h"
 
-#include "core/help_text.h"
-#include "tui/slash_menu.h"
+#include "core/runtime/help_text.h"
+#include "view/slash_menu.h"
 
 #include <algorithm>
 #include <set>
@@ -25,7 +25,7 @@ TEST_CASE("help_text: every implemented command is listed") {
     const auto& cmds = help_text::commands();
     REQUIRE(!cmds.empty());
     for (const char* name :
-         {"/help", "/clear", "/compress", "/undo", "/undo!", "/restore", "/wish", "/wish cancel",
+         {"/help", "/compress", "/undo", "/undo!", "/restore", "/wish", "/wish cancel",
           "/end_task", "/approval", "/approval clear", "/workspace", "/skill"})
         CHECK_MESSAGE(hasName(cmds, name), name);
 }

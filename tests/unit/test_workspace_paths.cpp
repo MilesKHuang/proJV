@@ -2,11 +2,11 @@
 // Each of these was visible on Linux only, or was silently wrong on both.
 #include "doctest.h"
 
-#include "tools/registry.h"
-#include "tools/file_tool.h"
-#include "tools/md_file_tool.h"
-#include "tools/shell_tool.h" // registerFileSearchTool + registerEditFileTool
-#include "platform/iprocess_runner.h"
+#include "core/tool/registry.h"
+#include "tools/file/file_tool.h"
+#include "tools/file/md_file_tool.h"
+#include "tools/shell/shell_tool.h" // registerFileSearchTool + registerEditFileTool
+#include "platform/process/iprocess_runner.h"
 #include "json.hpp"
 #include <filesystem>
 #include <fstream>

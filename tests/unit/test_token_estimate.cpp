@@ -4,8 +4,8 @@
 // 2.5x too much, so Chinese sessions compacted long before the 1M window was used.
 #include "doctest.h"
 
-#include "core/session.h"
-#include "core/token_estimate.h"
+#include "core/context/session.h"
+#include "core/context/token_estimate.h"
 
 namespace {
 

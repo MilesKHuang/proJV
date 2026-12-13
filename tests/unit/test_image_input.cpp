@@ -3,9 +3,9 @@
 #include "doctest.h"
 
 #include "client/models.h"
-#include "core/session.h"
-#include "core/image_input.h"
-#include "tools/base64.h"
+#include "core/context/session.h"
+#include "core/context/image_input.h"
+#include "common/base64.h"
 #include "json.hpp"
 
 #include <filesystem>
@@ -245,8 +245,8 @@ TEST_CASE("serialization: from_json restores text and image parts") {
 }
 
 TEST_CASE("model support: vision is a Flash-line capability") {
-    CHECK(modelSupportsVision("deepseek-v4-flash"));
-    CHECK(modelSupportsVision("deepseek-v4-flash-vision-exp"));
+    CHECK(modelSupportsVision("deepseek-flash"));
+    CHECK(modelSupportsVision("deepseek-flash-vision-exp"));
     CHECK_FALSE(modelSupportsVision("deepseek-v4-pro"));
 }
 

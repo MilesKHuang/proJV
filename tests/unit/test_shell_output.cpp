@@ -1,4 +1,4 @@
-// proJV -- exec_shell output shaping (src/tools/shell_output.h).
+// proJV -- exec_shell output shaping (the shell tools' output helper).
 //
 // The rules under test are the ones a regression would silently break:
 //   * the TAIL survives (the verdict lives there);
@@ -6,7 +6,7 @@
 //   * the cut never lands inside a UTF-8 character;
 //   * the notice states how much was dropped, so the model can ask for more.
 #include "doctest/doctest.h"
-#include "tools/shell_output.h"
+#include "common/shell_output.h"
 
 #include <string>
 
