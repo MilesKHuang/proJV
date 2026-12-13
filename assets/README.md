@@ -10,7 +10,6 @@ Everything the README and the docs embed, plus the GitHub social preview.
 | `wechat_donate.jpg` | README support section | shown at 150px wide |
 | `hero.gif` | `README_zh.md` hero | 720x468, 5.2 s, 4.9 MB -- `raw/hero.mp4` from 2 s, 8x: the answer streaming with the tool rows running |
 | `wish.gif` | `README_zh.md`, "一把完成你的愿望" | 820x210, 4.9 s, 68 KB -- `raw/wish.mp4` from 2 s at 3.5x, cropped to the composer: the wish being typed |
-| `wish_done.gif` | same section | 820x534, 3.7 s, 890 KB -- cut from the earlier 15-minute take of `wish_came_true.mp4` (since replaced): the Enter and the run's own "what changed / evidence" |
 | `pet.gif` | same section, the payoff | 560x544, 4.2 s, 443 KB -- from the current 11 s `wish_came_true.mp4`, 5.6 s: the cat on the desktop, its menu, the purr. Cropped by detecting the sprite's colour (box 771x389 at 853,928), then the right 400 px |
 | `squad.gif` | `README_zh.md`, "一个指令，呼叫标准化多Agent队伍" | 820x534, 8.3 s, 510 KB -- `raw/squad_monica.mp4` from 6 s at 5x: the command going in, then Supervisor + Worker 1..5 taking turns |
 | `theme.gif` | `README_zh.md`, "主题式颜色切换" | 820x534, 3.6 s, 1898 KB -- `raw/theme.mp4` 9.8-13.4 s: measured as the biggest colour jump in the take (mean-colour distance 384 between 12.5 s and 13.0 s), so it holds light -> grey -> dark |

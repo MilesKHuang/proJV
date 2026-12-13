@@ -51,13 +51,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/wish_done.gif" width="820" alt="按 Enter 后它自己列清单，做完给出证据"/>
-  <br/>
-  <sub>按 Enter：自己列清单开干，结尾是「改了什么、证据是什么」</sub>
-</p>
-
-<p align="center">
-  <img src="assets/pet.gif" width="560" alt="做完的东西真的跑起来了：桌面上一只猫，右键能摸它、喂它"/>
+  <img src="assets/pet.gif" width="470" alt="做完的东西真的跑起来了：桌面上一只猫，右键能摸它、喂它"/>
   <br/>
   <sub>……然后它真的在桌面上跑起来了：摸一下会打呼，右键还能喂它、让它睡觉</sub>
 </p>
