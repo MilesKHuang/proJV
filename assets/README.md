@@ -10,7 +10,7 @@ Everything the README and the docs embed, plus the GitHub social preview.
 | `wechat_donate.jpg` | README support section | shown at 150px wide |
 | `hero.gif` | `README_zh.md` hero | 720x468, 5.2 s, 4.9 MB -- `raw/hero.mp4` from 2 s, 8x: the answer streaming with the tool rows running |
 | `wish.gif` | `README_zh.md`, "一把完成你的愿望" | 820x210, 4.9 s, 68 KB -- `raw/wish.mp4` from 2 s at 3.5x, cropped to the composer: the wish being typed |
-| `pet.gif` | same section, the payoff | 560x544, 4.2 s, 443 KB -- from the current 11 s `wish_came_true.mp4`, 5.6 s: the cat on the desktop, its menu, the purr. Cropped by detecting the sprite's colour (box 771x389 at 853,928), then the right 400 px |
+| `pet.gif` | `README_zh.md`, "一把完成你的愿望" -- the payoff | 460x550, 4.4 s, 500 KB -- from the 11 s `wish_came_true.mp4`, 5.4 s. Crop 266x318 at 1260,960: the measured sprite box (x 1280-1506, y 970-1277 over 20 samples) plus 20 px. Two grey lines of transcript stay in the top-left because they overlap the cat horizontally -- a tighter crop cuts its paws |
 | `squad.gif` | `README_zh.md`, "一个指令，呼叫标准化多Agent队伍" | 820x534, 8.3 s, 510 KB -- `raw/squad_monica.mp4` from 6 s at 5x: the command going in, then Supervisor + Worker 1..5 taking turns |
 | `theme.gif` | `README_zh.md`, "主题式颜色切换" | 820x534, 3.6 s, 1898 KB -- `raw/theme.mp4` 9.8-13.4 s: measured as the biggest colour jump in the take (mean-colour distance 384 between 12.5 s and 13.0 s), so it holds light -> grey -> dark |
 
