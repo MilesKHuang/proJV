@@ -1,7 +1,7 @@
 <h1 align="center">proJV</h1>
 
 <p align="center">
-  <img src="assets/social-preview.png" width="720" alt="proJV"/>
+  <img src="assets/social-preview.png" width="900" alt="proJV"/>
 </p>
 
 <p align="center">
@@ -29,7 +29,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/hero.gif" width="720" alt="proJV 窗口：一个提问，工具行依次执行，回答逐字出现"/>
+  <img src="assets/hero.gif" width="780" alt="proJV 窗口：一个提问，工具行依次执行，回答逐字出现"/>
   <br/>
   <sub><b>窗口</b> &nbsp;·&nbsp; 提问 → 它自己读文件、跑命令 → 回答一个字一个字出来</sub>
 </p>
@@ -45,13 +45,13 @@
 
 `/wish` 给 agent 一个目标，让它自己列清单、做实现决策，直到Todo完成，或是已经无法推进，两次没有tool_call的信息会自动停下。
 <p align="center">
-  <img src="assets/wish.gif" width="820" alt="在输入框里写下愿望"/>
+  <img src="assets/wish.gif" width="900" alt="在输入框里写下愿望"/>
   <br/>
   <sub>写下愿望 —— 不用拆步骤，它自己拆</sub>
 </p>
 
 <p align="center">
-  <img src="assets/pet.gif" width="460" alt="做完的东西真的跑起来了：桌面上一只猫，右键能摸它、喂它"/>
+  <img src="assets/pet.gif" width="560" alt="做完的东西真的跑起来了：桌面上一只猫，右键能摸它、喂它"/>
   <br/>
   <sub>……然后它真的在桌面上跑起来了：摸一下会打呼，右键还能喂它、让它睡觉</sub>
 </p>
@@ -62,7 +62,7 @@
 `config.json` 加上每个角色一份 markdown 提示词，**只靠文件就能编排多Agent工作流**。
 
 <p align="center">
-  <img src="assets/squad.gif" width="820" alt="输入 /squad 命令后，Supervisor 和五个 worker 一起出现"/>
+  <img src="assets/squad.gif" width="900" alt="输入 /squad 命令后，Supervisor 和五个 worker 一起出现"/>
   <br/>
   <sub>一条命令 → Supervisor 带五个 worker 自己分工</sub>
 </p>
@@ -77,7 +77,7 @@
 可以简单设置主题颜色，并丝滑切换，自定义自己的工作环境
 
 <p align="center">
-  <img src="assets/theme.gif" width="820" alt="主题面板：选一套，颜色立刻换掉"/>
+  <img src="assets/theme.gif" width="900" alt="主题面板：选一套，颜色立刻换掉"/>
   <br/>
   <sub>十套主题，选一套立刻生效，每个颜色还能自己改</sub>
 </p>
