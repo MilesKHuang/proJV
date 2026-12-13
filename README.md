@@ -76,6 +76,34 @@ orchestrated by files alone**.
 Point `routine.json` at a time of day and a prompt; the daily pane fires on its own and writes its
 report to `reports/daily/<date>.md`, in its own per-day database.
 
+```json
+{
+  "pane": {
+    "title": "Daily"
+  },
+  "retention": {
+    "dbDays": 7
+  },
+  "tasks": [
+    {
+      "id": "morning-brief",
+      "period": "daily",
+      "at": "09:00",
+      "prompt": "Read last night's build and test runs, then write today's brief.",
+      "instructions": "Under 300 words. Lead with anything that broke.",
+      "output": "reports/daily/{date}.md",
+      "cleanup": "llm",
+      "covers": "current"
+    }
+  ]
+}
+```
+
+`period` is `daily`, `weekly`, `monthly` or `yearly` (those three also take `weekday`, `day`,
+`month`). `output` expands `{date}`, `{month}`, `{year}` and `{week}`; `cleanup: llm` hands the old
+reports to the model to prune, `keep` never deletes; `covers: current` at 09:00 means today's run,
+`previous` the one before.
+
 ### Themes that switch while you watch
 
 Set the palette however you like and switch it in one click — your workspace, your colours.

@@ -72,6 +72,33 @@
 把 `routine.json` 指到某个时间点、配一句提示词，daily 面板到点自己就跑，报告写进
 `reports/daily/<日期>.md`，用的是它自己的按日数据库。
 
+```json
+{
+  "pane": {
+    "title": "Daily"
+  },
+  "retention": {
+    "dbDays": 7
+  },
+  "tasks": [
+    {
+      "id": "morning-brief",
+      "period": "daily",
+      "at": "09:00",
+      "prompt": "读一遍昨晚的编译和测试记录，写今天要做的事。",
+      "instructions": "300 字以内，先说坏消息。",
+      "output": "reports/daily/{date}.md",
+      "cleanup": "llm",
+      "covers": "current"
+    }
+  ]
+}
+```
+
+`period` 可以是 `daily`、`weekly`、`monthly`、`yearly`（后三种还要给 `weekday`、`day`、`month`）。
+`output` 里的 `{date}`、`{month}`、`{year}`、`{week}` 会被展开；`cleanup: llm` 表示把旧报告交给模型
+决定删哪些，`keep` 表示一份都不删；`covers: current` 在 09:00 跑的是当天的账，`previous` 是上一次的。
+
 ### 主题式颜色切换
 
 可以简单设置主题颜色，并丝滑切换，自定义自己的工作环境
