@@ -41,48 +41,43 @@
 
 ## 你能做到什么
 
-### 干到真的完成，而不是干到给个答案
+### 一把完成你的愿望
 
-`/wish` 给 agent 的是一个目标，不是一个问题。它自己列清单、自己替你拿主意，然后一轮接一轮地做，
-直到清单勾完 —— 这就是"给你一个改法"和"改完了、测试也过了"的区别。
+`/wish` 给 agent 一个目标，让它自己列清单、做实现决策，直到Todo完成，或是已经无法推进，两次没有tool_call的信息会自动停下。
+<img src="assets/wish.gif" width="820" alt="wish：自己列 TODO，一条条做完"/>
 
-> *`assets/p-wish.gif` 待录：`/wish 让测试通过，但不许改断言`，TODO 面板一条条填上、一条条勾掉，
-> 最后停在 "Wish stopped (todo:done)"。*
+### 一个指令，呼叫标准化多Agent队伍
 
-### 你要的是一个团队，不是一段提示词
+/squad 功能满足以下多Agent需求：圆桌讨论、调研蜂群、专家投票、开发/测试对、整理归档。一个 squad 就是一个
+`config.json` 加上每个角色一份 markdown 提示词，**只靠文件就能编排多Agent工作流**。
 
-包里自带五个 squad：圆桌讨论、调研蜂群、专家投票、开发/测试对、整理归档。一个 squad 就是一个
-`config.json` 加上每个角色一份 markdown 提示词 —— 你在对话里看他们互相辩论，干完把报告留在磁盘上。
-
-> *`assets/p-squad.gif` 待录：`/monica 整理一下 docs 目录`，五张角色卡冒出来，跑完一轮，报告被打开。*
-
-### 它能用你自己的代码
-
-你程序里本来就有个函数，给它个名字、写一句话说明什么时候用，模型需要时就会调它 —— 结果会作为
-一行工具调用回到对话里，点开就能看。
-
-> *`assets/p-tool.gif` 待录：问它房间多少度，出现 `room_temperature` 这一行，按 F5 展开看到返回的文字。*
-
-### 危险操作不会背着你发生
-
-删文件、覆盖文件、push，都会先停在对话框上，框里显示的就是**那条命令的原文**。"总是允许"只记住这
-一条，别的都不记；strict 模式下连"总是允许"都不给。
-
-> *`assets/p-approval.gif` 待录：删一个文件，对话框弹出命令原文，选"总是允许"，再删同一条 —— 不再问。*
-
-### 历史留得住，也退得回去
-
-每个会话就是一个数据库：按标题列出来，点开连历史一起回来；`/undo` 会把工作区的文件恢复成上一回
-合之前的样子。
-
-> *`assets/p-sessions.gif` 待录：F4 打开会话列表，重开一个旧会话，改一次东西再 `/undo`。*
+<img src="assets/squad.gif" width="820" alt="squad：Supervisor 带五个 worker 并行干活"/>
 
 ### 一个常驻的助手
 
 把 `routine.json` 指到某个时间点、配一句提示词，daily 面板到点自己就跑，报告写进
 `reports/daily/<日期>.md`，用的是它自己的按日数据库。
 
-> *`assets/p-daily.gif` 待录：daily 面板到点触发、写出报告。*
+### 主题式颜色切换
+
+可以简单设置主题颜色，并丝滑切换，自定义自己的工作环境
+
+<img src="assets/theme.gif" width="820" alt="主题面板：选一套，颜色立刻换掉"/>
+
+### 众多标准与特色功能，都是内置的
+
+| 能力 | 说明 |
+|---|---|
+| **一行装进 PATH** | `proJV_tui --install` 只写一个四行转发器，不要管理员权限；之后任意 shell、任意目录敲 `projv` 就能起来 |
+| **OSC 7501 状态上报** | working / blocked / done 报给宿主终端，Windows Terminal、Ghostty、cmux 能直接画在标签上；`PROJV_NO_OSC=1` 可关 |
+| **前缀缓存** | 系统前缀逐字节稳定，重复的回合命中服务商缓存，长期跑通常 95% 以上 |
+| **五个 squad 开箱可用** | 圆桌、调研蜂群、专家投票、开发/测试对、整理归档 —— 全靠 `config.json` 加每个角色一份 md 编排 |
+| **wish 模式** | 给目标不给问题：自己列 TODO、自己拿主意，一直做到清单为空 |
+| **十套主题** | 含品牌配色 proJV，`F6` 里选一套立刻生效，每个颜色都能在面板里改 |
+| **会话与撤销** | 一会话一个库，`F4` 重开带完整历史，`/undo` 把工作区文件退回去 |
+| **图片输入** | `@路径` 或直接拖进来，视觉模型当场读 |
+| **python 工具与 MCP** | `pytool/<名字>/` 就是一个工具；`mcp.json` 里的一条就是一个服务器 |
+| **SDK** | release 包里带 `sdk/`：一个头、一个静态库、CMake 配置，`find_package(projv)` 直接能用 |
 
 ---
 
@@ -164,24 +159,12 @@ proJV 的每一行代码 —— 引擎、终端界面、窗口、这个 SDK —�
 [CONTRIBUTING_zh.md](CONTRIBUTING_zh.md) · 测试：`ctest --test-dir build -C Release` ·
 评审意见背后的规矩：[docs/zh/07_decisions.md](docs/zh/07_decisions.md)。
 
+
+## 捐赠
+对你有帮助的话可以打赏我
+<img src="assets/wechat_donate.jpg" width="260" alt="微信打赏"/>
+
 ## 许可
 
 [MIT](LICENSE)
 
----
-
-<!--
-  录制说明 —— 一个能力一支 GIF，顺序与上面一致
-  ---------------------------------
-  每个 12–20 秒、宽 820 px、循环、无音轨、暗色主题、做真事、每个文件 < ~4 MB。
-  录好后把每个小标题下面那行斜体占位换成：
-      <img src="assets/p-XXX.gif" width="820" alt="..."/>
-
-  p-wish.gif      终端：`/wish 让测试通过，不许改断言`，TODO 面板一条条勾掉，最后 "Wish stopped (todo:done)"。
-  p-squad.gif     `/monica 整理一下 docs 目录`：五张角色卡冒出来，跑完一轮，打开产出的报告。
-  p-tool.gif      问房间多少度，出现 `room_temperature` 工具行，按 F5 展开返回的文字。
-  p-approval.gif  删一个文件，对话框显示命令原文，选"总是允许"，再删同一条 —— 不再问。
-  p-sessions.gif  F4 打开会话列表，重开一个旧会话，改一次东西再 `/undo`。
-  p-daily.gif     daily 面板到点触发，写出 reports/daily/<日期>.md。
-  p-size.gif      可选：release 页面旁边 ls -lh 两个二进制。
--->
