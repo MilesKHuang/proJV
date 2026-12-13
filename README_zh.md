@@ -29,9 +29,9 @@
 </p>
 
 <p align="center">
-  <a href="assets/demo.gif"><img src="assets/demo.gif" width="820" alt="proJV 窗口：提问、看它流式回答、展开工具行"/></a>
+  <img src="assets/hero.gif" width="900" alt="proJV 窗口：一个提问，工具行依次执行，回答逐字出现"/>
   <br/>
-  <sub><b>窗口</b> &nbsp;·&nbsp; 提问、看回答一个字一个字出来、展开一行工具调用</sub>
+  <sub><b>窗口</b> &nbsp;·&nbsp; 提问 → 它自己读文件、跑命令 → 回答一个字一个字出来</sub>
 </p>
 
 > **这一页没有一张是效果图。** 每一屏都是这个仓库里那个应用；每一行代码都来自 `example/` 里能编译、
@@ -44,14 +44,28 @@
 ### 一把完成你的愿望
 
 `/wish` 给 agent 一个目标，让它自己列清单、做实现决策，直到Todo完成，或是已经无法推进，两次没有tool_call的信息会自动停下。
-<img src="assets/wish.gif" width="820" alt="wish：自己列 TODO，一条条做完"/>
+<p align="center">
+  <img src="assets/wish.gif" width="820" alt="在输入框里写下愿望"/>
+  <br/>
+  <sub>写下愿望 —— 不用拆步骤，它自己拆</sub>
+</p>
+
+<p align="center">
+  <img src="assets/wish_done.gif" width="820" alt="按 Enter 后它自己列清单，做完给出证据"/>
+  <br/>
+  <sub>按 Enter：自己列清单开干，结尾是「改了什么、证据是什么」</sub>
+</p>
 
 ### 一个指令，呼叫标准化多Agent队伍
 
 /squad 功能满足以下多Agent需求：圆桌讨论、调研蜂群、专家投票、开发/测试对、整理归档。一个 squad 就是一个
 `config.json` 加上每个角色一份 markdown 提示词，**只靠文件就能编排多Agent工作流**。
 
-<img src="assets/squad.gif" width="820" alt="squad：Supervisor 带五个 worker 并行干活"/>
+<p align="center">
+  <img src="assets/squad.gif" width="820" alt="输入 /squad 命令后，Supervisor 和五个 worker 一起出现"/>
+  <br/>
+  <sub>一条命令 → Supervisor 带五个 worker 自己分工</sub>
+</p>
 
 ### 一个常驻的助手
 
@@ -62,22 +76,29 @@
 
 可以简单设置主题颜色，并丝滑切换，自定义自己的工作环境
 
-<img src="assets/theme.gif" width="820" alt="主题面板：选一套，颜色立刻换掉"/>
+<p align="center">
+  <img src="assets/theme.gif" width="820" alt="主题面板：选一套，颜色立刻换掉"/>
+  <br/>
+  <sub>十套主题，选一套立刻生效，每个颜色还能自己改</sub>
+</p>
 
 ### 众多标准与特色功能，都是内置的
 
-| 能力 | 说明 |
+| 一个 agent 该有的 | 这里怎么做的 |
 |---|---|
-| **一行装进 PATH** | `proJV_tui --install` 只写一个四行转发器，不要管理员权限；之后任意 shell、任意目录敲 `projv` 就能起来 |
-| **OSC 7501 状态上报** | working / blocked / done 报给宿主终端，Windows Terminal、Ghostty、cmux 能直接画在标签上；`PROJV_NO_OSC=1` 可关 |
-| **前缀缓存** | 系统前缀逐字节稳定，重复的回合命中服务商缓存，长期跑通常 95% 以上 |
-| **五个 squad 开箱可用** | 圆桌、调研蜂群、专家投票、开发/测试对、整理归档 —— 全靠 `config.json` 加每个角色一份 md 编排 |
-| **wish 模式** | 给目标不给问题：自己列 TODO、自己拿主意，一直做到清单为空 |
-| **十套主题** | 含品牌配色 proJV，`F6` 里选一套立刻生效，每个颜色都能在面板里改 |
-| **会话与撤销** | 一会话一个库，`F4` 重开带完整历史，`/undo` 把工作区文件退回去 |
-| **图片输入** | `@路径` 或直接拖进来，视觉模型当场读 |
-| **python 工具与 MCP** | `pytool/<名字>/` 就是一个工具；`mcp.json` 里的一条就是一个服务器 |
-| **SDK** | release 包里带 `sdk/`：一个头、一个静态库、CMake 配置，`find_package(projv)` 直接能用 |
+| 对话 + 流式输出 | 逐字流入，工具行同时展开，不是等一坨再刷 |
+| 读写文件、搜索、改代码 | `read_file` `write_file` `edit_file` `md_file` `format_file` `file_search` `grep_files` |
+| 跑命令 | `exec_shell`（前台/后台都行），长输出保留尾部，超时可查 |
+| 一轮里多次调工具 | 一直往返到模型不再调工具，有迭代上限 |
+| 随时能停 | Esc 停当前回合，会话本身不坏；Ctrl+D 有回合在跑会先问 |
+| 会话保存与恢复 | 一个会话一个数据库，`F4` 重开连历史一起回来 |
+| 撤销文件改动 | `/undo` 按快照把工作区还原到上一回合之前 |
+| 危险操作先问 | 弹窗显示**命令原文**；"总是允许"只记这一条 |
+| 上下文过长 | 90% 提示它做小结，95% 自动压缩，长跑不断线 |
+| 图片输入 | `@路径` 或拖进来，视觉模型当场读 |
+| 接你自己的工具 | MCP（`mcp.json` 一条一个服务器）+ `pytool/<名字>/`（python 文件夹就是一个工具） |
+| 三种用法 | 终端 / 窗口 / `run -p ... --jsonl`（给脚本和 CI） |
+| 装起来就能跑 | 一个二进制，curl 和 SQLite 都在里面，Windows 和 Linux 都是解压即用 |
 
 ---
 
@@ -162,6 +183,7 @@ proJV 的每一行代码 —— 引擎、终端界面、窗口、这个 SDK —�
 
 ## 捐赠
 对你有帮助的话可以打赏我
+
 <img src="assets/wechat_donate.jpg" width="260" alt="微信打赏"/>
 
 ## 许可

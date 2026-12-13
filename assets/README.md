@@ -8,9 +8,11 @@ Everything the README and the docs embed, plus the GitHub social preview.
 | `social-preview.png` | `README.md`, `README_zh.md` hero; GitHub Settings -> Social preview | 1280x640 card: logo on black, title, tagline, accent rule. Displayed at 780px wide in the READMEs |
 | `demo.gif` | README, under the badges | the demo. No separate `hero.gif` is planned |
 | `wechat_donate.jpg` | README support section | shown at 150px wide |
-| `wish.gif` | `README_zh.md`, "一把完成你的愿望" | 820x533, 2.0 s, 1.2 MB -- cut from `raw/wish_came_true.mp4` (the last 13 s of a 15-minute run at 6.5x) |
-| `squad.gif` | `README_zh.md`, "一个指令，呼叫标准化多Agent队伍" | 820x533, 2.0 s, 155 KB -- from `raw/squad_monica.mp4` 18.4 s, 1.5x: the supervisor/worker graph building |
-| `theme.gif` | `README_zh.md`, "主题式颜色切换" | 820x533, 2.0 s, 630 KB -- from `raw/theme.mp4` 6.9 s: the picker applies a theme |
+| `hero.gif` | `README_zh.md` hero | 900x586, 3.0 s, 1.0 MB -- `raw/hero.mp4` 20.0 s: the answer starting to stream, tool rows running |
+| `wish.gif` | `README_zh.md`, "一把完成你的愿望" | 820x172, 3.0 s, 32 KB -- `raw/wish.mp4` 13.4 s, cropped to the composer: the wish being typed |
+| `wish_done.gif` | same section, second image | 820x534, 3.7 s, 890 KB -- `raw/wish_came_true.mp4`: the Enter at 5.3 s (plan + checklist), then 905.6 s (what changed, evidence, exit 0) |
+| `squad.gif` | `README_zh.md`, "一个指令，呼叫标准化多Agent队伍" | 820x534, 3.0 s, 190 KB -- `raw/squad_monica.mp4` 5.2 s at 4.2x: the command going in, then Supervisor + Worker 1..5 |
+| `theme.gif` | `README_zh.md`, "主题式颜色切换" | 820x534, 3.0 s, 630 KB -- `raw/theme.mp4` 6.9 s: the visual-system panel applying a theme |
 | `raw/` | not shipped | recording instructions, kept for later |
 
 ## Rules
@@ -37,7 +39,8 @@ Everything the README and the docs embed, plus the GitHub social preview.
     ffmpeg -ss 6.9 -t 2 -i raw/theme.mp4 -i pal.png -lavfi "setpts=(PTS-STARTPTS)/1.0,fps=15,scale=820:-1[x];[x][1:v]paletteuse" -loop 0 out.gif
 
 `setpts=(PTS-STARTPTS)/speed` is the time compression; `setpts=PTS-start/speed` is a shift and gives
-an empty file. Each clip here is 2.0 s at 15 fps, which is the attention budget a README gets.
+an empty file. Each clip here is 2-4 s at 30 fps: 15 fps reads as a slideshow, and the point of the clip is
+that the thing moves.
 
 ## Not doing (decided for v0.6.0)
 
