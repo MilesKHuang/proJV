@@ -1,11 +1,15 @@
 #!/usr/bin/env bash
-# Run only the tasks that have no verifier reward in ANY of the given job dirs.
+# Re-run only the tasks that have no verifier reward in ANY of the given jobs.
 # Usage: resume_arm.sh <plain|wish> <new-job> <job-dir> [<job-dir> ...]
 set -euo pipefail
 
 MODE="${1:?mode}"
 OUT_JOB="${2:?job name}"
 shift 2
+
+EVAL="${EVAL:-/opt/projv-eval}"
+TASKS_DIR="${TB_TASKS:-$EVAL/tb2}"
+B="$(cd "$(dirname "$0")" && pwd)"
 
 declare -A DONE=()
 for job in "$@"; do
@@ -20,10 +24,8 @@ done
 
 ARGS=()
 count=0
-for task_dir in /opt/projv-eval/tb2/*/; do
+for task_dir in "$TASKS_DIR"/*/; do
   task="$(basename "$task_dir")"
-  [ "$task" = "LICENSE" ] && continue
-  [ "$task" = "README.md" ] && continue
   if [ -z "${DONE[$task]:-}" ]; then
     ARGS+=(-i "$task")
     count=$((count + 1))
@@ -31,4 +33,4 @@ for task_dir in /opt/projv-eval/tb2/*/; do
 done
 
 echo "resuming $count tasks into $OUT_JOB"
-bash /mnt/d/ws/proJV/scripts/bench/run_arm.sh "$MODE" 4 "$OUT_JOB" "${ARGS[@]}"
+bash "$B/run_arm.sh" "$MODE" 4 "$OUT_JOB" "${ARGS[@]}"

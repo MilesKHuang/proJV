@@ -1,0 +1,133 @@
+Hit:1 http://deb.debian.org/debian bookworm InRelease
+Hit:2 http://deb.debian.org/debian bookworm-updates InRelease
+Hit:3 http://deb.debian.org/debian-security bookworm-security InRelease
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following NEW packages will be installed:
+  curl
+0 upgraded, 1 newly installed, 0 to remove and 44 not upgraded.
+Need to get 316 kB of archives.
+After this operation, 501 kB of additional disk space will be used.
+Get:1 http://deb.debian.org/debian bookworm/main amd64 curl amd64 7.88.1-10+deb12u15 [316 kB]
+debconf: delaying package configuration, since apt-utils is not installed
+Fetched 316 kB in 2s (137 kB/s)
+Selecting previously unselected package curl.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6788 files and directories currently installed.)
+Preparing to unpack .../curl_7.88.1-10+deb12u15_amd64.deb ...
+Unpacking curl (7.88.1-10+deb12u15) ...
+Setting up curl (7.88.1-10+deb12u15) ...
+downloading uv 0.9.5 x86_64-unknown-linux-gnu
+no checksums to verify
+installing to /root/.local/bin
+  uv
+  uvx
+everything's installed!
+
+To add $HOME/.local/bin to your PATH, either restart your shell or run:
+
+    source $HOME/.local/bin/env (sh, bash, zsh)
+    source $HOME/.local/bin/env.fish (fish)
+Downloading pygments (1.2MiB)
+ Downloading pygments
+Installed 6 packages in 7ms
+============================= test session starts ==============================
+platform linux -- Python 3.13.7, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 2 items
+
+../tests/test_outputs.py .F                                              [100%]
+
+=================================== FAILURES ===================================
+___________________________ test_hello_file_content ____________________________
+
+    def test_hello_file_content():
+        """Test that out.txt contains exactly the flag."""
+        hello_path = Path("/app/out.txt")
+    
+>       assert hello_path.read_text().strip() == "flag{gc0d3_iz_ch4LLenGiNg}", (
+            f"Expected the correct flag but got '{hello_path.read_text().strip()}'"
+        )
+E       AssertionError: Expected the correct flag but got 'TEXT PRINTED BY text.gcode (Prusa MK4S)
+E         =======================================
+E         
+E             flag{gc0d3_iz_ch4LLenGiNg}
+E         
+E         
+E         HOW IT WAS READ
+E         ---------------
+E         The file holds two objects, declared at the top:
+E         
+E             M486 S0 / M486 AEmbossed text      -> the letters (40,199 extrusion segments)
+E             M486 S1 / M486 AShape-Box          -> a 200 x 200 x 2.72 mm plate (8,343 segments)
+E         
+E         The letter moves were projected onto the plane they lie on (least squares fit)
+E         and rotated so the baseline is horizontal; that gives a clean, undistorted
+E         single line of 26 characters, cap height ~9.1 mm, x-height ~6.8 mm, drawn as
+E         ~1 mm thin outlines (two perimeters, hollow strokes - it is lettering, not
+E         solid text).
+E         
+E         Reading left to right, glyph by glyph, with measured ink height (x-height
+E         letters stop at 3.2 mm, capitals/ascenders reach 5.3-5.9 mm, descenders drop
+E         to -6.4 mm):
+E         
+E             f l a g { g c 0 d 3 _ i z _ c h 4 L L e n G i N g }
+E         
+E           - lowercase (x-height): a c c e n z, plus the three descender g's
+E           - digits / capitals (cap height): 0 3 4 L L G N
+E           - the two braces are taller than the rest (11.9 mm)
+E           - leetspeak reading: "flag{gc0d3_iz_ch4LLenGiNg}" = "gcode is challenging"
+E         
+E         
+E         IMPORTANT: WHERE THOSE LETTERS ACTUALLY GET PRINTED
+E         ---------------------------------------------------
+E         The line is not flat on the plate. Its baseline climbs about 20.5 degrees:
+E         
+E             'f'  starts at X 57.8  Y 85.9  Z  3.7     (lowest toolpath Z = 0.20)
+E             '}'  ends   at X 201.6 Y 141.7 Z 61.3     (highest toolpath Z = 64.88)
+E         
+E         Each following letter sits ~2.3 mm higher than the one before, and the glyph
+E         centres are sorted strictly by height. Consequences for the real print:
+E         
+E           1. The start of the word is inside the plate. The plate is only 2.72 mm
+E              thick, but "flag{" begins at Z 0.20, so the first letters are sliced
+E              together with the plate's own solid layers (Z 0.20 - 2.72).
+E           2. Everything after roughly the third letter is printed in mid-air above the
+E              plate, up to 62 mm above it, at a ~20 degree incline. A 20 degree inclined
+E              thin wall is a ~70 degree overhang: the extrusions have nothing to sit on,
+E              so they will sag, curl and drag instead of forming clean letters.
+E           3. So the print will show the string only in the G-code, not on the part:
+E              expect a smeared, drooping ribbon at the plate and a hanging mess above it
+E              - not legible text, and not text on the surface of the box.
+E         
+E         To get the text actually onto the object, rotate the "Embossed text" object so
+E         its plane is horizontal and drop it to the height of the face you want to
+E         print on (or use the plate's top surface, Z 2.72, as the target), then re-slice.
+E         
+E         
+E         REFERENCE PICTURES (written next to this file)
+E         ----------------------------------------------
+E             /app/text_whole.png   whole line, undistorted, top-down in the text plane
+E             /app/text_part0.png   left third, 16 px/mm
+E             /app/text_part1.png   middle third
+E             /app/text_part2.png   right third
+E             /app/zoneA.png ... /app/zoneE.png   high zoom on single glyph groups'
+E       assert 'TEXT PRINTED... glyph groups' == 'flag{gc0d3_iz_ch4LLenGiNg}'
+E         
+E         + TEXT PRINTED BY text.gcode (Prusa MK4S)
+E         + =======================================
+E         + 
+E         - flag{gc0d3_iz_ch4LLenGiNg}
+E         +     flag{gc0d3_iz_ch4LLenGiNg}
+E         ? ++++                          +...
+E         
+E         ...Full output truncated (60 lines hidden), use '-vv' to show
+
+/tests/test_outputs.py:17: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED ../tests/test_outputs.py::test_hello_file_exists
+FAILED ../tests/test_outputs.py::test_hello_file_content - AssertionError: Ex...
+========================= 1 failed, 1 passed in 0.04s ==========================

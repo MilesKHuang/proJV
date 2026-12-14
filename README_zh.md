@@ -58,7 +58,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/pet.gif" width="532" alt="做完的东西真的跑起来了：桌面上一只猫，右键能摸它、喂它"/>
+  <img src="assets/pet.gif" width="232" alt="做完的东西真的跑起来了：桌面上一只猫，右键能摸它、喂它"/>
   <br/>
   <sub>……然后它真的在桌面上跑起来了：摸一下会打呼，右键还能喂它、让它睡觉</sub>
 </p>
@@ -136,6 +136,19 @@
 
 ---
 
+## 基准测试
+
+Terminal-Bench 2.1，89 题，`deepseek-flash`。
+
+| 臂 | 通过 | 已判分 | pass@1 |
+|---|---:|---:|---:|
+| plain | 59 | 86 | 68.6% |
+| wish | 58 | 81 | 71.6% |
+
+没有跑完：测试条件苛刻（中国境内，WSL + VPN + Docker，断连、系统镜像错误、超时、
+VPN 掉线较多）。89 题里 8 题没有分数，plain 有 1 例判定无效。希望有人帮忙补上全量
+测试。详情见 [简体中文](docs/zh/09_benchmark.md) · [English](docs/en/09_benchmark.md)。
+
 ## 怎么开始
 
 ### 当应用来用
@@ -204,6 +217,7 @@ target_link_libraries(myapp PRIVATE projv::sdk)
 | [05 引擎](docs/zh/05_engine.md) | 回合、会话、工具、SDK 的那些接口 |
 | [advanced/](docs/zh/advanced/architecture.md) | 上下文预算、自定义工具、回合循环、审批、squad、架构 |
 | [06 参考](docs/zh/06_reference.md) | 命令、快捷键、配置项、工具清单 |
+| [09 基准测试](docs/zh/09_benchmark.md) | Terminal-Bench 2.1 结果、没判分的题、怎么算的 |
 
 proJV 的每一行代码 —— 引擎、终端界面、窗口、这个 SDK —— 都是 proJV 自己写的：四百多次提交，
 一个 agent，没人替它敲键盘。

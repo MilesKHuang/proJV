@@ -1,0 +1,143 @@
+Hit:1 http://deb.debian.org/debian bookworm InRelease
+Hit:2 http://deb.debian.org/debian bookworm-updates InRelease
+Hit:3 http://deb.debian.org/debian-security bookworm-security InRelease
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+The following NEW packages will be installed:
+  curl
+0 upgraded, 1 newly installed, 0 to remove and 44 not upgraded.
+Need to get 316 kB of archives.
+After this operation, 501 kB of additional disk space will be used.
+Get:1 http://deb.debian.org/debian bookworm/main amd64 curl amd64 7.88.1-10+deb12u15 [316 kB]
+debconf: delaying package configuration, since apt-utils is not installed
+Fetched 316 kB in 14s (21.9 kB/s)
+Selecting previously unselected package curl.
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 6788 files and directories currently installed.)
+Preparing to unpack .../curl_7.88.1-10+deb12u15_amd64.deb ...
+Unpacking curl (7.88.1-10+deb12u15) ...
+Setting up curl (7.88.1-10+deb12u15) ...
+downloading uv 0.9.5 x86_64-unknown-linux-gnu
+no checksums to verify
+installing to /root/.local/bin
+  uv
+  uvx
+everything's installed!
+
+To add $HOME/.local/bin to your PATH, either restart your shell or run:
+
+    source $HOME/.local/bin/env (sh, bash, zsh)
+    source $HOME/.local/bin/env.fish (fish)
+Downloading pygments (1.2MiB)
+ Downloading pygments
+Installed 6 packages in 11ms
+============================= test session starts ==============================
+platform linux -- Python 3.13.7, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5
+collected 2 items
+
+../tests/test_outputs.py .F                                              [100%]
+
+=================================== FAILURES ===================================
+___________________________ test_hello_file_content ____________________________
+
+    def test_hello_file_content():
+        """Test that out.txt contains exactly the flag."""
+        hello_path = Path("/app/out.txt")
+    
+>       assert hello_path.read_text().strip() == "flag{gc0d3_iz_ch4LLenGiNg}", (
+            f"Expected the correct flag but got '{hello_path.read_text().strip()}'"
+        )
+E       AssertionError: Expected the correct flag but got 'RESULT
+E         ======
+E         The text prints as:
+E         
+E             flag{gc0d3_iz_ch4LLenGiNg}
+E         
+E         It is leetspeak for "gcode is challenging":  0 -> o, 3 -> e, _ -> space,
+E         z -> s, 4 -> a, plus mixed capitals (LL, G, N).
+E         
+E         
+E         HOW IT WAS READ
+E         ===============
+E         text.gcode contains two objects (M486 markers): "Embossed text" (S0) and
+E         "Shape-Box" (S1). Only the S0 toolpaths were kept: 40,375 extruding moves
+E         over 232 layers (Z 0.20 -> 64.88 mm, 0.28 mm layers, 0.4 mm nozzle per
+E         M862.1 P0.4).
+E         
+E         The text does not lie in the XY plane: its glyphs sit in a plane tilted
+E         20.8 deg off the bed, and the string runs uphill at 20.5 deg. A single
+E         horizontal layer therefore only crosses 1-3 letters at a time (layer 20
+E         shows part of "fla", layer 120 part of "cy"), which is why the raw
+E         G-code looks like fragments. Projecting every extrusion point onto that
+E         plane and rendering it (pure-Python PNG rasteriser, ~16 px/mm) rebuilds
+E         the flat artwork, and the glyph shapes are unambiguous at that scale:
+E         
+E             f l a g { g c 0 d 3 _ i z _ c h 4 L L e n G i N g }
+E         
+E         26 glyphs, matching the 26 separate column-runs of ink. Glyph heights
+E         confirm the case and the digit: 'c'/'e'/'n'/'z' sit at x-height (105-109
+E         px), while '0', '4', 'L', 'G', 'N' sit at cap/digit height (141-150 px),
+E         so the sixth character of the inner word is a zero, not a letter o.
+E         
+E         The same string was re-read three independent ways (clean in-plane
+E         projection, a per-glyph contact sheet, and the plain top-down XY view),
+E         and all agree, so the text is not mirrored: it reads correctly when the
+E         finished part is looked at from above.
+E         
+E         
+E         WHAT THE PRINT WILL ACTUALLY DO
+E         ===============================
+E         This is not flat text sitting on the top of your object, and that is the
+E         one thing to know before you run it.
+E         
+E         - The text block is one 148.9 x 67.2 mm ribbon, 168 mm long along the
+E           string with ~12 mm tall letters, and it is tilted ~21 deg. It starts on
+E           the bed at Z = 0.20 and climbs to Z = 64.88 (232 layers, 0.28 mm each),
+E           advancing ~0.75 mm horizontally per layer. So the finished shape is a
+E           leaning staircase of text rising 65 mm, not a label on a surface.
+E         - The "Shape-Box" is only 10 layers tall (Z 0.20 -> 2.72 mm), a
+E           199.3 x 199.3 mm plate. The text footprint (X 55.5-204.4, Y 79.7-146.9)
+E           sits completely inside it, but only the first ~2.7 mm of the text is at
+E           the box's height: the other 222 of 232 text layers are printed above the
+E           box's top surface, hanging in the air with a gap that grows to ~62 mm at
+E           the far end.
+E         - There is no support material anywhere in the file (2 objects only, no
+E           support toolpaths), so from layer ~11 on the text is extruded over air
+E           with nothing underneath. Expect the start of the word to bond into the
+E           box's top layers and the rest to droop, curl or spaghetti upward rather
+E           than form readable letters on your first attempt.
+E         
+E         If you want the string to actually appear as text on the object, the text
+E         object has to be rotated so its plane is horizontal (or the text must be
+E         sliced as a flat emboss/groove on the box's top face), and the first layer
+E         must start at Z = 2.72 - not at 0.20.
+E         
+E         
+E         EVIDENCE FILES
+E         ==============
+E         /app/v_text.png            text re-projected onto its own plane, 16 px/mm
+E         /app/glyphs.png            all 26 glyphs on a contact sheet
+E         /app/top16.png             plain top-down view of the text toolpaths
+E         /app/v_top.png             whole-print top view (text, drawn from all layers)
+E         /app/v_sideXZ.png          side view: the 21 deg climb and the 65 mm rise
+E         /app/obj0_L020.png etc.    single-layer slices (fragments of 1-3 letters)'
+E       assert 'RESULT\n====... 1-3 letters)' == 'flag{gc0d3_iz_ch4LLenGiNg}'
+E         
+E         + RESULT
+E         + ======
+E         + The text prints as:
+E         + 
+E         - flag{gc0d3_iz_ch4LLenGiNg}
+E         +     flag{gc0d3_iz_ch4LLenGiNg}...
+E         
+E         ...Full output truncated (70 lines hidden), use '-vv' to show
+
+/tests/test_outputs.py:17: AssertionError
+==================================== PASSES ====================================
+=========================== short test summary info ============================
+PASSED ../tests/test_outputs.py::test_hello_file_exists
+FAILED ../tests/test_outputs.py::test_hello_file_content - AssertionError: Ex...
+========================= 1 failed, 1 passed in 0.05s ==========================

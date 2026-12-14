@@ -1,0 +1,332 @@
+Get:1 http://deb.debian.org/debian trixie InRelease [140 kB]
+Get:2 http://deb.debian.org/debian trixie-updates InRelease [47.3 kB]
+Get:3 http://deb.debian.org/debian-security trixie-security InRelease [43.4 kB]
+Get:4 http://deb.debian.org/debian trixie/main amd64 Packages [9679 kB]
+Get:5 http://deb.debian.org/debian trixie-updates/main amd64 Packages [1108 B]
+Get:6 http://deb.debian.org/debian-security trixie-security/main amd64 Packages [329 kB]
+Fetched 10.2 MB in 34s (297 kB/s)
+Reading package lists...
+Reading package lists...
+Building dependency tree...
+Reading state information...
+git is already the newest version (1:2.47.3-0+deb13u1).
+The following additional packages will be installed:
+  libcurl3t64-gnutls libcurl4-openssl-dev libcurl4t64 libdrm-amdgpu1
+  libdrm-common libdrm-intel1 libdrm2 libgbm1 libgl1-mesa-dri libglvnd0
+  libglx-mesa0 libglx0 libllvm19 libpciaccess0 libsensors-config libsensors5
+  libvulkan1 libwayland-client0 libwayland-server0 libx11-xcb1 libxcb-dri3-0
+  libxcb-glx0 libxcb-present0 libxcb-randr0 libxcb-sync1 libxcb-xfixes0
+  libxshmfence1 libxxf86vm1 libz3-4 mesa-libgallium mesa-vulkan-drivers
+Suggested packages:
+  pciutils lm-sensors
+The following NEW packages will be installed:
+  libdrm-amdgpu1 libdrm-common libdrm-intel1 libdrm2 libgbm1 libgl1
+  libgl1-mesa-dri libglvnd0 libglx-mesa0 libglx0 libllvm19 libpciaccess0
+  libsensors-config libsensors5 libvulkan1 libwayland-client0
+  libwayland-server0 libx11-xcb1 libxcb-dri3-0 libxcb-glx0 libxcb-present0
+  libxcb-randr0 libxcb-sync1 libxcb-xfixes0 libxshmfence1 libxxf86vm1 libz3-4
+  mesa-libgallium mesa-vulkan-drivers
+The following packages will be upgraded:
+  curl libcurl3t64-gnutls libcurl4-openssl-dev libcurl4t64
+4 upgraded, 29 newly installed, 0 to remove and 186 not upgraded.
+Need to get 61.7 MB of archives.
+After this operation, 289 MB of additional disk space will be used.
+Get:1 http://deb.debian.org/debian trixie/main amd64 libcurl4-openssl-dev amd64 8.14.1-2+deb13u7 [511 kB]
+Get:2 http://deb.debian.org/debian trixie/main amd64 curl amd64 8.14.1-2+deb13u7 [270 kB]
+Get:3 http://deb.debian.org/debian trixie/main amd64 libcurl4t64 amd64 8.14.1-2+deb13u7 [392 kB]
+Get:4 http://deb.debian.org/debian trixie/main amd64 libcurl3t64-gnutls amd64 8.14.1-2+deb13u7 [385 kB]
+Get:5 http://deb.debian.org/debian trixie/main amd64 libdrm-common all 2.4.124-2 [8288 B]
+Get:6 http://deb.debian.org/debian trixie/main amd64 libdrm2 amd64 2.4.124-2 [39.0 kB]
+Get:7 http://deb.debian.org/debian trixie/main amd64 libdrm-amdgpu1 amd64 2.4.124-2 [22.6 kB]
+Get:8 http://deb.debian.org/debian trixie/main amd64 libpciaccess0 amd64 0.17-3+b3 [51.9 kB]
+Get:9 http://deb.debian.org/debian trixie/main amd64 libdrm-intel1 amd64 2.4.124-2 [64.1 kB]
+Get:10 http://deb.debian.org/debian trixie/main amd64 libwayland-server0 amd64 1.23.1-3 [34.4 kB]
+Get:11 http://deb.debian.org/debian trixie/main amd64 libz3-4 amd64 4.13.3-1 [8560 kB]
+Get:12 http://deb.debian.org/debian trixie/main amd64 libllvm19 amd64 1:19.1.7-3+b1 [26.0 MB]
+Get:13 http://deb.debian.org/debian trixie/main amd64 libsensors-config all 1:3.6.2-2 [16.2 kB]
+Get:14 http://deb.debian.org/debian trixie/main amd64 libsensors5 amd64 1:3.6.2-2 [37.5 kB]
+Get:15 http://deb.debian.org/debian trixie/main amd64 libx11-xcb1 amd64 2:1.8.12-1 [247 kB]
+Get:16 http://deb.debian.org/debian trixie/main amd64 libxcb-dri3-0 amd64 1.17.0-2+b1 [107 kB]
+Get:17 http://deb.debian.org/debian trixie/main amd64 libxcb-present0 amd64 1.17.0-2+b1 [106 kB]
+Get:18 http://deb.debian.org/debian trixie/main amd64 libxcb-randr0 amd64 1.17.0-2+b1 [117 kB]
+Get:19 http://deb.debian.org/debian trixie/main amd64 libxcb-sync1 amd64 1.17.0-2+b1 [109 kB]
+Get:20 http://deb.debian.org/debian trixie/main amd64 libxcb-xfixes0 amd64 1.17.0-2+b1 [109 kB]
+Get:21 http://deb.debian.org/debian trixie/main amd64 libxshmfence1 amd64 1.3.3-1 [10.9 kB]
+Get:22 http://deb.debian.org/debian trixie/main amd64 mesa-libgallium amd64 25.0.7-2+deb13u1 [9630 kB]
+Get:23 http://deb.debian.org/debian trixie/main amd64 libgbm1 amd64 25.0.7-2+deb13u1 [44.6 kB]
+Get:24 http://deb.debian.org/debian trixie/main amd64 libglvnd0 amd64 1.7.0-1+b2 [52.0 kB]
+Get:25 http://deb.debian.org/debian trixie/main amd64 libxcb-glx0 amd64 1.17.0-2+b1 [122 kB]
+Get:26 http://deb.debian.org/debian trixie/main amd64 libxxf86vm1 amd64 1:1.1.4-1+b4 [19.3 kB]
+Get:27 http://deb.debian.org/debian trixie/main amd64 libvulkan1 amd64 1.4.309.0-1 [130 kB]
+Get:28 http://deb.debian.org/debian trixie/main amd64 libgl1-mesa-dri amd64 25.0.7-2+deb13u1 [46.2 kB]
+Get:29 http://deb.debian.org/debian trixie/main amd64 libglx-mesa0 amd64 25.0.7-2+deb13u1 [143 kB]
+Get:30 http://deb.debian.org/debian trixie/main amd64 libglx0 amd64 1.7.0-1+b2 [34.9 kB]
+Get:31 http://deb.debian.org/debian trixie/main amd64 libgl1 amd64 1.7.0-1+b2 [89.5 kB]
+Get:32 http://deb.debian.org/debian trixie/main amd64 libwayland-client0 amd64 1.23.1-3 [26.8 kB]
+Get:33 http://deb.debian.org/debian trixie/main amd64 mesa-vulkan-drivers amd64 25.0.7-2+deb13u1 [14.2 MB]
+debconf: unable to initialize frontend: Dialog
+debconf: (TERM is not set, so the dialog frontend is not usable.)
+debconf: falling back to frontend: Readline
+debconf: unable to initialize frontend: Readline
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Teletype
+debconf: unable to initialize frontend: Teletype
+debconf: (This frontend requires a controlling tty.)
+debconf: falling back to frontend: Noninteractive
+Fetched 61.7 MB in 1min 53s (545 kB/s)
+(Reading database ... (Reading database ... 5%(Reading database ... 10%(Reading database ... 15%(Reading database ... 20%(Reading database ... 25%(Reading database ... 30%(Reading database ... 35%(Reading database ... 40%(Reading database ... 45%(Reading database ... 50%(Reading database ... 55%(Reading database ... 60%(Reading database ... 65%(Reading database ... 70%(Reading database ... 75%(Reading database ... 80%(Reading database ... 85%(Reading database ... 90%(Reading database ... 95%(Reading database ... 100%(Reading database ... 27027 files and directories currently installed.)
+Preparing to unpack .../00-libcurl4-openssl-dev_8.14.1-2+deb13u7_amd64.deb ...
+Unpacking libcurl4-openssl-dev:amd64 (8.14.1-2+deb13u7) over (8.14.1-2) ...
+Preparing to unpack .../01-curl_8.14.1-2+deb13u7_amd64.deb ...
+Unpacking curl (8.14.1-2+deb13u7) over (8.14.1-2) ...
+Preparing to unpack .../02-libcurl4t64_8.14.1-2+deb13u7_amd64.deb ...
+Unpacking libcurl4t64:amd64 (8.14.1-2+deb13u7) over (8.14.1-2) ...
+Preparing to unpack .../03-libcurl3t64-gnutls_8.14.1-2+deb13u7_amd64.deb ...
+Unpacking libcurl3t64-gnutls:amd64 (8.14.1-2+deb13u7) over (8.14.1-2) ...
+Selecting previously unselected package libdrm-common.
+Preparing to unpack .../04-libdrm-common_2.4.124-2_all.deb ...
+Unpacking libdrm-common (2.4.124-2) ...
+Selecting previously unselected package libdrm2:amd64.
+Preparing to unpack .../05-libdrm2_2.4.124-2_amd64.deb ...
+Unpacking libdrm2:amd64 (2.4.124-2) ...
+Selecting previously unselected package libdrm-amdgpu1:amd64.
+Preparing to unpack .../06-libdrm-amdgpu1_2.4.124-2_amd64.deb ...
+Unpacking libdrm-amdgpu1:amd64 (2.4.124-2) ...
+Selecting previously unselected package libpciaccess0:amd64.
+Preparing to unpack .../07-libpciaccess0_0.17-3+b3_amd64.deb ...
+Unpacking libpciaccess0:amd64 (0.17-3+b3) ...
+Selecting previously unselected package libdrm-intel1:amd64.
+Preparing to unpack .../08-libdrm-intel1_2.4.124-2_amd64.deb ...
+Unpacking libdrm-intel1:amd64 (2.4.124-2) ...
+Selecting previously unselected package libwayland-server0:amd64.
+Preparing to unpack .../09-libwayland-server0_1.23.1-3_amd64.deb ...
+Unpacking libwayland-server0:amd64 (1.23.1-3) ...
+Selecting previously unselected package libz3-4:amd64.
+Preparing to unpack .../10-libz3-4_4.13.3-1_amd64.deb ...
+Unpacking libz3-4:amd64 (4.13.3-1) ...
+Selecting previously unselected package libllvm19:amd64.
+Preparing to unpack .../11-libllvm19_1%3a19.1.7-3+b1_amd64.deb ...
+Unpacking libllvm19:amd64 (1:19.1.7-3+b1) ...
+Selecting previously unselected package libsensors-config.
+Preparing to unpack .../12-libsensors-config_1%3a3.6.2-2_all.deb ...
+Unpacking libsensors-config (1:3.6.2-2) ...
+Selecting previously unselected package libsensors5:amd64.
+Preparing to unpack .../13-libsensors5_1%3a3.6.2-2_amd64.deb ...
+Unpacking libsensors5:amd64 (1:3.6.2-2) ...
+Selecting previously unselected package libx11-xcb1:amd64.
+Preparing to unpack .../14-libx11-xcb1_2%3a1.8.12-1_amd64.deb ...
+Unpacking libx11-xcb1:amd64 (2:1.8.12-1) ...
+Selecting previously unselected package libxcb-dri3-0:amd64.
+Preparing to unpack .../15-libxcb-dri3-0_1.17.0-2+b1_amd64.deb ...
+Unpacking libxcb-dri3-0:amd64 (1.17.0-2+b1) ...
+Selecting previously unselected package libxcb-present0:amd64.
+Preparing to unpack .../16-libxcb-present0_1.17.0-2+b1_amd64.deb ...
+Unpacking libxcb-present0:amd64 (1.17.0-2+b1) ...
+Selecting previously unselected package libxcb-randr0:amd64.
+Preparing to unpack .../17-libxcb-randr0_1.17.0-2+b1_amd64.deb ...
+Unpacking libxcb-randr0:amd64 (1.17.0-2+b1) ...
+Selecting previously unselected package libxcb-sync1:amd64.
+Preparing to unpack .../18-libxcb-sync1_1.17.0-2+b1_amd64.deb ...
+Unpacking libxcb-sync1:amd64 (1.17.0-2+b1) ...
+Selecting previously unselected package libxcb-xfixes0:amd64.
+Preparing to unpack .../19-libxcb-xfixes0_1.17.0-2+b1_amd64.deb ...
+Unpacking libxcb-xfixes0:amd64 (1.17.0-2+b1) ...
+Selecting previously unselected package libxshmfence1:amd64.
+Preparing to unpack .../20-libxshmfence1_1.3.3-1_amd64.deb ...
+Unpacking libxshmfence1:amd64 (1.3.3-1) ...
+Selecting previously unselected package mesa-libgallium:amd64.
+Preparing to unpack .../21-mesa-libgallium_25.0.7-2+deb13u1_amd64.deb ...
+Unpacking mesa-libgallium:amd64 (25.0.7-2+deb13u1) ...
+Selecting previously unselected package libgbm1:amd64.
+Preparing to unpack .../22-libgbm1_25.0.7-2+deb13u1_amd64.deb ...
+Unpacking libgbm1:amd64 (25.0.7-2+deb13u1) ...
+Selecting previously unselected package libglvnd0:amd64.
+Preparing to unpack .../23-libglvnd0_1.7.0-1+b2_amd64.deb ...
+Unpacking libglvnd0:amd64 (1.7.0-1+b2) ...
+Selecting previously unselected package libxcb-glx0:amd64.
+Preparing to unpack .../24-libxcb-glx0_1.17.0-2+b1_amd64.deb ...
+Unpacking libxcb-glx0:amd64 (1.17.0-2+b1) ...
+Selecting previously unselected package libxxf86vm1:amd64.
+Preparing to unpack .../25-libxxf86vm1_1%3a1.1.4-1+b4_amd64.deb ...
+Unpacking libxxf86vm1:amd64 (1:1.1.4-1+b4) ...
+Selecting previously unselected package libvulkan1:amd64.
+Preparing to unpack .../26-libvulkan1_1.4.309.0-1_amd64.deb ...
+Unpacking libvulkan1:amd64 (1.4.309.0-1) ...
+Selecting previously unselected package libgl1-mesa-dri:amd64.
+Preparing to unpack .../27-libgl1-mesa-dri_25.0.7-2+deb13u1_amd64.deb ...
+Unpacking libgl1-mesa-dri:amd64 (25.0.7-2+deb13u1) ...
+Selecting previously unselected package libglx-mesa0:amd64.
+Preparing to unpack .../28-libglx-mesa0_25.0.7-2+deb13u1_amd64.deb ...
+Unpacking libglx-mesa0:amd64 (25.0.7-2+deb13u1) ...
+Selecting previously unselected package libglx0:amd64.
+Preparing to unpack .../29-libglx0_1.7.0-1+b2_amd64.deb ...
+Unpacking libglx0:amd64 (1.7.0-1+b2) ...
+Selecting previously unselected package libgl1:amd64.
+Preparing to unpack .../30-libgl1_1.7.0-1+b2_amd64.deb ...
+Unpacking libgl1:amd64 (1.7.0-1+b2) ...
+Selecting previously unselected package libwayland-client0:amd64.
+Preparing to unpack .../31-libwayland-client0_1.23.1-3_amd64.deb ...
+Unpacking libwayland-client0:amd64 (1.23.1-3) ...
+Selecting previously unselected package mesa-vulkan-drivers:amd64.
+Preparing to unpack .../32-mesa-vulkan-drivers_25.0.7-2+deb13u1_amd64.deb ...
+Unpacking mesa-vulkan-drivers:amd64 (25.0.7-2+deb13u1) ...
+Setting up libxcb-dri3-0:amd64 (1.17.0-2+b1) ...
+Setting up libwayland-server0:amd64 (1.23.1-3) ...
+Setting up libx11-xcb1:amd64 (2:1.8.12-1) ...
+Setting up libpciaccess0:amd64 (0.17-3+b3) ...
+Setting up libxcb-xfixes0:amd64 (1.17.0-2+b1) ...
+Setting up libcurl4t64:amd64 (8.14.1-2+deb13u7) ...
+Setting up libglvnd0:amd64 (1.7.0-1+b2) ...
+Setting up libxcb-glx0:amd64 (1.17.0-2+b1) ...
+Setting up libsensors-config (1:3.6.2-2) ...
+Setting up libcurl3t64-gnutls:amd64 (8.14.1-2+deb13u7) ...
+Setting up libxxf86vm1:amd64 (1:1.1.4-1+b4) ...
+Setting up libxcb-present0:amd64 (1.17.0-2+b1) ...
+Setting up libz3-4:amd64 (4.13.3-1) ...
+Setting up libcurl4-openssl-dev:amd64 (8.14.1-2+deb13u7) ...
+Setting up libxcb-sync1:amd64 (1.17.0-2+b1) ...
+Setting up libsensors5:amd64 (1:3.6.2-2) ...
+Setting up libvulkan1:amd64 (1.4.309.0-1) ...
+Setting up libxshmfence1:amd64 (1.3.3-1) ...
+Setting up libxcb-randr0:amd64 (1.17.0-2+b1) ...
+Setting up curl (8.14.1-2+deb13u7) ...
+Setting up libdrm-common (2.4.124-2) ...
+Setting up libwayland-client0:amd64 (1.23.1-3) ...
+Setting up libllvm19:amd64 (1:19.1.7-3+b1) ...
+Setting up libdrm2:amd64 (2.4.124-2) ...
+Setting up libdrm-amdgpu1:amd64 (2.4.124-2) ...
+Setting up mesa-vulkan-drivers:amd64 (25.0.7-2+deb13u1) ...
+Setting up libdrm-intel1:amd64 (2.4.124-2) ...
+Setting up mesa-libgallium:amd64 (25.0.7-2+deb13u1) ...
+Setting up libgbm1:amd64 (25.0.7-2+deb13u1) ...
+Setting up libgl1-mesa-dri:amd64 (25.0.7-2+deb13u1) ...
+Setting up libglx-mesa0:amd64 (25.0.7-2+deb13u1) ...
+Setting up libglx0:amd64 (1.7.0-1+b2) ...
+Setting up libgl1:amd64 (1.7.0-1+b2) ...
+Processing triggers for libc-bin (2.41-12) ...
+downloading uv 0.9.5 x86_64-unknown-linux-gnu
+no checksums to verify
+installing to /root/.local/bin
+  uv
+  uvx
+everything's installed!
+
+To add $HOME/.local/bin to your PATH, either restart your shell or run:
+
+    source $HOME/.local/bin/env (sh, bash, zsh)
+    source $HOME/.local/bin/env.fish (fish)
+  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current
+                                 Dload  Upload   Total   Spent    Left  Speed
+  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:01 --:--:--     0
+  0     0    0     0    0     0      0      0 --:--:--  0:00:02 --:--:--     0  0     0    0     0    0     0      0      0 --:--:--  0:00:02 --:--:--     0  0 38.8M    0  159k    0     0  41643      0  0:16:18  0:00:03  0:16:15 90755  1 38.8M    1  729k    0     0   147k      0  0:04:29  0:00:04  0:04:25  258k  3 38.8M    3 1417k    0     0   238k      0  0:02:46  0:00:05  0:02:41  372k  4 38.8M    4 1961k    0     0   283k      0  0:02:20  0:00:06  0:02:14  408k  6 38.8M    6 2569k    0     0   323k      0  0:02:02  0:00:07  0:01:55  515k  8 38.8M    8 3193k    0     0   357k      0  0:01:51  0:00:08  0:01:43  606k  9 38.8M    9 3769k    0     0   379k      0  0:01:44  0:00:09  0:01:35  610k 11 38.8M   11 4425k    0     0   404k      0  0:01:38  0:00:10  0:01:28  602k 12 38.8M   12 4983k    0     0   417k      0  0:01:35  0:00:11  0:01:24  604k 14 38.8M   14 5576k    0     0   431k      0  0:01:32  0:00:12  0:01:20  601k 15 38.8M   15 6150k    0     0   441k      0  0:01:30  0:00:13  0:01:17  590k 16 38.8M   16 6692k    0     0   448k      0  0:01:28  0:00:14  0:01:14  584k 18 38.8M   18 7172k    0     0   449k      0  0:01:28  0:00:15  0:01:13  547k 19 38.8M   19 7809k    0     0   461k      0  0:01:26  0:00:16  0:01:10  564k 21 38.8M   21 8462k    0     0   472k      0  0:01:24  0:00:17  0:01:07  578k 22 38.8M   22 9070k    0     0   479k      0  0:01:23  0:00:18  0:01:05  585k 24 38.8M   24 9598k    0     0   481k      0  0:01:22  0:00:19  0:01:03  579k 25 38.8M   25  9.9M    0     0   485k      0  0:01:21  0:00:20  0:01:01  597k 26 38.8M   26 10.3M    0     0   481k      0  0:01:22  0:00:21  0:01:01  548k 28 38.8M   28 11.0M    0     0   493k      0  0:01:20  0:00:22  0:00:58  571k 30 38.8M   30 11.6M    0     0   500k      0  0:01:19  0:00:23  0:00:56  580k 31 38.8M   31 12.3M    0     0   505k      0  0:01:18  0:00:24  0:00:54  600k 33 38.8M   33 12.8M    0     0   507k      0  0:01:18  0:00:25  0:00:53  600k 34 38.8M   34 13.4M    0     0   510k      0  0:01:17  0:00:26  0:00:51  639k 36 38.8M   36 14.0M    0     0   514k      0  0:01:17  0:00:27  0:00:50  609k 37 38.8M   37 14.5M    0     0   516k      0  0:01:17  0:00:28  0:00:49  593k 38 38.8M   38 15.1M    0     0   517k      0  0:01:16  0:00:29  0:00:47  578k 40 38.8M   40 15.6M    0     0   517k      0  0:01:16  0:00:30  0:00:46  567k 41 38.8M   41 16.0M    0     0   515k      0  0:01:17  0:00:31  0:00:46  545k 43 38.8M   43 16.7M    0     0   519k      0  0:01:16  0:00:32  0:00:44  547k 44 38.8M   44 17.1M    0     0   518k      0  0:01:16  0:00:33  0:00:43  530k 45 38.8M   45 17.8M    0     0   521k      0  0:01:16  0:00:34  0:00:42  544k 46 38.8M   46 18.0M    0     0   514k      0  0:01:17  0:00:35  0:00:42  496k 47 38.8M   47 18.5M    0     0   514k      0  0:01:17  0:00:36  0:00:41  506k 49 38.8M   49 19.0M    0     0   514k      0  0:01:17  0:00:37  0:00:40  481k 50 38.8M   50 19.6M    0     0   515k      0  0:01:17  0:00:38  0:00:39  498k 51 38.8M   51 20.1M    0     0   516k      0  0:01:16  0:00:39  0:00:37  485k 52 38.8M   52 20.5M    0     0   512k      0  0:01:17  0:00:40  0:00:37  503k 53 38.8M   53 20.8M    0     0   508k      0  0:01:18  0:00:41  0:00:37  462k 54 38.8M   54 21.3M    0     0   508k      0  0:01:18  0:00:42  0:00:36  463k 56 38.8M   56 21.8M    0     0   508k      0  0:01:18  0:00:43  0:00:35  452k 57 38.8M   57 22.4M    0     0   511k      0  0:01:17  0:00:44  0:00:33  464k 59 38.8M   59 23.0M    0     0   512k      0  0:01:17  0:00:45  0:00:32  510k 60 38.8M   60 23.4M    0     0   512k      0  0:01:17  0:00:46  0:00:31  545k 62 38.8M   62 24.4M    0     0   522k      0  0:01:16  0:00:47  0:00:29  637k 64 38.8M   64 25.0M    0     0   523k      0  0:01:15  0:00:48  0:00:27  658k 65 38.8M   65 25.6M    0     0   525k      0  0:01:15  0:00:49  0:00:26  652k 67 38.8M   67 26.1M    0     0   526k      0  0:01:15  0:00:50  0:00:25  653k 68 38.8M   68 26.7M    0     0   528k      0  0:01:15  0:00:51  0:00:24  677k 70 38.8M   70 27.3M    0     0   528k      0  0:01:15  0:00:52  0:00:23  595k 71 38.8M   71 27.8M    0     0   529k      0  0:01:15  0:00:53  0:00:22  586k 73 38.8M   73 28.4M    0     0   530k      0  0:01:14  0:00:54  0:00:20  582k 74 38.8M   74 29.0M    0     0   530k      0  0:01:14  0:00:55  0:00:19  574k 76 38.8M   76 29.5M    0     0   531k      0  0:01:14  0:00:56  0:00:18  569k 77 38.8M   77 30.2M    0     0   534k      0  0:01:14  0:00:57  0:00:17  596k 79 38.8M   79 30.8M    0     0   535k      0  0:01:14  0:00:58  0:00:16  595k 80 38.8M   80 31.4M    0     0   536k      0  0:01:14  0:00:59  0:00:15  606k 81 38.8M   81 31.7M    0     0   533k      0  0:01:14  0:01:00  0:00:14  568k 82 38.8M   82 32.0M    0     0   530k      0  0:01:14  0:01:01  0:00:13  514k 83 38.8M   83 32.6M    0     0   529k      0  0:01:15  0:01:03  0:00:12  473k 84 38.8M   84 32.9M    0     0   526k      0  0:01:15  0:01:03  0:00:12  426k 86 38.8M   86 33.7M    0     0   531k      0  0:01:14  0:01:04  0:00:10  466k 89 38.8M   89 34.7M    0     0   540k      0  0:01:13  0:01:05  0:00:08  616k 90 38.8M   90 35.2M    0     0   538k      0  0:01:13  0:01:06  0:00:07  639k 91 38.8M   91 35.7M    0     0   538k      0  0:01:13  0:01:07  0:00:06  648k 93 38.8M   93 36.4M    0     0   541k      0  0:01:13  0:01:08  0:00:05  737k 95 38.8M   95 37.0M    0     0   542k      0  0:01:13  0:01:09  0:00:04  691k 96 38.8M   96 37.6M    0     0   543k      0  0:01:13  0:01:10  0:00:03  587k 98 38.8M   98 38.1M    0     0   543k      0  0:01:13  0:01:11  0:00:02  610k 99 38.8M   99 38.7M    0     0   543k      0  0:01:13  0:01:12  0:00:01  616k100 38.8M  100 38.8M    0     0   540k      0  0:01:13  0:01:13 --:--:--  519k
+   Updating https://github.com/ChaoningZhang/MobileSAM.git (34bbbfdface3c18e5221aa7de6032d7220c6c6a1)
+    Updated https://github.com/ChaoningZhang/MobileSAM.git (34bbbfdface3c18e5221aa7de6032d7220c6c6a1)
+   Building mobile-sam @ git+https://github.com/ChaoningZhang/MobileSAM.git@34bbbfdface3c18e5221aa7de6032d7220c6c6a1
+      Built mobile-sam @ git+https://github.com/ChaoningZhang/MobileSAM.git@34bbbfdface3c18e5221aa7de6032d7220c6c6a1
+Downloading torch (166.6MiB)
+Downloading torchvision (1.8MiB)
+Downloading pygments (1.2MiB)
+Downloading opencv-python (63.9MiB)
+Downloading pandas (11.8MiB)
+Downloading pillow (6.8MiB)
+Downloading timm (2.4MiB)
+Downloading shapely (3.0MiB)
+Downloading numpy (16.0MiB)
+Downloading networkx (2.0MiB)
+Downloading hf-xet (4.2MiB)
+Downloading sympy (5.9MiB)
+ Downloading torchvision
+ Downloading pygments
+ Downloading networkx
+ Downloading timm
+ Downloading shapely
+ Downloading hf-xet
+ Downloading sympy
+ Downloading pillow
+ Downloading pandas
+ Downloading numpy
+ Downloading opencv-python
+ Downloading torch
+Installed 38 packages in 242ms
+============================= test session starts ==============================
+platform linux -- Python 3.11.14, pytest-8.4.1, pluggy-1.7.0
+rootdir: /tests
+plugins: json-ctrf-0.3.5, anyio-4.16.0
+collected 9 items
+
+../tests/test_outputs.py .....F..F                                       [100%]
+
+=================================== FAILURES ===================================
+_____________________________ test_mask_alignment ______________________________
+
+    def test_mask_alignment():
+        '''Test that the predicted masks align reasonably with the masks generated
+         by solution.sh '''
+        out_df = _read_polylines_csv("/app/test_output.csv")
+        correct_df = _read_polylines_csv("/app/correct_output.csv")
+        for (_, row_out), (_, row_correct) in zip(out_df.iterrows(), correct_df.iterrows()):
+            points_out = list(zip(row_out['coords_x'], row_out['coords_y']))
+            points_correct = list(zip(row_correct['coords_x'], row_correct['coords_y']))
+            iou = calculate_iou(np.array(points_out), np.array(points_correct))
+>           assert iou >= 0.5, f"IoU is too low: {iou}"
+E           AssertionError: IoU is too low: 0.49455337690631807
+E           assert 0.49455337690631807 >= 0.5
+
+/tests/test_outputs.py:221: AssertionError
+__________________________ test_coords_are_flat_lists __________________________
+
+    def test_coords_are_flat_lists():
+        """
+        Checks that 'coords_x' and 'coords_y' columns contain flat lists of numbers,
+        allowing for them to be stored as strings.
+        """
+        df = pd.read_csv("/app/test_output.csv")
+        for col in ['coords_x', 'coords_y']:
+            for index, value in df[col].items():
+                parsed_value = None
+                if isinstance(value, str):
+                    try:
+                        # Use ast.literal_eval for safe evaluation of string
+                        parsed_value = ast.literal_eval(value)
+                    except (ValueError, SyntaxError):
+                        assert False, (f"Row {index}, column '{col}': "
+                                       f"could not parse string.")
+                elif isinstance(value, (list, np.ndarray)):
+                    parsed_value = value
+                else:
+                    assert False, (f"Row {index}, column '{col}': value is"
+                                   f" not a list or string (got {type(value)}).")
+    
+>               assert isinstance(parsed_value, list), \
+                    (f"Row {index}, column '{col}': parsed value is "
+                     f"not a list (got {type(parsed_value)}).")
+E               AssertionError: Row 0, column 'coords_x': parsed value is not a list (got <class 'tuple'>).
+E               assert False
+E                +  where False = isinstance((73, 73, 119, 135, 139, 135, ...), list)
+
+/tests/test_outputs.py:280: AssertionError
+==================================== PASSES ====================================
+_______________________________ test_run_script ________________________________
+----------------------------- Captured stdout call -----------------------------
+image 378x368, 32 rows, 32 refinable masks
+  rectangles to convert: 15, polylines to refine: 17
+refined 32/32 masks
+  contested pixels resolved by priority : 1143
+  polygons still overlapping (pixels) : 0
+  image guided / ellipse fallbacks    : 0
+  outputs that are still rectangles   : 0
+  vertices per polyline: min 7, mean 13.5, max 25
+  wrote /app/test_output.csv
+----------------------------- Captured stderr call -----------------------------
+MobileSAM:   0%|          | 0/32 [00:00<?, ?cell/s]MobileSAM:   3%|▎         | 1/32 [00:07<03:50,  7.43s/cell]MobileSAM:   6%|▋         | 2/32 [00:09<02:01,  4.05s/cell]MobileSAM:   9%|▉         | 3/32 [00:10<01:25,  2.94s/cell]MobileSAM:  12%|█▎        | 4/32 [00:12<01:08,  2.43s/cell]MobileSAM:  16%|█▌        | 5/32 [00:14<00:57,  2.14s/cell]MobileSAM:  19%|█▉        | 6/32 [00:15<00:50,  1.95s/cell]MobileSAM:  22%|██▏       | 7/32 [00:17<00:46,  1.84s/cell]MobileSAM:  25%|██▌       | 8/32 [00:18<00:42,  1.78s/cell]MobileSAM:  28%|██▊       | 9/32 [00:20<00:40,  1.75s/cell]MobileSAM:  31%|███▏      | 10/32 [00:22<00:37,  1.71s/cell]MobileSAM:  34%|███▍      | 11/32 [00:23<00:34,  1.66s/cell]MobileSAM:  38%|███▊      | 12/32 [00:25<00:33,  1.68s/cell]MobileSAM:  41%|████      | 13/32 [00:27<00:32,  1.71s/cell]MobileSAM:  44%|████▍     | 14/32 [00:28<00:30,  1.70s/cell]MobileSAM:  47%|████▋     | 15/32 [00:30<00:28,  1.68s/cell]MobileSAM:  50%|█████     | 16/32 [00:32<00:26,  1.66s/cell]MobileSAM:  53%|█████▎    | 17/32 [00:33<00:24,  1.65s/cell]MobileSAM:  56%|█████▋    | 18/32 [00:35<00:23,  1.65s/cell]MobileSAM:  59%|█████▉    | 19/32 [00:37<00:21,  1.65s/cell]MobileSAM:  62%|██████▎   | 20/32 [00:38<00:19,  1.63s/cell]MobileSAM:  66%|██████▌   | 21/32 [00:40<00:18,  1.65s/cell]MobileSAM:  69%|██████▉   | 22/32 [00:42<00:16,  1.66s/cell]MobileSAM:  72%|███████▏  | 23/32 [00:43<00:15,  1.67s/cell]MobileSAM:  75%|███████▌  | 24/32 [00:45<00:13,  1.65s/cell]MobileSAM:  78%|███████▊  | 25/32 [00:47<00:11,  1.66s/cell]MobileSAM:  81%|████████▏ | 26/32 [00:48<00:09,  1.66s/cell]MobileSAM:  84%|████████▍ | 27/32 [00:50<00:08,  1.65s/cell]MobileSAM:  88%|████████▊ | 28/32 [00:51<00:06,  1.65s/cell]MobileSAM:  91%|█████████ | 29/32 [00:53<00:04,  1.63s/cell]MobileSAM:  94%|█████████▍| 30/32 [00:55<00:03,  1.63s/cell]MobileSAM:  97%|█████████▋| 31/32 [00:56<00:01,  1.68s/cell]MobileSAM: 100%|██████████| 32/32 [00:58<00:00,  1.71s/cell]MobileSAM: 100%|██████████| 32/32 [00:58<00:00,  1.84s/cell]
+=========================== short test summary info ============================
+PASSED ../tests/test_outputs.py::test_python_file_exists
+PASSED ../tests/test_outputs.py::test_run_script
+PASSED ../tests/test_outputs.py::test_csv_output_exists
+PASSED ../tests/test_outputs.py::test_csv_shape_cols
+PASSED ../tests/test_outputs.py::test_masks_are_no_longer_rect
+PASSED ../tests/test_outputs.py::test_no_polyline_overlaps
+PASSED ../tests/test_outputs.py::test_single_contiguous_mask_per_cell
+FAILED ../tests/test_outputs.py::test_mask_alignment - AssertionError: IoU is...
+FAILED ../tests/test_outputs.py::test_coords_are_flat_lists - AssertionError:...
+==================== 2 failed, 7 passed in 64.86s (0:01:04) ====================

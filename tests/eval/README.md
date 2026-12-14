@@ -3,9 +3,10 @@
 Not part of the ctest suite: these files drive proJV through Harbor, the
 runner behind Terminal-Bench 2.x. Nothing here runs on a normal build.
 
-| File | What it is |
+| Path | What it is |
 |---|---|
-| `projv_agent.py` | `ProjvAgent(BaseInstalledAgent)`: unpacks the release into the task container and runs `proJV_tui run -p ... --approve always --jsonl` |
+| `projv_agent.py` | `ProjvAgent(BaseInstalledAgent)`: unpacks the release into the task container and runs `proJV_tui run -p ... --approve always --jsonl`; writes the session DB and transcript to `/logs/artifacts` |
+| `results/` | the Terminal-Bench 2.1 snapshot: per-task JSONL for both arms and the verifier stdout (see `results/README.md`) |
 
 Usage, from a machine with Harbor installed:
 
@@ -25,6 +26,5 @@ Two things the adapter must set, or the run scores zero for the wrong reason:
 - `--max-turns 400`: proJV's own loop stops at the ceiling; the task's wall
   clock is Harbor's.
 
-The helper scripts under `scripts/bench/` own the environment-specific parts
-(Docker mirrors, image pre-pull, arm runner, result merge); see
-`doc/review/benchmark_run.md`.
+Results and caveats: `docs/en/09_benchmark.md` / `docs/zh/09_benchmark.md`.
+Setup, one-command run and resume: `scripts/bench/README.md`.

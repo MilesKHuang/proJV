@@ -64,7 +64,7 @@ row without a tool call stop it.
 </p>
 
 <p align="center">
-  <img src="assets/pet.gif" width="532" alt="what it built actually runs: a cat on the desktop, right-click to pet it or feed it"/>
+  <img src="assets/pet.gif" width="232" alt="what it built actually runs: a cat on the desktop, right-click to pet it or feed it"/>
   <br/>
   <sub>…and what it built is running on the desktop: pet it and it purrs; right-click to feed it, let it nap</sub>
 </p>
@@ -144,6 +144,20 @@ Set the palette however you like and switch it in one click — your workspace, 
 
 ---
 
+## Benchmark
+
+Terminal-Bench 2.1, 89 tasks, `deepseek-flash`.
+
+| arm | passed | scored | pass@1 |
+|---|---:|---:|---:|
+| plain | 59 | 86 | 68.6% |
+| wish | 58 | 81 | 71.6% |
+
+Not a full run: the conditions were harsh (mainland China, WSL + VPN + Docker —
+disconnects, broken images, timeouts, VPN drops). 8 of 89 tasks have no score,
+and one plain judgement is invalid. Help completing the full run is welcome.
+Details: [English](docs/en/09_benchmark.md) · [简体中文](docs/zh/09_benchmark.md).
+
 ## How to start
 
 ### Use the app
@@ -216,6 +230,7 @@ SQLite. The architecture, and what each split bought:
 | [05 engine](docs/en/05_engine.md) | turns, sessions, tools, the SDK surface |
 | [advanced/](docs/en/advanced/architecture.md) | context budget, custom tools, turn loop, approval, squads, architecture |
 | [06 reference](docs/en/06_reference.md) | commands, keys, config fields, tools |
+| [09 benchmark](docs/en/09_benchmark.md) | Terminal-Bench 2.1 results, the tasks without a score, how they are counted |
 
 Every line of proJV — engine, terminal UI, window, this SDK — was written by proJV itself: four hundred
 commits, one agent, nobody typing for it.
