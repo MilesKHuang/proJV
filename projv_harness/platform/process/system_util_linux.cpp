@@ -1,4 +1,4 @@
-// proJV -- Linux system utilities
+// proJV -- POSIX system utilities (Linux, and macOS through the same file)
 #include "platform/process/isystem_util.h"
 
 #ifndef _WIN32
@@ -6,21 +6,37 @@
 #include <signal.h>
 #include <execinfo.h>
 #include <fcntl.h>
+#include <climits>
 #include <cstdlib>
 #include <cstring>
 #include <cstdio>
 #include <ctime>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <functional>
 #include <string>
 #include <system_error>
 #include <utility>
+#if defined(__APPLE__)
+#include <mach-o/dyld.h> // _NSGetExecutablePath: the executable path without /proc
+#endif
 
-namespace fs = std::filesystem;
 
 class SystemUtilLinux : public ISystemUtil {
   public:
     std::string GetExeDir() override {
+#if defined(__APPLE__)
+        // macOS has no /proc. _NSGetExecutablePath gives the path as invoked (it
+        // may hold ".."), so realpath() normalises it first.
+        char raw[PATH_MAX] = {};
+        uint32_t size = sizeof(raw);
+        if (_NSGetExecutablePath(raw, &size) == 0) {
+            char resolved[PATH_MAX] = {};
+            if (realpath(raw, resolved) != nullptr)
+                return fs::path(resolved).parent_path().string();
+            return fs::path(raw).parent_path().string();
+        }
+        return fs::current_path().string();
+#else
         char buf[4096] = {};
         ssize_t n = readlink("/proc/self/exe", buf, sizeof(buf) - 1);
         if (n > 0) {
@@ -28,6 +44,7 @@ class SystemUtilLinux : public ISystemUtil {
             return fs::path(buf).parent_path().string();
         }
         return fs::current_path().string();
+#endif
     }
 
     std::string GetUserConfigDir() override { return GetExeDir() + "/projv_files"; }
@@ -66,7 +83,11 @@ class SystemUtilLinux : public ISystemUtil {
     void OpenUrl(const std::string& url) override {
         pid_t pid = fork();
         if (pid == 0) {
+#if defined(__APPLE__)
+            execlp("open", "open", url.c_str(), (char*)nullptr);
+#else
             execlp("xdg-open", "xdg-open", url.c_str(), (char*)nullptr);
+#endif
             _exit(1);
         }
     }

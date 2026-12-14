@@ -5,7 +5,7 @@
 
 #include <algorithm>
 #include <chrono>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <set>
 
 #ifdef _WIN32
@@ -15,7 +15,6 @@
 namespace mcp {
 namespace {
 
-namespace fs = std::filesystem;
 
 std::string describeError(const nlohmann::json& e) {
     if (!e.is_object()) return e.dump();

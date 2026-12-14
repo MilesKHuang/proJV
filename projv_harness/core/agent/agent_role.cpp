@@ -90,6 +90,12 @@ TurnResult Agent::runRoleTurn(const std::string& message, const TurnParams& para
     } readOnlyGuard;
     setReadOnlyTurn(!params.mayWrite);
 
+    // The host's write veto, on this thread for this turn (PlatformHooks::canWrite).
+    struct HostWriteHookGuard {
+        ~HostWriteHookGuard() { clearHostWriteHook(); }
+    } hostWriteHookGuard;
+    if (hostWriteHook_) ::setHostWriteHook(hostWriteHook_);
+
     session.addMessage(Message::User(message));
 
     // The declaration decides how it behaves (approval, publishing, plugins); the

@@ -1,4 +1,5 @@
 #pragma once
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -99,3 +100,20 @@ std::string describeWriteScope();
 // so every other turn behaves exactly as before.
 void setReadOnlyTurn(bool readOnly);
 bool readOnlyTurn();
+
+// --- per-thread host write veto (PlatformHooks::canWrite) -------------------
+//
+// A host may have rules the roots cannot express (Android's scoped storage).
+// When it installs a predicate, every write that already passed the root check
+// asks it once more; false refuses the write with the same
+// __WORKSPACE_VIOLATION__ reply. Per-THREAD for the same reason the write scope
+// is: the agent hands the hook to the turn thread when a turn starts and takes
+// it back when the turn ends (Agent::runTurnLoop / Agent::runRoleTurn), so a
+// second harness on another thread never sees this one's rules.
+//
+// No hook installed = every write the roots allow is allowed: the desktop
+// behaviour, unchanged.
+using HostWriteHook = std::function<bool(const std::string&)>;
+void setHostWriteHook(HostWriteHook hook);
+void clearHostWriteHook();
+bool hostWriteAllowed(const std::string& resolvedPath); // true when no hook is set

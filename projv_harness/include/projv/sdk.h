@@ -44,10 +44,37 @@ enum class ApprovalMode { Strict, Balanced, Loose };
 
 // Which built-in tools this harness carries (design 6.3):
 //   All      -- everything: files, shell, web, python, squads, images, fan-out;
+//   NoShell  -- everything that works in-process (files, search, edit, memory,
+//               web, fan-out, squads, images) but nothing that needs a child
+//               process: no exec_shell, no task_output, no format_file, no
+//               pytool. This is the dial for a platform with no shell at all
+//               (Android) and for a host that wants a file+web agent;
 //   ReadOnly -- read_file/list_dir/file_search/grep_files + web reads + the
 //               read-only fan-out, and nothing that writes or runs;
 //   None     -- no built-in tool at all. customTools still register.
-enum class BuiltinTools { All, ReadOnly, None };
+enum class BuiltinTools { All, NoShell, ReadOnly, None };
+
+// Host rules the roots cannot express. Unset members mean "the platform has no
+// opinion" -- the desktop behaviour, byte for byte.
+struct PlatformHooks {
+    // Asked before a write that already passed the root check. false refuses the
+    // write with the usual __WORKSPACE_VIOLATION__ reply. On Android this is the
+    // scoped-storage question ("may this app write there at all?").
+    //
+    // Installed on the turn thread when a turn starts and cleared when it ends
+    // (the same lifetime as the batch write scope).
+    std::function<bool(const std::string&)> canWrite;
+
+    // One read-only resource the host keeps inside its own package (Android
+    // assets, an embedded archive) instead of on disk: the bytes, or "" when it
+    // has none. A path ending in '/' is a listing of that directory, one entry
+    // per line -- that is how a host that ships its prompts in an APK tells the
+    // loader which prompt files exist. Paths are relative to the harness's
+    // install root and use '/', e.g. "prompts/assistant.md".
+    //
+    // Process-wide (no thread_local): reading an asset is a pure lookup.
+    std::function<std::string(const std::string&)> readAsset;
+};
 
 // Recognised in activate(). The value names the command family; submit() remains the
 // only parser (design 3.5).
@@ -187,6 +214,14 @@ struct HarnessConfig {
     // Rebuild the per-turn blocks (capability map, memory, TODO, wish) on every turn.
     // Off means "one short conversation, nothing derived" -- what a probe wants.
     bool dynamicBlocks = true;
+    // The prompt text of the [MEMORY] block: the header that tells the model what
+    // the three fixed sections (Profile / Doing / Achievement) are for. Empty =
+    // the built-in text. Only the prompt changes -- the schema, the per-item and
+    // per-section caps and the trim order are the engine's and stay.
+    std::string memoryPrompt;
+    // Host rules the roots cannot express (scoped storage, packaged assets).
+    // Empty = the desktop behaviour.
+    PlatformHooks platform;
     int maxTokens = 0; // 0 = the engine's default
     double temperature = 0.0;
     std::string reasoningEffort; // none | low | high | max; empty = the engine's default

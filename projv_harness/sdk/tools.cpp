@@ -28,11 +28,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <set>
 #include <utility>
 #include "platform/app/paths.h"
-namespace fs = std::filesystem;
 
 namespace {
 
@@ -70,10 +69,18 @@ std::string askReadOnly(DeepSeekClient& client, ToolRegistry& session, const Too
 // the two tables would drift.
 void Engine::registerCapabilityTools(ToolRegistry& reg, const ToolPaths& paths,
                                              IProcessRunner* runner) {
-    registerShellTool(reg, paths, runner, &taskRegistry_);
-    registerTaskOutputTool(reg, &taskRegistry_);
+    // BuiltinTools::NoShell keeps every tool that works in-process and drops the
+    // ones that need a child process: exec_shell and task_output (a background
+    // task IS a shell), and format_file (it runs clang-format). This is the dial
+    // for a platform with no shell at all (Android) and for a host that wants a
+    // pure file+web agent -- the model never sees a tool it cannot run.
+    const bool processTools = builtin_ != BuiltinTools::NoShell;
+    if (processTools) {
+        registerShellTool(reg, paths, runner, &taskRegistry_);
+        registerTaskOutputTool(reg, &taskRegistry_);
+    }
     registerFileTools(reg, paths);
-    registerFormatTool(reg, paths, runner, config_.clangFormatPath);
+    if (processTools) registerFormatTool(reg, paths, runner, config_.clangFormatPath);
     registerMdFileTool(reg, paths);
     registerEditFileTool(reg, paths);
     registerFileSearchTool(reg, paths);

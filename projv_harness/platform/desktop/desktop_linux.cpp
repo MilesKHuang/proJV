@@ -23,11 +23,10 @@
 #ifndef _WIN32
 
 #include <cstdlib>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <string>
 
-namespace fs = std::filesystem;
 
 namespace {
 

@@ -4,13 +4,12 @@
 #include "core/tool/registry.h"
 #include "core/tool/tool_paths.h"
 
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <sstream>
 #include <string>
 #include <system_error>
 #include <vector>
 
-namespace fs = std::filesystem;
 
 namespace {
 

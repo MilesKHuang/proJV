@@ -13,11 +13,10 @@ static constexpr const char* TOOL_PARAM_PATTERN =
     "Filename pattern to search for (supports wildcards)";
 static constexpr const char* TOOL_PARAM_SEARCH_PATH =
     "Base directory to search (default: workspace root)";
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <regex>
 
-namespace fs = std::filesystem;
 
 namespace {
 

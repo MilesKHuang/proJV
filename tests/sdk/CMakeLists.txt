@@ -23,6 +23,7 @@ set(SDK_TESTS
     cancel_goal
     mcp_row_goal
     tools_goal
+    platform_goal
 )
 
 # A squad is a folder (config.json + tools/*.json); two goal files read one from here.

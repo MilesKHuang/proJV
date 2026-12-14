@@ -33,11 +33,10 @@ static constexpr const char* TOOL_GREP_FILES_DESC =
 static constexpr size_t MAX_WRITE_CONTENT_SIZE = 8 * 1024;
 
 #include <sstream>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <regex>
 #include <algorithm>
 
-namespace fs = std::filesystem;
 
 // -- Directories to skip during recursive traversal -----------------
 // Shared by findSimilarFiles and grep_files to avoid crawling huge
@@ -202,7 +201,6 @@ static std::string readFileRange(const std::string& path, int startLine, int end
 // This is the "safety net" -- even without project context injection,
 // the LLM gets immediate feedback about where the file actually lives.
 static std::string findSimilarFiles(const std::string& failedPath, const std::string& workspace) {
-    namespace fs = std::filesystem;
     std::error_code ec;
 
     // Extract just the filename from the failed path

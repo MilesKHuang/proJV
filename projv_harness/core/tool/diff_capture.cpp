@@ -3,14 +3,13 @@
 #include <algorithm>
 #include <cstdint>
 #include <cstdio>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <iterator>
 #include <system_error>
 #include <utility>
 #include <vector>
 
-namespace fs = std::filesystem;
 
 namespace diff_capture {
 namespace {

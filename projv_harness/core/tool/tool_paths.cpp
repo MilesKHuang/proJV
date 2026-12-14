@@ -1,9 +1,8 @@
 #include "core/tool/tool_paths.h"
 
 #include <cctype>
-#include <filesystem>
+#include "platform/fs_compat.h"
 
-namespace fs = std::filesystem;
 
 const char* const kWorkspaceViolationPrefix = "__WORKSPACE_VIOLATION__:";
 
@@ -168,6 +167,14 @@ std::string ToolPaths::resolve(const std::string& rawPath, bool forWrite,
                "\nRead it if you need its content, or ask the dispatcher to hand you the "
                "file; do not try to write it again.";
     }
+    // Last word: the host's own rule (PlatformHooks::canWrite). The roots said yes;
+    // on Android the app's storage policy may still say no.
+    if (forWrite && !hostWriteAllowed(resolved)) {
+        return std::string(kWorkspaceViolationPrefix) + " Path '" + rawPath +
+               "' was refused by the host: it is inside the workspace, but this app is not "
+               "allowed to write there.\nWrite somewhere the host allows, or tell the user "
+               "that this location is read-only for the app.";
+    }
     outResolved = resolved;
     return "";
 }
@@ -175,7 +182,26 @@ std::string ToolPaths::resolve(const std::string& rawPath, bool forWrite,
 namespace {
 thread_local std::vector<std::string> g_writeScope;
 thread_local bool g_readOnlyTurn = false;
+thread_local HostWriteHook g_hostWriteHook;
 } // namespace
+
+void setHostWriteHook(HostWriteHook hook) {
+    g_hostWriteHook = std::move(hook);
+}
+
+void clearHostWriteHook() {
+    g_hostWriteHook = HostWriteHook();
+}
+
+bool hostWriteAllowed(const std::string& resolvedPath) {
+    if (!g_hostWriteHook) return true;
+    try {
+        return g_hostWriteHook(resolvedPath);
+    } catch (...) {
+        // A host hook that throws has not said yes.
+        return false;
+    }
+}
 
 void setReadOnlyTurn(bool readOnly) {
     g_readOnlyTurn = readOnly;

@@ -18,12 +18,11 @@
 #include <atomic>
 #include <chrono>
 #include <ctime>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <iterator>
 #include <thread>
 
-namespace fs = std::filesystem;
 
 namespace projv {
 namespace {

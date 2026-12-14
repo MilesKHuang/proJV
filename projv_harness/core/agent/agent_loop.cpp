@@ -27,7 +27,7 @@
 #include <chrono>
 #include "client/api_errors.h"
 #include <ctime>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <iterator>
 #include <map>
 #include <sstream>
@@ -109,6 +109,15 @@ bool Agent::exchangeOnce(const ChatRequest& req, const TurnParams& params,
 
 TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy) {
     TurnResult result;
+    // The host's write veto lives on the turn thread, installed when the turn
+    // starts and cleared on every exit path -- the lifetime the batch write
+    // scope has (agent_role.cpp). No hook = nothing installed, desktop as before.
+    struct HostWriteHookGuard {
+        ~HostWriteHookGuard() { clearHostWriteHook(); }
+    } hostWriteHookGuard;
+    // Qualified: Agent has a member that stores the hook, and an unqualified call
+    // here would reach the member instead of the thread_local installer.
+    if (hostWriteHook_) ::setHostWriteHook(hostWriteHook_);
     const bool report = policy.reportProtocol;
     const std::string verb = params.submitTool;
     const int maxIters =

@@ -5,6 +5,7 @@
 #include "core/agent/persist_sink.h"
 #include "core/store/snapshot.h"
 #include "core/tool/delete_guard.h"
+#include "core/tool/tool_paths.h"
 #include "client/deepseek.h"
 #include "core/tool/registry.h"
 #include "core/context/todo.h"
@@ -386,6 +387,11 @@ class Agent {
     // describe a different tool set than the request carries.
     const std::vector<std::string>& getAllowedTools() const { return allowedTools_; }
     void setWorkspacePath(const std::string& ws) { workspacePath_ = ws; }
+    // The host's write veto (PlatformHooks::canWrite). Stored here and installed
+    // on the turn thread for the length of every turn (runTurnLoop /
+    // runRoleTurn), cleared on every exit path -- the same lifetime the batch
+    // write scope has. Empty = the roots alone decide.
+    void setHostCanWrite(HostWriteHook hook) { hostWriteHook_ = std::move(hook); }
     void setContextWindow(size_t window) {
         configContextWindow = window;
         contextBudget = Session::computeContextBudget(effectiveContextWindow(), configMaxTokens);
@@ -643,6 +649,9 @@ class Agent {
 
     std::string turnNudge_;
     std::string turnSkillBlock_; // this turn only; cleared when the turn ends
+    // The host's write veto, installed on the turn thread for one turn (see
+    // setHostWriteHook). Empty on every desktop session.
+    HostWriteHook hostWriteHook_;
     std::string model_ = "deepseek-flash";
     std::string workspacePath_;
     std::string systemPrompt_;

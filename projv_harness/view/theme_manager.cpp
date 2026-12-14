@@ -2,11 +2,10 @@
 #include "view/theme_manager.h"
 
 #include <cstdio>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <sstream>
 
-namespace fs = std::filesystem;
 
 const char* ThemeManager::builtinName0 = "Obsidian";
 const char* ThemeManager::builtinName1 = "Light";

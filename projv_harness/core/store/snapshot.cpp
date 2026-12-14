@@ -12,7 +12,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <ctime>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <map>
 #include <memory>
@@ -22,7 +22,6 @@
 #include <vector>
 #include "platform/app/paths.h"
 
-namespace fs = std::filesystem;
 
 namespace snapshot {
 namespace {
@@ -39,6 +38,15 @@ constexpr size_t kMaxOpenTurns = 8;
 // Directories that never belong to a turn's work. Mirrors the lists in
 // file_tool.cpp / project_context.cpp; the snapshot copy additionally excludes
 // the store itself and the whole projv_files tree (see scan()).
+namespace {
+// std::string::starts_with is C++20; this project builds as C++17 so the old
+// macOS toolchains can compile it.
+bool startsWith(const std::string& s, const char* prefix) {
+    const std::string p(prefix);
+    return s.size() >= p.size() && s.compare(0, p.size(), p) == 0;
+}
+} // namespace
+
 bool isSkippedDir(const std::string& name) {
     static const char* k[] = {".git",        ".svn",          ".hg",         ".vs",    ".vscode",
                               ".idea",       "Debug",         "Release",     "x64",    "x86",
@@ -55,8 +63,8 @@ bool isSkippedDir(const std::string& name) {
     // merely starts with the word -- `builder` -- is source and stays tracked, which
     // is why the prefix carries the separator.
     if (name == "build") return true;
-    if (name.starts_with("build-") || name.starts_with("build_")) return true;
-    if (name.starts_with("cmake-build")) return true;
+    if (startsWith(name, "build-") || startsWith(name, "build_")) return true;
+    if (startsWith(name, "cmake-build")) return true;
     return false;
 }
 

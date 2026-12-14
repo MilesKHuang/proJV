@@ -17,9 +17,8 @@
 #include <projv/sdk.h>
 
 #include <algorithm>
-#include <filesystem>
+#include "platform/fs_compat.h"
 
-namespace fs = std::filesystem;
 
 namespace {
 

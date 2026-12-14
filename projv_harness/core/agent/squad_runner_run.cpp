@@ -8,13 +8,12 @@
 #include "common/debug_log.h"
 #include <algorithm>
 #include <cctype>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <iterator>
 #include <sstream>
 #include <thread>
 #include "platform/app/paths.h"
-namespace fs = std::filesystem;
 #include "core/agent/squad_runner_internal.h"
 
 void SquadRunner::run(const std::string& squadName, const std::string& topic) {

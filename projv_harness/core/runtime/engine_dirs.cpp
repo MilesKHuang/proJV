@@ -16,9 +16,8 @@
 #include "core/runtime/engine.h"
 #include "platform/app/paths.h"
 
-#include <filesystem>
+#include "platform/fs_compat.h"
 
-namespace fs = std::filesystem;
 
 namespace {
 

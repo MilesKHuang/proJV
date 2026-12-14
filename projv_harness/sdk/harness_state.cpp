@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include "platform/fs_compat.h"
 
 namespace projv {
 
@@ -132,7 +133,7 @@ void Harness::clearGrants() {
     // too, or the next start would bring every grant back.
     if (!impl_->cfg.rememberGrantsIn.empty()) {
         std::error_code ec;
-        std::filesystem::remove(impl_->cfg.rememberGrantsIn, ec);
+        fs::remove(impl_->cfg.rememberGrantsIn, ec);
     }
 }
 
@@ -340,8 +341,8 @@ std::vector<std::string> readGrantFile(const std::string& path) {
 void appendGrantFile(const std::string& path, const std::string& command) {
     if (path.empty() || command.empty()) return;
     std::error_code ec;
-    const std::filesystem::path p(path);
-    if (p.has_parent_path()) std::filesystem::create_directories(p.parent_path(), ec);
+    const fs::path p(path);
+    if (p.has_parent_path()) fs::create_directories(p.parent_path(), ec);
     std::ofstream out(path, std::ios::app | std::ios::binary);
     if (!out) return;
     out << command << '\n';

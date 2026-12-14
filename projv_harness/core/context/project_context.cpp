@@ -2,14 +2,13 @@
 #include "core/context/project_context.h"
 
 #include <algorithm>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <iterator>
 #include <sstream>
 #include <string>
 #include <vector>
 
-namespace fs = std::filesystem;
 
 namespace {
 

@@ -11,9 +11,8 @@
 #include "platform/app/log_files.h"
 #include "platform/process/isystem_util.h"
 
-#include <filesystem>
+#include "platform/fs_compat.h"
 
-namespace fs = std::filesystem;
 
 namespace projv {
 
@@ -58,6 +57,8 @@ Engine::BuiltinTools toEngine(BuiltinTools b) {
         return Engine::BuiltinTools::None;
     case BuiltinTools::ReadOnly:
         return Engine::BuiltinTools::ReadOnly;
+    case BuiltinTools::NoShell:
+        return Engine::BuiltinTools::NoShell;
     case BuiltinTools::All:
     default:
         return Engine::BuiltinTools::All;

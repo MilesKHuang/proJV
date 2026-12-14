@@ -7,12 +7,11 @@
 #include <cctype>
 #include <cstdio>
 #include <cstdlib>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <sstream>
 #include <system_error>
 
-namespace fs = std::filesystem;
 
 #ifdef _WIN32
 #include <windows.h>

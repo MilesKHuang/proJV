@@ -13,7 +13,7 @@
 #include <chrono>
 #include "client/api_errors.h"
 #include <ctime>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <iterator>
 #include <sstream>
 #include <set>

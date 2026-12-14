@@ -30,6 +30,26 @@ if(WIN32)
         ${SRC_DIR}/platform/process/system_util_win.cpp
         ${SRC_DIR}/platform/system/system_stats_win.cpp
     )
+elseif(ANDROID)
+    # Android has no /bin/sh an app may exec (SELinux) and no fork/exec for the
+    # app sandbox, so there is NO process backend here and none is wanted -- not
+    # even a stub file that pretends. CreateProcessRunner() lives in
+    # system_util_android.cpp and returns nullptr; BuiltinTools::NoShell keeps
+    # every tool that would need one out of the table.
+    list(APPEND PROJV_PLATFORM_SOURCES
+        ${SRC_DIR}/platform/process/system_util_android.cpp
+        ${SRC_DIR}/platform/system/system_stats_android.cpp
+    )
+elseif(APPLE)
+    # macOS reuses the POSIX pair: fork/exec/setpgid and waitpid are the same
+    # API. What differs is inside those two files, guarded by __APPLE__: /proc
+    # does not exist, so the executable path comes from _NSGetExecutablePath and
+    # per-process numbers from libproc.
+    list(APPEND PROJV_PLATFORM_SOURCES
+        ${SRC_DIR}/platform/process/process_runner_linux.cpp
+        ${SRC_DIR}/platform/process/system_util_linux.cpp
+        ${SRC_DIR}/platform/system/system_stats_linux.cpp
+    )
 else()
     list(APPEND PROJV_PLATFORM_SOURCES
         ${SRC_DIR}/platform/process/process_runner_linux.cpp

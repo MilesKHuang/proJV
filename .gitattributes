@@ -1,0 +1,7 @@
+# The four baseline artifacts are compared byte for byte (tests/baseline/run.py,
+# write_canonical) and are stored with LF. With core.autocrlf=true a Windows
+# checkout rewrites them to CRLF and the gate then reports all four as DIFF
+# although nothing changed, so pin them.
+tests/baseline/*.jsonl text eol=lf
+tests/baseline/*.json text eol=lf
+tests/baseline/counts.txt text eol=lf

@@ -39,12 +39,16 @@ bool ensureMemoryFile(const std::string& file = std::string());
 
 // The [MEMORY] block for one request. Empty when no item is stored: a fresh
 // install must send exactly the bytes it sent before this feature existed.
-std::string buildMemoryBlock(const std::string& file = std::string());
+// `prompt` (PlatformHooks' memoryPrompt / HarnessConfig::memoryPrompt) replaces
+// the built-in block header; empty keeps it verbatim.
+std::string buildMemoryBlock(const std::string& file = std::string(),
+                             const std::string& prompt = std::string());
 
 // -- pure core (tested without touching the disk) ------------------------
 // Parse `text`, drop the oldest items until every cap holds, and render the
-// [MEMORY] block. Empty when nothing is stored.
-std::string buildBlockFromText(const std::string& text);
+// [MEMORY] block. Empty when nothing is stored. `prompt` as in buildMemoryBlock.
+std::string buildBlockFromText(const std::string& text,
+                               const std::string& prompt = std::string());
 
 // Apply one update to the file's text and return the new text. `section` is
 // profile|doing|achievement, `action` is append|replace; `itemText` is one line

@@ -6,11 +6,10 @@
 
 #include <algorithm>
 #include <cctype>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <string>
 #include <vector>
 
-namespace fs = std::filesystem;
 
 namespace image_input {
 namespace {
@@ -22,10 +21,20 @@ std::string trimCopy(const std::string& s) {
     return s.substr(b, e - b + 1);
 }
 
-// C++20: std::filesystem::path::u8string() yields std::u8string.
+// path::u8string() returns std::string under C++17 and std::u8string under C++20
+// (char8_t). This wrapper hands back the UTF-8 bytes either way, which is what
+// makes the project build as both standards. Under PROJV_LEGACY_FS the path is
+// a boost one, which has no u8string(): there the narrow encoding is already
+// UTF-8 (macOS), so string() is the UTF-8 form.
 std::string toUtf8(const fs::path& p) {
+#if defined(PROJV_LEGACY_FS)
+    return p.string();
+#elif defined(__cpp_char8_t)
     const std::u8string s = p.u8string();
     return std::string(reinterpret_cast<const char*>(s.data()), s.size());
+#else
+    return p.u8string();
+#endif
 }
 
 bool isAbsolutePath(const std::string& p) {

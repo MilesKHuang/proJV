@@ -1,0 +1,209 @@
+// goal: the platform surface -- BuiltinTools::NoShell, PlatformHooks (canWrite,
+// readAsset) and memoryPrompt (design 07 sections 3.2-3.4, design 08 M0).
+//
+// Five questions, every one answerable without a model or a key:
+//   * NoShell leaves the file tools in the table and drops everything that needs a
+//     child process -- and the model cannot see the dropped ones either (they are
+//     absent from the capability map in the request, not just refused);
+//   * a call to exec_shell comes back as an error while read_file works;
+//   * canWrite: a write the host vetoes is refused, the file is not created, the
+//     same write to an allowed path succeeds, and a read of the vetoed path is
+//     still fine (reads are never restricted);
+//   * readAsset: the role prompt comes from the host's package although no prompt
+//     file exists on disk, and the same reader lists the prompt names;
+//   * memoryPrompt: the [MEMORY] block carries the host's text instead of the
+//     built-in one, and leaves the sections alone.
+#include "support.h"
+
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace {
+
+std::string readAll(const std::filesystem::path& p) {
+    std::ifstream in(p, std::ios::binary);
+    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+}
+
+} // namespace
+
+int main(int argc, char** argv) {
+    ex::Checks c;
+    const std::filesystem::path ws = ex::tmpDir("projv_platform_goal");
+    {
+        std::ofstream f(ws / "present.txt");
+        f << "hello\n";
+    }
+    const std::string present = (ws / "present.txt").string();
+
+    // --- NoShell: the table ------------------------------------------------
+    {
+        std::string body; // the first request body this harness sends
+        std::vector<std::pair<std::string, bool>> results;
+        projv::HarnessConfig cfg = ex::config(ws, argc, argv, [&](const auto& msgs) {
+            projv::TestReply r;
+            if (ex::rounds(msgs) == 0) {
+                r.text = "trying";
+                r.calls.push_back({"exec_shell", "{\"command\":\"echo hi\"}"});
+                r.calls.push_back({"read_file", "{\"path\":" + ex::json(present) + "}"});
+            } else {
+                r.text = "done";
+            }
+            return r;
+        });
+        cfg.builtin = projv::BuiltinTools::NoShell;
+        cfg.dirs.memory_file = (ws / "memory.md").string();
+        projv::Harness h(cfg);
+        h.onRequestBody = [&](const std::string& b) {
+            if (body.empty()) body = b;
+        };
+        h.onEvent = [&](const projv::Event& e) {
+            if (e.kind == projv::EventKind::ToolResult)
+                results.emplace_back(e.name, e.ok);
+        };
+        h.ask("try the shell and read a file");
+        c.check(!body.empty(), "the request body seam fired");
+        c.check(body.find("exec_shell") == std::string::npos,
+                "NoShell: exec_shell is not in the request the model sees");
+        c.check(body.find("task_output") == std::string::npos,
+                "NoShell: task_output is not in the request");
+        c.check(body.find("format_file") == std::string::npos,
+                "NoShell: format_file is not in the request");
+        c.check(body.find("read_file") != std::string::npos,
+                "NoShell: read_file IS in the request");
+        c.check(body.find("write_file") != std::string::npos,
+                "NoShell: write_file IS in the request");
+        c.check(body.find("update_memory") != std::string::npos,
+                "NoShell: memory tool IS in the request");
+        c.check(results.size() == 2 && results[0].first == "exec_shell" && !results[0].second,
+                "NoShell: exec_shell fails when called anyway");
+        c.check(results.size() == 2 && results[1].first == "read_file" && results[1].second,
+                "NoShell: read_file works");
+    }
+
+    // --- canWrite ---------------------------------------------------------
+    {
+        const std::filesystem::path allowed = ws / "allowed.txt";
+        const std::filesystem::path denied = ws / "denied.txt";
+        {
+            std::ofstream f(denied, std::ios::binary);
+            f << "hand-written\n";
+        }
+        std::vector<std::pair<std::string, bool>> results;
+        std::string refusalText; // what the model was told after the vetoed write
+        int asked = 0;
+        projv::HarnessConfig cfg = ex::config(ws, argc, argv, [&](const auto& msgs) {
+            projv::TestReply r;
+            const size_t round = ex::rounds(msgs);
+            if (round == 1) {
+                for (const auto& m : msgs)
+                    if (m.role == "tool") refusalText += m.content;
+            }
+            if (round == 0) {
+                r.calls.push_back({"write_file", "{\"path\":" + ex::json(denied.string()) +
+                                                     ",\"content\":\"nope\"}"});
+            } else if (round == 1) {
+                r.calls.push_back({"write_file", "{\"path\":" + ex::json(allowed.string()) +
+                                                     ",\"content\":\"yes\"}"});
+            } else if (round == 2) {
+                r.calls.push_back({"read_file", "{\"path\":" + ex::json(denied.string()) + "}"});
+            } else {
+                r.text = "done";
+                return r;
+            }
+            r.text = "working";
+            return r;
+        });
+        cfg.builtin = projv::BuiltinTools::NoShell;
+        cfg.platform.canWrite = [&asked](const std::string& path) {
+            ++asked;
+            return path.find("allowed") != std::string::npos;
+        };
+        projv::Harness h(cfg);
+        h.onEvent = [&](const projv::Event& e) {
+            if (e.kind == projv::EventKind::ToolResult)
+                results.emplace_back(e.name, e.ok);
+        };
+        h.ask("write twice and read once");
+        c.check(results.size() == 3, "canWrite: three tool results came back");
+        if (results.size() == 3) {
+            c.check(results[0].first == "write_file", "canWrite: first call was write_file");
+            c.check(results[1].first == "write_file" && results[1].second,
+                    "canWrite: the allowed write succeeds");
+            c.check(results[2].first == "read_file" && results[2].second,
+                    "canWrite: reading the vetoed path is still allowed");
+        }
+        c.check(refusalText.find("refused by the host") != std::string::npos,
+                "canWrite: the refusal text reached the model");
+        c.check(asked >= 2, "canWrite: the hook was actually asked");
+        c.check(readAll(denied) == "hand-written\n",
+                "canWrite: the refused write left the file untouched");
+        c.check(readAll(allowed) == "yes", "canWrite: the allowed write landed");
+    }
+
+    // --- readAsset: the role prompt from the host's package ----------------
+    {
+        std::string body;
+        projv::HarnessConfig cfg = ex::config(ws, argc, argv, [&](const auto&) {
+            projv::TestReply r;
+            r.text = "ok";
+            return r;
+        });
+        cfg.dirs.prompts_dir = (ws / "no-such-prompts").string();
+        cfg.platform.readAsset = [](const std::string& path) -> std::string {
+            if (path == "prompts/") return "assistant.md\ncompactor.md\n";
+            if (path == "prompts/assistant.md") return "ROLE-FROM-HOST-PACKAGE";
+            if (path == "prompts/compactor.md") return "COMPACTOR-FROM-HOST-PACKAGE";
+            return "";
+        };
+        projv::Harness h(cfg);
+        h.onRequestBody = [&](const std::string& b) {
+            if (body.empty()) body = b;
+        };
+        h.ask("hi");
+        c.check(body.find("ROLE-FROM-HOST-PACKAGE") != std::string::npos,
+                "readAsset: the role prompt was read from the host package");
+        c.check(body.find("You are proJV") == std::string::npos,
+                "readAsset: the built-in seed did not win over the host prompt");
+    }
+
+    // --- memoryPrompt ------------------------------------------------------
+    {
+        const std::filesystem::path mem = ws / "memory.md";
+        {
+            std::ofstream f(mem);
+            f << "# Memory\n\n## Profile\n- likes tea\n\n## Doing\n\n## Achievement\n";
+        }
+        std::string withPrompt, without;
+        auto make = [&](const std::string& prompt, std::string& captured) {
+            projv::HarnessConfig cfg = ex::config(ws, argc, argv, [&](const auto&) {
+                projv::TestReply r;
+                r.text = "ok";
+                return r;
+            });
+            cfg.dirs.memory_file = mem.string();
+            cfg.memoryPrompt = prompt;
+            projv::Harness h(cfg);
+            h.onRequestBody = [&](const std::string& b) {
+                if (captured.empty()) captured = b;
+            };
+            h.ask("hi");
+        };
+        make("[MEMORY] HOST BLOCK PROMPT: three sections follow.\n", withPrompt);
+        make("", without);
+        c.check(withPrompt.find("HOST BLOCK PROMPT") != std::string::npos,
+                "memoryPrompt: the host's block prompt is in the request");
+        c.check(withPrompt.find("Long-term memory of this user") == std::string::npos,
+                "memoryPrompt: the built-in header is gone");
+        c.check(withPrompt.find("## Profile") != std::string::npos &&
+                    withPrompt.find("- likes tea") != std::string::npos,
+                "memoryPrompt: the three sections and their items are unchanged");
+        c.check(without.find("Long-term memory of this user") != std::string::npos,
+                "memoryPrompt: empty keeps the built-in header");
+    }
+
+    return c.exitCode("platform_goal");
+}

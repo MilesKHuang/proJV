@@ -1,8 +1,9 @@
 #include "core/context/prompts.h"
+#include "core/context/asset_reader.h"
 #include "core/store/config.h"
 #include "common/debug_log.h"
 #include <fstream>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <iterator>
 #include <vector>
 #include <algorithm>
@@ -374,7 +375,27 @@ bool upgradePromptFileInPlace(const std::string& filename, const std::string& pa
 // ============================================================================
 std::vector<std::string> ensureDefaultPrompts(const std::string& dir_) {
     std::string dir = dir_.empty() ? promptsDir() : dir_;
-    std::filesystem::create_directories(dir);
+
+    // A host that serves prompts from its own package (Android assets behind
+    // PlatformHooks::readAsset) owns the list: its .md names are the roles, and
+    // nothing is seeded or rewritten on disk -- what it ships is what it meant
+    // to run, and an APK is read-only anyway.
+    if (asset_reader::active()) {
+        std::vector<std::string> fromHost;
+        for (const std::string& name : asset_reader::list("prompts/")) {
+            if (name.size() < 3) continue;
+            std::string ext = name.substr(name.size() - 3);
+            std::transform(ext.begin(), ext.end(), ext.begin(), ::tolower);
+            if (ext == ".md") fromHost.push_back(name);
+        }
+        if (!fromHost.empty()) {
+            std::sort(fromHost.begin(), fromHost.end());
+            debugLogf("[Prompts] %zu prompt(s) from host assets", fromHost.size());
+            return fromHost;
+        }
+    }
+
+    fs::create_directories(dir);
 
     // Preset definitions: filename -> default content
     struct Preset {
@@ -388,7 +409,7 @@ std::vector<std::string> ensureDefaultPrompts(const std::string& dir_) {
 
     for (auto& p : presets) {
         std::string path = dir + "/" + p.filename;
-        if (!std::filesystem::exists(path)) {
+        if (!fs::exists(path)) {
             std::ofstream ofs(path);
             if (ofs) {
                 ofs << p.content;
@@ -405,7 +426,7 @@ std::vector<std::string> ensureDefaultPrompts(const std::string& dir_) {
     // Scan all .md files in the directory
     std::vector<std::string> files;
     std::error_code ec;
-    for (auto& entry : std::filesystem::directory_iterator(dir, ec)) {
+    for (auto& entry : fs::directory_iterator(dir, ec)) {
         if (ec) break;
         if (entry.is_regular_file()) {
             std::string name = entry.path().filename().string();
@@ -424,6 +445,17 @@ std::vector<std::string> ensureDefaultPrompts(const std::string& dir_) {
 // loadPromptFile - load a prompt file by filename
 // ============================================================================
 std::string loadPromptFile(const std::string& filename, const std::string& dir_) {
+    // The host's package first: when a host ships prompts in its own read-only
+    // store (an APK's assets), that copy is the one it meant to run, and the
+    // disk directory may not even exist.
+    if (asset_reader::active()) {
+        const std::string fromHost = asset_reader::read("prompts/" + filename);
+        if (!fromHost.empty()) {
+            debugLogf("[Prompts] Loaded %s from host assets (%zu chars)", filename.c_str(),
+                      fromHost.size());
+            return fromHost;
+        }
+    }
     std::string path = (dir_.empty() ? promptsDir() : dir_) + "/" + filename;
     std::ifstream ifs(path);
     if (!ifs) {

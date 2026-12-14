@@ -11,7 +11,7 @@
 #include <chrono>
 #include "client/api_errors.h"
 #include <ctime>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <iterator>
 #include <sstream>
 #include <set>
@@ -532,9 +532,9 @@ delete_guard::Verdict Agent::evaluateCommandPolicy(const std::string& command) c
         // pure, so the stat happens here; a relative path resolves against the
         // shell's working directory, which is the process CWD (the workspace).
         std::error_code ec;
-        std::filesystem::path target(v.checkTarget);
-        if (target.is_relative()) target = std::filesystem::current_path(ec) / target;
-        if (!ec && !std::filesystem::exists(target, ec)) v.decision = delete_guard::Decision::Allow;
+        fs::path target(v.checkTarget);
+        if (target.is_relative()) target = fs::current_path(ec) / target;
+        if (!ec && !fs::exists(target, ec)) v.decision = delete_guard::Decision::Allow;
     }
     return v;
 }

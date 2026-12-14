@@ -1,7 +1,13 @@
 cmake_minimum_required(VERSION 3.16)
 project(proJV VERSION 0.9.0 LANGUAGES C CXX)
 
-set(CMAKE_CXX_STANDARD 20)
+# The C++ standard is a knob, not a constant. 17 is the default because the old
+# macOS toolchains this project is ported to (10.13 / 10.14) have no C++20, and
+# nothing in the tree needs a C++20 feature; the vendored dependencies
+# (toml11, SQLiteCpp, FTXUI, ImGui, curl) all build as C++17 too. A host that
+# wants 20 passes -DPROJV_CXX_STANDARD=20 and gets the same sources.
+set(PROJV_CXX_STANDARD "17" CACHE STRING "C++ standard for proJV_lib and its hosts (17 or 20)")
+set(CMAKE_CXX_STANDARD ${PROJV_CXX_STANDARD})
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 # Single source of truth for the version string shown in the UI. To bump the

@@ -95,8 +95,20 @@ class Engine {
 
     // Which built-in tools the table carries. Off/partial is applied while the table
     // is built, so the capability map and the request prefix really lose them.
-    enum class BuiltinTools { All, ReadOnly, None };
+    // NoShell = everything that works in-process; no exec_shell, task_output,
+    // format_file or pytool (each of those needs a child process).
+    enum class BuiltinTools { All, NoShell, ReadOnly, None };
     void setBuiltinTools(BuiltinTools k) { builtin_ = k; }
+    // The host's write veto (PlatformHooks::canWrite). Empty = the roots decide
+    // alone. Handed to the agent, which installs it on the turn thread for the
+    // length of a turn.
+    using HostWriteHook = std::function<bool(const std::string&)>;
+    void setHostCanWrite(HostWriteHook hook) { hostCanWrite_ = std::move(hook); }
+    // The host's reader for read-only resources inside its own package
+    // (PlatformHooks::readAsset). Empty = none.
+    void setAssetReader(std::function<std::string(const std::string&)> reader);
+    // The [MEMORY] block's prompt text; empty = the built-in header.
+    void setMemoryPrompt(const std::string& prompt) { memoryPrompt_ = prompt; }
     // A host capability: a plain function the model can call. Not a plugin -- it is
     // registered into THIS session's table by the host that owns the process (§6.3).
     struct CustomTool {
@@ -449,6 +461,9 @@ class Engine {
     std::string roleText_;
     std::vector<std::pair<std::string, std::string>> contextBlocks_;
     bool dynamicBlocks_ = true;
+    // A host's per-turn write veto and the [MEMORY] prompt text (design 07 / 08).
+    HostWriteHook hostCanWrite_;
+    std::string memoryPrompt_;
     // False = this session never writes config.toml (an SDK host owns its config).
     bool configWrites_ = true;
     // The sink a non-persisting session hands its agent: every write is dropped and

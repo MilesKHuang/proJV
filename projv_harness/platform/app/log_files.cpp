@@ -2,11 +2,10 @@
 
 #include <cstdio>
 #include <ctime>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <string>
 #include <system_error>
 
-namespace fs = std::filesystem;
 
 namespace log_files {
 namespace {

@@ -6,7 +6,7 @@
 #include "common/debug_log.h"
 #include "platform/process/iprocess_runner.h"
 #include "json.hpp"
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <cstdio>
 #include <array>
@@ -14,7 +14,6 @@
 #include <optional>
 #include <string>
 
-namespace fs = std::filesystem;
 
 namespace {
 // The detection cache. `tryWhere` is the expensive part (see autoDetectPython).

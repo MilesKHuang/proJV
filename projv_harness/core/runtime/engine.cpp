@@ -9,6 +9,7 @@
 #include "core/runtime/engine.h"
 
 #include "core/store/config.h"
+#include "core/context/asset_reader.h"
 #include "core/context/context_assembler.h"
 #include "core/context/image_input.h"
 #include "core/context/prompts.h"
@@ -26,11 +27,10 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <utility>
 #include "platform/app/paths.h"
 
-namespace fs = std::filesystem;
 
 Engine::Engine() : sink_(&storage_) {}
 
@@ -223,6 +223,9 @@ bool Engine::initializeCore() {
     agent_->setWorkspacePath(paths_.describe());
     agent_->setModel(config_.model);
     agent_->setContextWindow(config_.contextWindow);
+    // The host's write veto travels with the agent; runTurnLoop installs it on
+    // the turn thread for each turn (empty = the desktop, nothing installed).
+    agent_->setHostCanWrite(hostCanWrite_);
 
     // Prompt files from projv_files/prompts/.
     // ensureDefaultPrompts() is the ONLY thing that creates that directory and
@@ -519,6 +522,12 @@ void Engine::refreshCapabilitiesBlock() {
     agent_->setCapabilitiesBlock(std::move(block));
 }
 
+void Engine::setAssetReader(std::function<std::string(const std::string&)> reader) {
+    // Process-wide by design (asset_reader.h): reading a packaged resource is a
+    // pure lookup, and one host process ships one package.
+    asset_reader::set(std::move(reader));
+}
+
 void Engine::refreshMemoryBlock() {
     if (!agent_) return;
     // Read once per turn, straight from projv_files/memory.md: the model may have
@@ -529,7 +538,9 @@ void Engine::refreshMemoryBlock() {
     // No memory file (an SDK session with an empty `memory_file`) means no block at
     // all -- an empty string inserts nothing, so the request is the one it always was.
     const std::string memoryFile = memoryFilePath();
-    std::string block = memoryFile.empty() ? std::string() : memory::buildMemoryBlock(memoryFile);
+    std::string block =
+        memoryFile.empty() ? std::string()
+                           : memory::buildMemoryBlock(memoryFile, memoryPrompt_);
     if (block.empty()) {
         agent_->setMemoryBlock(std::string());
         return;

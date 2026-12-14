@@ -6,7 +6,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <system_error>
 
@@ -107,7 +107,7 @@ long long nowMs() {
 
 size_t fileBytes(const std::string& path) {
     std::error_code ec;
-    const auto n = std::filesystem::file_size(path, ec);
+    const auto n = fs::file_size(path, ec);
     return ec ? 0 : static_cast<size_t>(n);
 }
 
@@ -166,7 +166,7 @@ int TaskRegistry::start(const std::string& command, const std::string& workDir,
     task->command = command;
     task->startedAtMs = nowMs();
     std::error_code ec;
-    const auto dir = std::filesystem::temp_directory_path(ec);
+    const auto dir = fs::temp_directory_path(ec);
     // The pid is part of the name on purpose: without it a second proJV instance, or a
     // stale file left behind by a crashed one, makes CreateFileW fail with a sharing
     // violation -- and a background task then refuses to start for no visible reason.
@@ -175,7 +175,7 @@ int TaskRegistry::start(const std::string& command, const std::string& workDir,
 #else
     const std::string owner = std::to_string(::getpid());
 #endif
-    const std::string base = (ec ? std::filesystem::path(".") : dir).string() + "/projv_bg_" +
+    const std::string base = (ec ? fs::path(".") : dir).string() + "/projv_bg_" +
                              owner + "_" + std::to_string(task->id) + ".log";
     task->path = base;
 
@@ -432,7 +432,7 @@ void TaskRegistry::shutdown() {
         if (t->job) CloseHandle(t->job);
 #endif
         std::error_code ec;
-        std::filesystem::remove(t->path, ec);
+        fs::remove(t->path, ec);
     }
     tasks_.clear();
     finished_.clear();

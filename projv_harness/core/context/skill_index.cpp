@@ -2,11 +2,10 @@
 
 #include <algorithm>
 #include <cctype>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <sstream>
 
-namespace fs = std::filesystem;
 
 namespace skill_index {
 

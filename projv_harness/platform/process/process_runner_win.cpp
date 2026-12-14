@@ -10,7 +10,6 @@
 #include <mutex>
 #include <chrono>
 #include <vector>
-#include <format>
 #include <cstring>
 
 static constexpr int kPollMs = 100;

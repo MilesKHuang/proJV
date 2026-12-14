@@ -8,13 +8,12 @@
 #include "common/debug_log.h"
 #include <algorithm>
 #include <cctype>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <iterator>
 #include <sstream>
 #include <thread>
 #include "platform/app/paths.h"
-namespace fs = std::filesystem;
 
 void appendSquadMetric(const std::string& agent, const std::string& verb, int iters,
                        size_t resultLen, bool wasReport);

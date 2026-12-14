@@ -6,7 +6,7 @@
 #include "common/json_utils.h"
 #include "core/tool/registry.h"
 #include <algorithm>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <sstream>
 #include <string>

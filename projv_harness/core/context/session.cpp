@@ -5,6 +5,7 @@
 #include "core/context/token_estimate.h"
 #include <algorithm>
 #include <set>
+#include <sstream>
 
 // ============================================================================
 // Truncation / compaction strings (moved from prompts.h)

@@ -16,9 +16,8 @@ static constexpr const char* TOOL_PARAM_SEARCH =
     "Text to search for (including whitespace and newlines)";
 static constexpr const char* TOOL_PARAM_REPLACE = "Text to replace the search text with";
 #include <sstream>
-#include <filesystem>
+#include "platform/fs_compat.h"
 
-namespace fs = std::filesystem;
 
 // extractStringArg is now in json_utils.h
 

@@ -5,10 +5,9 @@
 #include "core/tool/diff_capture.h"
 #include <fstream>
 #include <sstream>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <algorithm>
 
-namespace fs = std::filesystem;
 
 // -- Tool description strings --------------------------------------------
 static constexpr const char* TOOL_MD_FILE_DESC =

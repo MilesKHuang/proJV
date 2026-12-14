@@ -1,4 +1,6 @@
 set(PROJV_CORE_CONTEXT_SOURCES
+    ${SRC_DIR}/core/context/asset_reader.cpp
+    ${SRC_DIR}/core/context/asset_reader.h
     ${SRC_DIR}/core/context/context_assembler.cpp
     ${SRC_DIR}/core/context/image_input.cpp
     ${SRC_DIR}/core/context/image_input.h

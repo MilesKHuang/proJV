@@ -4,13 +4,12 @@
 #include "common/debug_log.h"
 #include "json.hpp"
 
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <set>
 #include <sstream>
 #include "platform/app/paths.h"
 
-namespace fs = std::filesystem;
 
 namespace mcp {
 namespace {

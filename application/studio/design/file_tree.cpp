@@ -3,14 +3,13 @@
 
 #include <algorithm>
 #include <cctype>
-#include <filesystem>
+#include "platform/fs_compat.h"
 
 namespace studio {
 namespace ftree {
 
 namespace {
 
-namespace fs = std::filesystem;
 
 std::string folded(const std::string& s) {
     if (!kCaseInsensitiveOrder) return s;

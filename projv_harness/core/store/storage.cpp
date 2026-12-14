@@ -6,7 +6,7 @@
 #include <SQLiteCpp/Statement.h>
 #include <SQLiteCpp/Transaction.h>
 #include <SQLiteCpp/Exception.h>
-#include <filesystem>
+#include "platform/fs_compat.h"
 
 // -- Constructor / Destructor --------------------------------------
 
@@ -128,7 +128,7 @@ void Storage::closeDatabase() {
 
 std::string Storage::sessionId() const {
     if (currentPath_.empty()) return std::string();
-    const std::filesystem::path p(currentPath_);
+    const fs::path p(currentPath_);
     return p.stem().string();
 }
 // -- Schema ---------------------------------------------------------

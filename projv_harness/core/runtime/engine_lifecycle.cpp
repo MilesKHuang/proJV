@@ -15,10 +15,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <utility>
 #include "platform/app/paths.h"
-namespace fs = std::filesystem;
 
 bool Engine::submit(const std::string& text) {    if (!agent_ || text.empty()) return false;
 

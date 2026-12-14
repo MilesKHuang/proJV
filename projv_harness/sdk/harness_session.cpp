@@ -11,9 +11,8 @@
 #include "common/debug_log.h"
 #include "platform/app/paths.h"
 
-#include <filesystem>
+#include "platform/fs_compat.h"
 
-namespace fs = std::filesystem;
 
 namespace projv {
 
@@ -206,6 +205,14 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
     rt.setRoleText(cfg.role);
     for (const Block& b : cfg.blocks) rt.addContextBlock(b.name, b.text);
     rt.setDynamicBlocks(cfg.dynamicBlocks);
+    rt.setMemoryPrompt(cfg.memoryPrompt);
+    // Platform hooks (design 07): the host's own rules. Empty functions are the
+    // desktop behaviour -- nothing is installed, and no thread_local is touched.
+    if (cfg.platform.canWrite) rt.setHostCanWrite(cfg.platform.canWrite);
+    // readAsset is process-wide (asset_reader.h): each harness hands its reader
+    // over, and one without a reader clears what an earlier harness installed,
+    // so a reader never outlives the configuration that asked for it.
+    rt.setAssetReader(cfg.platform.readAsset);
     rt.setConfigWrites(false);
     rt.setShareToolsWithChildren(cfg.shareCustomToolsWithChildren);
 

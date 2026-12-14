@@ -9,7 +9,7 @@
 
 #include <algorithm>
 #include <cctype>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <iterator>
 #include <sstream>
@@ -17,7 +17,6 @@
 #include "platform/app/paths.h"
 #include "core/agent/squad_runner_internal.h"
 
-namespace fs = std::filesystem;
 
 // ---- squad metrics -------------------------------------------------------
 // One tab-separated line per turn, appended to projv_files/logs/squad_metrics.log.

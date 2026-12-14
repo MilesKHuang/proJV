@@ -10,13 +10,12 @@
 #include <dbghelp.h>
 #include <cstdio>
 #include <cstring>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <functional>
 #include <string>
 #include <system_error>
 #include <utility>
 
-namespace fs = std::filesystem;
 
 class SystemUtilWin : public ISystemUtil {
   public:

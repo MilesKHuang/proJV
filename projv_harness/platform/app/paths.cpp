@@ -2,9 +2,8 @@
 
 #include "platform/process/isystem_util.h"
 
-#include <filesystem>
+#include "platform/fs_compat.h"
 
-namespace fs = std::filesystem;
 
 std::string getConfigPath() {
     return SystemUtil::Instance().GetUserConfigDir() + "/config.toml";

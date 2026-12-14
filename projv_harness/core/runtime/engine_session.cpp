@@ -16,10 +16,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <ctime>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <utility>
 #include "platform/app/paths.h"
-namespace fs = std::filesystem;
 
 void Engine::newChat() {
     // Guarded against a running turn: reinitConversation() cancels the agent and

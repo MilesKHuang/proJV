@@ -8,13 +8,12 @@
 #include "common/json_utils.h"
 #include "core/tool/registry.h"
 #include <algorithm>
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <fstream>
 #include <sstream>
 #include <string>
 #include <vector>
 
-namespace fs = std::filesystem;
 
 namespace memory {
 
@@ -209,7 +208,7 @@ bool ensureMemoryFile(const std::string& file) {
     return true;
 }
 
-std::string buildBlockFromText(const std::string& text) {
+std::string buildBlockFromText(const std::string& text, const std::string& prompt) {
     if (text.empty()) return std::string();
     Doc d = parse(text);
     int pruned = 0;
@@ -219,7 +218,11 @@ std::string buildBlockFromText(const std::string& text) {
         any = !d.items[i].empty();
     if (!any) return std::string();
 
-    std::string out = kBlockHeader;
+    // A host may bring its own block prompt (HarnessConfig::memoryPrompt): the
+    // header text is the host's, the three sections below are always the
+    // built-in schema. Empty = the built-in header, byte for byte.
+    std::string out = prompt.empty() ? std::string(kBlockHeader) : prompt;
+    if (!out.empty() && out.back() != '\n') out += '\n';
     for (int i = 0; i < 3; ++i) {
         if (d.items[i].empty()) continue;
         out += "## ";
@@ -288,10 +291,10 @@ std::string applyUpdate(const std::string& text, const std::string& section,
     return render(d);
 }
 
-std::string buildMemoryBlock(const std::string& file) {
+std::string buildMemoryBlock(const std::string& file, const std::string& prompt) {
     const std::string path = memoryPath(file);
     if (path.empty()) return std::string();
-    return buildBlockFromText(readFile(path));
+    return buildBlockFromText(readFile(path), prompt);
 }
 
 std::string applyUpdateToFile(const std::string& section, const std::string& action,

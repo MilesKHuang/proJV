@@ -12,10 +12,9 @@
 #include "core/context/image_input.h"
 #include "core/context/skill_index.h"
 
-#include <filesystem>
+#include "platform/fs_compat.h"
 #include <future>
 
-namespace fs = std::filesystem;
 
 namespace projv {
 

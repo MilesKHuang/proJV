@@ -1,8 +1,11 @@
-// proJV -- ISystemStats, Linux half (see isystem_stats.h).
+// proJV -- ISystemStats, POSIX half (Linux; macOS through the same file).
 //
-// One /proc scan per tick builds pid -> (ppid, CPU seconds, RSS); each tracked
-// group then sums the processes it owns plus their descendants. No child process,
-// no python, no nvidia-smi.
+// One process-table scan per tick builds pid -> (ppid, CPU seconds, RSS); each
+// tracked group then sums the processes it owns plus their descendants. No child
+// process, no python, no nvidia-smi.
+//
+// The table comes from /proc on Linux and from libproc (proc_listallpids +
+// proc_pidinfo) on macOS, which has no /proc; the rest of the file is shared.
 //
 // GPU utilization is the one number Linux does not offer per process: amdgpu owns a
 // per-card `gpu_busy_percent`, so attributing it to one session would be a lie.
@@ -10,7 +13,12 @@
 // memory, the two numbers a session can actually own here, are exact.
 #include "platform/system/isystem_stats.h"
 
+#if defined(__APPLE__)
+#include <libproc.h> // proc_listallpids / proc_pidinfo
+#include <sys/proc_info.h>
+#else
 #include <dirent.h>
+#endif
 #include <unistd.h>
 
 #include <algorithm>
@@ -34,6 +42,14 @@ long long monotonicMs() {
         duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
 }
 
+struct ProcInfo {
+    int ppid = 0;
+    double cpuSeconds = 0.0;
+    unsigned long long rssBytes = 0;
+    bool ok = false;
+};
+
+#if !defined(__APPLE__)
 std::string readFile(const std::string& path) {
     std::ifstream in(path);
     if (!in) return std::string();
@@ -49,13 +65,6 @@ bool numeric(const char* name) {
     }
     return true;
 }
-
-struct ProcInfo {
-    int ppid = 0;
-    double cpuSeconds = 0.0;
-    unsigned long long rssBytes = 0;
-    bool ok = false;
-};
 
 // Parsing starts after the LAST ')' because the command name may contain spaces.
 ProcInfo readProc(int pid) {
@@ -114,6 +123,41 @@ std::map<int, ProcInfo> scanProcs() {
     closedir(dir);
     return table;
 }
+
+#else // __APPLE__
+
+// macOS has no /proc. libproc gives the same three numbers per pid: the parent
+// (PROC_PIDTBSDINFO), CPU time in nanoseconds and resident size in bytes
+// (PROC_PIDTASKINFO).
+ProcInfo readProc(int pid) {
+    ProcInfo info;
+    struct proc_taskinfo ti {};
+    if (proc_pidinfo(pid, PROC_PIDTASKINFO, 0, &ti, sizeof(ti)) <= 0) return info;
+    struct proc_bsdinfo bi {};
+    if (proc_pidinfo(pid, PROC_PIDTBSDINFO, 0, &bi, sizeof(bi)) <= 0) return info;
+    info.ppid = static_cast<int>(bi.pbi_ppid);
+    info.cpuSeconds = static_cast<double>(ti.pti_total_user + ti.pti_total_system) / 1e9;
+    info.rssBytes = static_cast<unsigned long long>(ti.pti_resident_size);
+    info.ok = true;
+    return info;
+}
+
+std::map<int, ProcInfo> scanProcs() {
+    std::map<int, ProcInfo> table;
+    const int count = proc_listallpids(nullptr, 0);
+    if (count <= 0) return table;
+    std::vector<pid_t> pids(static_cast<size_t>(count) + 64, 0);
+    const int got = proc_listallpids(pids.data(), static_cast<int>(pids.size() * sizeof(pid_t)));
+    if (got <= 0) return table;
+    for (int i = 0; i < got; ++i) {
+        if (pids[i] <= 0) continue;
+        ProcInfo info = readProc(static_cast<int>(pids[i]));
+        if (info.ok) table[static_cast<int>(pids[i])] = info;
+    }
+    return table;
+}
+
+#endif // __APPLE__
 
 std::vector<int> withDescendants(const std::vector<int>& roots,
                                  const std::map<int, ProcInfo>& table) {
@@ -258,7 +302,11 @@ class SystemStatsLinux final : public ISystemStats {
         for (const auto& group : groups) {
             GpuSample s = samples_[group.key].gpu;
             s.valid = false;
+#if defined(__APPLE__)
+            s.reason = "no per-process GPU counters on macOS";
+#else
             s.reason = "no per-process GPU counters on Linux";
+#endif
             samples_[group.key].gpu = s;
         }
     }
