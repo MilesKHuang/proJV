@@ -7,6 +7,8 @@
 #
 # Same five steps as the .bat so the two platforms produce the same two artifacts: the
 # binary and a package that contains a complete projv_files (both are needed to run).
+# Step 6 is Android: scripts/build_android.sh builds proJV_lib for arm64-v8a and
+# x86_64 when an NDK is present (ANDROID_NDK_HOME) and is skipped otherwise.
 set -euo pipefail
 
 root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -46,6 +48,15 @@ if [ "${package}" -eq 1 ]; then
     echo "Package - Zip: ${build}/proJV_v*_linux64.zip"
 else
     echo "Skipped (--no-package)."
+fi
+
+echo
+echo "[6/6] Android library (NDK, optional)..."
+ndk="${ANDROID_NDK_HOME:-${ANDROID_NDK_LATEST_HOME:-${ANDROID_NDK_ROOT:-}}}"
+if [ -n "${ndk}" ]; then
+    bash "${root}/scripts/build_android.sh"
+else
+    echo "Skipped: no Android NDK (set ANDROID_NDK_HOME to include it)."
 fi
 
 echo

@@ -73,4 +73,20 @@ echo.
 echo Build OK  - Exe:  %BUILD_DIR%\Release\proJV_tui.exe
 echo Package  - Zip:  %BUILD_DIR%\dist\proJV-*.zip
 echo The zip contains the binaries + a complete projv_files\ (copy both to run).
+
+echo.
+echo [6/6] Android library (needs an NDK; skipped without one)...
+if defined ANDROID_NDK_HOME goto :do_android
+if defined ANDROID_NDK_LATEST_HOME goto :do_android
+if defined ANDROID_NDK_ROOT goto :do_android
+if exist "%LOCALAPPDATA%\Android\Sdk\ndk" goto :do_android
+echo   Skipped: no Android NDK found (set ANDROID_NDK_HOME to include it).
+goto :done_android
+:do_android
+call "%~dp0build_android.bat"
+if errorlevel 1 (
+    echo [FAIL] Android build failed
+    exit /b 1
+)
+:done_android
 endlocal

@@ -71,8 +71,44 @@ jobs:
           path: out/*
           if-no-files-found: error
 
+  # Android ships the library, not an application: proJV_lib for both ABIs plus
+  # the one public header. Built with the runner's NDK exactly as
+  # scripts/build_android.sh does (curl from the vendored copy, TLS off; an app
+  # links its own TLS-enabled curl or rebuilds with -DPROJV_ANDROID_TLS=ON, see
+  # android/README.md).
+  android-package:
+    name: android-package
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build proJV_lib for Android
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          bash scripts/build_android.sh
+
+      - name: Packaging (tar.gz, both ABIs)
+        run: |
+          set -euo pipefail
+          ver="${GITHUB_REF_NAME#v}"
+          name="proJV-${ver}-android"
+          mkdir -p out "stage/${name}/include/projv" "stage/${name}/lib/arm64-v8a" "stage/${name}/lib/x86_64"
+          cp build-android/arm64-v8a/projv/libproJV_lib.a "stage/${name}/lib/arm64-v8a/"
+          cp build-android/x86_64/projv/libproJV_lib.a "stage/${name}/lib/x86_64/"
+          cp projv_harness/include/projv/sdk.h "stage/${name}/include/projv/"
+          cp android/README.md "stage/${name}/README.md"
+          tar -C stage -czf "out/${name}.tar.gz" "${name}"
+          ls -l out
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-android
+          path: out/*
+          if-no-files-found: error
+
   release:
-    needs: package
+    needs: [package, android-package]
     runs-on: ubuntu-latest
     steps:
       # Needed so the curated notes file is available to the body step; without

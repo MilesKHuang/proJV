@@ -83,3 +83,20 @@ jobs:
           name: proJV_tui-windows-x64
           path: build/Release/proJV_tui.exe
           if-no-files-found: error
+
+  android:
+    name: android (NDK, arm64-v8a + x86_64)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # The runner image ships the Android SDK and NDKs; ANDROID_NDK_LATEST_HOME is
+      # the newest one. scripts/build_android.sh uses it to build proJV_lib for both
+      # ABIs (curl from the vendored copy, TLS off -- a compile/link check; an HTTPS
+      # host builds with -DPROJV_ANDROID_TLS=ON -DMBEDTLS_ROOT=..., see android/).
+      - name: Build proJV_lib for Android
+        run: |
+          set -euo pipefail
+          export ANDROID_NDK_HOME="${ANDROID_NDK_LATEST_HOME:-$ANDROID_NDK_HOME}"
+          bash scripts/build_android.sh
+          ls -l build-android/arm64-v8a/projv/libproJV_lib.a build-android/x86_64/projv/libproJV_lib.a
