@@ -13,6 +13,7 @@ Five things people actually come here to do. One page each; nothing else to read
 | the rules a change must keep | [decisions](07_decisions.md) |
 | which test covers what | [test map](08_test_map.md) (generated) |
 | how it scores on Terminal-Bench 2.1, and what could not be scored | [benchmark](09_benchmark.md) |
+| **build it on macOS** — 10.13/10.14 with Boost, or modern macOS | [macos](10_macos.md) |
 
 Two rules this set keeps, because the previous set broke them:
 
