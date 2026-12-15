@@ -84,6 +84,9 @@ struct Harness::Impl {
     int turnsDone = 0;
 
     ~Impl();
+    // Stop the worker thread and join it. Idempotent; ~Harness calls it before any
+    // member declared after impl_ (the callbacks) is destroyed.
+    void stop();
     void enqueue(Item item);
     void loop();
     // Push the current state to owner->onState, if the host subscribed.

@@ -16,7 +16,7 @@
 
 namespace projv {
 
-Harness::Impl::~Impl() {
+void Harness::Impl::stop() {
     {
         std::lock_guard<std::mutex> lk(mutex);
         stopRequested = true;
@@ -26,6 +26,10 @@ Harness::Impl::~Impl() {
     if (worker.joinable()) worker.join();
     // rt is still alive here (members die after this destructor body), so the
     // engine's own shutdown() runs afterwards and joins nothing that is gone.
+}
+
+Harness::Impl::~Impl() {
+    stop();
 }
 
 void Harness::Impl::enqueue(Item item) {
@@ -371,6 +375,14 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
     }
 }
 
-Harness::~Harness() = default;
+Harness::~Harness() {
+    // Stop the worker FIRST. The callbacks (onEvent, onTurnComplete, ...) are declared
+    // after impl_ in the header, so the implicit destruction order destroyed them
+    // before impl_ joined the worker -- a turn still finishing then called a destroyed
+    // std::function. The Android demo hit exactly that (SIGSEGV inside the onEvent
+    // lambda) when a harness was closed while a tool call was still running. Joining
+    // here is idempotent: ~Impl calls stop() again and finds nothing to join.
+    if (impl_) impl_->stop();
+}
 
 } // namespace projv

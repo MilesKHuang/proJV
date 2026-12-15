@@ -51,6 +51,7 @@ set(ENGINE_TESTS
     unit/test_session_state.cpp
     unit/test_sdk.cpp
     unit/test_sdk_glue.cpp
+    unit/test_harness_lifetime.cpp
     unit/test_sdk_tool_paths.cpp
     unit/test_chat_anchor.cpp
     unit/test_shell.cpp
