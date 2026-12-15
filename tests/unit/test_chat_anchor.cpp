@@ -7,6 +7,7 @@
 
 #include "view/chat_anchor.h"
 
+#include <cstddef>
 #include <vector>
 
 using chat_anchor::Anchor;

@@ -39,7 +39,9 @@ TEST_CASE("fs_compat: the operations every call site uses behave the same") {
 
     const auto stamp = fs::last_write_time(base / "sub" / "a.txt", ec);
     CHECK_FALSE(ec);
-    CHECK(stamp.time_since_epoch().count() > 0);
+    // No assumption about the clock's epoch: MSVC's file_clock counts from 1601,
+    // libstdc++'s from a different point (the count can even be negative there).
+    CHECK(stamp != fs::file_time_type{});
     // The shape snapshot.cpp relies on: comparing against "now" on the same clock.
     CHECK(stamp < fs::file_time_type::clock::now() + std::chrono::hours(1));
 
