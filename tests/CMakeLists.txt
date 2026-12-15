@@ -26,6 +26,7 @@ set(ENGINE_TESTS
     unit/test_config.cpp
     unit/test_ctrlc_guard.cpp
     unit/test_daily_driver.cpp
+    unit/test_events_head.cpp
     unit/test_fs_compat.cpp
     unit/test_platform_hooks.cpp
     unit/test_daily_scheduler.cpp

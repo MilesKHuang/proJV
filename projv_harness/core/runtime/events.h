@@ -122,7 +122,14 @@ struct Event {
 // this event says which tool ran and roughly with what.
 inline std::string toolArgsHead(const std::string& args, size_t head = 400) {
     if (args.size() <= head) return args;
-    return args.substr(0, head) + " ...(+" + std::to_string(args.size() - head) + " chars)";
+    // Cut on a UTF-8 boundary: back off over continuation bytes (10xxxxxx).
+    // A byte-length cut lands inside a multi-byte character (CJK arguments!) and
+    // hands the event stream a string that is not valid UTF-8 -- nlohmann::json
+    // then throws type_error.316 while serializing (the Android bridge aborted
+    // with exactly that).
+    size_t cut = head;
+    while (cut > 0 && (static_cast<unsigned char>(args[cut]) & 0xC0) == 0x80) --cut;
+    return args.substr(0, cut) + " ...(+" + std::to_string(args.size() - cut) + " chars)";
 }
 
 // Serialize one event as one line (trailing '\n' included). Keys are sorted by
