@@ -901,6 +901,11 @@ int64_t Session::applyCompaction(const CompactionPlan& plan, const std::string& 
 
     debugLogf("[Session] Compaction applied: %zu msgs -> summary at index %zu", targets.size(),
               insertAt);
+    // The header promises this value (session.h: "Returns the compaction CURSOR ...").
+    // The function fell off its end without returning: with -O3 that is undefined
+    // behaviour, and on arm64 the Android build took a SIGSEGV inside this function
+    // (Agent::compactHistoryIfNeeded -> compactSession -> applyCompaction).
+    return cursor;
 }
 
 // ============================================================================

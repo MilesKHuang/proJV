@@ -10,6 +10,7 @@
 set(ENGINE_TESTS
     unit/test_agent_request.cpp
     unit/test_compactor.cpp
+    unit/test_compaction_cursor.cpp
     unit/test_persist_sink.cpp
     unit/test_role_report.cpp
     unit/test_squad_boundary.cpp
