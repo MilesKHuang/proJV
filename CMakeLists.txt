@@ -167,6 +167,20 @@ target_include_directories(proJV_lib PUBLIC
     $<BUILD_INTERFACE:${PROJECT_ROOT}/projv_harness/include>
 )
 
+# --- Legacy filesystem: macOS 10.13 / 10.14 (design 07, section 2.4) --------
+# std::filesystem arrived natively in macOS 10.15. With PROJV_LEGACY_FS every
+# file goes through platform/fs_compat.h, which aliases boost::filesystem in
+# place of std::filesystem: the same sources, compiled a second way. Needs
+# Boost.Filesystem (a system Boost, or -DBoost_ROOT=...). Off by default, so
+# every modern build keeps std::filesystem untouched.
+option(PROJV_LEGACY_FS "Use boost::filesystem instead of std::filesystem (macOS 10.13/10.14)" OFF)
+if(PROJV_LEGACY_FS)
+    find_package(Boost REQUIRED COMPONENTS filesystem)
+    target_compile_definitions(proJV_lib PUBLIC PROJV_LEGACY_FS)
+    target_include_directories(proJV_lib PRIVATE ${Boost_INCLUDE_DIRS})
+    target_link_libraries(proJV_lib PRIVATE Boost::filesystem)
+endif()
+
 # --- The SDK's link name ---------------------------------------------------
 # `add_subdirectory(projv)` + `target_link_libraries(mine PRIVATE projv::sdk)` is how
 # a host embeds the engine (design 01_SDK_FRAMEWORK, E7). The alias points at the SAME

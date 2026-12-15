@@ -91,8 +91,8 @@ projv::Harness h({.apiKey = key, .workspace = "."});
 链接时要的东西跟应用一样 —— curl（Windows 用包里自带的静态库，Linux 用系统的）和 `sdk/README.md` 里
 列的那几个系统库；SQLite 已经编进库里了。窗口那一半（Dear ImGui、SDL2）**不在**库里：宿主自己画界面。
 
-不承诺的是 ABI 稳定。头文件是源码兼容的，库是 C++20、用 MSVC 2019+ 或 gcc 11 编的 —— 拿跟你的程序
-一样的工具链重编一遍它。里面是什么，见 [05 引擎](05_engine.md)。
+不承诺的是 ABI 稳定。头文件是源码兼容的；库默认按 C++17 编（C++20 也能编），用 MSVC 2019+ 或
+gcc 11 —— 拿跟你的程序一样的工具链重编一遍它。里面是什么，见 [05 引擎](05_engine.md)。
 
 ## 4. 值得知道的几个开关
 
@@ -102,6 +102,8 @@ projv::Harness h({.apiKey = key, .workspace = "."});
 | `-DPROJV_BUILD_EXAMPLES=OFF` | 不编 `projv_demos` |
 | `-DPROJV_BUILD_STUDIO=OFF` | 不编窗口；库、TUI、测试都不受影响 |
 | `-DPROJV_BUILD_E2E=ON` | 端到端测试台（`tests/e2e/run_e2e.ps1`，用假 API 驱动真 TUI） |
+| `-DPROJV_CXX_STANDARD=17` | 用哪版 C++ 编：默认 17，20 也接受 |
+| `-DPROJV_LEGACY_FS=ON` | 用 `boost::filesystem` 顶替 `std::filesystem`（macOS 10.13/10.14；需要 Boost.Filesystem） |
 
 ## 5. 编出来都是什么
 
@@ -112,3 +114,23 @@ projv::Harness h({.apiKey = key, .workspace = "."});
 | `proJV_tui` | 终端界面，含 headless 的 `run` 子命令 |
 | `proJV_studio` | 窗口（没有 SDL2 时跳过） |
 | `projv_demos` | `example/` 里那十一个程序，每个都能不带 key 跑 |
+
+## 6. 其它架构
+
+代码里没有 x86 假设（没有汇编、intrinsics、字节序把戏）：ARM64 能编。但不出 ARM64 的包，也不加 CI
+矩阵 —— 谁要谁自己编：
+
+```bash
+# Apple Silicon
+cmake -S . -B build -DCMAKE_OSX_ARCHITECTURES=arm64
+# Windows ARM64
+cmake -S . -B build -A ARM64
+# Linux ARM64
+cmake -S . -B build -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++
+```
+
+CPack 的包名仍以 `-x64` 结尾（`CMakeLists.txt`），这是故意的：你自己编的 ARM64 不是一次发布。
+
+**Android** 是一个单独的嵌入目标：NDK 工具链文件 + `-DANDROID_ABI=arm64-v8a`（或 `x86_64`），并由宿主
+提供带 TLS 的 libcurl（参考 Android demo 的 `native/CMakeLists.txt`：mbedTLS + curl + `projv::sdk` +
+JNI 桥）。

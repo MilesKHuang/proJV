@@ -94,9 +94,9 @@ The library needs what the app needs at link time — curl (the vendored static 
 system's on Linux) and the system frameworks listed in `sdk/README.md`; SQLite is compiled in. The
 window half (Dear ImGui, SDL2, OpenGL) is **not** in the library: a host draws its own interface.
 
-What is not promised: ABI stability. The header is source-compatible, the library is C++20 built
-with MSVC 2019+ or gcc 11 — rebuild it with the same toolchain as your program. Inside:
-[05_engine](05_engine.md).
+What is not promised: ABI stability. The header is source-compatible, the library is C++17 by
+default (C++20 also builds) with MSVC 2019+ or gcc 11 — rebuild it with the same toolchain as
+your program. Inside: [05_engine](05_engine.md).
 
 ## 4. Options worth knowing
 
@@ -106,6 +106,8 @@ with MSVC 2019+ or gcc 11 — rebuild it with the same toolchain as your program
 | `-DPROJV_BUILD_EXAMPLES=OFF` | no `projv_demos` target |
 | `-DPROJV_BUILD_STUDIO=OFF` | no window; the library, the TUI and the tests are unaffected |
 | `-DPROJV_BUILD_E2E=ON` | the end-to-end harness (`tests/e2e/run_e2e.ps1` drives the real TUI against a fake API) |
+| `-DPROJV_CXX_STANDARD=17` | the C++ standard to build with: 17 by default, 20 is accepted too |
+| `-DPROJV_LEGACY_FS=ON` | `boost::filesystem` instead of `std::filesystem` (macOS 10.13/10.14; needs Boost.Filesystem) |
 
 ## 5. What you get
 
@@ -116,3 +118,24 @@ with MSVC 2019+ or gcc 11 — rebuild it with the same toolchain as your program
 | `proJV_tui` | the terminal UI, including the headless `run` subcommand |
 | `proJV_studio` | the window (skipped when SDL2 is absent) |
 | `projv_demos` | the eleven programs in `example/`, each runnable with no key |
+
+## 6. Other architectures
+
+Nothing in the tree assumes x86 (no assembly, no intrinsics, no byte-order tricks): ARM64 builds.
+No ARM64 package or CI job is published — if you want one, build it yourself:
+
+```bash
+# Apple Silicon
+cmake -S . -B build -DCMAKE_OSX_ARCHITECTURES=arm64
+# Windows ARM64
+cmake -S . -B build -A ARM64
+# Linux ARM64
+cmake -S . -B build -DCMAKE_CXX_COMPILER=aarch64-linux-gnu-g++
+```
+
+The CPack package name still ends in `-x64` (`CMakeLists.txt`), and that is deliberate: an ARM64
+build you make for yourself is not a release.
+
+**Android** is an embed target of its own: `-DANDROID_ABI=arm64-v8a` (or `x86_64`) with the NDK
+toolchain file, and a host that supplies libcurl built with TLS (see the Android demo's
+`native/CMakeLists.txt`, which builds mbedTLS + curl + `projv::sdk` and a JNI bridge).
