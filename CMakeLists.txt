@@ -81,14 +81,26 @@ if(PROJV_BUILD_CURL)
                      "${CMAKE_BINARY_DIR}/external/curl-8.21.0")
 endif()
 
-# FTXUI (terminal UI toolkit).
-add_subdirectory("${EXTERNAL_DIR}/FTXUI-7.0.3"
-                 "${CMAKE_BINARY_DIR}/ftxui")
+# FTXUI (terminal UI toolkit). The TUI front-end only: an Android embed builds
+# no TUI (design 07), so neither the library nor its options come along.
+if(NOT ANDROID)
+    add_subdirectory("${EXTERNAL_DIR}/FTXUI-7.0.3"
+                     "${CMAKE_BINARY_DIR}/ftxui")
+endif()
 
 # libcurl include dir and link target for proJV_lib.
 if(WIN32)
     set(CURL_INCLUDE_DIR "${EXTERNAL_DIR}/curl-8.21.0/include")
     set(CURL_LIBRARY libcurl)
+elseif(ANDROID)
+    # An Android host cross-builds libcurl with its TLS backend (mbedTLS) for
+    # each ABI and hands the two values in:
+    #   -DCURL_INCLUDE_DIR=<curl>/include -DCURL_LIBRARY=<libcurl.a or a target>
+    if(NOT CURL_LIBRARY)
+        message(FATAL_ERROR
+            "Android build: pass -DCURL_INCLUDE_DIR=... and -DCURL_LIBRARY=... "
+            "(a libcurl built for this ABI)")
+    endif()
 else()
     find_package(CURL REQUIRED)
     set(CURL_INCLUDE_DIR ${CURL_INCLUDE_DIRS})
@@ -180,6 +192,16 @@ if(WIN32)
         target_compile_options(proJV_lib PRIVATE /utf-8 /wd4005)
     endif()
 
+# --- Platform: Android ---------------------------------------------------
+elseif(ANDROID)
+    # Bionic folds pthread and dl into libc; what an app links in addition is
+    # liblog. The C++ runtime comes from the NDK toolchain automatically.
+    target_link_libraries(proJV_lib PRIVATE
+        ${CURL_LIBRARY}
+        SQLiteCpp
+        log
+    )
+
 # --- Platform: Linux -----------------------------------------------------
 else()
     target_link_libraries(proJV_lib PRIVATE
@@ -189,6 +211,12 @@ else()
         dl
     )
 endif()
+
+# Everything from here down is a host application built around the library:
+# the TUI, the studio window, the tests, the demos, the installer and the
+# packages. An Android host embeds proJV_lib only (it has its own app), so the
+# whole tail is skipped there (design 07, section 3.3).
+if(NOT ANDROID)
 
 # --- TUI frontend --------------------------------------------------------
 # Only the files that return an ftxui::Element / build a Component are here.
@@ -494,3 +522,5 @@ set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "proJV -- native C++ DeepSeek AI agent (TU
 set(CPACK_PACKAGE_FILE_NAME "proJV-${PROJECT_VERSION}-${CPACK_SYSTEM_NAME}")
 set(CPACK_INCLUDE_TOPLEVEL_DIRECTORY ON)
 include(CPack)
+
+endif()  # NOT ANDROID (TUI, studio, tests, examples, install, CPack)

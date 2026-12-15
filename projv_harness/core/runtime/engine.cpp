@@ -278,7 +278,13 @@ bool Engine::initializeCore() {
         localtime_r(&now, &local);
 #endif
         strftime(tsBuf, sizeof(tsBuf), "%Y%m%d_%H%M%S", &local);
-        const std::string dbPath = sessionsDir_ + "/session_" + tsBuf + ".db";
+        // The timestamp is a starting name, not a key: a "new chat" that starts
+        // its first turn inside the same second as the previous one must not land
+        // in the previous conversation's file (newChat followed at once by a send
+        // did exactly that -- one database for two conversations).
+        std::string dbPath = sessionsDir_ + "/session_" + tsBuf + ".db";
+        for (int n = 2; fs::exists(dbPath); ++n)
+            dbPath = sessionsDir_ + "/session_" + tsBuf + "_" + std::to_string(n) + ".db";
         if (storage_.createDatabase(dbPath)) {
             agent_->setSink(&sink_);
             debugLogf("[Runtime] Lazy-created database: %s", dbPath.c_str());

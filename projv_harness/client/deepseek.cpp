@@ -17,6 +17,7 @@ static constexpr int TOOL_CALL_MARKER_COUNT = 4;
 #include <fstream>
 #include <cstring>
 #include <cstdio>
+#include <cstdlib>
 
 // -- Timeouts ----------------------------------------------------------------
 static constexpr int kStreamTotalTimeoutSec =
@@ -150,6 +151,13 @@ void* DeepSeekClient::createEasyHandle() {
     // the bearer token and the user's code to whoever answers the DNS. A proxy
     // that re-signs traffic is fixed by installing its root CA in the OS trust
     // store (Schannel on Windows already reads it), not here.
+    //
+    // PROJV_CA_BUNDLE: a PEM bundle the host trusts, for platforms whose store
+    // libcurl cannot read -- Android: mbedTLS has no CA store and the NDK ships
+    // none, so the app hands its bundle over this variable. An explicit bundle
+    // is a trust list, not a switch: a certificate outside it still fails.
+    if (const char* ca = std::getenv("PROJV_CA_BUNDLE"); ca && *ca)
+        curl_easy_setopt(curl, CURLOPT_CAINFO, ca);
     curl_easy_setopt(curl, CURLOPT_USERAGENT, "proJV/1.0");
     return curl;
 }
