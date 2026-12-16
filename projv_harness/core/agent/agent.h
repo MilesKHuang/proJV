@@ -415,9 +415,6 @@ class Agent {
     // listens, so they are unset in the TUI and the studio.
     std::function<void(const ToolCall& call)> onToolCallStart;
     std::function<void(const ToolCall& call, const ToolResult& result)> onToolResultDone;
-    // A host-facing one-line notice about the turn (the SDK turns it into a Notice
-    // event): e.g. the reply stopped at max_tokens and ended mid-sentence.
-    std::function<void(const std::string& text)> onNotice;
     // Called (from the agent thread) on every loop phase change, so the TUI can
     // mirror the state into the hosting terminal (OSC 7501). `msg` is a short,
     // single-line, human-readable summary; empty means "use the phase default".

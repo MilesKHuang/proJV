@@ -127,6 +127,8 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
     // Tool rounds already taken this turn (incremented at every exchange). Declared
     // before the rebuild lambda so the budget counter can read it.
     int iter = 0;
+    // Auto-continues spent on finish_reason=length this turn (the reply was cut).
+    int lengthContinues = 0;
     const auto rebuild = rebuildWith([this, &params, &policy, &iter, maxIters] {
         ChatRequest r = buildTurnRequest(params, policy);
         if (maxIters > 0) {
@@ -823,10 +825,20 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                 asst.reasoningContent = currentReasoning_;
                 addPersistedMessage(asst);
                 // finish_reason=length with prose in hand: the API keeps the half
-                // sentence and stops. Say so instead of leaving the reply cut in the
-                // middle; the host decides how to show it.
-                if (lastFinishReason_.find("length") != std::string::npos && onNotice)
-                    onNotice("回复到长度上限被截断了——说“继续”我就接着写。");
+                // sentence and stops. Same treatment as the reasoning-length recovery
+                // below -- continue inside the same turn with a model-facing note
+                // (never user copy), at most twice.
+                if (lastFinishReason_.find("length") != std::string::npos && lengthContinues < 2 &&
+                    !cancelRequested_.load()) {
+                    ++lengthContinues;
+                    addPersistedMessage(Message::System(
+                        "[Auto-recovery] The previous reply stopped at the output length limit "
+                        "(finish_reason=length). Continue from exactly where it stopped without "
+                        "repeating what you already wrote; if it was already complete, just end."));
+                    setPhase(AgentPhase::Streaming);
+                    updateSnapshot();
+                    continue;
+                }
                 setPhase(AgentPhase::Idle);
                 updateSnapshot();
                 done = true;
