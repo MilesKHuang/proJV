@@ -145,3 +145,52 @@ TEST_CASE("session title fallback: first user line, 24 code points, whitespace f
     empty.push_back(Message::System("only a system prompt"));
     CHECK(sessionTitleFallback(empty).empty());
 }
+
+
+TEST_CASE("compaction plan: URLs in search results are not working-set files") {
+    // 2026-12-16, the phone: a places conversation of four rounds of web_search was
+    // fully pinned (pinned = 23, to summarize = 0) because every URL inside a result
+    // was read as a file path -- and then pinned the very message it came from.
+    // Compaction was skipped and the send gate refused the turn: "nothing happened".
+    Session s;
+    s.addMessage(Message::System("role"));
+    s.addMessage(Message::System("env"));
+    s.addMessage(Message::User("lunch nearby?"));
+    {
+        Message a = Message::Assistant();
+        ToolCall c;
+        c.id = "c1";
+        c.name = "web_search";
+        c.arguments = "{\"query\":\"lunch\"}";
+        a.toolCalls.push_back(c);
+        s.addMessage(a);
+    }
+    s.addMessage(Message::Tool("c1", "web_search",
+                               "1. [score=1.4][authority=3] Lunch Place\n"
+                               "   https://you.ctrip.com/food/shanghai2/130079469.html#1\n"
+                               "   site: ctrip\n"));
+    {
+        Message a = Message::Assistant();
+        ToolCall c;
+        c.id = "c2";
+        c.name = "web_search";
+        c.arguments = "{\"query\":\"more\"}";
+        a.toolCalls.push_back(c);
+        s.addMessage(a);
+    }
+    s.addMessage(Message::Tool("c2", "web_search",
+                               "2. [score=1.0][authority=2] Other\n"
+                               "   https://www.jiwu.com/wenda/9328800.html\n"));
+    s.addMessage(Message::User("hello"));
+    s.addMessage(Message::Assistant("hi"));
+
+    const Session::CompactionPlan plan = s.planCompaction(4);
+    auto has = [](const std::vector<size_t>& v, size_t i) {
+        for (size_t x : v)
+            if (x == i) return true;
+        return false;
+    };
+    CHECK(has(plan.summarizeIndices, 4)); // the URL-carrying search result
+    CHECK_FALSE(has(plan.pinnedIndices, 4));
+    CHECK(has(plan.summarizeIndices, 3)); // and its tool call travels with it
+}

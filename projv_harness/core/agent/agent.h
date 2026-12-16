@@ -162,6 +162,11 @@ class Agent {
     }
     void setRoleMaxParallel(int n) { roleMaxParallel_ = n < 1 ? 1 : n; }
     void setRoleMaxIters(int n) { roleMaxIters_ = n < 1 ? 1 : n; }
+    // A conversational turn's tool budget (0 = none, the desktop default) and the
+    // context-pressure notices (checkpoint / warning messages). Both reach the loop
+    // through the agent so an SDK host sets them in one place.
+    void setMaxToolIters(int n) { mainMaxIters_ = n < 0 ? 0 : n; }
+    void setContextNotices(bool on) { contextNotices_ = on; }
     void setRoleSubmitReserve(int n) { roleSubmitReserve_ = n < 0 ? 0 : n; }
     void setRoleFinishFlag(const std::string& name) { roleFinishFlag_ = name; }
 
@@ -574,6 +579,8 @@ class Agent {
     std::vector<ToolDefinition> roleToolDefs_;
     std::vector<std::string> roleWhitelist_;
     int roleMaxIters_ = 3;
+    int mainMaxIters_ = 0;        // main-turn tool budget; 0 = no budget
+    bool contextNotices_ = true;  // the 90% checkpoint and the "Context is at" warning
     int roleSubmitReserve_ = 0;
     std::string roleFinishFlag_;
     int roleMaxParallel_ = 16;

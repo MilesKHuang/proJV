@@ -80,12 +80,29 @@ TEST_CASE("fetch: empty title keeps the markdown, empty content is an error") {
     CHECK(DeepSeekClient::formatFetchPage("<<<").rfind("Error:", 0) == 0);
 }
 
-TEST_CASE("fetch: content is truncated to 100KB") {
+TEST_CASE("fetch: a page is cut to ~4K characters, not 100K") {
     std::string big(120 * 1024, 'x');
     nlohmann::json j = {{"title", "T"}, {"content", big}};
     const std::string out = DeepSeekClient::formatFetchPage(j.dump());
-    CHECK(out.size() < big.size());
-    CHECK(out.find("truncated to 100KB") != std::string::npos);
+    CHECK(out.size() < 4200);
+    CHECK(out.find("page truncated") != std::string::npos);
+}
+
+TEST_CASE("search: one call is capped -- ~1200 chars per result, ~6000 in total") {
+    // Ten results with 3 KB summaries each used to be ~30 KB of tool output (about
+    // 8K tokens) from ONE call. Four of those filled the phone's 32K window and
+    // left compaction nothing it was allowed to drop.
+    std::string fat(3000, 'a');
+    nlohmann::json one = {{"rerank_score", 1.0}, {"title", "T"},
+                          {"url", "https://e.com/x"}, {"summary", fat}, {"authority", 1}};
+    nlohmann::json body;
+    body["results"] = nlohmann::json::array();
+    for (int i = 0; i < 10; ++i) body["results"].push_back(one);
+    const std::string out = DeepSeekClient::formatSearchResults(body.dump(), false);
+    CHECK(out.rfind("1. [score=1.0][authority=1] T", 0) == 0);
+    CHECK(out.find("more results omitted") != std::string::npos);
+    CHECK(out.size() < 7500); // 6000 total + one cut entry + the notice
+    CHECK(out.size() > 4000); // ...and it still carries several results, not one
 }
 
 TEST_CASE("errors: OpenAI-compatible body -> readable text, no retry for 4xx") {

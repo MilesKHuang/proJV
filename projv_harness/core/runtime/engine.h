@@ -205,6 +205,10 @@ class Engine {
         contextBlocks_.push_back({std::move(name), std::move(text)});
     }
     void setDynamicBlocks(bool on) { dynamicBlocks_ = on; }
+    // Per-turn tool-call budget (0 = none) and the context-pressure notices:
+    // both default to the desktop behaviour, so an SDK host opts in by setting them.
+    void setMaxToolIters(int n) { maxToolIters_ = n < 0 ? 0 : n; }
+    void setContextNotices(bool on) { contextNotices_ = on; }
     // A host that owns its configuration does not want the engine writing config.toml
     // for it (an "always allow" grant is the one place the engine used to do that).
     void setConfigWrites(bool on) { configWrites_ = on; }
@@ -461,6 +465,8 @@ class Engine {
     std::string roleText_;
     std::vector<std::pair<std::string, std::string>> contextBlocks_;
     bool dynamicBlocks_ = true;
+    int maxToolIters_ = 0;
+    bool contextNotices_ = true;
     // A host's per-turn write veto and the [MEMORY] prompt text (design 07 / 08).
     HostWriteHook hostCanWrite_;
     std::string memoryPrompt_;

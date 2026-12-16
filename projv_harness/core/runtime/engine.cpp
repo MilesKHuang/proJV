@@ -226,6 +226,8 @@ bool Engine::initializeCore() {
     // The host's write veto travels with the agent; runTurnLoop installs it on
     // the turn thread for each turn (empty = the desktop, nothing installed).
     agent_->setHostCanWrite(hostCanWrite_);
+    agent_->setMaxToolIters(maxToolIters_);
+    agent_->setContextNotices(contextNotices_);
 
     // Prompt files from projv_files/prompts/.
     // ensureDefaultPrompts() is the ONLY thing that creates that directory and

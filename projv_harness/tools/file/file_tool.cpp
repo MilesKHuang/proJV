@@ -46,6 +46,26 @@ static const std::vector<std::string> kSkipDirs = {
     "x86",      "bin",    "bin64",    "obj",         "out",          "target",  "node_modules",
     "packages", "vendor", "external", "__pycache__", ".pytest_cache"};
 
+// -- Binary / database suffixes grep_files skips ----------------------
+// A SQLite session database is not source text: grepping it returns the same
+// garbage lines on every pass, and a model looking for its own instructions in
+// one of them looped on that for 40 tool calls in a single turn (2026-12-16,
+// the daily session). Images, archives and object files are skipped for the same
+// reason: a match inside them is noise that costs context tokens.
+static bool isBinaryFileExt(const std::string& extIn) {
+    static const char* const kBin[] = {
+        ".exe",  ".dll",     ".obj",  ".pdb",   ".so",   ".a",     ".o",    ".dylib",
+        ".db",   ".db-wal",  ".db-shm", ".db-journal", ".sqlite", ".sqlite3", ".class",
+        ".jar",  ".apk",     ".zip",  ".gz",    ".png",  ".jpg",   ".jpeg", ".gif",
+        ".webp", ".pdf",     ".ico",  ".ttf",   ".woff", ".woff2", ".mp3",  ".mp4"};
+    std::string ext = extIn;
+    std::transform(ext.begin(), ext.end(), ext.begin(),
+                   [](unsigned char c) { return static_cast<char>(std::tolower(c)); });
+    for (const char* b : kBin)
+        if (ext == b) return true;
+    return false;
+}
+
 // -- Path guard -----------------------------------------------------
 // Every file-touching tool funnels through this one function. The roots and
 // the read/write split live in ToolPaths (tools/tool_paths.h); this is only the
@@ -606,6 +626,10 @@ void registerFileTools(ToolRegistry& registry, const ToolPaths& paths) {
                 // recursive_directory_iterator silently yields no matches, which
                 // reads as "no callers" and corrupts dead-code conclusions.
                 if (fs::is_regular_file(resolved, ec)) {
+                    if (isBinaryFileExt(fs::path(resolved).extension().string()))
+                        return "Error: grep_files does not search binary or database files (" +
+                               fs::path(resolved).filename().string() +
+                               "). Read it with read_file only if it is text.";
                     std::ifstream ifs(resolved);
                     std::string line;
                     int lineNum = 0;
@@ -651,7 +675,7 @@ void registerFileTools(ToolRegistry& registry, const ToolPaths& paths) {
                         continue;
                     }
                     auto ext = entry.path().extension().string();
-                    if (ext == ".exe" || ext == ".dll" || ext == ".obj" || ext == ".pdb") {
+                    if (isBinaryFileExt(ext)) {
                         ++it;
                         continue;
                     }

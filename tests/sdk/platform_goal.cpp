@@ -205,5 +205,63 @@ int main(int argc, char** argv) {
                 "memoryPrompt: empty keeps the built-in header");
     }
 
+    // --- maxToolIters: the counter line, and tools taken away at zero -------
+    {
+        std::vector<std::string> bodies;
+        projv::HarnessConfig cfg = ex::config(ws, argc, argv, [&](const auto& msgs) {
+            projv::TestReply r;
+            if (ex::rounds(msgs) < 2) {
+                r.text = "working";
+                r.calls.push_back({"list_dir", "{\"path\":" + ex::json(ws.string()) + "}"});
+            } else {
+                r.text = "done";
+            }
+            return r;
+        });
+        cfg.builtin = projv::BuiltinTools::NoShell;
+        cfg.maxToolIters = 2;
+        projv::Harness h(cfg);
+        h.onRequestBody = [&](const std::string& b) { bodies.push_back(b); };
+        h.ask("keep calling tools");
+        c.check(bodies.size() == 3, "maxToolIters: three requests went out");
+        auto at = [&](size_t i) { return i < bodies.size() ? bodies[i] : std::string(); };
+        c.check(at(0).find("[tools left: 2/2]") != std::string::npos,
+                "maxToolIters: first request says [tools left: 2/2]");
+        c.check(at(1).find("[tools left: 1/2]") != std::string::npos,
+                "maxToolIters: second request says [tools left: 1/2]");
+        c.check(at(2).find("[tools left: 0/2]") != std::string::npos,
+                "maxToolIters: the spent request says [tools left: 0/2]");
+        c.check(at(0).find("\"tools\": [") != std::string::npos &&
+                    at(1).find("\"tools\": [") != std::string::npos,
+                "maxToolIters: tools are offered while the budget lasts");
+        c.check(at(2).find("\"tools\": [") == std::string::npos,
+                "maxToolIters: the request sent with 0 left carries no tools");
+        bool persistedCounter = false;
+        for (const projv::ChatItem& row : h.transcriptSince(0))
+            if (row.text.find("[tools left") != std::string::npos) persistedCounter = true;
+        c.check(!persistedCounter, "maxToolIters: the counter line is request-only, never stored");
+    }
+    {
+        std::vector<std::string> bodies;
+        projv::HarnessConfig cfg = ex::config(ws, argc, argv, [&](const auto& msgs) {
+            projv::TestReply r;
+            if (ex::rounds(msgs) == 0) {
+                r.text = "one";
+                r.calls.push_back({"list_dir", "{\"path\":" + ex::json(ws.string()) + "}"});
+            } else {
+                r.text = "done";
+            }
+            return r;
+        });
+        cfg.builtin = projv::BuiltinTools::NoShell; // maxToolIters stays at its default 0
+        projv::Harness h(cfg);
+        h.onRequestBody = [&](const std::string& b) { bodies.push_back(b); };
+        h.ask("normal turn");
+        bool anyCounter = false;
+        for (const auto& b : bodies)
+            if (b.find("[tools left") != std::string::npos) anyCounter = true;
+        c.check(!anyCounter, "maxToolIters default 0: no counter line anywhere");
+    }
+
     return c.exitCode("platform_goal");
 }

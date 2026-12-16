@@ -226,6 +226,17 @@ struct HarnessConfig {
     double temperature = 0.0;
     std::string reasoningEffort; // none | low | high | max; empty = the engine's default
     size_t contextWindow = 0;    // 0 = derive it from the model
+    // Tool-call budget for one conversational turn: how many rounds of tool execution
+    // the model may take before tools are taken away and it has to answer in prose.
+    // 0 (the default) = no budget at all, exactly the desktop behaviour. When it is
+    // set, every request ends with one bare line `[tools left: N/M]` so the model can
+    // see the budget go down -- a counter, not advice.
+    int maxToolIters = 0;
+    // The context-pressure notices the engine appends to the transcript (the 90%
+    // checkpoint instruction and the "Context is at ~NK/NK" warning). They are worded
+    // for long coding sessions; a host whose turns are short can switch them off.
+    // true (the default) is the desktop behaviour.
+    bool contextNotices = true;
     // Toolchain paths for the tool that needs one (format_file) and for the
     // [ENVIRONMENT] block. Empty = auto-detect / not named.
     std::string cppCompilerPath;

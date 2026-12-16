@@ -121,11 +121,34 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
     const bool report = policy.reportProtocol;
     const std::string verb = params.submitTool;
     const int maxIters =
-        !report ? 0 : (params.maxToolIters > 0 ? params.maxToolIters : roleMaxIters_);
+        params.maxToolIters > 0 ? params.maxToolIters : (report ? roleMaxIters_ : mainMaxIters_);
     const int reserve = params.submitReserve > 0 ? params.submitReserve : roleSubmitReserve_;
     const std::string finishFlag = params.finishFlag.empty() ? roleFinishFlag_ : params.finishFlag;
-    const auto rebuild =
-        rebuildWith([this, &params, &policy] { return buildTurnRequest(params, policy); });
+    // Tool rounds already taken this turn (incremented at every exchange). Declared
+    // before the rebuild lambda so the budget counter can read it.
+    int iter = 0;
+    const auto rebuild = rebuildWith([this, &params, &policy, &iter, maxIters] {
+        ChatRequest r = buildTurnRequest(params, policy);
+        if (maxIters > 0) {
+            // The budget, in one bare line at the very end of the request: the last
+            // thing the model reads before answering. No adjectives, no advice --
+            // the wording of earlier context notices ("do not treat it as tight",
+            // "keep working") was itself what made long tasks go conservative.
+            const int left = maxIters - (iter - 1);
+            if (left <= 0) {
+                // Budget spent: this request carries no tools, so the model can only
+                // answer in prose. The model never has to stop itself.
+                r.tools.clear();
+                r.toolChoice.clear();
+            }
+            r.messages.push_back(Message::System("[tools left: " + std::to_string(left < 0 ? 0 : left) +
+                                                 "/" + std::to_string(maxIters) + "]"));
+        }
+        // The --dump-request seam sees the request exactly as it will be sent, the
+        // budget line and the tool strip included.
+        if (onRequestBody) onRequestBody(client.buildRequestBody(r));
+        return r;
+    });
 
     // ---- step 1: the start of the turn (plugins) -------------------------
     int snapSeq = -1;
@@ -173,7 +196,7 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
             setPhase(AgentPhase::Idle);
             done = true; // /compress ends the turn: the model is not called
         } else {
-            checkContextWarning();
+            if (contextNotices_) checkContextWarning();
             reasoningLengthRetries_ = 0;
             setPhase(AgentPhase::Streaming);
             updateSnapshot();
@@ -189,7 +212,6 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
     std::string narration;
     bool nudged = false;
     bool budgetNudged = false;
-    int iter = 0;
 
     auto setNarration = [this, report](const std::string& text) {
         if (!report) return;
@@ -594,7 +616,7 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
         ChatRequest req = rebuild();
         // The send-time gate: one place decides whether this request may go out, and
         // it is the same place on every path (first send, retry, overflow recovery).
-        if (!ensureRequestFits(req, rebuild, policy.plugins)) {
+        if (!ensureRequestFits(req, rebuild, policy.plugins && contextNotices_)) {
             if (report) {
                 // A report turn has no chat to explain itself in: the refusal IS the
                 // report, so the caller can see it instead of an empty slot.
@@ -634,7 +656,7 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
             ChatRequest retry = buildTurnRequest(loose, policy);
             const auto retryBuild =
                 rebuildWith([this, &loose, &policy] { return buildTurnRequest(loose, policy); });
-            if (!ensureRequestFits(retry, retryBuild, policy.plugins)) {
+            if (!ensureRequestFits(retry, retryBuild, policy.plugins && contextNotices_)) {
                 result.end = TurnEnd::Failed;
                 done = true;
                 break;
@@ -713,7 +735,7 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                 streamPromptTokens_ = streamCompletionTokens_ = 0;
                 // The recovery changed the history, so the gate runs again: a request
                 // we know is over the ceiling is never sent.
-                if (!ensureRequestFits(req, rebuild, policy.plugins)) {
+                if (!ensureRequestFits(req, rebuild, policy.plugins && contextNotices_)) {
                     refusedToSend = true;
                     break;
                 }

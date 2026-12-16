@@ -210,6 +210,8 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
     for (const Block& b : cfg.blocks) rt.addContextBlock(b.name, b.text);
     rt.setDynamicBlocks(cfg.dynamicBlocks);
     rt.setMemoryPrompt(cfg.memoryPrompt);
+    rt.setMaxToolIters(cfg.maxToolIters);
+    rt.setContextNotices(cfg.contextNotices);
     // Platform hooks (design 07): the host's own rules. Empty functions are the
     // desktop behaviour -- nothing is installed, and no thread_local is touched.
     if (cfg.platform.canWrite) rt.setHostCanWrite(cfg.platform.canWrite);

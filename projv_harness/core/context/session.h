@@ -1,5 +1,6 @@
 #pragma once
 #include "client/models.h"
+#include <map>
 #include <mutex>
 #include <vector>
 #include <string>
@@ -113,6 +114,10 @@ struct Session {
     // Working set: file paths extracted from recent messages to guide pinning.
     struct WorkingSet {
         std::set<std::string> filePaths;
+        // The message a path was READ FROM (the newest one that mentions it). A
+        // message is never pinned by a path it introduced itself: pinning the text
+        // a path was copied out of is how every search result used to pin itself.
+        std::map<std::string, size_t> pathOrigin;
         int maxPaths = 24;
     };
 

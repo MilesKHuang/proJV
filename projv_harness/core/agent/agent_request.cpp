@@ -165,6 +165,19 @@ bool Agent::ensureRequestFits(ChatRequest& req, const std::function<ChatRequest(
     }
     if (est < sendMax) return true;
 
+    // Last resort before refusing the turn: pruneForContext truncates the OLDEST
+    // tool results in place (the newest ten stay intact). It used to run only after a
+    // successful compaction, so a conversation whose every message was pinned -- a
+    // run of search results, where compaction has nothing it may summarize -- was
+    // refused for good and the user just saw nothing happen.
+    {
+        session.pruneForContext(avail);
+        repairSession();
+        rebuildRequest();
+        est = estimateRequestTokens(req);
+    }
+    if (est < sendMax) return true;
+
     char msg[512];
     snprintf(msg, sizeof(msg),
              "[context] Compression %s: the request is still ~%zuK of a %zuK send limit "
@@ -378,8 +391,7 @@ ChatRequest Agent::buildChatRequest() const {
                                 std::make_move_iterator(inj.end()));
         }
     }
-    // --dump-request seam (design 08). Serialized here, not in the client, so the
-    // bytes are exactly what this request will send.
-    if (onRequestBody) onRequestBody(client.buildRequestBody(req));
+    // The --dump-request seam fires in the turn loop on the FINAL request (after the
+    // tool-budget line and the tool strip), so the dump is the body that is sent.
     return req;
 }

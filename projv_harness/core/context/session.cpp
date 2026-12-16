@@ -568,11 +568,15 @@ Session::WorkingSet Session::deriveWorkingSet() const {
     static const std::vector<std::string> pathKeys = {"path",   "file", "old_path", "new_path",
                                                       "target", "cwd",  "paths",    "files"};
 
-    for (auto it = msgs.rbegin(); it != msgs.rend(); ++it) {
+    for (size_t idx = msgs.size(); idx-- > 0;) {
         if (ws.filePaths.size() >= (size_t)ws.maxPaths) break;
+        const auto& msg = msgs[idx];
+        auto add = [&ws, idx](const std::string& p) {
+            if (ws.filePaths.insert(p).second) ws.pathOrigin[p] = idx;
+        };
 
         // 1) Extract from tool_call arguments (JSON parsing)
-        for (const auto& tc : it->toolCalls) {
+        for (const auto& tc : msg.toolCalls) {
             if (tc.arguments.empty()) continue;
             try {
                 auto args = nlohmann::json::parse(tc.arguments);
@@ -580,12 +584,12 @@ Session::WorkingSet Session::deriveWorkingSet() const {
                     if (args.contains(key)) {
                         if (args[key].is_string()) {
                             std::string p = args[key].get<std::string>();
-                            if (looksLikeFilePath(p)) ws.filePaths.insert(p);
+                            if (looksLikeFilePath(p)) add(p);
                         } else if (args[key].is_array()) {
                             for (const auto& item : args[key]) {
                                 if (item.is_string()) {
                                     std::string p = item.get<std::string>();
-                                    if (looksLikeFilePath(p)) ws.filePaths.insert(p);
+                                    if (looksLikeFilePath(p)) add(p);
                                 }
                             }
                         }
@@ -596,12 +600,25 @@ Session::WorkingSet Session::deriveWorkingSet() const {
         }
 
         // 2) Extract from content text (simple regex for path patterns)
-        if (!it->content.empty()) {
+        if (!msg.content.empty()) {
             std::regex pathRe(R"(([A-Za-z0-9._\-]+/)+[A-Za-z0-9._\-]+\.\w{1,8})");
-            auto begin = std::sregex_iterator(it->content.begin(), it->content.end(), pathRe);
+            auto begin = std::sregex_iterator(msg.content.begin(), msg.content.end(), pathRe);
             auto end = std::sregex_iterator();
             for (auto i = begin; i != end && ws.filePaths.size() < (size_t)ws.maxPaths; ++i) {
-                ws.filePaths.insert(i->str());
+                // A URL is not a file on this machine. Without this check every
+                // web_search result (full of "site.com/path/page.html") put its own
+                // URLs into the working set, then pinned itself by containing them,
+                // and a conversation that was all search results had nothing left
+                // that compaction was allowed to summarize.
+                const size_t pos = static_cast<size_t>(i->position());
+                const size_t len = static_cast<size_t>(i->length());
+                if (pos >= 2 && msg.content[pos - 1] == '/' && msg.content[pos - 2] == '/')
+                    continue; // scheme://host/... or //host/...
+                const size_t slash = msg.content.find('/', pos);
+                const size_t segEnd = slash == std::string::npos ? pos + len : slash;
+                if (msg.content.substr(pos, segEnd - pos).find('.') != std::string::npos)
+                    continue; // first segment has a dot: a host name, not a folder
+                add(i->str());
             }
         }
     }
@@ -618,9 +635,13 @@ bool Session::shouldPinMessage(size_t msgIdx, const WorkingSet& ws) const {
     std::transform(lower.begin(), lower.end(), lower.begin(),
                    [](unsigned char c) { return (char)std::tolower(c); });
 
-    // 1) Mentions a working-set file path
+    // 1) Mentions a working-set file path. Never a path that this very message
+    // introduced: the text a path was read out of is its source, not a reference.
     for (const auto& path : ws.filePaths) {
-        if (msg.content.find(path) != std::string::npos) return true;
+        if (msg.content.find(path) == std::string::npos) continue;
+        const auto origin = ws.pathOrigin.find(path);
+        if (origin != ws.pathOrigin.end() && msgIdx >= origin->second) continue;
+        return true;
     }
 
     // 2) Contains error markers

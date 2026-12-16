@@ -531,8 +531,21 @@ std::vector<ModelInfo> DeepSeekClient::fetchModels(std::string* errorOut) {
 //  Official Search / Fetch tools (POST /v1/tools/search, /v1/tools/fetch)
 // ============================================================================
 
-static constexpr size_t kSearchContentTrunc = 50 * 1024; // need_content=true per item
-static constexpr size_t kFetchContentTrunc = 100 * 1024; // page markdown
+// Output caps. One search call used to be able to return 25 KB of text (about 7K
+// tokens): four of them exceed any mobile context window and leave compaction
+// nothing it may drop. The totals are what the budget is sized around.
+static constexpr size_t kSearchItemChars = 1200;        // one result entry
+static constexpr size_t kSearchTotalChars = 6000;       // one web_search call
+static constexpr size_t kSearchContentTrunc = 2000;     // need_content=true per item
+static constexpr size_t kFetchContentTrunc = 4000;      // page markdown
+
+// Cut to at most maxBytes without splitting a UTF-8 sequence.
+static std::string utf8Head(const std::string& s, size_t maxBytes) {
+    if (s.size() <= maxBytes) return s;
+    size_t n = maxBytes;
+    while (n > 0 && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) --n;
+    return s.substr(0, n);
+}
 
 // Trim ASCII whitespace.
 static std::string trimWs(const std::string& s) {
@@ -621,7 +634,12 @@ std::string DeepSeekClient::formatSearchResults(const std::string& jsonBody, boo
     int idx = 0;
     for (const auto& r : results) {
         if (!r.is_object()) continue;
+        if (out.size() >= kSearchTotalChars) {
+            out += "... (more results omitted)\n";
+            break;
+        }
         ++idx;
+        std::string entry;
         double score = 0.0;
         if (r.contains("rerank_score") && r["rerank_score"].is_number())
             score = r["rerank_score"].get<double>();
@@ -631,53 +649,55 @@ std::string DeepSeekClient::formatSearchResults(const std::string& jsonBody, boo
 
         char head[128];
         snprintf(head, sizeof(head), "%d. [score=%.1f][authority=%d] ", idx, score, authority);
-        out += head;
-        out += strField(r, "title");
-        out += "\n   ";
-        out += strField(r, "url");
-        out += "\n";
+        entry += head;
+        entry += strField(r, "title");
+        entry += "\n   ";
+        entry += strField(r, "url");
+        entry += "\n";
 
         std::string date = strField(r, "date");
         if (date.empty()) date = strField(r, "publish_time"); // older field name
         if (!date.empty()) {
-            out += "   date: ";
-            out += date;
-            out += "\n";
+            entry += "   date: ";
+            entry += date;
+            entry += "\n";
         }
         std::string site = strField(r, "site_name");
         if (!site.empty()) {
-            out += "   site: ";
-            out += site;
-            out += "\n";
+            entry += "   site: ";
+            entry += site;
+            entry += "\n";
         }
 
         std::string summary = strField(r, "summary");
         if (!summary.empty()) {
-            out += "   ";
-            out += summary;
-            out += "\n";
+            entry += "   ";
+            entry += summary;
+            entry += "\n";
         } else {
             std::string snippet = strField(r, "snippet");
             if (!snippet.empty()) {
-                out += "   ";
-                out += snippet;
-                out += "\n";
+                entry += "   ";
+                entry += snippet;
+                entry += "\n";
             }
         }
 
         if (needContent) {
             std::string content = strField(r, "content");
             if (content.size() > kSearchContentTrunc) {
-                content = content.substr(0, kSearchContentTrunc);
-                content += "\n... (content truncated to 50KB)";
+                content = utf8Head(content, kSearchContentTrunc);
+                content += "\n... (content truncated)";
             }
             if (!content.empty()) {
-                out += "   --- content ---\n";
-                out += content;
-                out += "\n";
+                entry += "   --- content ---\n";
+                entry += content;
+                entry += "\n";
             }
         }
-        out += "\n";
+        entry += "\n";
+        if (entry.size() > kSearchItemChars) entry = utf8Head(entry, kSearchItemChars) + " ...\n";
+        out += entry;
     }
     return out;
 }
@@ -692,8 +712,8 @@ std::string DeepSeekClient::formatFetchPage(const std::string& jsonBody) {
     std::string content = strField(j, "content");
     if (content.empty()) return "Error: fetched page has no extractable content";
     if (content.size() > kFetchContentTrunc) {
-        content = content.substr(0, kFetchContentTrunc);
-        content += "\n... (content truncated to 100KB)";
+        content = utf8Head(content, kFetchContentTrunc);
+        content += "\n... (page truncated)";
     }
     std::string title = strField(j, "title");
     if (title.empty()) return content;
