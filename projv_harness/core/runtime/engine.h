@@ -209,6 +209,9 @@ class Engine {
     // both default to the desktop behaviour, so an SDK host opts in by setting them.
     void setMaxToolIters(int n) { maxToolIters_ = n < 0 ? 0 : n; }
     void setContextNotices(bool on) { contextNotices_ = on; }
+    // A host's per-request text (the SDK's HarnessConfig::turnBlock): injected with the
+    // capability block every turn, request-only, so a resumed session still sees it.
+    void setHostTurnBlock(std::string t) { hostTurnBlock_ = std::move(t); }
     // A host that owns its configuration does not want the engine writing config.toml
     // for it (an "always allow" grant is the one place the engine used to do that).
     void setConfigWrites(bool on) { configWrites_ = on; }
@@ -467,6 +470,7 @@ class Engine {
     bool dynamicBlocks_ = true;
     int maxToolIters_ = 0;
     bool contextNotices_ = true;
+    std::string hostTurnBlock_;
     // A host's per-turn write veto and the [MEMORY] prompt text (design 07 / 08).
     HostWriteHook hostCanWrite_;
     std::string memoryPrompt_;

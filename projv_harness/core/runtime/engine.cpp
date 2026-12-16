@@ -524,7 +524,12 @@ void Engine::refreshCapabilitiesBlock() {
         for (const auto& purpose : mcpManager_->serverPurposes())
             in.mcp.push_back(ctx::McpServerInfo{purpose.name, purpose.description, purpose.tools});
     }
-    std::string block = ctx::buildCapabilities(in);
+    std::string cap = ctx::buildCapabilities(in);
+    // A host's per-request text goes first: the location of THIS turn outranks an old
+    // [LOCATION] block a resumed session still carries in its stored prefix.
+    std::string block = hostTurnBlock_;
+    if (!block.empty() && !cap.empty()) block += "\n\n";
+    block += cap;
     // P3 is never persisted, so this log line is its only observable output.
     debugLogf("[Runtime] capabilities block: %s", ctx::describe(block).c_str());
     agent_->setCapabilitiesBlock(std::move(block));

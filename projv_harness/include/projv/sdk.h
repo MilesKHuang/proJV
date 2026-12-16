@@ -237,6 +237,11 @@ struct HarnessConfig {
     // for long coding sessions; a host whose turns are short can switch them off.
     // true (the default) is the desktop behaviour.
     bool contextNotices = true;
+    // Text added to EVERY request -- after the fixed prefix, never stored in the
+    // session or the transcript: for facts that change between turns or between
+    // openings of the same session (the user's current location, a per-install
+    // instruction). Empty (the default) adds nothing and changes no request.
+    std::string turnBlock;
     // Toolchain paths for the tool that needs one (format_file) and for the
     // [ENVIRONMENT] block. Empty = auto-detect / not named.
     std::string cppCompilerPath;

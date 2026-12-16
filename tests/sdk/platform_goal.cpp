@@ -263,5 +263,51 @@ int main(int argc, char** argv) {
         c.check(!anyCounter, "maxToolIters default 0: no counter line anywhere");
     }
 
+    // --- a host tool with an array parameter reaches the request ------------
+    {
+        std::vector<std::string> bodies;
+        projv::HarnessConfig cfg = ex::config(ws, argc, argv, [](const auto&) {
+            projv::TestReply r;
+            r.text = "ok";
+            return r;
+        });
+        cfg.builtin = projv::BuiltinTools::NoShell;
+        projv::CustomTool ct;
+        ct.name = "show_places";
+        ct.description = "cards";
+        ct.parameters.push_back({"cards", "array", "cards array", true});
+        ct.run = [](const std::string&) { return std::string("{\"ok\":true}"); };
+        cfg.customTools.push_back(ct);
+        projv::Harness h(cfg);
+        h.onRequestBody = [&](const std::string& b) { bodies.push_back(b); };
+        h.ask("hi");
+        c.check(!bodies.empty() && bodies[0].find("show_places") != std::string::npos,
+                "custom tool show_places is in the first request");
+        c.check(!bodies.empty() && bodies[0].find("\"type\": \"array\"") != std::string::npos,
+                "custom tool array parameter is in the schema");
+    }
+
+    // --- turnBlock: in every request, never stored ---------------------------
+    {
+        std::vector<std::string> bodies;
+        projv::HarnessConfig cfg = ex::config(ws, argc, argv, [](const auto&) {
+            projv::TestReply r;
+            r.text = "ok";
+            return r;
+        });
+        cfg.builtin = projv::BuiltinTools::NoShell;
+        cfg.turnBlock = "[LOCATION] 31.10,121.62 (this turn)";
+        projv::Harness h(cfg);
+        h.onRequestBody = [&](const std::string& b) { bodies.push_back(b); };
+        h.ask("hi");
+        c.check(!bodies.empty() &&
+                    bodies[0].find("[LOCATION] 31.10,121.62 (this turn)") != std::string::npos,
+                "turnBlock: a host turn block is in the request");
+        bool persisted = false;
+        for (const projv::ChatItem& row : h.transcriptSince(0))
+            if (row.text.find("this turn") != std::string::npos) persisted = true;
+        c.check(!persisted, "turnBlock: never stored in the transcript");
+    }
+
     return c.exitCode("platform_goal");
 }
