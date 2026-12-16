@@ -822,6 +822,11 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                 Message asst = Message::Assistant(currentContent_);
                 asst.reasoningContent = currentReasoning_;
                 addPersistedMessage(asst);
+                // finish_reason=length with prose in hand: the API keeps the half
+                // sentence and stops. Say so instead of leaving the reply cut in the
+                // middle; the host decides how to show it.
+                if (lastFinishReason_.find("length") != std::string::npos && onNotice)
+                    onNotice("回复到长度上限被截断了——说“继续”我就接着写。");
                 setPhase(AgentPhase::Idle);
                 updateSnapshot();
                 done = true;

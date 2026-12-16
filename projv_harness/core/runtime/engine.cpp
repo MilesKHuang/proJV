@@ -131,6 +131,8 @@ bool Engine::initializeCore() {
     agent_->onStreamingTick = [this] {
         if (onStreamingTick) onStreamingTick();
     };
+    // Agent-level notices go out the same Notice event as the engine's own.
+    agent_->onNotice = [this](const std::string& text) { notice(text); };
     // The stream itself (design 08.7 section 3): text_delta / thinking_delta were the
     // kinds `run` printed and nothing produced, so the headless transcript had no
     // body. This is its only source -- the deltas never reach the database.
