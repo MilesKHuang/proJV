@@ -209,14 +209,17 @@ bool ensureMemoryFile(const std::string& file) {
 }
 
 std::string buildBlockFromText(const std::string& text, const std::string& prompt) {
-    if (text.empty()) return std::string();
+    if (text.empty() && prompt.empty()) return std::string();
     Doc d = parse(text);
     int pruned = 0;
     trimToLimits(d, pruned);
     bool any = false;
     for (int i = 0; i < 3 && !any; ++i)
         any = !d.items[i].empty();
-    if (!any) return std::string();
+    // No items yet: the built-in block stays absent, as it always was. A HOST's
+    // prompt is still injected -- it is what tells the model what to record and
+    // with which tool, so it has to be there before the first item exists.
+    if (!any && prompt.empty()) return std::string();
 
     // A host may bring its own block prompt (HarnessConfig::memoryPrompt): the
     // header text is the host's, the three sections below are always the

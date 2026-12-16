@@ -203,6 +203,23 @@ int main(int argc, char** argv) {
                 "memoryPrompt: the three sections and their items are unchanged");
         c.check(without.find("Long-term memory of this user") != std::string::npos,
                 "memoryPrompt: empty keeps the built-in header");
+
+        // A host prompt is injected even while the memory has no items yet: it is
+        // what tells the model what to record, so it cannot wait for the first item.
+        // The built-in header keeps its old "empty = no block" behaviour.
+        {
+            std::ofstream f(mem);
+            f << "# Memory\n\n## Profile\n\n## Doing\n\n## Achievement\n";
+        }
+        std::string emptyWithPrompt, emptyWithout;
+        make("[MEMORY] EMPTY-MEM PROMPT\n", emptyWithPrompt);
+        make("", emptyWithout);
+        c.check(emptyWithPrompt.find("EMPTY-MEM PROMPT") != std::string::npos,
+                "memoryPrompt: injected even while the memory has no items");
+        c.check(emptyWithPrompt.find("## Profile") == std::string::npos,
+                "memoryPrompt: ... and no empty sections follow it");
+        c.check(emptyWithout.find("Long-term memory of this user") == std::string::npos,
+                "memoryPrompt: built-in header still absent when the memory is empty");
     }
 
     // --- maxToolIters: the counter line, and tools taken away at zero -------

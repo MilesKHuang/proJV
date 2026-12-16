@@ -103,9 +103,15 @@ TEST_CASE("memory block: a custom prompt replaces the header and keeps the secti
     CHECK(trimmed.find("trimmed to the size cap: 2") != std::string::npos);
 }
 
-TEST_CASE("memory block: an empty memory file is no block, custom prompt or not") {
-    CHECK(memory::buildBlockFromText("", "[MEMORY] HOST TEXT").empty());
-    CHECK(memory::buildBlockFromText("# Memory\n\n## Profile\n", "[MEMORY] HOST TEXT").empty());
+TEST_CASE("memory block: empty memory keeps the built-in header absent, a host prompt is shown") {
+    // Built-in header (no host prompt): an empty memory file is no block, unchanged.
+    CHECK(memory::buildBlockFromText("", "").empty());
+    CHECK(memory::buildBlockFromText("# Memory\n\n## Profile\n", "").empty());
+    // A HOST prompt is the instruction on what to record: it is shown even while
+    // the memory has no items yet -- with no empty sections following it.
+    CHECK(memory::buildBlockFromText("", "[MEMORY] HOST TEXT") == "[MEMORY] HOST TEXT\n");
+    CHECK(memory::buildBlockFromText("# Memory\n\n## Profile\n", "[MEMORY] HOST TEXT") ==
+          "[MEMORY] HOST TEXT\n");
 }
 
 TEST_CASE("asset reader: no reader installed means nothing is served") {
