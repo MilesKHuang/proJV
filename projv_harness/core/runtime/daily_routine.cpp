@@ -568,14 +568,26 @@ void Driver::reloadIfChanged(bool force) {
     if (force || !loaded_ || stateStamp != stateMtime_) {
         stateMtime_ = stateStamp;
         std::map<std::string, std::string> parsed;
-        if (parseStateJson(readAll(statePath), parsed)) lastRun_ = std::move(parsed);
+        // An EMPTY read is not "nothing submitted yet": state.json is rewritten with
+        // trunc while another driver may be reading it, and parseStateJson("") answers
+        // "true, empty" -- that cleared lastRun_ and made every poll due again (the
+        // daily fired every 60 s on the phone, 2026-12-16 23:17-23:21).
+        const std::string stateText = readAll(statePath);
+        if (!stateText.empty() && parseStateJson(stateText, parsed)) lastRun_ = std::move(parsed);
     }
     loaded_ = true;
 }
 
 void Driver::saveState() {
-    writeAll(fs::path(root_) / "state.json", stateJson(lastRun_));
-    stateMtime_ = stampOf(fs::path(root_) / "state.json");
+    // Written to a temp file and renamed: a concurrent reader (another driver's poll)
+    // must never see a half-written or truncated state.json.
+    const fs::path p = fs::path(root_) / "state.json";
+    const fs::path tmp = fs::path(root_) / "state.json.tmp";
+    writeAll(tmp, stateJson(lastRun_));
+    std::error_code ec;
+    fs::rename(tmp, p, ec);
+    if (ec) writeAll(p, stateJson(lastRun_));
+    stateMtime_ = stampOf(p);
 }
 
 void Driver::poll(const Host& host, long long nowMs) {
