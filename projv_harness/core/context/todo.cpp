@@ -54,7 +54,15 @@ static constexpr size_t OVERVIEW_MERGE_COUNT = 2;     // merge oldest 2 entries 
 
 static std::string truncateStr(const std::string& s, size_t maxLen) {
     if (s.size() <= maxLen) return s;
-    return s.substr(0, maxLen) + "...";
+    // Cut on a UTF-8 code-point boundary: maxLen counts bytes, and a CJK
+    // character is 3 bytes, so s[cut] can be a continuation byte of a character
+    // whose head is inside the kept prefix. The half character then failed
+    // nlohmann::json::dump() (type_error.316) when persistStateRow() wrote the
+    // overview right after update_todo(done), and the turn died.
+    size_t cut = maxLen;
+    while (cut > 0 && (static_cast<unsigned char>(s[cut]) & 0xC0) == 0x80)
+        --cut;
+    return s.substr(0, cut) + "...";
 }
 
 // Extract file paths from text(s) using regex.

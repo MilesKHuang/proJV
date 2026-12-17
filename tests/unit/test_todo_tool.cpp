@@ -8,6 +8,7 @@
 
 #include "core/tool/registry.h"
 #include "core/context/todo.h"
+#include "json.hpp"
 
 #include <mutex>
 #include <string>
@@ -67,6 +68,33 @@ TEST_CASE("todo: every line marked done archives on the first call") {
     const std::string done = reg.execute("update_todo", "{\"action\":\"done\"}");
     CHECK(done.find("TODO completed") != std::string::npos);
     CHECK(data.pendingTodo.empty());
+}
+
+TEST_CASE(
+    "todo: a long multi-byte brief is cut on a UTF-8 boundary so the overview dumps as JSON") {
+    ToolRegistry reg;
+    TodoData data;
+    std::mutex mtx;
+    registerTodoTool(reg, &data, &mtx);
+
+    // 100 x U+6C49 ("han", 3 bytes in UTF-8) = 300 bytes: a cut at 200 bytes
+    // lands inside a character (200 = 66 whole + 2 bytes of the 67th).
+    std::string brief;
+    for (int i = 0; i < 100; ++i)
+        brief += "\xE6\xB1\x89";
+
+    reg.execute("update_todo", initArgs("1. Build"));
+    reg.execute("update_todo",
+                std::string("{\"action\":\"update\",\"task\":\"Build\",\"status\":\"done\","
+                            "\"brief\":\"") +
+                    brief + "\"}");
+    const std::string done = reg.execute("update_todo", "{\"action\":\"done\"}");
+    REQUIRE(done.find("TODO completed") != std::string::npos);
+    REQUIRE(data.overviewSummary.size() == 1u);
+
+    // persistStateRow() writes overviewSummary with nlohmann::json::dump(), which
+    // throws type_error.316 on a string that is not valid UTF-8.
+    CHECK_NOTHROW(nlohmann::json(data.overviewSummary).dump());
 }
 
 TEST_CASE("todo: a new checklist has to earn its own confirmation") {
