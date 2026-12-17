@@ -29,6 +29,11 @@
 </p>
 
 <p align="center">
+  <b>核心现已支持 Android</b> —— 用这个引擎做的手机 App 在
+  <a href="https://github.com/MilesKHuang/android-projv">android-projv</a>。
+</p>
+
+<p align="center">
   <img src="assets/hero.gif" width="900" alt="proJV 窗口：一个提问，工具行依次执行，回答逐字出现"/>
   <br/>
   <sub><b>窗口</b> &nbsp;·&nbsp; 提问 → 它自己读文件、跑命令 → 回答一个字一个字出来</sub>

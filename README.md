@@ -29,6 +29,11 @@
 </p>
 
 <p align="center">
+  <b>Now the core supports Android</b> — the phone app built on this engine lives in
+  <a href="https://github.com/MilesKHuang/android-projv">android-projv</a>.
+</p>
+
+<p align="center">
   <img src="assets/hero.gif" width="900" alt="proJV window: one question, the tool rows running, the answer arriving"/>
   <br/>
   <sub><b>the window</b> &nbsp;·&nbsp; ask → it reads files and runs commands on its own → the answer streams in</sub>
