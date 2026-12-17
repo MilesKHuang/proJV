@@ -1,20 +1,71 @@
-# 10 · Building on macOS (step by step)
+# 10 · Platforms — what builds, and how far each one is verified
+
+proJV builds on four platforms. Two of them have been used and debugged for a long
+time; two build and pass the basic tests. The table is the record at this commit —
+a statement of fact, not a support promise.
+
+| Platform | What builds | Status |
+|---|---|---|
+| **Windows** x64 | `proJV_tui`, `proJV_studio`, the SDK, the release zip | **Main platform**: used and debugged daily; CI builds and tests it on every change |
+| **Android** arm64-v8a, x86_64 | `proJV_lib` static library only — no TUI, no studio, no shell (`NoShell`) | **Verified on a real device** through the Android demo app; CI builds both ABIs |
+| **Linux** x64 | `proJV_tui`, `proJV_studio` (needs SDL2), the SDK; CI and release job on ubuntu | **Builds; basic tests pass** (WSL Ubuntu 22.04, g++ 11.4: `ctest` 22/22) — not used day to day |
+| **macOS** 10.15+ (10.13/10.14 with Boost) | `proJV_tui`, `proJV_studio` (needs SDL2), the SDK | **Platform code in place; build steps below. Not yet compiled on a Mac** |
+
+"Basic tests" means `ctest --test-dir build -C Release` — the 22 entries (5 unit binaries,
+16 SDK goal programs and 1 studio test).
+
+---
+
+## Windows — the main platform
+
+The build, test and package steps are in [01_build.md](01_build.md). CI builds and runs
+the tests on `windows-latest` for every push.
+
+## Linux — builds, basic tests pass
+
+```bash
+sudo apt-get install -y libcurl4-openssl-dev libsdl2-dev   # curl + SDL2 for the studio
+cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+cmake --build build --parallel
+ctest --test-dir build --output-on-failure                  # 22/22
+```
+
+Verified once: WSL Ubuntu 22.04, g++ 11.4, cmake 3.22 — the library, the TUI and the demos
+compile; `ctest` 22/22; `build/example/01_ask` prints `You asked: Hello proJV`. CI runs
+`ubuntu-latest`. It has not been used day to day, so expect rough edges outside the tests.
+
+## Android — the library, embedded in a host app
+
+Only `proJV_lib` is built (with the NDK): no TUI, no studio, no tests — the host app brings
+its own UI and JNI glue. There is no shell and no process backend on Android
+(`CreateProcessRunner()` returns `nullptr`; `BuiltinTools::NoShell` keeps the shell tools out
+of the table).
+
+```bash
+./scripts/build_android.sh                  # arm64-v8a + x86_64 -> build-android/<abi>/projv/libproJV_lib.a
+ABIS=arm64-v8a ./scripts/build_android.sh   # one ABI
+# Windows: scripts\build_android.bat
+```
+
+HTTPS needs a TLS backend: build with `PROJV_ANDROID_TLS=1 MBEDTLS_ROOT=...` and have the host
+pass the CA bundle through `CURLOPT_CAINFO`. Details and the two mbedTLS traps:
+[android/README.md](../../android/README.md). CI builds both ABIs; the release job ships
+`proJV-<version>-android.tar.gz`.
+
+## macOS — build steps
 
 Two paths, depending on the system:
 
 - **Modern macOS (10.15 and later)**: `std::filesystem` is native, build as is.
-- **macOS 10.13 / 10.14**: no `std::filesystem` -- pass `-DPROJV_LEGACY_FS=ON` and
+- **macOS 10.13 / 10.14**: no `std::filesystem` — pass `-DPROJV_LEGACY_FS=ON` and
   `platform/fs_compat.h` switches every `fs::` to `boost::filesystem`: same sources, another
   implementation underneath.
 
-> Status: this tree has been **compiled on Windows (MSVC 2019, C++17) and Linux (WSL g++ 11.4)**
-> only. The macOS branch of the code (`APPLE` in `platform.cmake`, the `__APPLE__`
+> Status: the macOS branch of the code (`APPLE` in `platform.cmake`, the `__APPLE__`
 > `_NSGetExecutablePath` / libproc paths) is written but has not been compiled on a Mac yet.
 > The steps below come from the code itself; if the first run gets stuck, see Troubleshooting.
 
----
-
-## A. Modern macOS (10.15+)
+### A. Modern macOS (10.15+)
 
 **1. Toolchain** (skip if present)
 
@@ -66,11 +117,9 @@ ctest --test-dir build --output-on-failure
 python3 tests/baseline/run.py --check        # expect: all baselines identical
 ```
 
----
+### B. macOS 10.13 / 10.14 (no std::filesystem)
 
-## B. macOS 10.13 / 10.14 (no std::filesystem)
-
-**1. Toolchain**: Xcode 10.1 Command Line Tools (Apple clang 10 -- enough for C++17 library
+**1. Toolchain**: Xcode 10.1 Command Line Tools (Apple clang 10 — enough for C++17 library
 features, no `std::filesystem`, which is why Boost is needed).
 
 **2. Boost.Filesystem** (since 1.69 filesystem no longer needs the system library; 1.74+ advised)
@@ -100,11 +149,9 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
 - With a brew boost the `-DBoost_ROOT=` may be omitted (`$(brew --prefix boost)` works too).
 - `CMAKE_OSX_DEPLOYMENT_TARGET=10.13` pins the minimum system.
 
-**4. Build / 5. Test / 6. Smoke**: same as steps 4-6 of A.
+**4. Build / 5. Test / 6. Smoke**: same as steps 4–6 of A.
 
----
-
-## Troubleshooting
+### Troubleshooting
 
 | Symptom | Cause / fix |
 |---|---|
@@ -114,7 +161,7 @@ cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
 | `std::filesystem` errors on 10.13/14 | `-DPROJV_LEGACY_FS=ON` was not passed |
 | studio not built | no SDL2 -> `brew install sdl2`, or accept `-DPROJV_BUILD_STUDIO=OFF` |
 
-## One-minute checklist
+### One-minute checklist
 
 1. `xcode-select --install` done, `clang++ --version` answers
 2. `cmake -S . -B build ...` ends with `-- Configuring done`

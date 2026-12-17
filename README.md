@@ -158,6 +158,18 @@ disconnects, broken images, timeouts, VPN drops). 8 of 89 tasks have no score,
 and one plain judgement is invalid. Help completing the full run is welcome.
 Details: [English](docs/en/09_benchmark.md) · [简体中文](docs/zh/09_benchmark.md).
 
+## Platforms
+
+| Platform | Status |
+|---|---|
+| **Windows x64** | The main platform — TUI, window, SDK and release packages; used and debugged daily |
+| **Android** (arm64-v8a, x86_64) | Library only (no TUI, no shell); verified on a real device |
+| **Linux x64** | Builds and passes the basic tests (`ctest` 22/22); not used day to day |
+| **macOS** | Platform code in place, build steps written; not yet compiled on a Mac |
+
+How each one is verified, and the macOS / Android build steps:
+[docs/en/10_platforms.md](docs/en/10_platforms.md).
+
 ## How to start
 
 ### Use the app
@@ -231,6 +243,7 @@ SQLite. The architecture, and what each split bought:
 | [advanced/](docs/en/advanced/architecture.md) | context budget, custom tools, turn loop, approval, squads, architecture |
 | [06 reference](docs/en/06_reference.md) | commands, keys, config fields, tools |
 | [09 benchmark](docs/en/09_benchmark.md) | Terminal-Bench 2.1 results, the tasks without a score, how they are counted |
+| [10 platforms](docs/en/10_platforms.md) | what builds on Windows / Android / Linux / macOS, and how far each one is verified |
 
 Every line of proJV — engine, terminal UI, window, this SDK — was written by proJV itself: four hundred
 commits, one agent, nobody typing for it.

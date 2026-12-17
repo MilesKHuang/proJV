@@ -149,6 +149,18 @@ Terminal-Bench 2.1，89 题，`deepseek-flash`。
 VPN 掉线较多）。89 题里 8 题没有分数，plain 有 1 例判定无效。希望有人帮忙补上全量
 测试。详情见 [简体中文](docs/zh/09_benchmark.md) · [English](docs/en/09_benchmark.md)。
 
+## 平台支持
+
+| 平台 | 现状 |
+|---|---|
+| **Windows x64** | 主力平台 —— TUI、窗口、SDK 和发布包；日常使用、在使用中调试 |
+| **Android**（arm64-v8a、x86_64） | 只有库（没有 TUI、没有 shell）；真机验证 |
+| **Linux x64** | 能编，基础测试通过（`ctest` 22/22）；没有日常使用 |
+| **macOS** | 平台代码已就位，构建步骤已写；还没在 Mac 上编过 |
+
+各平台验证到哪一步、macOS / Android 怎么编：
+[docs/zh/10_platforms.md](docs/zh/10_platforms.md)。
+
 ## 怎么开始
 
 ### 当应用来用
@@ -218,6 +230,7 @@ target_link_libraries(myapp PRIVATE projv::sdk)
 | [advanced/](docs/zh/advanced/architecture.md) | 上下文预算、自定义工具、回合循环、审批、squad、架构 |
 | [06 参考](docs/zh/06_reference.md) | 命令、快捷键、配置项、工具清单 |
 | [09 基准测试](docs/zh/09_benchmark.md) | Terminal-Bench 2.1 结果、没判分的题、怎么算的 |
+| [10 平台](docs/zh/10_platforms.md) | Windows / Android / Linux / macOS 能编什么、各自验证到哪一步 |
 
 proJV 的每一行代码 —— 引擎、终端界面、窗口、这个 SDK —— 都是 proJV 自己写的：四百多次提交，
 一个 agent，没人替它敲键盘。
