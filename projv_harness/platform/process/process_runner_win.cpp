@@ -135,7 +135,6 @@ class ProcessRunnerWin : public IProcessRunner {
         });
 
         // Wait loop
-        bool killed = false;
         size_t lastSize = 0;
         auto lastOut = std::chrono::steady_clock::now();
         auto deadline = cfg.timeoutMs > 0 ? std::chrono::steady_clock::now() +
@@ -151,7 +150,6 @@ class ProcessRunnerWin : public IProcessRunner {
                     TerminateJobObject(hJob, 1);
                 else
                     TerminateProcess(pi.hProcess, 1);
-                killed = true;
                 result.cancelled = true;
                 break;
             }
@@ -170,7 +168,6 @@ class ProcessRunnerWin : public IProcessRunner {
                     TerminateJobObject(hJob, 1);
                 else
                     TerminateProcess(pi.hProcess, 1);
-                killed = true;
                 result.timedOut = true;
                 break;
             }
@@ -181,7 +178,6 @@ class ProcessRunnerWin : public IProcessRunner {
                     TerminateJobObject(hJob, 1);
                 else
                     TerminateProcess(pi.hProcess, 1);
-                killed = true;
                 result.timedOut = true;
                 break;
             }
@@ -192,14 +188,40 @@ class ProcessRunnerWin : public IProcessRunner {
                     TerminateJobObject(hJob, 1);
                 else
                     TerminateProcess(pi.hProcess, 1);
-                killed = true;
                 break;
             }
         }
 
-        if (killed) CloseHandle(hOutRd);
+        // The wait loop has ended: the direct child exited or was terminated.
+        // Whatever is left in the job is a detached descendant -- an `adb`
+        // command auto-starts the adb server that way -- and it may have
+        // inherited the write end of the stdout pipe (CreateProcessW was called
+        // with bInheritHandles=TRUE). While such a process lives, ReadFile on
+        // hOutRd never sees EOF, so opening the join below without a bound
+        // would block Run() forever: past the deadline and past Cancel(),
+        // which are only checked inside the loop above. Reap the job first --
+        // that is what CloseHandle(hJob) does at the end (KILL_ON_JOB_CLOSE),
+        // just moved before the wait for the reader instead of after it.
+        if (hJob) TerminateJobObject(hJob, 1);
+
+        // Even after the reap the reader could still be waiting if some
+        // process escaped the job. Bound this wait with the same deadline and
+        // cancel rules as the child; if it still has not seen EOF, cancel the
+        // blocked ReadFile instead of joining forever.
+        while (!readerDone.load()) {
+            if (cancelled_) {
+                result.cancelled = true;
+                break;
+            }
+            if (std::chrono::steady_clock::now() > deadline) {
+                result.timedOut = true;
+                break;
+            }
+            std::this_thread::sleep_for(std::chrono::milliseconds(kPollMs));
+        }
+        if (!readerDone.load()) CancelSynchronousIo(reader.native_handle());
         reader.join();
-        if (!killed) CloseHandle(hOutRd);
+        CloseHandle(hOutRd);
         CloseHandle(pi.hThread);
 
         DWORD code = 0;

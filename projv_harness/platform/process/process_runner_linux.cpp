@@ -8,6 +8,7 @@
 #include <sys/types.h>
 #include <signal.h>
 #include <fcntl.h>
+#include <poll.h>
 #include <cstring>
 #include <thread>
 #include <mutex>
@@ -111,29 +112,60 @@ class ProcessRunnerLinux : public IProcessRunner {
         pid_ = pid;
         cancelled_ = false;
 
-        // Reader threads
+        // Reader thread. poll() with a timeout, not one blocking read(): a
+        // descendant that inherited the write ends keeps the pipe open, and the
+        // wait below must be able to give up on it (readerStop).
         std::string out, err;
         std::mutex outMtx;
         std::atomic<bool> readerDone{false};
+        std::atomic<bool> readerStop{false};
 
         std::thread reader([&]() {
             char buf[4096];
-            ssize_t n;
-            while ((n = read(outPipe[0], buf, sizeof(buf) - 1)) > 0) {
-                buf[n] = '\0';
-                std::lock_guard<std::mutex> lk(outMtx);
-                out += buf;
-            }
-            while ((n = read(errPipe[0], buf, sizeof(buf) - 1)) > 0) {
-                buf[n] = '\0';
-                std::lock_guard<std::mutex> lk(outMtx);
-                err += buf;
+            bool outOpen = true, errOpen = true;
+            while ((outOpen || errOpen) && !readerStop.load()) {
+                struct pollfd p[2];
+                int n = 0, idxOut = -1;
+                if (outOpen) {
+                    p[n].fd = outPipe[0];
+                    p[n].events = POLLIN;
+                    p[n].revents = 0;
+                    idxOut = n++;
+                }
+                if (errOpen) {
+                    p[n].fd = errPipe[0];
+                    p[n].events = POLLIN;
+                    p[n].revents = 0;
+                    n++;
+                }
+                const int r = poll(p, static_cast<nfds_t>(n), kPollMs);
+                if (r < 0) {
+                    if (errno == EINTR) continue;
+                    break;
+                }
+                if (r == 0) continue;
+                for (int i = 0; i < n; ++i) {
+                    if (!(p[i].revents & (POLLIN | POLLHUP | POLLERR))) continue;
+                    const ssize_t got = read(p[i].fd, buf, sizeof(buf) - 1);
+                    if (got > 0) {
+                        buf[got] = '\0';
+                        std::lock_guard<std::mutex> lk(outMtx);
+                        if (i == idxOut)
+                            out += buf;
+                        else
+                            err += buf;
+                    } else if (got == 0 || (errno != EINTR && errno != EAGAIN)) {
+                        if (i == idxOut)
+                            outOpen = false;
+                        else
+                            errOpen = false;
+                    }
+                }
             }
             readerDone.store(true);
         });
 
         // Wait loop
-        bool killed = false;
         size_t lastSize = 0;
         auto lastOut = std::chrono::steady_clock::now();
         auto deadline = cfg.timeoutMs > 0 ? std::chrono::steady_clock::now() +
@@ -160,7 +192,6 @@ class ProcessRunnerLinux : public IProcessRunner {
                 }
                 if (waitpid(pid, &status, WNOHANG) == 0) killpg(pid, SIGKILL);
                 waitpid(pid, &status, 0);
-                killed = true;
                 result.cancelled = true;
                 break;
             }
@@ -177,7 +208,6 @@ class ProcessRunnerLinux : public IProcessRunner {
             if (now > deadline) {
                 killpg(pid, SIGKILL);
                 waitpid(pid, &status, 0);
-                killed = true;
                 result.timedOut = true;
                 break;
             }
@@ -185,7 +215,6 @@ class ProcessRunnerLinux : public IProcessRunner {
                 (now - lastOut) > std::chrono::milliseconds(cfg.idleTimeoutMs)) {
                 killpg(pid, SIGKILL);
                 waitpid(pid, &status, 0);
-                killed = true;
                 result.timedOut = true;
                 break;
             }
@@ -193,15 +222,35 @@ class ProcessRunnerLinux : public IProcessRunner {
             usleep(kPollMs * 1000);
         }
 
-        if (killed) {
-            close(outPipe[0]);
-            close(errPipe[0]);
+        // The wait loop has ended: the direct child exited or was terminated.
+        // What is left of its process group is a detached descendant -- an
+        // `adb` command auto-starts the adb server that way -- and it may have
+        // inherited the write ends of the pipes. read() reaches EOF only when
+        // every writer is gone, so joining the reader without a bound would
+        // block Run() forever: past the deadline and past Cancel(), which are
+        // only checked inside the loop above. Reap the group first; this is
+        // the same kill the timeout branch already does.
+        killpg(pid, SIGKILL);
+
+        // Even after the reap the reader could still be waiting if some
+        // process left the group. Bound this wait with the same deadline and
+        // cancel rules as the child; if it still has not seen EOF, tell the
+        // reader to stop (readerStop) instead of joining forever.
+        while (!readerDone.load()) {
+            if (cancelled_) {
+                result.cancelled = true;
+                break;
+            }
+            if (std::chrono::steady_clock::now() > deadline) {
+                result.timedOut = true;
+                break;
+            }
+            usleep(kPollMs * 1000);
         }
+        readerStop.store(true);
         reader.join();
-        if (!killed) {
-            close(outPipe[0]);
-            close(errPipe[0]);
-        }
+        close(outPipe[0]);
+        close(errPipe[0]);
         pid_ = 0;
 
         // stdout_ stays interleaved (as before) so nothing disappears for callers

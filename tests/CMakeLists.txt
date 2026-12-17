@@ -84,6 +84,7 @@ set(ENGINE_TESTS
 
 set(TOOLS_TESTS
     unit/test_file_tools.cpp
+    unit/test_process_runner.cpp
     unit/test_shell_output.cpp
     unit/test_tool_paths.cpp
     unit/test_web_api.cpp
