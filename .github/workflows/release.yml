@@ -157,19 +157,23 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          set -euo pipefail
+          set -Eeuo pipefail
+          trap 'echo "::error::Create / update the Release failed at line $LINENO (exit $?)"' ERR
           if [ -z "$(ls -A dist)" ]; then
             echo "no packaged files in dist/ -- refusing to publish a release without them"
             exit 1
           fi
           ls -l dist
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            # An existing release may be an unfinished draft (a draft is invisible
+            # to the public API and the releases list until it is published), so
+            # the edit path publishes explicitly and uploads every asset again.
             gh release edit "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" \
-              --notes-file release_body.md
+              --notes-file release_body.md --draft=false
             gh release upload "$GITHUB_REF_NAME" dist/* --clobber
           else
             gh release create "$GITHUB_REF_NAME" dist/* --title "$GITHUB_REF_NAME" \
-              --notes-file release_body.md
+              --notes-file release_body.md --draft=false
           fi
-          gh release view "$GITHUB_REF_NAME" --json tagName,assets \
-            --template '{{.tagName}}: {{len .assets}} asset(s){{"\n"}}'
+          gh release view "$GITHUB_REF_NAME" --json tagName,isDraft,assets \
+            --template '{{.tagName}}: draft={{.isDraft}} {{len .assets}} asset(s){{"\n"}}'
