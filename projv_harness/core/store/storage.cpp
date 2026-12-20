@@ -133,6 +133,10 @@ std::string Storage::sessionId() const {
 }
 // -- Schema ---------------------------------------------------------
 bool Storage::ensureTables() {
+    // No handle = a close() ran (or an open failed) before the DDL did. Returning
+    // false makes the caller's error path take over; dereferencing writeDb_ here
+    // was a whole-process SIGSEGV (2026-12-20, daily::Driver::poll -> openDatabase).
+    if (!writeDb_) return false;
     try {
         writeDb_->exec(R"(
             CREATE TABLE IF NOT EXISTS messages (

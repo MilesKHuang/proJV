@@ -2,8 +2,8 @@
 // is the outer driver (when a turn starts), the turn chain inside the engine is the
 // inner one (whether it continues).
 //
-// pollOnce() is the deterministic form for a test or a cron-like host; start() runs a
-// background loop (one poll per 5 s).
+// pollOnce(nowMs) is the only driver: the host owns the clock and calls it from its
+// own frame loop, timer or cron -- the scheduler starts no thread of its own.
 #include <projv/sdk.h>
 
 #include <cstdio>

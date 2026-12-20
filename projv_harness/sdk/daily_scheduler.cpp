@@ -4,7 +4,12 @@
 // config field. It is a CONTROLLER. It owns the daily root (routine, state, reports,
 // day databases), decides when a task is due, and hands the line to a Harness that
 // does not know daily exists. The engine's own "when to start a turn" is the app's
-// frame loop; here it is pollOnce() or the scheduler's own thread.
+// frame loop; here it is pollOnce(), called by the host.
+//
+// One thread, the host's: pollOnce() runs on the caller's thread and the scheduler
+// starts none of its own (the background loop was removed 2026-12-20 -- on Android it
+// switched the day database from its own thread while the harness worker was lazily
+// creating a session file, and the two raced on Storage).
 //
 // Two layers, deliberately not mixed (design 7.0): DailyScheduler is the OUTER driver
 // (when does a turn start), the engine's turn chain is the INNER one (does this turn
@@ -15,13 +20,10 @@
 
 #include "core/runtime/daily_routine.h"
 
-#include <atomic>
-#include <chrono>
 #include <ctime>
 #include "platform/fs_compat.h"
 #include <fstream>
 #include <iterator>
-#include <thread>
 
 
 namespace projv {
@@ -81,11 +83,6 @@ DailyRoutine toSdk(const daily::Routine& r) {
     return out;
 }
 
-long long monotonicMs() {
-    using namespace std::chrono;
-    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
-}
-
 daily::Now makeNow(int year, int month, int day, int hour, int minute, int weekday) {
     daily::Now n;
     n.year = year;
@@ -141,17 +138,6 @@ struct DailyScheduler::Impl {
     std::string error;
     int dbDays = 7;
     bool persists = false;
-    std::atomic<bool> stop{false};
-    std::atomic<bool> running{false};
-    std::thread thread;
-
-    ~Impl() { stopThread(); }
-
-    void stopThread() {
-        stop.store(true);
-        if (thread.joinable()) thread.join();
-        running.store(false);
-    }
 
     int poll(long long nowMs) {
         if (!driver || !harness) return 0;
@@ -182,6 +168,11 @@ struct DailyScheduler::Impl {
         // forever -- so it answers yes and does nothing.
         host.newDay = [this](const std::string& dbPath) {
             if (!persists) return true;
+            // Same question the Studio host asks before a day roll (studio_app.cpp:
+            // "if (dailyRt_->isBusy()) return false"): a running turn owns the dialog,
+            // and loadSession() would refuse anyway -- but useSessionFile() reports
+            // true after a refused switch, which would lose the roll for the day.
+            if (harness->isBusy()) return false;
             return harness->loadSession(dbPath);
         };
         host.notice = [this](const std::string& text) { error = text; };
@@ -236,27 +227,6 @@ void DailyScheduler::setClock(int year, int month, int day, int hour, int minute
 
 void DailyScheduler::clearClock() {
     if (impl_->driver) impl_->driver->setClock(nullptr);
-}
-
-void DailyScheduler::start() {
-    if (impl_->running.exchange(true)) return;
-    impl_->stop.store(false);
-    impl_->thread = std::thread([this] {
-        while (!impl_->stop.load()) {
-            impl_->poll(monotonicMs());
-            // The driver throttles its own reads and submissions to one poll a minute;
-            // this loop only decides how often somebody asks.
-            for (int i = 0; i < 50 && !impl_->stop.load(); ++i)
-                std::this_thread::sleep_for(std::chrono::milliseconds(100));
-        }
-    });
-}
-
-void DailyScheduler::stop() {
-    impl_->stopThread();
-}
-bool DailyScheduler::running() const {
-    return impl_->running.load();
 }
 
 } // namespace projv

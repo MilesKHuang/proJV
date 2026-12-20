@@ -751,18 +751,15 @@ class DailyScheduler {
 
     // One poll, deterministic: `nowMs` is a monotonic millisecond clock, and the poll
     // throttles itself to one per minute the way the app's driver does. Returns how
-    // many tasks fired.
+    // many tasks fired. The host owns the clock and the thread: call this from its
+    // frame loop or its own timer (a background thread of our own was removed
+    // 2026-12-20 -- it raced the harness worker on the day database).
     int pollOnce(long long nowMs);
 
     // Pin the wall clock the schedule is evaluated against (a test/example seam;
     // weekday -1 = derive from the date). Cleared by clearClock().
     void setClock(int year, int month, int day, int hour, int minute, int weekday = -1);
     void clearClock();
-
-    // Background loop (one poll per 5 s). start() is idempotent, stop() joins.
-    void start();
-    void stop();
-    bool running() const;
 
     // The day database in use ("YYYY-MM-DD.db"), "" before the first poll.
     const std::string& currentDay() const;
