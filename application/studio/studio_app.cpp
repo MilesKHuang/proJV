@@ -413,7 +413,28 @@ void App::ensureDaily() {
             "prompt.md has no absorb_report: child reports are kept after a weekly or "
             "monthly run. Add it to the tool line of projv_files/daily/prompt.md to let "
             "the pane clean up.");
-    dailyDriver_ = std::make_unique<daily::Driver>(root.string());
+    dailySched_ = std::make_unique<projv::DailyScheduler>(dailyRt_->harness(), root.string());
+    // The host's half of the contract the SDK's DailyScheduler exposes (the same one the
+    // Android app runs with its defaults):
+    dailySched_->onSubmit = [this](const std::string& text) {
+        // A snapshot run (--dump-view-model / --screenshot) refuses the submit instead
+        // of taking it: the turn would outlive the process, and whether a task happened
+        // to be due would otherwise be part of an artifact that must not depend on the
+        // wall clock. The driver still rolls the day database below.
+        if (!dailyScheduleOn_) return false;
+        const bool started = dailyRt_->submit(text);
+        if (started) dailyRt_->startAsync();
+        return started;
+    };
+    dailySched_->onNewDay = [this] {
+        // Order matters: newChat() closes the database, useSessionFile() (inside the
+        // scheduler, right after this hook) opens the new one. Nothing may be submitted
+        // in between -- a lazy-create would land in the sessions dir instead of the
+        // day's file.
+        dailyRt_->newChat();   // through the runtime: its onSessionReset clears the view
+        applyDailyPrompt();    // newChat re-seeds the role; this re-reads prompt.md
+    };
+    dailySched_->onNotice = [this](const std::string& text) { dailyNotices_.push_back(text); };
     dailyReady_ = true;
     dailyStarting_ = false;
     // The view exists before the first message does: its title and workspace are
@@ -434,34 +455,16 @@ void App::ensureDaily() {
 
 void App::tickDaily() {
     ensureDaily();
-    if (!dailyReady_ || !dailyRt_ || !dailyDriver_) return;
+    if (!dailyReady_ || !dailyRt_ || !dailySched_) return;
     // Same per-frame housekeeping every pane gets: a queued line and a finished
     // background task both need this to become a turn.
     dailyRt_->drainPendingQueue();
     dailyRt_->wakeForFinishedTasks();
 
-    daily::Host host;
-    host.submit = [this](const std::string& text) {
-        // A snapshot run (--dump-view-model / --screenshot) refuses the submit instead
-        // of taking it: the turn would outlive the process, and whether a task happened
-        // to be due would otherwise be part of an artifact that must not depend on the
-        // wall clock. The driver still rolls the day database below.
-        if (!dailyScheduleOn_) return false;
-        const bool started = dailyRt_->submit(text);
-        if (started) dailyRt_->startAsync();
-        return started;
-    };
-    host.newDay = [this](const std::string& dbPath) {
-        if (dailyRt_->isBusy()) return false; // try again on the next poll
-        // Order matters: newChat() closes the database, useSessionFile() creates
-        // the new one. Nothing may be submitted in between -- a lazy-create would
-        // land in the sessions dir instead of the day's file.
-        dailyRt_->newChat();
-        applyDailyPrompt(); // newChat re-seeds the role from prompts/
-        return dailyRt_->useSessionFile(dbPath);
-    };
-    host.notice = [this](const std::string& text) { dailyNotices_.push_back(text); };
-    dailyDriver_->poll(host, monotonicMs());
+    // One poll through the SDK's DailyScheduler: the day roll, the submit and the
+    // notices live there (onSubmit / onNewDay / onNotice were set in ensureDaily), the
+    // same controller the Android app drives with its defaults.
+    dailySched_->pollOnce(monotonicMs());
     // A daily turn ending is the same event as a pane turn ending: the reader who
     // is looking elsewhere deserves to know a scheduled brief is ready.
     const bool busyNow = dailyRt_->isBusy();
@@ -477,7 +480,7 @@ void App::tickDaily() {
 
 const std::string& App::dailyTitle() const {
     static const std::string fallback = "Daily";
-    if (dailyDriver_) return dailyDriver_->title();
+    if (dailySched_) return dailySched_->title();
     return fallback;
 }
 

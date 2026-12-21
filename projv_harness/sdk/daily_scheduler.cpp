@@ -156,6 +156,14 @@ struct DailyScheduler::Impl {
                 due.submission = submission;
                 hook(due);
             };
+        } else if (owner->onSubmit) {
+            // The host's own submit instead of the default one.
+            const auto submit = owner->onSubmit;
+            host.submit = [submit, &fired](const std::string& line) {
+                const bool accepted = submit(line);
+                if (accepted) ++fired;
+                return accepted;
+            };
         } else {
             host.submit = [this, &fired](const std::string& line) {
                 harness->submitAsync(line);
@@ -163,19 +171,27 @@ struct DailyScheduler::Impl {
                 return true;
             };
         }
-        // A day database switch is "new chat + open that file". A harness that does not
-        // persist has no database to switch, and answering false would skip every poll
-        // forever -- so it answers yes and does nothing.
+        // A day database switch is "new chat + open that file", in the order the Studio
+        // daily pane has always used (studio_app.cpp, host.newDay): a running turn keeps
+        // the dialog (try again on the next poll -- loadSession() would refuse, and
+        // useSessionFile() reports true after a refused switch, which would lose the
+        // roll for the day); then a fresh conversation, which carries the harness's
+        // current role; then the day's file. A host with its own way of starting that
+        // conversation (Studio: SessionRuntime::newChat plus its prompt refresh, which
+        // also resets its view) plugs onNewDay. A harness that does not persist has no
+        // database to switch, and answering false would skip every poll forever -- so it
+        // answers yes and does nothing.
         host.newDay = [this](const std::string& dbPath) {
             if (!persists) return true;
-            // Same question the Studio host asks before a day roll (studio_app.cpp:
-            // "if (dailyRt_->isBusy()) return false"): a running turn owns the dialog,
-            // and loadSession() would refuse anyway -- but useSessionFile() reports
-            // true after a refused switch, which would lose the roll for the day.
             if (harness->isBusy()) return false;
+            if (owner->onNewDay) owner->onNewDay();
+            else harness->newChat();
             return harness->loadSession(dbPath);
         };
-        host.notice = [this](const std::string& text) { error = text; };
+        host.notice = [this](const std::string& text) {
+            error = text;
+            if (owner->onNotice) owner->onNotice(text);
+        };
         driver->poll(host, nowMs);
         return fired;
     }
@@ -199,6 +215,19 @@ DailyScheduler::DailyScheduler(Harness& harness, const DailyRoutine& routine,
     impl_->driver->setRoutine(toEngine(routine));
 }
 
+DailyScheduler::DailyScheduler(Harness& harness, const std::string& dailyRoot)
+    : impl_(std::make_unique<Impl>()) {
+    impl_->owner = this;
+    impl_->harness = &harness;
+    impl_->persists = harness.persistsToDisk();
+    impl_->root = dailyRoot.empty()
+                      ? (fs::path(harness.workspace()) / "projv_files" / "daily").string()
+                      : dailyRoot;
+    // File-driven: no setRoutine(), so the driver re-reads routine.json whenever it
+    // changes -- what the Studio daily pane has always done.
+    impl_->driver = std::make_unique<daily::Driver>(impl_->root);
+}
+
 DailyScheduler::~DailyScheduler() = default;
 
 const std::string& DailyScheduler::root() const {
@@ -206,6 +235,9 @@ const std::string& DailyScheduler::root() const {
 }
 const std::string& DailyScheduler::error() const {
     return impl_->error;
+}
+const std::string& DailyScheduler::title() const {
+    return impl_->driver->title();
 }
 int DailyScheduler::dbDays() const {
     return impl_->dbDays;

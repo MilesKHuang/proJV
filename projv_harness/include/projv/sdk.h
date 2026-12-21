@@ -736,18 +736,37 @@ class DailyScheduler {
     // `dailyRoot` empty = <workspace>/projv_files/daily.
     DailyScheduler(Harness& harness, const DailyRoutine& routine,
                    const std::string& dailyRoot = std::string());
+    // The routine comes from <dailyRoot>/routine.json and is re-read whenever that file
+    // changes -- how the Studio daily pane has always been driven.
+    DailyScheduler(Harness& harness, const std::string& dailyRoot);
     ~DailyScheduler();
     DailyScheduler(const DailyScheduler&) = delete;
     DailyScheduler& operator=(const DailyScheduler&) = delete;
 
     const std::string& root() const;
     const std::string& error() const;
+    const std::string& title() const; // the routine's paneTitle ("Daily" before the first read)
     int dbDays() const;
 
     // Called when a task comes due, BEFORE the default submit. Set it to drive the
     // turn yourself (h.submitAsync(t.submission) or anything else); leave it unset
     // and the scheduler submits `submission` through the harness.
     std::function<void(const DueTask&)> onDue;
+
+    // The host's submit, used instead of the default harness->submitAsync(line).
+    // Return true when the line was accepted (counts as a fired task). A host sets
+    // this to refuse a submit for a reason of its own (Studio: a snapshot run).
+    std::function<bool(const std::string&)> onSubmit;
+
+    // The host's own "new conversation" for a new day, called after the busy check and
+    // BEFORE the day database is opened. Unset = harness->newChat() (a fresh
+    // conversation carrying the harness's current role). Studio points it at
+    // SessionRuntime::newChat plus its prompt refresh, which also resets its view.
+    std::function<void()> onNewDay;
+
+    // Driver notes (a submission, a pruned report, a routine parse error), in addition
+    // to error(). Studio appends them to the pane's transcript.
+    std::function<void(const std::string&)> onNotice;
 
     // One poll, deterministic: `nowMs` is a monotonic millisecond clock, and the poll
     // throttles itself to one per minute the way the app's driver does. Returns how

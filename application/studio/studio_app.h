@@ -481,12 +481,14 @@ class App {
     // reads exactly like the single-pane version it grew out of.
     SessionRuntime* runtime_ = nullptr;
 
-    // The daily assistant: its own runner, runtime, driver and view. Declared after
-    // the runtime it feeds so the runner outlives the runtime's destructor (which
-    // cancels a running turn through it).
-    std::unique_ptr<daily::Driver> dailyDriver_;
+    // The daily assistant: its own runner, runtime, controller and view. Declared after
+    // the runtime it feeds so the controller is destroyed first and the runner outlives
+    // the runtime's destructor (which cancels a running turn through it).
     std::unique_ptr<SessionRuntime> dailyRt_;
     std::unique_ptr<IProcessRunner> dailyRunner_;
+    // The SDK's daily controller -- the same one the Android app drives (pollOnce), so
+    // the day roll, the submission and the notices are wired once, there.
+    std::unique_ptr<projv::DailyScheduler> dailySched_;
     // The view of the daily session. It is a Pane so every renderer (chat rows,
     // status line, dock, fold keys, clock) works unchanged, but nothing ever owns a
     // runtime through it: `rt` stays null and `runtime_` points at dailyRt_ while
