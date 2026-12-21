@@ -2,6 +2,8 @@
 #include "client/models.h"
 #include <unordered_map>
 #include <functional>
+#include <map>
+#include <mutex>
 #include <string>
 #include <atomic>
 
@@ -37,6 +39,16 @@ class ToolRegistry {
     bool isCancelled() const;
     void resetCancel();
 
+    // One more thing to tell when cancelAll() fires. A tool that fans work out to
+    // Agents of its own (dispatch_agents) cannot be reached by Agent::cancel(): its
+    // helpers live inside the tool call, each with its own client and its own table.
+    // A hook is how such a tool hears the same ESC that set this registry's flag. It
+    // runs on the cancelling thread and must only raise flags -- Agent::cancel()
+    // does exactly that, and never waits on the network. Returns an id for
+    // removeCancelHook (0 = nothing was registered).
+    int addCancelHook(std::function<void()> hook);
+    void removeCancelHook(int id);
+
     // Turn-end request: a tool may ask the Agent to stop after the current tool
     // round (run_squad -- the squad runs as its own phase outside the turn, so
     // the model must not be asked for another round in between). The Agent
@@ -53,4 +65,7 @@ class ToolRegistry {
     std::atomic<bool> cancelRequested_{false};
     std::atomic<bool> turnEndRequested_{false};
     IProcessRunner* procRunner_ = nullptr;
+    std::mutex cancelHookMutex_;
+    std::map<int, std::function<void()>> cancelHooks_;
+    int nextCancelHookId_ = 1;
 };

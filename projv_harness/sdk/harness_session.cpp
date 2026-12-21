@@ -23,6 +23,11 @@ void Harness::Impl::stop() {
         queue.clear();
     }
     wake.notify_all();
+    // The same request ESC makes (Engine::cancel): a turn in flight -- a stream, a
+    // shell command, a dispatched batch -- is cancelled before the worker is joined.
+    // Without this a closed window only ever waited: the turn ran to its natural end
+    // (a dispatched batch to its helpers' last rounds) while the host was leaving.
+    rt.cancel();
     if (worker.joinable()) worker.join();
     // rt is still alive here (members die after this destructor body), so the
     // engine's own shutdown() runs afterwards and joins nothing that is gone.

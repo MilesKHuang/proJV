@@ -275,6 +275,12 @@ class Engine {
     // Terminal phase changes, for a host that paints a status line (OSC 7501).
     // Headless leaves it unset.
     std::function<void(AgentPhase, const std::string&)> onPhase;
+    // Test seam: each read-only helper a dispatch_agents batch builds, handed over
+    // before its turn starts. A helper is a private Agent -- its own client, its own
+    // table -- so the main turn's turnResponder and a squad's responders never reach
+    // it; a test that scripts the helper's replies installs them here
+    // (Agent::setRoleResponder / setRoleResponderText). Empty (the app): no change.
+    std::function<void(Agent&)> onSubagent;
 
     // --- state, read-only or forwarded ------------------------------------
     Agent* agent() { return agent_; }

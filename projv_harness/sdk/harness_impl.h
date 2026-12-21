@@ -85,7 +85,9 @@ struct Harness::Impl {
 
     ~Impl();
     // Stop the worker thread and join it. Idempotent; ~Harness calls it before any
-    // member declared after impl_ (the callbacks) is destroyed.
+    // member declared after impl_ (the callbacks) is destroyed. The turn in flight is
+    // cancelled first (the same request ESC makes), so the join comes back after the
+    // turn unwinds rather than after it finishes its work.
     void stop();
     void enqueue(Item item);
     void loop();

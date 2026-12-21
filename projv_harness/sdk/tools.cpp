@@ -24,6 +24,9 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <functional>
+#include <memory>
+#include <mutex>
 #include <thread>
 #include <cstdio>
 #include <cstdlib>
@@ -35,12 +38,47 @@
 
 namespace {
 
+// The live helpers of one dispatch_agents batch. A helper is a private Agent -- its
+// own client, its own table -- built inside the tool call and gone when the lane
+// returns, so Agent::cancel() on the session agent cannot reach it. This is the
+// missing link: the batch hangs a cancel hook on the session's registry, and when
+// cancelAll() fires the hook calls Agent::cancel() on every helper still running
+// (the way SquadRunner::cancel() does for its workers). The helper's stream aborts
+// on its client's flag and its loop sees its own, so it stops where it stands
+// instead of running to its last round while the window says "Stopping...".
+struct HelperCancel {
+    std::mutex mutex;
+    std::vector<Agent*> live;
+    bool cancelled = false;
+
+    void add(Agent* a) {
+        std::lock_guard<std::mutex> lk(mutex);
+        live.push_back(a);
+        // The cancel landed between the lane's own check and this line.
+        if (cancelled) a->cancel();
+    }
+    void remove(Agent* a) {
+        std::lock_guard<std::mutex> lk(mutex);
+        live.erase(std::remove(live.begin(), live.end(), a), live.end());
+    }
+    void cancelAll() {
+        std::lock_guard<std::mutex> lk(mutex);
+        cancelled = true;
+        // Held across the calls the way SquadRunner::cancel() holds its lock:
+        // Agent::cancel() only raises flags and never waits on the network.
+        for (Agent* a : live)
+            a->cancel();
+    }
+};
+
 // One task of a fan-out batch (design "Agent 工厂化", §4: `readonly_agent` is gone).
 // What the deleted wrapper did is three lines of factory call plus the forwarding
 // builder: the helper gets its OWN table and boundary, its tools are the session's
 // implementations, and it is read-only by spec, not by convention.
 std::string askReadOnly(DeepSeekClient& client, ToolRegistry& session, const ToolPaths& roots,
-                        const std::string& question, int maxIters = 4) {
+                        const std::string& question, int maxIters = 4,
+                        HelperCancel* cancel = nullptr,
+                        const std::function<void(Agent&)>& onAgent = {}) {
     agent_archetype::Spec spec = agent_archetype::readonlyWorkerSpec(roots, maxIters);
     const agent_archetype::ToolBuilders builders =
         [&session](ToolRegistry& own, const agent_archetype::Spec&, IProcessRunner*) {
@@ -53,6 +91,18 @@ std::string askReadOnly(DeepSeekClient& client, ToolRegistry& session, const Too
             }
         };
     agent_archetype::AgentHandle helper = agent_archetype::create(client, spec, builders);
+    // In the batch's live list while the helper runs, out of it before the handle
+    // dies (reverse declaration order), so a cancel on another thread can never
+    // reach a destroyed Agent.
+    if (cancel) cancel->add(helper.agent.get());
+    struct Leave {
+        HelperCancel* c;
+        Agent* a;
+        ~Leave() {
+            if (c) c->remove(a);
+        }
+    } leave{cancel, helper.agent.get()};
+    if (onAgent) onAgent(*helper.agent);
     TurnParams params;
     params.maxToolIters = maxIters;
     params.depth = 1;        // a dispatched helper may not dispatch further
@@ -212,6 +262,18 @@ void Engine::setupTools() {
                 const int lanes = std::min<int>(laneCap, static_cast<int>(tasks.size()));
                 std::vector<std::string> answers(tasks.size());
                 std::atomic<size_t> next{0};
+                // ESC reaches the running helpers through this: the session registry's
+                // cancelAll() runs the hook, and the hook calls Agent::cancel() on every
+                // helper still in flight. Shared, so a hook copy that cancelAll() took
+                // just before the batch unregistered it still outlives the executor.
+                // The hook is removed only after the lanes are joined, so it can never
+                // cancel a helper that is already gone.
+                auto cancel = std::make_shared<HelperCancel>();
+                struct HookGuard {
+                    ToolRegistry& reg;
+                    int id;
+                    ~HookGuard() { reg.removeCancelHook(id); }
+                } hookGuard{tools_, tools_.addCancelHook([cancel] { cancel->cancelAll(); })};
                 std::vector<std::thread> workers;
                 workers.reserve(static_cast<size_t>(lanes));
                 for (int lane = 0; lane < lanes; ++lane) {
@@ -223,16 +285,16 @@ void Engine::setupTools() {
                         for (;;) {
                             const size_t i = next.fetch_add(1);
                             if (i >= tasks.size()) return;
-                            // The caller's cancel probe (ESC) is checked between tasks: the
-                            // batch stops handing out work, and the tasks already running
-                            // finish their own exchange.
+                            // Checked between tasks: the batch stops handing out work.
+                            // Tasks already running are reached by the cancel hook.
                             if (tools_.isCancelled()) {
                                 answers[i] =
                                     "[cancelled] this batch was stopped before this task ran";
                                 continue;
                             }
                             answers[i] =
-                                askReadOnly(helperClient, tools_, toolPaths(), tasks[i].prompt);
+                                askReadOnly(helperClient, tools_, toolPaths(), tasks[i].prompt,
+                                            /*maxIters=*/4, cancel.get(), onSubagent);
                         }
                     });
                 }

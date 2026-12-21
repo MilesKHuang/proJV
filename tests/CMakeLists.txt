@@ -21,6 +21,7 @@ set(ENGINE_TESTS
     unit/test_readonly_agent.cpp
     unit/test_agents_md.cpp
     unit/test_readonly_turn.cpp
+    unit/test_dispatch_cancel.cpp
     unit/test_approval_policy.cpp
     unit/test_absorb_tool.cpp
     unit/test_capabilities.cpp

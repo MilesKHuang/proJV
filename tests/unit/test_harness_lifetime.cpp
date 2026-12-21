@@ -19,6 +19,8 @@
 #include <atomic>
 #include <chrono>
 #include <memory>
+#include <mutex>
+#include <string>
 #include <thread>
 #include <vector>
 
@@ -49,4 +51,40 @@ TEST_CASE("harness: destroying it mid-turn joins the worker before the callbacks
 
     CHECK(finished.load());
     CHECK(events.load() > 0);
+}
+
+// Closing the window is a stop request, the same one ESC makes. Before this the
+// destructor only joined: the turn in flight was never cancelled, so it ran to its
+// natural end under a window that was already closing -- a dispatched batch for as
+// long as its helpers kept going.
+TEST_CASE("harness: destroying it mid-turn cancels the turn instead of letting it finish") {
+    std::atomic<bool> entered{false};
+    std::mutex endMutex;
+    std::string endReason;
+
+    projv::HarnessConfig cfg;
+    cfg.testResponder = [&](const std::vector<projv::TestMessage>&) {
+        entered = true;
+        std::this_thread::sleep_for(std::chrono::milliseconds(150));
+        projv::TestReply r;
+        r.text = "late reply";
+        return r;
+    };
+    auto h = std::make_unique<projv::Harness>(cfg);
+    REQUIRE(h->ok());
+    h->onEvent = [&](const projv::Event& e) {
+        if (e.kind != projv::EventKind::TurnEnd) return;
+        std::lock_guard<std::mutex> lk(endMutex);
+        endReason = e.reason;
+    };
+    h->submitAsync("hello");
+    for (int i = 0; i < 400 && !entered.load(); ++i)
+        std::this_thread::sleep_for(std::chrono::milliseconds(5));
+    REQUIRE(entered.load());
+
+    h.reset(); // what closing the window does
+
+    std::lock_guard<std::mutex> lk(endMutex);
+    // The turn ended as cancelled, not as a turn that answered and went idle.
+    CHECK(endReason == "cancelled");
 }

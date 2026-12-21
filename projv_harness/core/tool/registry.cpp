@@ -63,6 +63,30 @@ void ToolRegistry::cancelAll() {
     // its cancel flag at the start of every Run().
     cancelRequested_.store(true, std::memory_order_release);
     if (procRunner_) procRunner_->Cancel();
+    // The hooks hear the same cancel. Copied out under the lock and called outside
+    // it: a hook cancels other Agents (whose tables are their own), and it is free
+    // to touch this registry's other functions while it does.
+    std::map<int, std::function<void()>> hooks;
+    {
+        std::lock_guard<std::mutex> lk(cancelHookMutex_);
+        hooks = cancelHooks_;
+    }
+    for (auto& kv : hooks)
+        if (kv.second) kv.second();
+}
+
+int ToolRegistry::addCancelHook(std::function<void()> hook) {
+    if (!hook) return 0;
+    std::lock_guard<std::mutex> lk(cancelHookMutex_);
+    const int id = nextCancelHookId_++;
+    cancelHooks_.emplace(id, std::move(hook));
+    return id;
+}
+
+void ToolRegistry::removeCancelHook(int id) {
+    if (id == 0) return;
+    std::lock_guard<std::mutex> lk(cancelHookMutex_);
+    cancelHooks_.erase(id);
 }
 
 bool ToolRegistry::isCancelled() const {
