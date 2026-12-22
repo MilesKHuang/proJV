@@ -44,12 +44,16 @@ struct Frame {
     layout::Rect header;
     layout::Rect body;
     layout::Rect left; // the whole left column (empty when it is collapsed)
-    layout::Rect leftSessions;
-    layout::Rect leftFiles;
-    layout::Rect leftSplit; // drag handle: sessions <-> files
+    // The left column's three bands: the Daily card, the Sessions/Files tab strip, and
+    // the content card that fills the rest. There is no splitter between Sessions and
+    // Files any more: they are two pages of the one content card.
+    layout::Rect leftDaily;
+    layout::Rect leftTabs;
+    layout::Rect leftContent;
+    layout::Rect leftRail;  // collapsed column: the narrow rail with the expand chevron
     layout::Rect leftEdge;  // drag handle: left column <-> chat (the gutter)
     layout::Rect dockEdge;  // drag handle: chat <-> dock (the gutter)
-    // One pane's row in the Sessions panel: a title line plus three thin metric
+    // One pane's row in the Sessions page: a title line plus three thin metric
     // bars. Published so the band's height and the rows it draws agree.
     float sessionsRowH = 0.0f;
     float sessionsBarH = 0.0f;

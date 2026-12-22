@@ -14,19 +14,13 @@ namespace studio::chrome {
 // Defaults, one per draggable size.
 constexpr float kLeftDefaultFrac = 0.26f;
 constexpr float kDockDefaultPx = 0.0f; // 0 means "follow the design tokens"
-// 0 means "as tall as its content": the panel is content-sized until the user
-// drags it, and only then does a share take over.
-constexpr float kSessionsDefaultFrac = 0.0f;
 
-// Limits. The left column must not eat the reading measure, the dock must not
-// thin out into a caption strip, and the sessions list must not push the file
-// tree off the screen.
+// Limits. The left column must not eat the reading measure and the dock must not
+// thin out into a caption strip.
 constexpr float kLeftMinPx = 340.0f;
 constexpr float kLeftMaxFrac = 0.40f;
 constexpr float kDockMinPx = 220.0f;
 constexpr float kDockMaxFrac = 0.50f;
-constexpr float kSessionsMinRows = 4.0f;
-constexpr float kSessionsMaxFrac = 0.45f;
 
 float clampFrac(float value, float lo, float hi);
 float clampPx(float value, float lo, float hi);
@@ -39,15 +33,12 @@ float leftWidth(bool open, float contentW, float frac, float factor);
 // kDockMaxFrac of the content width.
 float dockWidth(bool open, float px, float contentW, float factor);
 
-// Sessions / files: `frac` of the left column's height, floored at a few rows so
-// the panel always shows its headline, capped so the tree keeps most of it.
-float sessionsHeight(float leftH, float frac, float rowH, float factor);
-
-// The three drag handlers: current value + mouse delta -> next value, already
-// clamped. A drag that hits a limit stops exactly where a resize would.
+// The two drag handlers that are left: current value + mouse delta -> next value,
+// already clamped. A drag that hits a limit stops exactly where a resize would.
+// (Sessions and Files are tabs of one card now, so the vertical splitter -- and the
+// sessionsHeight / dragSessionsShare pair that went with it -- is gone.)
 float dragLeftWidth(float frac, float dxPx, float contentW, float factor);
 float dragDockWidth(float px, float dxPx, float contentW, float factor);
-float dragSessionsShare(float frac, float dyPx, float leftH, float rowH, float factor);
 
 // ---- the composer's two rects (design 03, section 5.4) --------------------
 // The composer is a BAR (role capsule, model capsule, insert, wish, the pills) and

@@ -3,6 +3,7 @@
 
 #include "core/runtime/help_text.h"
 #include "core/store/snapshot.h"
+#include "core/store/storage.h"
 #include "core/context/token_estimate.h"
 #include "common/debug_log.h"
 #include "studio/design/agents.h"
@@ -32,7 +33,6 @@ namespace {
 // 7000 is ~22 ms against a 33 ms budget (the old 200 was never measured, and is why a long
 // conversation looked like it had no history at all).
 constexpr size_t kMaxBubbles = 7000;
-constexpr int kMaxPanes = 5;        // the reference window's MAX_PANES
 
 std::string stripMd(const std::string& name) {
     if (name.size() > 3 && name.substr(name.size() - 3) == ".md")
@@ -62,16 +62,21 @@ long long monotonicMs() {
         duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
 }
 
-// "proJV @ projV": the program and the directory it was started in. The reference
-// panel names its sessions the same way, and the name is the only thing that tells
-// two panes apart in a list.
-std::string paneTitleFor(const std::string& workspace) {
-    std::error_code ec;
-    std::string leaf = std::filesystem::path(workspace).filename().string();
-    if (leaf.empty()) leaf = workspace;
-    if (leaf.empty()) leaf = "projV";
-    return "projV @ " + leaf;
+// The engine's phase as the enum the view model already speaks. One mapping, in the host
+// that needs it -- the shell hands out the snapshot, not a second vocabulary.
+AgentPhase phaseOf(const SessionRuntime* rt) {
+    if (!rt) return AgentPhase::Idle;
+    const std::string p = rt->state().phase;
+    if (p == "error") return AgentPhase::Error;
+    if (p == "await_approval") return AgentPhase::AwaitApproval;
+    if (p == "executing_tools") return AgentPhase::ExecutingTools;
+    if (p == "streaming") return AgentPhase::Streaming;
+    return AgentPhase::Idle;
 }
+
+// The card's identity line used to be "proJV @ <leaf>" and the workspace's leaf had to
+// be unique for two panes to be told apart; the manifest's slot number does that now
+// (paneIdentityLine, studio_state.h).
 
 } // namespace
 
@@ -80,7 +85,7 @@ App::App() = default;
 App::~App() {
     stopSampling();
     pendingInit_.clear(); // raw pointers: drop them before their owners
-    panes_.clear();
+    for (auto& slot : panes_) slot.reset();
 }
 
 // Answers for "there is no pane". Closing the last pane leaves the window with an
@@ -94,19 +99,19 @@ static Pane& noPane() {
 }
 
 Pane& App::active() {
-    // The daily assistant is not a member of panes_, but it IS what the chat area
+    // The daily assistant is not in the slot table, but it IS what the chat area
     // shows at start-up. Everything downstream (chat rows, status line, dock, clock)
     // reads `active()`, so the view of it lives in a Pane of its own; the runtime it
     // talks to comes from bindActive().
     if (showingDaily_) return dailyView_;
-    if (panes_.empty() || active_ < 0 || active_ >= static_cast<int>(panes_.size()))
+    if (active_ < 0 || active_ >= kMaxPanes || !panes_[static_cast<size_t>(active_)])
         return noPane();
     return *panes_[static_cast<size_t>(active_)];
 }
 
 const Pane& App::active() const {
     if (showingDaily_) return dailyView_;
-    if (panes_.empty() || active_ < 0 || active_ >= static_cast<int>(panes_.size()))
+    if (active_ < 0 || active_ >= kMaxPanes || !panes_[static_cast<size_t>(active_)])
         return noPane();
     return *panes_[static_cast<size_t>(active_)];
 }
@@ -116,18 +121,18 @@ void App::bindActive() {
         runtime_ = (dailyRt_ && dailyReady_) ? dailyRt_.get() : nullptr;
         return;
     }
-    if (panes_.empty()) {
+    if (active_ < 0 || active_ >= kMaxPanes || !panes_[static_cast<size_t>(active_)]) {
         runtime_ = nullptr;
-        active_ = 0;
         return;
     }
-    if (active_ < 0) active_ = 0;
-    if (active_ >= static_cast<int>(panes_.size())) active_ = static_cast<int>(panes_.size()) - 1;
-    // A pane that is still starting has a runtime whose agent and database do not
-    // exist yet: the turn-driving code must see "no runtime rather than a half-
-    // built one. That read was the access violation reported on + New.
+    // A sleeping slot has no runtime at all (that is the invariant), and a pane that
+    // is still starting has a runtime whose agent and database do not exist yet: the
+    // turn-driving code must see "no runtime" rather than a half-built one. That read
+    // was the access violation reported on + New.
     Pane& pane = *panes_[static_cast<size_t>(active_)];
-    runtime_ = pane.state.load() == Pane::State::Ready ? pane.rt.get() : nullptr;
+    runtime_ = (pane.slot == SlotState::Awake && pane.state.load() == Pane::State::Ready)
+                   ? pane.rt.get()
+                   : nullptr;
 }
 
 // The callbacks below run on that pane's TURN thread. None of them touches a
@@ -146,6 +151,17 @@ void App::wireRuntime(Pane& pane) {
         p->followBottom = true;
         if (self->runtime_ && self->runtime_ == p->rt.get()) self->promptReload_ = false;
     };
+    // Session facts, also from the TURN thread: TurnStart names the database this turn
+    // writes to, and a finished turn is when the title the model wrote has landed.
+    // Only the fact crosses the boundary; tick() absorbs it on the UI thread and writes
+    // the manifest from there (a callback must not touch panes_ or a file).
+    pane.rt->onEvent = [p](const events::Event& ev) {
+        if (ev.kind != events::Kind::TurnStart || ev.session.empty()) return;
+        std::lock_guard<std::mutex> lk(p->factMutex);
+        p->seenSession = ev.session;
+        p->sessionFactSeen = true;
+    };
+    pane.rt->onTurnComplete = [p] { p->titleDirty.store(true); };
     // OSC 7501 is a terminal feature. A window has no host terminal to report to,
     // so the studio leaves the phase channel unset on purpose.
 }
@@ -182,10 +198,32 @@ bool App::initialize() {
         tree_.setRoot(getWorkspaceDir(), &err);
     }
 
-    if (boot.apiKey.empty() || !dailyReady_) {
+    // The manifest: the desk the last run left behind. Cards first (no engine work),
+    // then the awake rows are queued for their initialize(). One-shot runs never read
+    // it: a user's real desk must not decide an acceptance artifact's bytes.
+    if (persistState_) {
+        StudioState saved;
+        std::vector<std::string> notes;
+        const std::string path = statePath();
+        if (readStudioState(path, &saved, &notes)) {
+            for (const std::string& n : notes) debugLogWarnf("[state] %s", n.c_str());
+            if (!saved.panes.empty()) restoreStudioState(saved);
+        } else {
+            // Missing is the normal first run; a file that IS there but cannot be used
+            // (broken JSON, a version this build does not know) starts an empty desk
+            // and says so in the log, which is the only trace there is.
+            std::error_code ec;
+            if (std::filesystem::exists(path, ec))
+                debugLogWarnf("[state] ignored %s: not JSON, wrong shape, or an unknown version",
+                              path.c_str());
+        }
+    }
+
+    if (paneCount() == 0 && (boot.apiKey.empty() || !dailyReady_)) {
         // No key yet: the welcome dialog saves into a runtime, so the old "one
         // session behind the dialog" start stays. The same fallback when the daily
-        // pane could not start -- an empty window must never be the result.
+        // pane could not start -- an empty window must never be the result. With a
+        // manifest on disk this whole branch is skipped: the restored table stands.
         std::string why;
         if (!newPane(std::string(), &why, true)) return false;
         if (!runtime_) return false;
@@ -196,7 +234,10 @@ bool App::initialize() {
     }
 
     // Squads and models for the menus that exist before the first session does.
-    slashAll_ = slash_menu::all(dailyRt_->installedSquads(), dailyRt_->squadsDir());
+    // With a restored table and no key the welcome dialog opens from
+    // adoptFinishedPanes() instead, once the first restored pane is ready.
+    if (dailyReady_ && dailyRt_)
+        slashAll_ = slash_menu::all(dailyRt_->installedSquads(), dailyRt_->squadsDir());
     refreshModels();
     finishStartup_ = true;
     return true;
@@ -207,9 +248,21 @@ void App::showDaily() {
         setReceipt("the daily pane is not running (see projv_files/logs)");
         return;
     }
+    const int before = focusedSlot();
     showingDaily_ = true;
+    active_ = -1;
     bindActive();
     promptReload_ = true;
+    if (focusedSlot() != before) {
+        // Every awake slot just lost focus: the 15-minute clock starts now, and
+        // "focused" is -1 from here on.
+        const long long now = monotonicMs();
+        for (auto& owned : panes_) {
+            if (!owned || owned->slot != SlotState::Awake) continue;
+            owned->idleSinceMs = now;
+        }
+        saveManifest();
+    }
 }
 
 std::string App::dailyStateText() const {
@@ -218,15 +271,58 @@ std::string App::dailyStateText() const {
     return dailyRt_->isBusy() ? "working ..." : "idle";
 }
 
+int App::paneCount() const {
+    int n = 0;
+    for (const auto& slot : panes_) {
+        if (slot) ++n;
+    }
+    return n;
+}
+
+bool App::slotFilled(int slot) const {
+    return slot >= 0 && slot < kMaxPanes && panes_[static_cast<size_t>(slot)] != nullptr;
+}
+
+bool App::paneSleeping(int slot) const {
+    if (!slotFilled(slot)) return false;
+    return panes_[static_cast<size_t>(slot)]->slot == SlotState::Sleeping;
+}
+
+int App::freeSlot() const {
+    for (int i = 0; i < kMaxPanes; ++i) {
+        if (!panes_[static_cast<size_t>(i)]) return i;
+    }
+    return -1;
+}
+
+int App::neighbourSlot(int slot) const {
+    // "The next non-empty slot; if there is none, the one before it" -- the reference
+    // window's habit, now expressed in slot order. -1 when nothing else is on the desk.
+    for (int i = slot + 1; i < kMaxPanes; ++i) {
+        if (panes_[static_cast<size_t>(i)]) return i;
+    }
+    for (int i = slot - 1; i >= 0; --i) {
+        if (panes_[static_cast<size_t>(i)]) return i;
+    }
+    return -1;
+}
+
 bool App::newPane(const std::string& workspace, std::string* why, bool syncNow) {
-    // Five, the reference window's own limit: every pane carries a runtime, a worker
-    // thread and its own MCP servers, so this is a budget, not an opinion.
-    if (static_cast<int>(panes_.size()) >= kMaxPanes) {
-        if (why) *why = "pane limit reached (5): close one first";
-        setReceipt("pane limit reached (5): close one first");
+    // kMaxPanes is the slot table's size: every pane carries a runtime, a worker
+    // thread and its own MCP servers, so this is a budget, not an opinion. Closing a
+    // pane releases its slot and the next pane takes the smallest free one.
+    const int slot = freeSlot();
+    if (slot < 0) {
+        const std::string limit =
+            "pane limit reached (" + std::to_string(kMaxPanes) + "): close one first";
+        if (why) *why = limit;
+        setReceipt(limit);
         return false;
     }
     auto pane = std::make_unique<Pane>();
+    pane->id = slot;
+    pane->slot = SlotState::Awake; // a new pane is awake and starting
+    pane->idleSinceMs = monotonicMs();
     // One runner per pane: created here, destroyed with the Pane. The shell borrows it
     // and hands it to the harness, which keeps one runner per owner.
     pane->runner.reset(CreateProcessRunner());
@@ -234,17 +330,15 @@ bool App::newPane(const std::string& workspace, std::string* why, bool syncNow) 
     opts.workspace = workspace;
     opts.runner = pane->runner.get();
     pane->rt = std::make_unique<SessionRuntime>(opts);
-    // One runner per pane: created here, destroyed with the Pane. A pane whose
-    // process cannot be spawned still gets a runtime -- the shell tool reports the
-    // missing runner the same way the headless paths do.
+    // A pane whose process cannot be spawned still gets a runtime -- the shell tool
+    // reports the missing runner the same way the headless paths do.
     pane->workspace = workspace.empty() ? getWorkspaceDir() : workspace;
-    pane->title = paneTitleFor(pane->workspace);
     pane->state.store(Pane::State::Starting);
     Pane* raw = pane.get();
     wireRuntime(*pane);
-    panes_.push_back(std::move(pane));
+    panes_[static_cast<size_t>(slot)] = std::move(pane);
     refreshPaneTitles();
-    activatePane(static_cast<int>(panes_.size()) - 1);
+    activatePane(slot);
 
     // initialize() builds the runtime: config, tools, agent, prompts, the fixed
     // context blocks and the MCP spawn. Two ways, and both matter:
@@ -270,35 +364,38 @@ bool App::newPane(const std::string& workspace, std::string* why, bool syncNow) 
         // to close a Starting pane, so it was stuck with no way out.
         pendingInit_.push_back(raw);
     }
-    // `pane` was MOVED into panes_ above: read through the raw pointer, or this line
-    // dereferences a null unique_ptr (the access violation that killed start-up).
+    // `pane` was MOVED into the table above: read through the raw pointer, or this
+    // line dereferences a null unique_ptr (the access violation that killed start-up).
     setReceipt("starting " + raw->title + " in " + raw->workspace + " ...");
+    saveManifest();
     return true;
 }
 
 void App::refreshPaneTitles() {
-    // Two panes in folders whose last component is the same ("...\\\\Release") would read
-    // identically in the list. The first keeps the plain name, the rest get " (2)",
-    // " (3)", and so on, in list order -- recomputed after every add or close, so the
-    // numbers never have a gap.
-    std::map<std::string, int> seen;
-    for (auto& owned : panes_) {
-        Pane& pane = *owned;
-        const std::string base = paneTitleFor(pane.workspace);
-        int& count = seen[base];
-        ++count;
-        pane.title = count == 1 ? base : base + " (" + std::to_string(count) + ")";
+    // The card's identity line: slot number, workspace leaf, session title. The slot
+    // number is what tells two panes in the same folder apart (it used to be a
+    // " (2)" suffix on the folder name), so the line is unique by construction.
+    for (int i = 0; i < kMaxPanes; ++i) {
+        Pane* pane = panes_[static_cast<size_t>(i)].get();
+        if (!pane) continue;
+        pane->id = i;
+        pane->title = paneIdentityLine(i, pane->workspace, pane->sessionTitle);
     }
 }
 
 bool App::paneReady(int index) const {
-    if (index < 0 || index >= static_cast<int>(panes_.size())) return false;
-    return panes_[static_cast<size_t>(index)]->state.load() == Pane::State::Ready;
+    if (!slotFilled(index)) return false;
+    const Pane& pane = *panes_[static_cast<size_t>(index)];
+    // A sleeping slot holds no instance: "no runtime" is part of the state, not a
+    // surprise to be null-checked elsewhere.
+    return pane.slot == SlotState::Awake && pane.state.load() == Pane::State::Ready;
 }
 
 void App::adoptFinishedPanes() {
     for (auto& owned : panes_) {
+        if (!owned) continue;
         Pane& pane = *owned;
+        if (pane.slot != SlotState::Awake) continue;
         if (pane.state.load() != Pane::State::Ready || pane.adopted) continue;
         pane.adopted = true;
         if (pane.workspace.empty()) pane.workspace = pane.rt->workspace();
@@ -326,9 +423,18 @@ void App::adoptFinishedPanes() {
 }
 
 void App::activatePane(int index) {
-    if (index < 0 || index >= static_cast<int>(panes_.size())) return;
+    if (!slotFilled(index)) return;
+    const int before = focusedSlot();
     showingDaily_ = false; // a session card is the way back from the daily view
     active_ = index;
+    // Focusing a sleeping slot IS the one wake trigger: the slot gets its instance
+    // back before anything reads it. Focusing a slot whose start-up FAILED is the
+    // retry the design promises for it ("close it, or click it again to retry").
+    Pane& pane = *panes_[static_cast<size_t>(index)];
+    if (pane.slot == SlotState::Sleeping)
+        wakeSlot(index);
+    else if (pane.state.load() == Pane::State::Failed)
+        retrySlot(index);
     bindActive();
     // A pane switch rebinds the prompt, the chat and the file tree: the tree follows
     // the directory of the session you are looking at (the reference panel does the
@@ -337,14 +443,258 @@ void App::activatePane(int index) {
     tree_.setRoot(active().workspace, &err);
     treeSelected_ = 0;
     promptReload_ = true;
+    if (focusedSlot() != before) {
+        // Every other awake slot just lost focus: its 15-minute clock starts now.
+        const long long now = monotonicMs();
+        for (int i = 0; i < kMaxPanes; ++i) {
+            Pane* pane = panes_[static_cast<size_t>(i)].get();
+            if (!pane || i == index || pane->slot != SlotState::Awake) continue;
+            pane->idleSinceMs = now;
+        }
+        saveManifest();
+    }
 }
 
 void App::shutdown() {
     stopSampling();
     for (auto& pane : panes_) {
-        if (pane && pane->rt && pane->state == Pane::State::Ready) pane->rt->shutdown();
+        if (pane && pane->rt && pane->slot == SlotState::Awake && pane->state == Pane::State::Ready)
+            pane->rt->shutdown();
     }
     if (dailyRt_) dailyRt_->shutdown();
+}
+
+std::string App::statePath() {
+    return (std::filesystem::path(getProjvDir()) / "studio_state.json").string();
+}
+
+// ---- the manifest --------------------------------------------------------
+
+StudioState App::currentState() const {
+    StudioState st;
+    st.version = kStudioStateVersion;
+    st.focused = focusedSlot();
+    for (int i = 0; i < kMaxPanes; ++i) {
+        const Pane* pane = panes_[static_cast<size_t>(i)].get();
+        if (!pane) continue;
+        PaneRecord r;
+        r.id = i;
+        r.workspace = pane->workspace;
+        r.session = pane->sessionPath;
+        r.title = pane->sessionTitle;
+        r.sleeping = pane->slot == SlotState::Sleeping;
+        st.panes.push_back(std::move(r));
+    }
+    return st;
+}
+
+void App::saveManifest() {
+    if (!persistState_) return;
+    // Written at the change points only (new / close / focus / sleep / wake / session
+    // or title moved), never per frame. A failure is a debug-log line: losing the
+    // desk on the next start is recoverable, a crashed window is not.
+    if (!writeStudioState(statePath(), currentState()))
+        debugLogWarnf("[state] cannot write %s", statePath().c_str());
+}
+
+void App::restoreStudioState(const StudioState& state) {
+    // CARDS FIRST, no engine work: every pane the manifest lists is on screen from
+    // the first frame, asleep or "starting...", before a single initialize() runs.
+    const long long now = monotonicMs();
+    for (const PaneRecord& r : state.panes) {
+        if (r.id < 0 || r.id >= kMaxPanes || panes_[static_cast<size_t>(r.id)]) continue;
+        auto pane = std::make_unique<Pane>();
+        pane->id = r.id;
+        pane->workspace = r.workspace;
+        pane->sessionPath = r.session;
+        pane->sessionTitle = r.title;
+        pane->idleSinceMs = now;
+        if (r.sleeping) {
+            // Sleeping: identity, session and title only. No runner, no runtime, no
+            // database opened -- the card says "Sleeping zzZ" until it is focused.
+            pane->slot = SlotState::Sleeping;
+            pane->state.store(Pane::State::Starting);
+        } else {
+            pane->slot = SlotState::Awake;
+            pane->state.store(Pane::State::Starting);
+            pane->runner.reset(CreateProcessRunner());
+            SessionRuntime::Options opts;
+            opts.workspace = pane->workspace;
+            opts.runner = pane->runner.get();
+            pane->rt = std::make_unique<SessionRuntime>(opts);
+            wireRuntime(*pane);
+        }
+        panes_[static_cast<size_t>(r.id)] = std::move(pane);
+    }
+    if (state.focused >= 0 && state.focused < kMaxPanes &&
+        panes_[static_cast<size_t>(state.focused)]) {
+        showingDaily_ = false;
+        active_ = state.focused;
+    } else {
+        showingDaily_ = true;
+        active_ = -1;
+    }
+    // The awake rows go into the existing lazy-init queue, the focused one first: one
+    // initialize() per frame, so the focused pane answers first and a restored desk
+    // does not stall the first frame for several initialisations at once.
+    if (!showingDaily_ && slotFilled(active_)) {
+        Pane* focused = panes_[static_cast<size_t>(active_)].get();
+        if (focused->slot == SlotState::Awake) pendingInit_.push_back(focused);
+    }
+    for (int i = 0; i < kMaxPanes; ++i) {
+        Pane* pane = panes_[static_cast<size_t>(i)].get();
+        if (!pane || pane->slot != SlotState::Awake) continue;
+        if (!showingDaily_ && i == active_) continue;
+        pendingInit_.push_back(pane);
+        // An awake slot that starts life unfocused counts its idle time from now.
+        pane->idleSinceMs = now;
+    }
+    refreshPaneTitles();
+    bindActive();
+    debugLogf("[state] restored %d pane(s), focused=%d", paneCount(), focusedSlot());
+}
+
+void App::absorbFacts(Pane& pane) {
+    // UI thread. The turn thread only left facts in the pane (see wireRuntime).
+    bool changed = false;
+    std::string freshSession;
+    {
+        std::lock_guard<std::mutex> lk(pane.factMutex);
+        if (pane.sessionFactSeen) {
+            freshSession = pane.seenSession;
+            pane.sessionFactSeen = false;
+            pane.seenSession.clear();
+        }
+    }
+    if (!freshSession.empty()) {
+        // TurnStart names the session database by its file NAME (Storage::sessionId):
+        // the absolute path is <sessions dir>/<name>.db.
+        const std::filesystem::path db =
+            std::filesystem::path(getSessionsDir()) / (freshSession + ".db");
+        const std::string path = db.string();
+        if (path != pane.sessionPath) {
+            pane.sessionPath = path;
+            changed = true;
+        }
+    }
+    if (changed || pane.titleDirty.exchange(false)) {
+        // The title is read from the database every time the session moved or a turn
+        // ended: the database is the truth, the pane and the manifest keep a snapshot.
+        const std::string title = pane.sessionPath.empty() ? std::string()
+                                                           : readSessionTitle(pane.sessionPath);
+        if (title != pane.sessionTitle) {
+            pane.sessionTitle = title;
+            changed = true;
+        }
+    }
+    if (changed) {
+        refreshPaneTitles();
+        saveManifest();
+    }
+}
+
+void App::sleepSlot(int slot) {
+    if (!slotFilled(slot)) return;
+    Pane& pane = *panes_[static_cast<size_t>(slot)];
+    if (pane.slot != SlotState::Awake) return;
+    if (!showingDaily_ && active_ == slot) return; // the focused pane never sleeps
+    // A queued initialize() must not run against a released runtime.
+    pendingInit_.erase(std::remove(pendingInit_.begin(), pendingInit_.end(), &pane),
+                       pendingInit_.end());
+    // rt BEFORE runner: ~SessionRuntime cancels a running turn through the runner, so
+    // the same order as the member declaration (and its destructor).
+    if (pane.rt) pane.rt->shutdown();
+    pane.rt.reset();
+    pane.runner.reset();
+    pane.slot = SlotState::Sleeping;
+    pane.state.store(Pane::State::Starting); // no instance: nothing is ready
+    pane.adopted = false;
+    pane.wasBusy = false;
+    pane.titleDirty.store(false);
+    // Identity, workspace, session path, title, the unsent draft and the transcript
+    // all stay; only the instance went away.
+    if (!showingDaily_ && active_ == slot) {
+        // (cannot happen: focused slots never sleep -- guarded above)
+        showingDaily_ = true;
+        active_ = -1;
+    }
+    bindActive();
+    refreshPaneTitles();
+    debugLogf("[state] #%d asleep", slot + 1);
+    saveManifest();
+}
+
+bool App::startSlotInstance(int slot) {
+    if (!slotFilled(slot)) return false;
+    Pane& pane = *panes_[static_cast<size_t>(slot)];
+    // Release whatever instance there was first (a retry after a failed start-up):
+    // rt before runner, the same order as the member declaration.
+    if (pane.rt) pane.rt->shutdown();
+    pane.rt.reset();
+    pane.runner.reset();
+    pane.slot = SlotState::Awake;
+    pane.state.store(Pane::State::Starting);
+    pane.adopted = false;
+    pane.wasBusy = false;
+    pane.error.clear();
+    pane.titleDirty.store(false);
+    pane.runner.reset(CreateProcessRunner());
+    SessionRuntime::Options opts;
+    opts.workspace = pane.workspace;
+    opts.runner = pane.runner.get();
+    pane.rt = std::make_unique<SessionRuntime>(opts);
+    wireRuntime(pane);
+    // Same lazy-init queue as a new pane, with the session path kept: tick() opens the
+    // old session through switchToDialog() once initialize() succeeded.
+    pendingInit_.push_back(&pane);
+    if (showingDaily_ || active_ != slot) pane.idleSinceMs = monotonicMs();
+    return true;
+}
+
+bool App::wakeSlot(int slot) {
+    if (!slotFilled(slot)) return false;
+    if (panes_[static_cast<size_t>(slot)]->slot != SlotState::Sleeping) return false;
+    if (!startSlotInstance(slot)) return false;
+    debugLogf("[state] #%d awake", slot + 1);
+    saveManifest();
+    return true;
+}
+
+bool App::retrySlot(int slot) {
+    if (!slotFilled(slot)) return false;
+    const Pane& pane = *panes_[static_cast<size_t>(slot)];
+    if (pane.slot != SlotState::Awake || pane.state.load() != Pane::State::Failed) return false;
+    if (!startSlotInstance(slot)) return false;
+    // The manifest does not change (the slot was awake before and is awake now): a
+    // retry is a runtime act, not a desk change.
+    debugLogf("[state] #%d retry", slot + 1);
+    return true;
+}
+
+void App::sweepIdleSleep(long long nowMs) {
+    if (nowMs - lastSleepSweepMs_ < kSleepSweepMs) return;
+    lastSleepSweepMs_ = nowMs;
+    for (int i = 0; i < kMaxPanes; ++i) {
+        Pane* pane = panes_[static_cast<size_t>(i)].get();
+        if (!pane || pane->slot != SlotState::Awake) continue;
+        SleepFacts f;
+        f.focused = !showingDaily_ && active_ == i;
+        f.ready = pane->state.load() == Pane::State::Ready && pane->rt != nullptr;
+        if (f.ready) {
+            f.busy = pane->rt->isBusy();
+            f.queued = pane->rt->pendingCount() > 0;
+            f.awaitApproval = phaseOf(pane->rt.get()) == AgentPhase::AwaitApproval;
+            for (const auto& task : pane->rt->taskSnapshots()) {
+                if (task.state == bg_task::State::Running) {
+                    f.backgroundTasks = true;
+                    break;
+                }
+            }
+        }
+        f.idleMs = nowMs - pane->idleSinceMs;
+        if (!sleepEligible(f)) continue;
+        sleepSlot(i);
+    }
 }
 
 bool App::hasApiKey() const {
@@ -505,26 +855,35 @@ void App::refreshDailyChat() {
 }
 
 bool App::paneBusy(int index) const {
-    if (index < 0 || index >= static_cast<int>(panes_.size())) return false;
+    if (!slotFilled(index)) return false;
     const Pane& pane = *panes_[static_cast<size_t>(index)];
-    return pane.state.load() == Pane::State::Ready && pane.rt->isBusy();
+    return pane.slot == SlotState::Awake && pane.state.load() == Pane::State::Ready && pane.rt &&
+           pane.rt->isBusy();
 }
 
 const std::string& App::paneTitle(int index) const {
     static const std::string empty;
-    if (index < 0 || index >= static_cast<int>(panes_.size())) return empty;
+    if (!slotFilled(index)) return empty;
     return panes_[static_cast<size_t>(index)]->title;
+}
+
+std::string App::paneTooltip(int index) const {
+    if (!slotFilled(index)) return std::string();
+    const Pane& pane = *panes_[static_cast<size_t>(index)];
+    // The whole path, not the leaf the card had to shorten: the hover is where the
+    // two panes that read "projV : ..." tell you which folder they are really in.
+    return pane.workspace + " : " + sessionTitleOrNew(pane.sessionTitle);
 }
 
 const std::string& App::paneWorkspace(int index) const {
     static const std::string empty;
-    if (index < 0 || index >= static_cast<int>(panes_.size())) return empty;
+    if (!slotFilled(index)) return empty;
     return panes_[static_cast<size_t>(index)]->workspace;
 }
 
 const view_model::Screen& App::screenOf(int index) const {
     static const view_model::Screen empty;
-    if (index < 0 || index >= static_cast<int>(panes_.size())) return empty;
+    if (!slotFilled(index)) return empty;
     return panes_[static_cast<size_t>(index)]->screen;
 }
 
@@ -532,8 +891,11 @@ const std::string& App::paneStateName(int index) const {
     static const std::string ready = "ready";
     static const std::string starting = "starting...";
     static const std::string failed = "failed";
-    if (index < 0 || index >= static_cast<int>(panes_.size())) return ready;
-    switch (panes_[static_cast<size_t>(index)]->state) {
+    static const std::string sleeping = "Sleeping zzZ";
+    if (!slotFilled(index)) return ready;
+    const Pane& pane = *panes_[static_cast<size_t>(index)];
+    if (pane.slot == SlotState::Sleeping) return sleeping;
+    switch (pane.state) {
     case Pane::State::Starting:
         return starting;
     case Pane::State::Failed:
@@ -545,48 +907,48 @@ const std::string& App::paneStateName(int index) const {
 }
 
 bool App::closePane(int index) {
-    if (index < 0 || index >= static_cast<int>(panes_.size())) return false;
+    if (!slotFilled(index)) return false;
     Pane& pane = *panes_[static_cast<size_t>(index)];
     // One ending, and it may not orphan a worker or a startup thread: a busy pane
-    // must be stopped first (Esc), a starting one must finish.
-    if (pane.state.load() == Pane::State::Starting) {
-        setReceipt("pane is still starting: wait a moment");
-        return false;
+    // must be stopped first (Esc), a starting one must finish. A sleeping slot has
+    // no instance at all, so there is nothing to refuse and nothing to shut down.
+    if (pane.slot == SlotState::Awake) {
+        if (pane.state.load() == Pane::State::Starting) {
+            setReceipt("pane is still starting: wait a moment");
+            return false;
+        }
+        if (pane.state.load() == Pane::State::Ready && pane.rt && pane.rt->isBusy()) {
+            setReceipt("pane is running a turn: Esc stops it first");
+            return false;
+        }
+        if (pane.state.load() == Pane::State::Ready && pane.rt) pane.rt->shutdown();
     }
-    if (pane.state.load() == Pane::State::Ready && pane.rt->isBusy()) {
-        setReceipt("pane is running a turn: Esc stops it first");
-        return false;
-    }
-    if (pane.state.load() == Pane::State::Ready) pane.rt->shutdown();
-    panes_.erase(panes_.begin() + index);
+    // A queued initialize() holds a raw pointer to this pane: drop it before the owner.
+    pendingInit_.erase(std::remove(pendingInit_.begin(), pendingInit_.end(), &pane),
+                       pendingInit_.end());
+    const bool wasFocused = !showingDaily_ && active_ == index;
+    panes_[static_cast<size_t>(index)].reset(); // the slot is free again (Empty)
     refreshPaneTitles();
-    if (panes_.empty()) {
-        // Nothing left to show: the daily view is always there, so the window never
-        // falls back to an empty fake pane.
-        active_ = 0;
-        showDaily();
-        return true;
+    if (wasFocused) {
+        // The focus moves to the next non-empty slot, or the one before it; with
+        // nothing left on the desk the chat area falls back to the Daily view.
+        const int next = neighbourSlot(index);
+        if (next >= 0) {
+            showingDaily_ = true; // so activatePane sees a focused-slot change
+            active_ = -1;
+            activatePane(next);   // wakes it if it was asleep, and writes the manifest
+        } else {
+            showingDaily_ = true;
+            active_ = -1;
+            showDaily();
+            saveManifest();
+        }
+    } else {
+        saveManifest();
     }
-    activatePane(std::min(active_, static_cast<int>(panes_.size()) - 1));
     setReceipt("pane closed");
     return true;
 }
-
-namespace {
-
-// The engine's phase as the enum the view model already speaks. One mapping, in the host
-// that needs it -- the shell hands out the snapshot, not a second vocabulary.
-AgentPhase phaseOf(const SessionRuntime* rt) {
-    if (!rt) return AgentPhase::Idle;
-    const std::string p = rt->state().phase;
-    if (p == "error") return AgentPhase::Error;
-    if (p == "await_approval") return AgentPhase::AwaitApproval;
-    if (p == "executing_tools") return AgentPhase::ExecutingTools;
-    if (p == "streaming") return AgentPhase::Streaming;
-    return AgentPhase::Idle;
-}
-
-} // namespace
 
 float App::sourceCost() const {
     if (!runtime_) return 0.0f;
@@ -1429,7 +1791,17 @@ bool App::approvedAlways() const {
 }
 
 void App::newChat() {
-    if (runtime_) runtime_->newChat();
+    if (!runtime_) return;
+    runtime_->newChat();
+    // A new chat has no database until the first submit creates one lazily, so the
+    // manifest row is cleared now and the real path is written on the next TurnStart.
+    if (!showingDaily_ && slotFilled(active_)) {
+        Pane& pane = *panes_[static_cast<size_t>(active_)];
+        pane.sessionPath.clear();
+        pane.sessionTitle.clear();
+        refreshPaneTitles();
+        saveManifest();
+    }
     // (the follow latch is the reader's: send/newChat no longer move the view)
 }
 
@@ -1452,7 +1824,18 @@ void App::setModel(const std::string& id) {
 }
 
 void App::switchToDialog(const std::string& dbPath) {
-    if (runtime_) runtime_->switchToDialog(dbPath);
+    if (!runtime_) return;
+    runtime_->switchToDialog(dbPath);
+    // The caller is holding the path it is opening (the Open dialog, or the manifest
+    // restore): record it and its title right away, so the manifest never names a
+    // session the pane is not actually on.
+    if (!showingDaily_ && slotFilled(active_)) {
+        Pane& pane = *panes_[static_cast<size_t>(active_)];
+        pane.sessionPath = dbPath;
+        pane.sessionTitle = readSessionTitle(dbPath);
+        refreshPaneTitles();
+        saveManifest();
+    }
     // (the follow latch is the reader's: send/newChat no longer move the view)
 }
 
@@ -1873,6 +2256,41 @@ void App::demoTask() {
     demoTaskRows_.push_back(b);
 }
 
+// --demo-sleep: the slot table with sleeping cards, and NOTHING behind them. No
+// runner, no runtime, no database, no manifest -- the cards read "Sleeping zzZ" and
+// "-" because that is exactly what a sleeping slot is. Display only.
+void App::demoSleep() {
+    const struct {
+        const char* workspace;
+        const char* title;
+    } rows[] = {
+        {"E:\\WS\\firmware", "5 小时回归"},
+        {"E:\\WS\\projV-main", "修 USB 描述符"},
+        {"E:\\WS\\notes", ""},
+    };
+    for (int i = 0; i < kMaxPanes; ++i) panes_[static_cast<size_t>(i)].reset();
+    pendingInit_.clear();
+    int slot = 0;
+    for (const auto& r : rows) {
+        auto pane = std::make_unique<Pane>();
+        pane->id = slot;
+        pane->slot = SlotState::Sleeping;
+        pane->workspace = r.workspace;
+        pane->sessionTitle = r.title;
+        pane->state.store(Pane::State::Starting); // no instance: nothing is ready
+        panes_[static_cast<size_t>(slot)] = std::move(pane);
+        ++slot;
+    }
+    refreshPaneTitles();
+    leftTab_ = LeftTab::Sessions;
+    leftOpen_ = true;
+    // The sleeping cards are a picture, not a focus target: the chat area stays on the
+    // Daily view (and a --demo-chat transcript lands there).
+    showingDaily_ = true;
+    active_ = -1;
+    bindActive();
+}
+
 void App::demoAgents(int count) {
     const struct {
         const char* name;
@@ -1955,7 +2373,7 @@ void App::drainNotices(Pane& pane) {
 
 void App::tick() {
     // The window is usable with zero sessions: the daily view is on screen instead.
-    if (panes_.empty() && !showingDaily_) return;
+    if (paneCount() == 0 && !showingDaily_) return;
     bindActive();
     adoptFinishedPanes();
     // The daily assistant first: it is not a pane, so nothing below would tick it.
@@ -1966,30 +2384,53 @@ void App::tick() {
     // their cards are already on screen saying "starting...": the click answered
     // immediately, and then the window is busy while the engine builds. One pane per
     // frame keeps a burst of clicks from stalling a single frame for several
-    // initialisations at once.
+    // initialisations at once. A woken slot and a restored awake row come through
+    // the same queue.
     if (!pendingInit_.empty()) {
         Pane* queued = pendingInit_.front();
         pendingInit_.erase(pendingInit_.begin());
         // The pane may have been closed between the click and this frame; the raw
-        // pointer is only dereferenced after its owner is found in panes_.
-        const bool alive =
-            queued != nullptr &&
-            std::any_of(panes_.begin(), panes_.end(),
-                        [queued](const std::unique_ptr<Pane>& p) { return p.get() == queued; });
-        if (alive && queued->state.load() == Pane::State::Starting) {
+        // pointer is only dereferenced after its owner is found in the table.
+        const bool alive = queued != nullptr && queued->id >= 0 && queued->id < kMaxPanes &&
+                           panes_[static_cast<size_t>(queued->id)].get() == queued;
+        if (alive && queued->slot == SlotState::Awake &&
+            queued->state.load() == Pane::State::Starting) {
             Pane& pane = *queued;
             const bool ok = pane.rt && pane.rt->initialize();
             if (ok) pane.workspace = pane.rt->workspace();
             pane.state.store(ok ? Pane::State::Ready : Pane::State::Failed);
             if (!ok) pane.error = "initialize failed (see projv_files/logs)";
+            if (ok && !pane.sessionPath.empty()) {
+                // A woken or restored pane goes back to the session the manifest named.
+                // switchToDialog(), not useSessionFile(): only the former raises
+                // onSessionReset, which is what makes the chat rebuild from the database.
+                std::error_code ec;
+                if (std::filesystem::is_regular_file(pane.sessionPath, ec)) {
+                    pane.rt->switchToDialog(pane.sessionPath);
+                    pane.sessionTitle = readSessionTitle(pane.sessionPath);
+                } else {
+                    // The file was deleted while the pane slept: start a new chat and
+                    // keep the card, instead of silently opening a recovery database.
+                    debugLogWarnf("[state] session file is gone: %s", pane.sessionPath.c_str());
+                    pane.sessionPath.clear();
+                    pane.sessionTitle.clear();
+                }
+                refreshPaneTitles();
+                saveManifest();
+            }
             bindActive();
         }
     }
-    // Every pane is drained and projected, not only the visible one: a notice or a
-    // finished turn must not appear out of order when the user switches back.
+    const long long nowMs = monotonicMs();
+    // Every AWAKE pane is drained and projected, not only the visible one: a notice or
+    // a finished turn must not appear out of order when the user switches back. A
+    // sleeping slot has no runtime and is skipped by the slot-state check, so nothing
+    // below ever sees a null instance.
     for (auto& owned : panes_) {
+        if (!owned) continue;
         Pane& pane = *owned;
-        if (pane.state.load() != Pane::State::Ready) continue;
+        if (pane.slot != SlotState::Awake || pane.state.load() != Pane::State::Ready) continue;
+        absorbFacts(pane);
         drainNotices(pane);
         harvestSpeakers(pane);
         for (const Message& msg : pane.rt->messagesSince(pane.lastMessageId))
@@ -2015,7 +2456,7 @@ void App::tick() {
             // which is the point where the pane really starts a new one (begin() is a
             // no-op while running, so this block cannot fire twice in a turn).
             if (!pane.clock.running) {
-                work_clock::begin(pane.clock, monotonicMs(), 0);
+                work_clock::begin(pane.clock, nowMs, 0);
                 pane.emittedTokens = 0;
                 pane.lastBufferEstimate = 0;
                 pane.heldRate = 0.0;
@@ -2023,7 +2464,7 @@ void App::tick() {
         } else if (pane.clock.running) {
             // Freeze the turn's length: the summary keeps showing it until the next
             // turn starts, so a reader who looked away still sees what the turn cost.
-            work_clock::end(pane.clock, monotonicMs());
+            work_clock::end(pane.clock, nowMs);
         }
         // A turn's END is the falling edge, which is exactly what the TUI beeps on
         // (main_tui.cpp: prevBusy && !curBusy). Every pane can end a turn, so any
@@ -2035,13 +2476,26 @@ void App::tick() {
             notifyPending_ = true;
         }
         pane.wasBusy = busyNow;
+        // The 15-minute sleep rule counts from the last moment this slot did anything:
+        // a running (or just finished) turn, a queued line, an approval it waits on and
+        // a running background task all push the clock forward. Focus loss is the
+        // other reset (see activatePane / showDaily / wakeSlot).
+        if (busyNow || pane.rt->pendingCount() > 0 ||
+            phaseOf(pane.rt.get()) == AgentPhase::AwaitApproval)
+            pane.idleSinceMs = nowMs;
+        for (const auto& task : pane.rt->taskSnapshots()) {
+            if (task.state == bg_task::State::Running) {
+                pane.idleSinceMs = nowMs;
+                break;
+            }
+        }
     }
 
     // --demo-chat pretends a turn is running, and the clock it feeds is started INSIDE
     // the per-pane loop above -- which a demo run never enters (the daily view is not a
     // pane). Without this the elapsed / tok-s summary was empty in every screenshot, and
     // the draw-order bug behind "the figures disappeared" could not be reproduced here.
-    if (demoBusy_ && panes_.empty()) {
+    if (demoBusy_ && paneCount() == 0) {
         // A SYNTHETIC clock, not the wall clock: the view-model baseline is a text
         // comparison, and a real elapsed time made it differ on every run. 100 ms per
         // frame and 7 tokens per frame give stable, plausible figures.
@@ -2062,38 +2516,51 @@ void App::tick() {
     } else if (modal_ == "approval") {
         modal_ = "none";
     } else {
-        for (int i = 0; i < static_cast<int>(panes_.size()); ++i) {
-            Pane& pane = *panes_[static_cast<size_t>(i)];
-            if (i == active_ || pane.state.load() != Pane::State::Ready) continue;
+        for (int i = 0; i < kMaxPanes; ++i) {
+            Pane* owned = panes_[static_cast<size_t>(i)].get();
+            if (!owned) continue;
+            Pane& pane = *owned;
+            if (pane.slot != SlotState::Awake) continue;
+            if (i == active_ || pane.state.load() != Pane::State::Ready || !pane.rt) continue;
             if (phaseOf(pane.rt.get()) == AgentPhase::AwaitApproval) {
                 activatePane(i);
                 openApprovalModal();
-                setReceipt("pane " + std::to_string(i + 1) + " is waiting for approval");
+                setReceipt("#" + std::to_string(i + 1) + " is waiting for approval");
                 break;
             }
         }
     }
 
-    for (auto& pane : panes_) {
-        if (pane->state != Pane::State::Ready) continue;
+    for (auto& owned : panes_) {
+        if (!owned) continue;
+        Pane& pane = *owned;
+        if (pane.slot != SlotState::Awake || pane.state.load() != Pane::State::Ready || !pane.rt)
+            continue;
         // A line the user typed goes first; a background task that ended while the
         // pane was idle reports itself right after. Both are per-frame housekeeping,
-        // so every pane wakes on its own -- including the ones not on screen.
-        pane->rt->drainPendingQueue();
-        pane->rt->wakeForFinishedTasks();
+        // so every awake pane wakes on its own -- including the ones not on screen.
+        pane.rt->drainPendingQueue();
+        pane.rt->wakeForFinishedTasks();
     }
 
-    // One sampler group per pane: its background tasks, its MCP servers and -- when
-    // exactly one pane is running a tool -- the runner's single child, which can only
-    // belong to that pane.
+    // The 15-minute rule: a sweep every kSleepSweepMs, never a sleep outside it.
+    sweepIdleSleep(nowMs);
+
+    // One sampler group per occupied slot: its background tasks, its MCP servers and --
+    // for an awake, ready slot -- the runner's single child, which can only belong to
+    // that pane. A sleeping slot contributes no pids, so its card reads "-" and never a
+    // stale sample from before it slept.
     if (stats_) {
         std::vector<TrackedGroup> groups;
-        groups.reserve(panes_.size());
-        for (int i = 0; i < static_cast<int>(panes_.size()); ++i) {
-            Pane& pane = *panes_[static_cast<size_t>(i)];
+        groups.reserve(static_cast<size_t>(paneCount()));
+        for (int i = 0; i < kMaxPanes; ++i) {
+            Pane* owned = panes_[static_cast<size_t>(i)].get();
+            if (!owned) continue;
+            Pane& pane = *owned;
             TrackedGroup group;
-            group.key = i;
-            if (pane.state.load() == Pane::State::Ready) {
+            group.key = i; // the slot index: paneSample(i) looks the group up by it
+            if (pane.slot == SlotState::Awake && pane.state.load() == Pane::State::Ready &&
+                pane.rt) {
                 for (const auto& task : pane.rt->taskSnapshots()) {
                     if (task.state == bg_task::State::Running && task.pid > 0)
                         group.pids.push_back(task.pid);
@@ -2113,7 +2580,7 @@ void App::tick() {
     }
 
     fillSource();
-    if (active().state.load() == Pane::State::Ready) {
+    if (active().slot == SlotState::Awake && active().state.load() == Pane::State::Ready) {
         active().screen = view_model::build(active().source);
     } else {
         // A pane that is starting or has failed has no agent: show its state and
@@ -2165,8 +2632,10 @@ const std::string& App::receipt() const {
 }
 
 std::string App::paneActivity(int index) const {
-    if (index < 0 || index >= static_cast<int>(panes_.size())) return std::string();
+    if (!slotFilled(index)) return std::string();
     const Pane& pane = *panes_[static_cast<size_t>(index)];
+    // A sleeping slot says so instead of a phase: it has no instance to have a phase.
+    if (pane.slot == SlotState::Sleeping) return "Sleeping zzZ";
     if (pane.state.load() == Pane::State::Failed) return "failed";
     if (pane.state.load() != Pane::State::Ready || !pane.rt) return "starting...";
     return view_model::phaseName(phaseOf(pane.rt.get()));

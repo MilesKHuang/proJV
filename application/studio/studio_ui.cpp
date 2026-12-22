@@ -1222,10 +1222,15 @@ Frame computeFrame(App& app, const Metrics& m) {
     // remaining window: the prompt then overhung its own column and the status
     // column came out negative and drew nothing.
     const float leftW = chrome::leftWidth(app.leftOpen(), contentW, app.leftWidthFrac(), m.factor);
+    // A folded column keeps a narrow rail with the expand chevron; it takes width from
+    // the chat like the open column does, so everything measured against the left
+    // column has to know about it.
+    const float railW = m.iconButton + 2.0f * gap;
+    const float leftUsed = leftW > 0.0f ? leftW : railW;
     // The footer spans the transcript AND the dock. Since the dock ends where the
     // transcript ends, the strip under it was dead space: the prompt and its two
     // status areas take it, and the prompt gets that much more room.
-    const float footerW = std::max(200.0f, contentW - (leftW > 0.0f ? leftW + m.gutter : 0.0f));
+    const float footerW = std::max(200.0f, contentW - (leftUsed + m.gutter));
     // The prompt keeps a column on its right for the status line, so measure it
     // against the width it will actually get -- wrapping is computed from the
     // field's own inner width, not from the whole footer's.
@@ -1268,8 +1273,8 @@ Frame computeFrame(App& app, const Metrics& m) {
     // The left column is a sibling of the chat, not an overlay: the transcript
     // shrinks by exactly its width, and the reading measure re-centres in what is
     // left. `leftOpen` is the panel's own chevron, not a key. Its width was measured
-    // above, because the footer needed it.
-    if (leftW > 0.0f) body.add(layout::Node::none().width(leftW));
+    // above, because the footer needed it. Folded, it is the rail (leftUsed).
+    body.add(layout::Node::none().width(leftUsed));
     // Two bands on the right of the left column: the transcript beside the dock, and
     // one footer UNDER BOTH. The footer is the session's furniture, and the strip
     // under the dock was dead space the moment the dock stopped at the transcript's
@@ -1286,12 +1291,19 @@ Frame computeFrame(App& app, const Metrics& m) {
 
     f.header = root.children[0].rect;
     // The solver's own children, not a copy of their rects: the body node holds the
-    // left column and the right-hand column, which holds [transcript | dock] over
-    // the footer, and all of them were placed against the height it got.
+    // left column (or its folded rail) and the right-hand column, which holds
+    // [transcript | dock] over the footer, and all of them were placed against the
+    // height it got.
     const layout::Node& bodyNode = root.children[1];
     size_t child = 0;
     f.leftOpen = leftW > 0.0f;
-    if (f.leftOpen) f.left = bodyNode.children[child++].rect;
+    {
+        const layout::Node& leftNode = bodyNode.children[child++];
+        if (f.leftOpen)
+            f.left = leftNode.rect;
+        else
+            f.leftRail = leftNode.rect;
+    }
     const layout::Node& restNode = bodyNode.children[child++];
     const layout::Node& topNode = restNode.children[0];
     f.chat = topNode.children[0].rect;
@@ -1303,35 +1315,28 @@ Frame computeFrame(App& app, const Metrics& m) {
         f.leftEdge = layout::Rect{f.left.x + f.left.w, f.left.y, m.gutter, f.left.h};
     if (f.dockOpen && !f.dock.empty())
         f.dockEdge = layout::Rect{f.dock.x - m.gutter, f.dock.y, m.gutter, f.dock.h};
-    // --- the left column's own stack: sessions / handle / files ----------------
-    // The Sessions panel is as tall as its content (a minimal wrapper: one row per
-    // pane plus the header) and the file tree gets every pixel that is left, capped
-    // so five panes cannot eat the tree.
+    // --- the left column's own stack: Daily card / tab strip / content ----------
+    // The Daily card and the tab strip are fixed rows; the content card below them is
+    // one surface that fills the rest of the column, whichever tab is showing. There
+    // is no Sessions/Files splitter any more -- the two pages share the card.
     if (f.leftOpen && !f.left.empty()) {
         const float gap = tokens::spacePx(m, Space::Sm);
-        const float handleH = tokens::spacePx(m, Space::Sm);
         f.sessionsBarH = std::max(4.0f, m.hairline * 3.0f);
         // Title line + three ONE-LINE metrics: the old figure counted a caption
         // line AND a track per metric, which is why one card filled a third of the column.
         const float metricH = std::max(tokens::linePx(m, Type::Caption), f.sessionsBarH);
         f.sessionsRowH = m.rowH + 3.0f * (metricH + gap * 0.5f) + gap;
-        const float sessionsWanted =
-            m.rowH + static_cast<float>(app.paneCount()) * f.sessionsRowH + 3.0f * gap;
-        const float sessionsMax = std::max(6.0f * m.rowH, f.left.h * 0.45f);
-        // Content-sized until the user drags the handle; a share takes over from
-        // then on (0 = "as tall as its content", so a fresh window looks unchanged).
-        const float sessionsH =
-            app.sessionsShareFrac() > 0.0f
-                ? chrome::sessionsHeight(f.left.h, app.sessionsShareFrac(), m.rowH, m.factor)
-                : std::min(sessionsWanted, sessionsMax);
+        const float dailyH = m.rowH + 2.0f * tokens::spacePx(m, Space::Xs);
+        const float tabsH = m.rowH;
         layout::Node col = layout::Node::col(0.0f);
-        col.add(layout::Node::none().height(sessionsH));
-        col.add(layout::Node::none().height(handleH));
-        col.add(layout::Node::none().hGrow(1.0f));
+        col.add(layout::Node::none().height(dailyH));
+        col.add(layout::Node::none().height(gap)); // Daily card <-> tab strip
+        col.add(layout::Node::none().height(tabsH));
+        col.add(layout::Node::none().hGrow(1.0f)); // the content card, edge to edge
         layout::solve(col, f.left);
-        f.leftSessions = col.children[0].rect;
-        f.leftSplit = col.children[1].rect;
-        f.leftFiles = col.children[2].rect;
+        f.leftDaily = col.children[0].rect;
+        f.leftTabs = col.children[2].rect;
+        f.leftContent = col.children[3].rect;
     }
     // The reading column: capped and centred. Published so the composer, the
     // slash menu and the modals share one left edge with the transcript.
@@ -1417,10 +1422,11 @@ Frame computeFrame(App& app, const Metrics& m) {
 
 } // namespace
 
-// A gutter the mouse can grab. Same contract as the sessions/files handle in
-// studio_leftbar.cpp: InvisibleButton + IsItemActive + MouseDelta, double click to
-// get the default back. The arithmetic lives in design/chrome.cpp, so the limits a
-// drag stops at are exactly the limits computeFrame respects.
+// A gutter the mouse can grab: InvisibleButton + IsItemActive + MouseDelta, double
+// click to get the default back. The arithmetic lives in design/chrome.cpp, so the
+// limits a drag stops at are exactly the limits computeFrame respects. (The
+// left column has one handle now -- the Sessions/Files split it used to share the
+// file with is gone: they are tabs of one card.)
 void drawChromeHandles(App& app, const Frame& f) {
     const Metrics& m = f.metrics;
     const Palette p = ui::palette();
@@ -1520,7 +1526,9 @@ void drawFrame(App& app) {
         const Palette p = ui::palette();
         ui::fill(g_frame.window, p.window);
         drawHeader(app, g_frame);
-        if (g_frame.leftOpen) drawLeftBar(app, g_frame);
+        // Folded, this draws the narrow rail with the expand chevron; open, the whole
+        // column. Either way the folded column can always be brought back.
+        drawLeftBar(app, g_frame);
         drawChat(app, g_frame);
         if (g_frame.dockOpen) drawDock(app, g_frame);
         // Last, so the handles sit on top of the panels they separate: they live in

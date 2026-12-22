@@ -16,6 +16,7 @@
 // reads like the single-pane version it grew out of.
 #pragma once
 
+#include <array>
 #include <atomic>
 #include <memory>
 #include <mutex>
@@ -30,6 +31,7 @@
 #include "core/runtime/daily_routine.h"
 #include "studio/design/file_tree.h"
 #include "studio/design/work_clock.h"
+#include "studio/studio_state.h"
 #include "client/models.h"
 #include "platform/process/iprocess_runner.h"
 #include "view/slash_menu.h"
@@ -97,7 +99,25 @@ struct ConfigForm {
 };
 
 // One owned session: its runtime, and everything about it that is not shared.
+//
+// A pane lives in one slot of the window's fixed kMaxPanes table, and the slot index
+// IS its identity (`id`), which is what the card shows as "#<id + 1>" and what the
+// manifest keeps across restarts. The slot has three states, and Studio owns all
+// three: Empty (no pane here), Sleeping (identity, drafts and the transcript are
+// kept, but NO runtime) and Awake (a runner + SessionRuntime). Only Awake slots hold
+// an instance; Pane::State stays what it always was and only says how far an AWAKE
+// instance got with its start-up.
+enum class SlotState { Empty, Sleeping, Awake };
+
+// The two pages of the left column. Front-end state only: every start shows
+// Sessions, nothing is persisted.
+enum class LeftTab { Sessions, Files };
+
 struct Pane {
+    int id = 0;                               // slot index 0..kMaxPanes-1
+    SlotState slot = SlotState::Awake;        // Empty never has a Pane object
+    std::string sessionPath;                  // absolute .db path of the current session, "" = none yet
+    std::string sessionTitle;                 // session_meta.title, "" = shown as "New session"
     // This pane's child-process runner, created with the pane and destroyed with it.
     // ONE PER PANE, on purpose, and it does NOT weaken the runner's own invariant:
     // a runner still runs exactly one child at a time and holds its lock for the
@@ -118,7 +138,7 @@ struct Pane {
     int64_t lastMessageId = 0;
     std::set<std::string> knownSpeakers;
     std::string input;
-    std::string title;     // "proJV @ projV"
+    std::string title;     // the card's identity line: "#3 proJV : New session"
     std::string workspace; // the directory its tools resolve against
     view_model::Source source;
     view_model::Screen screen;
@@ -160,6 +180,19 @@ struct Pane {
     // user is not looking at cannot land in another pane's chat.
     std::mutex noticeMutex;
     std::vector<std::string> notices;
+
+    // Session facts, also from the turn thread (see wireRuntime): the TurnStart
+    // event names the session database, and a finished turn is when the title the
+    // model wrote has landed. The callbacks only set these; tick() on the UI thread
+    // absorbs them into sessionPath / sessionTitle and writes the manifest.
+    std::mutex factMutex;
+    std::string seenSession;     // TurnStart.session: the .db file name without extension
+    bool sessionFactSeen = false;
+    std::atomic<bool> titleDirty{false};
+
+    // Milliseconds (monotonic) of the last moment this slot was busy or lost focus.
+    // The 15-minute sleep rule counts from here; nothing of it goes to disk.
+    long long idleSinceMs = 0;
 };
 
 class App {
@@ -198,7 +231,15 @@ class App {
     const view_model::Screen& screen() const { return active().screen; }
     std::string dumpJson() const { return view_model::toJson(active().screen); }
 
-    int paneCount() const { return static_cast<int>(panes_.size()); }
+    // The pane table is fixed (kMaxPanes slots). An index handed to the pane_*
+    // accessors IS a slot index, 0..kMaxPanes-1; an empty slot answers the neutral
+    // value ("" / false / an empty Screen) and never dereferences anything.
+    int paneCount() const; // occupied slots
+    bool slotFilled(int slot) const;
+    // True when the slot holds a pane but no runtime instance ("Sleeping zzZ").
+    bool paneSleeping(int slot) const;
+    // The focused slot, or -1 when the chat area shows the Daily view.
+    int focusedSlot() const { return showingDaily_ ? -1 : active_; }
     int activePane() const { return active_; }
     // How much room the transcript gave the floating team band on the previous frame.
     // drawChat reads it, compares with this frame's, and moves the scroll by the delta, so
@@ -207,20 +248,32 @@ class App {
     float chatBandReserve() const { return active().chatBandReserve; }
     void setChatBandReserve(float v) { active().chatBandReserve = v; }
     bool paneBusy(int index) const;
+    // The card's identity line, "#<id+1> <leaf> : <title>" (see studio_state.h).
     const std::string& paneTitle(int index) const;
+    // What the hover says: the whole "workspace : title", not the leaf.
+    std::string paneTooltip(int index) const;
     const std::string& paneWorkspace(int index) const;
     const view_model::Screen& screenOf(int index) const;
     // ready / starting... / failed -- one word for the card's state column.
     const std::string& paneStateName(int index) const;
     bool paneReady(int index) const;
+    // Focus slot `index`: wakes it if it is asleep, rebinds the tree and the prompt.
     void activatePane(int index);
     // False when the pane is running a turn: closing it would orphan the worker.
     bool closePane(int index);
     // Create a pane whose tools resolve against `workspace` ("" = launch dir).
     // `syncNow` = do the (3-5 s) initialize right here: used for the first pane,
     // before the window exists. Later panes queue it for the next tick, so the card
-    // is visible first.
+    // is visible first. Takes the smallest free slot; refuses at kMaxPanes.
     bool newPane(const std::string& workspace, std::string* why, bool syncNow = false);
+    // One-shot runs (--dump-view-model, --screenshot, --demo-*) must not read or
+    // write projv_files/studio_state.json: a user's real desk would otherwise decide
+    // the bytes of an acceptance artifact, and the run would overwrite that desk.
+    // Same switch shape as setDailyScheduleEnabled: default on.
+    void setStatePersistenceEnabled(bool on) { persistState_ = on; }
+    bool statePersistenceEnabled() const { return persistState_; }
+    // Where the manifest lives: <exe dir>/projv_files/studio_state.json.
+    static std::string statePath();
 
     // --- input line -------------------------------------------------------
     const std::string& inputText() const { return active().input; }
@@ -283,6 +336,10 @@ class App {
     void setTreeSelected(int index) { treeSelected_ = index; }
     bool leftOpen() const { return leftOpen_; }
     void setLeftOpen(bool open) { leftOpen_ = open; }
+    // The two pages of the left column: Daily sits above them, the content area
+    // below them. Default Sessions on every start; nothing is persisted.
+    LeftTab leftTab() const { return leftTab_; }
+    void setLeftTab(LeftTab tab) { leftTab_ = tab; }
     // The three draggable sizes (design 08.7 §4). Read through these, never from
     // the fields: the getters are the only thing computeFrame and the drag handles
     // share, and a default of 0 for the dock means "whatever the tokens say".
@@ -290,8 +347,6 @@ class App {
     void setLeftWidthFrac(float v) { leftWidthFrac_ = v; }
     float dockWidthPx() const { return dockWidthPx_; }
     void setDockWidthPx(float v) { dockWidthPx_ = v; }
-    float sessionsShareFrac() const { return sessionsShareFrac_; }
-    void setSessionsShareFrac(float v) { sessionsShareFrac_ = v; }
     // One line saying what just happened, so a click never has a silent result.
     // Per pane: the service bar it lands in belongs to one session.
     void setReceipt(const std::string& text);
@@ -420,6 +475,9 @@ class App {
     // Two running background tasks, so the dock's task rows can be looked at without
     // starting one. Display only.
     void demoTask();
+    // --demo-sleep: fill the slot table with sleeping cards (identity + state only,
+    // no runtime, no manifest). Display only, never set outside a --screenshot run.
+    void demoSleep();
 
     void requestExit() { wantExit_ = true; }
     bool wantExit() const { return wantExit_; }
@@ -447,9 +505,39 @@ class App {
     // Called by tick(): a pane whose startup thread finished becomes usable here,
     // on the UI thread (theme init, command table, welcome dialog on the first one).
     void adoptFinishedPanes();
-    // Two panes in folders with the same name would read identically; the second one
-    // gets a suffix. Recomputed whenever the set of panes changes.
+    // Rebuild every occupied slot's `title`: "#<id+1> <leaf> : <title>". Recomputed
+    // whenever a pane appears, closes, or its session / title changes.
     void refreshPaneTitles();
+    // ---- the slot table --------------------------------------------------
+    // Smallest slot with no pane, or -1 when the table is full.
+    int freeSlot() const;
+    // The next occupied slot after `slot` (wrapping to the ones before it), or -1.
+    int neighbourSlot(int slot) const;
+    // Build the table from a cleaned manifest: CARDS FIRST (no engine work), then the
+    // awake rows go into pendingInit_, the focused one at the front.
+    void restoreStudioState(const StudioState& state);
+    // What the manifest would say right now (no I/O).
+    StudioState currentState() const;
+    // Write it, when persistence is on. Every change point calls this; a failure is
+    // only logged (debug log).
+    void saveManifest();
+    // Move a slot's facts from the turn thread into the UI thread's copy: the session
+    // database the TurnStart event named, and the title a finished turn has landed.
+    void absorbFacts(Pane& pane);
+    // Put one awake slot to sleep: drop its runtime and runner (rt before runner),
+    // keep identity, drafts and the transcript, write sleeping=true.
+    void sleepSlot(int slot);
+    // Bring a sleeping slot back: new runner + runtime, queued for the next tick,
+    // write sleeping=false. Returns false when the slot was not sleeping.
+    bool wakeSlot(int slot);
+    // Click a slot whose start-up failed: drop the failed instance, build a fresh
+    // runner + runtime and queue it again (the "retry" of design 1.4).
+    bool retrySlot(int slot);
+    // (Re)create one slot's runner + SessionRuntime and queue it in pendingInit_;
+    // the shared body of wakeSlot and retrySlot.
+    bool startSlotInstance(int slot);
+    // The 15-minute rule, swept every kSleepSweepMs from tick().
+    void sweepIdleSleep(long long nowMs);
     void fillSource();
     void fillModalSource(view_model::Source& s);
     void listMove(int delta);
@@ -499,13 +587,17 @@ class App {
     bool dailyStarting_ = false;
     bool dailyWasBusy_ = false;   // last frame's busy flag: its falling edge notifies
     bool dailyScheduleOn_ = true; // false = a snapshot run: no task is submitted
-    bool showingDaily_ = false;   // the chat area shows the daily view, not a pane
+    bool showingDaily_ = true;    // the chat area shows the daily view, not a pane
     void ensureDaily();
     void tickDaily(); // Append the daily session's new messages (and the driver's notices) to
     // dailyView_.chat, the same way the per-pane loop does.
     void refreshDailyChat();
-    std::vector<std::unique_ptr<Pane>> panes_;
-    int active_ = 0;
+    // The fixed slot table: index == Pane::id. A null entry is an Empty slot.
+    std::array<std::unique_ptr<Pane>, kMaxPanes> panes_;
+    int active_ = -1; // focused slot; -1 while showingDaily_ (focusedSlot() answers both)
+    // The manifest (projv_files/studio_state.json). Off for one-shot runs.
+    bool persistState_ = true;
+    long long lastSleepSweepMs_ = 0;
 
     // Shared chrome state.
     std::string modal_ = "none";
@@ -563,9 +655,9 @@ class App {
     bool leftOpen_ = true;
     // Draggable chrome sizes. Not persisted on purpose: a restart is how the
     // defaults come back, and a saved pixel width is wrong on the next monitor.
-    float leftWidthFrac_ = 0.26f;     // left column as a share of the content width
-    float dockWidthPx_ = 0.0f;        // 0 = the design token's dock width
-    float sessionsShareFrac_ = 0.55f; // sessions panel as a share of the left column
+    float leftWidthFrac_ = 0.26f; // left column as a share of the content width
+    float dockWidthPx_ = 0.0f;    // 0 = the design token's dock width
+    LeftTab leftTab_ = LeftTab::Sessions;
     bool beepPending_ = false;        // a pane's turn just ended; the platform layer beeps
     bool notifyPending_ = false;      // ... and may also want to tell the desktop
     int contextPane_ = -1;

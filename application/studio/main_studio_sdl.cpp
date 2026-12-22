@@ -113,6 +113,8 @@ int main(int argc, char** argv) {
     }
 
     studio::App app;
+    // A one-frame run must not read or overwrite the user's pane manifest.
+    if (dumpOnly) app.setStatePersistenceEnabled(false);
     if (!app.initialize()) {
         std::fputs("proJV studio: initialize() failed (see projv_files/logs)\n", stderr);
         return 1;

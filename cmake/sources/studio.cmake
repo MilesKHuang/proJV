@@ -13,6 +13,7 @@ set(PROJV_STUDIO_SOURCES
     ${STUDIO_DIR}/design/focus.cpp
     ${STUDIO_DIR}/design/gauges.cpp
     ${STUDIO_DIR}/design/layout.cpp
+    ${STUDIO_DIR}/design/open_path.cpp
     ${STUDIO_DIR}/design/path_text.cpp
     ${STUDIO_DIR}/design/text_runs.cpp
     ${STUDIO_DIR}/design/text_select.cpp
@@ -25,6 +26,9 @@ set(PROJV_STUDIO_SOURCES
     ${STUDIO_DIR}/studio_leftbar.cpp
     ${STUDIO_DIR}/studio_markdown.cpp
     ${STUDIO_DIR}/studio_modals.cpp
+    # The pane manifest (projv_files/studio_state.json) and the sleep rule: plain data
+    # and arithmetic, no ImGui, so the unit tests compile it on its own.
+    ${STUDIO_DIR}/studio_state.cpp
     ${STUDIO_DIR}/studio_text.cpp
     ${STUDIO_DIR}/studio_theme.cpp
     ${STUDIO_DIR}/studio_ui.cpp

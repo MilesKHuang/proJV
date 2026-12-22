@@ -45,15 +45,6 @@ float dockWidth(bool open, float px, float contentW, float factor) {
     return clampPx(safe(px, lo), lo, hi);
 }
 
-float sessionsHeight(float leftH, float frac, float rowH, float factor) {
-    const float h = safe(leftH, 0.0f);
-    if (h <= 0.0f) return 0.0f;
-    const float lo = kSessionsMinRows * safe(rowH, 1.0f);
-    const float hi = h * kSessionsMaxFrac;
-    if (hi < lo) return hi;
-    return clampPx(clampFrac(frac, 0.0f, 1.0f) * h, lo, hi);
-}
-
 float dragLeftWidth(float frac, float dxPx, float contentW, float factor) {
     const float w = safe(contentW, 1.0f);
     const float lo = (kLeftMinPx * safe(factor, 1.0f)) / w;
@@ -66,12 +57,6 @@ float dragDockWidth(float px, float dxPx, float contentW, float factor) {
     const float w = safe(contentW, 1.0f);
     const float lo = kDockMinPx * safe(factor, 1.0f);
     return clampPx(px - dxPx, lo, roomFor(w, kDockMaxFrac, factor));
-}
-
-float dragSessionsShare(float frac, float dyPx, float leftH, float rowH, float factor) {
-    const float h = safe(leftH, 1.0f);
-    const float lo = (kSessionsMinRows * safe(rowH, 1.0f)) / h;
-    return clampFrac(frac + dyPx / h, lo, kSessionsMaxFrac);
 }
 
 Split composerSplit(const layout::Rect& box, float barH, float pad) {

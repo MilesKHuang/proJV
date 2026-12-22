@@ -129,7 +129,9 @@ set(STUDIO_TESTS
     unit/test_studio_copy.cpp
     unit/test_studio_design.cpp
     unit/test_studio_select.cpp
+    unit/test_studio_state.cpp
     ${APP_DIR}/studio/png_writer.cpp
+    ${APP_DIR}/studio/studio_state.cpp
     ${APP_DIR}/studio/design/actions.cpp
     ${APP_DIR}/studio/design/agents.cpp
     ${APP_DIR}/studio/design/chrome.cpp

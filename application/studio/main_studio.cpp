@@ -80,6 +80,8 @@ struct ShotArgs {
     int agentCount = 4;         // more than eight exercises the "...+K" fold
     bool todo = false;          // a TODO list with all four marks, to see the status icons
     bool task = false;          // two background tasks, to see the dock's task rows
+    bool sleep = false;         // sleeping cards: identity + "Sleeping zzZ", no runtime at all
+    std::string tab;            // --tab files: which left-column page the acceptance image shows
     bool composer = false;      // a chip and text in the composer: the strip and the field
     bool insert = false;        // the insert selector, open, for a layout shot
     bool palette = false;       // the visual system panel: theme cards over the editor
@@ -115,6 +117,10 @@ ShotArgs shotWanted(int argc, char** argv) {
             a.todo = true;
         } else if (std::strcmp(argv[i], "--demo-task") == 0) {
             a.task = true;
+        } else if (std::strcmp(argv[i], "--demo-sleep") == 0) {
+            a.sleep = true;
+        } else if (std::strcmp(argv[i], "--tab") == 0) {
+            if (i + 1 < argc) a.tab = argv[i + 1];
         } else if (std::strcmp(argv[i], "--demo-composer") == 0) {
             a.composer = true;
         } else if (std::strcmp(argv[i], "--demo-insert") == 0) {
@@ -367,12 +373,20 @@ int runStudio(int argc, char** argv) {
 
     studio::App app;
     // A one-frame run: nobody is going to answer a scheduled task, and the process
-    // exits before its turn could finish. See setDailyScheduleEnabled.
-    if (dumpOnly || !shot.path.empty()) app.setDailyScheduleEnabled(false);
+    // exits before its turn could finish. See setDailyScheduleEnabled. The pane
+    // manifest is off for the same reason: a user's real desk must not decide the
+    // bytes of an acceptance artifact, and such a run must not overwrite that desk.
+    if (dumpOnly || !shot.path.empty()) {
+        app.setDailyScheduleEnabled(false);
+        app.setStatePersistenceEnabled(false);
+    }
     if (!app.initialize()) {
         std::fputs("proJV studio: initialize() failed (see projv_files/logs)\n", stderr);
         return 1;
     }
+    // --demo-sleep first: it puts sleeping cards in the slot table and returns the chat
+    // area to the Daily view, so the demo transcript below has somewhere to land.
+    if (shot.sleep) app.demoSleep();
     // A fixed transcript for a screenshot run: the fold has nothing to show on an
     // empty session, and an acceptance image must not depend on a live model.
     if (shot.demo) {
@@ -390,6 +404,9 @@ int runStudio(int argc, char** argv) {
     if (shot.agents) app.demoAgents(shot.agentCount);
     if (shot.todo) app.demoTodo();
     if (shot.task) app.demoTask();
+    // Which page of the left column the picture shows (the default is Sessions).
+    if (shot.tab == "files") app.setLeftTab(studio::LeftTab::Files);
+    else if (shot.tab == "sessions") app.setLeftTab(studio::LeftTab::Sessions);
     if (shot.insert) app.setDemoInsert(true);
     if (shot.composer) {
         app.commitInput("look at the failing test in agent_loop.cpp");

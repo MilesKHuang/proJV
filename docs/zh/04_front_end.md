@@ -67,6 +67,7 @@ TUI 是同样的区域、自己的画法：`application/tui/chat_view.cpp`（对
 | 只有一个前端颜色错 | 那个前端自己的映射：`theme_map.cpp` / `studio_theme.cpp` |
 | 按键没反应、或者作用不对 | 前端的输入文件（`studio_input.cpp`、`app_tui.cpp`）→ 它调的那个动作 |
 | 某个尺寸下布局难看 | `application/studio/tokens.h`（间距、圆角、字号）+ `studio_ui.cpp` |
+| 休眠卡、pane 清单（`studio_state.json`）、15 分钟规则 | `application/studio/studio_state.h` + `studio_app.cpp` 的槽位表 |
 | 某个终端宽度下排版难看 | `application/tui/` + `view/status_bar.cpp` |
 
 ## 4. 先看到改动，再证明它
@@ -90,3 +91,53 @@ python tests/baseline/run.py --check               # view_model.json：窗口自
   accessor，就是毫秒级开销。
 - **状态带不属于布局。** 任何"在对话顶部留出空间"的想法，都会在它出现时把每个气泡顶走 —— 先在设计里
   说清楚，再写代码。
+
+## 6. Studio 的左栏与槽位表
+
+左栏从上到下是三段：**Daily** 卡（一直在）、**Sessions / Files** 页签条、以及填满剩余高度的一张
+内容卡。Sessions 和 Files 是这张卡的两种页面 —— 它们之间不再有分栏手柄，每次启动都默认停在
+Sessions（不持久化）。折叠箭头在页签条右端；折叠后左栏是一条带展开箭头的小竖条，所以折叠不是单向门。
+
+会话卡的第一行就是 pane 的身份：
+
+    #<槽位下标+1> <workspace 末段> : <会话标题>
+
+标题来自会话数据库（`session_meta.title`）；还没有标题的显示 `New session`。鼠标悬停显示完整的
+`workspace : title`。没有运行时实例的格子写 `Sleeping zzZ`，CPU / MEM / GPU 一律显示 `-`，不会显示
+休眠前的旧采样。
+
+**槽位表。** 窗口用一张固定 15 格的槽位表（`application/studio/studio_state.h` 的 `kMaxPanes`）；
+槽位下标 0–14 就是 pane 的身份，卡片显示成 `#1`–`#15`。新建取最小空槽位，关闭释放槽位，到上限时
+`+ New` 拒绝并提示 `pane limit reached (15): close one first`。一格只处于三个状态之一：
+
+| 槽位状态 | 是否持有运行时 | 卡片 |
+|---|---|---|
+| 空置 | 否 | 没有卡片 |
+| 休眠 | 否 | `Sleeping zzZ`，CPU/MEM/GPU 显示 `-` |
+| 醒着 | 是（runner + SessionRuntime） | 照常显示状态词与资源条 |
+
+`Pane::State`（`Starting` / `Ready` / `Failed`）原样保留，只描述醒着的实例；core 的 phase 状态机
+（Idle / Streaming / …）是第三样东西，只在醒着且就绪时读。硬不变量：醒着 ⇒ 持有实例，休眠或空置 ⇒
+没有实例。
+
+**状态转移。** 聚焦一个休眠格就唤醒它（新建 runner + runtime，走与新 pane 同一条懒加载队列，随后按
+记住的会话路径调 `switchToDialog` 重建聊天）；非聚焦、实例就绪、不忙的格子失焦满 15 分钟就休眠
+（`kIdleSleepMs`，`tick()` 里每 5 秒巡检一次）；聚焦的格子永不休眠，正在跑 turn、有排队输入、等审批
+或有后台任务在跑的格子不算空闲。休眠会释放运行时和 runner（先 `rt` 后 `runner`），保留身份、
+workspace、会话路径、标题、未发送草稿和已显示的消息。
+
+**清单。** `projv_files/studio_state.json`（与 `config.toml` 同目录）记录台面：`version`、顶层的
+`focused` 槽位下标（`-1` = Daily）、每个 pane 一行（`id`、`workspace`、`session`、`title`、
+`sleeping`）。在每个变化点写（新建 / 关闭 / 聚焦 / 休眠 / 唤醒 / 会话或标题变了），原子写（临时文件
++ rename），启动时只读一次：先把卡片全部摆出（零引擎工作），再把醒着的行按每帧一个实例化、focused
+的排最前；休眠的行完全不实例化。文件缺失、JSON 坏了、`version` 不认识 → 空台面（Daily 页）。缺
+workspace 的行丢弃，最多保留文件顺序前 15 条，重复 / 缺失 / 越界的 `id` 取最小空槽位，指不到任何行的
+`focused` 变 `-1`，focused 指向的行强制为醒着。一次性运行（`--dump-view-model`、`--screenshot`、
+`--demo-*`）既不读也不写它（`setStatePersistenceEnabled(false)`）。恢复不会续跑被中断的 turn：core
+从 Idle 开始。
+
+**Files 页。** 双击文件用系统默认程序打开（`application/studio/design/open_path.*`：Windows 走
+`ShellExecuteW`，Linux 走 `xdg-open`，macOS 走 `open`）；双击目录仍是设为树根，行内图标与右键菜单
+仍然负责发送路径 / `@path`。打不开时收据显示 `cannot open <name>: <reason>`，不会崩。
+
+`--demo-sleep` 只把槽位摆成休眠卡（只有身份，没有运行时，不写清单），用于截图。

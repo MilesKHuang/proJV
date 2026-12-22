@@ -68,6 +68,7 @@ The TUI has the same regions with its own painters: `application/tui/chat_view.c
 | a colour is wrong in one front-end only | that front-end's map: `theme_map.cpp` / `studio_theme.cpp` |
 | a key does nothing, or does the wrong thing | the front-end's input file (`studio_input.cpp`, `app_tui.cpp`) → the action it calls |
 | the window's layout at a size | `application/studio/tokens.h` (spacing, radii, type scale) + `studio_ui.cpp` |
+| a sleeping card, the pane manifest (`studio_state.json`), the 15-minute rule | `application/studio/studio_state.h` + the slot table in `studio_app.cpp` |
 | the terminal's layout at a width | `application/tui/` + `view/status_bar.cpp` |
 
 ## 4. See the change, then prove it
@@ -92,3 +93,64 @@ be neutral must leave all four baseline files identical. When a golden render or
   snapshot; an accessor that walks the conversation looks harmless and costs milliseconds.
 - **The band is not in the layout.** Anything that needs room reserved at the top of the
   transcript will move every bubble when it appears — say it in the design before writing it.
+
+## 6. The studio's left column and the pane table
+
+The column is three bands, top to bottom: the **Daily** card (always there), the **Sessions /
+Files** tab strip, and one content card that fills the rest. Sessions and Files are pages of that
+one card — there is no splitter between them any more, and the default tab is Sessions on every
+start (not persisted). The fold chevron sits at the right end of the tab strip; a folded column
+leaves a narrow rail with the expand chevron, so folding is never a one-way door.
+
+A session card's first line is the pane's identity:
+
+    #<slot+1> <workspace leaf> : <session title>
+
+The title comes from the session database (`session_meta.title`); a session with none shows
+`New session`. Hovering the name shows the whole `workspace : title`. A pane with no runtime
+instance says `Sleeping zzZ` and shows `-` for CPU, MEM and GPU — never a stale sample.
+
+**The slot table.** The window has a fixed 15-slot table (`kMaxPanes` in
+`application/studio/studio_state.h`); the slot index 0–14 is the pane's identity and the card
+prints it `#1`–`#15`. A new pane takes the smallest free slot, a closed pane frees its slot, and
+`+ New` at 15 panes refuses with `pane limit reached (15): close one first`. A slot is in exactly
+one of three states:
+
+| Slot state | Holds a runtime | The card |
+|---|---|---|
+| Empty | no | none |
+| Sleeping | no | `Sleeping zzZ`, CPU/MEM/GPU `-` |
+| Awake | yes (a runner + a SessionRuntime) | state word and gauges as usual |
+
+`Pane::State` (`Starting` / `Ready` / `Failed`) is unchanged and only describes an awake
+instance; the core's phase machine (Idle / Streaming / …) is the third thing, read only for an
+awake, ready slot. Awake means it holds an instance; sleeping or empty means it holds none.
+
+**Transitions.** Focusing a sleeping slot wakes it (new runner + runtime through the same
+lazy-init queue a new pane uses, then `switchToDialog` on the remembered session so the
+transcript rebuilds). A non-focused, ready, idle slot goes to sleep after 15 minutes out of focus
+(`kIdleSleepMs`, swept every 5 s in `tick()`); focused slots never sleep, and a slot that is busy,
+has a queued line, waits for an approval or runs a background task is not idle. Sleeping releases
+the runtime and the runner (`rt` before `runner`) and keeps identity, workspace, session path,
+title, the unsent draft and the transcript.
+
+**The manifest.** `projv_files/studio_state.json` (next to `config.toml`) records the desk:
+`version`, one top-level `focused` slot (`-1` = Daily), and one row per pane — `id`, `workspace`,
+`session`, `title`, `sleeping`. It is written at each change (new / close / focus / sleep / wake /
+session or title moved), atomically (temp file + rename), and read once at start-up: cards first
+(no engine work), then the awake rows are initialised one per frame with the focused one first;
+sleeping rows are not initialised at all. A missing file, broken JSON or unknown `version` is an
+empty desk (the Daily view). Rows without a workspace are dropped, at most 15 are kept in file
+order, a duplicate / missing / out-of-range `id` takes the smallest free slot, a `focused` that
+names no row becomes `-1`, and a focused row is forced awake. One-shot runs (`--dump-view-model`,
+`--screenshot`, `--demo-*`) neither read nor write it (`setStatePersistenceEnabled(false)`).
+Restoring never resumes an interrupted turn: the core starts from Idle.
+
+**Files tab.** Double-clicking a file opens it with the desktop's default program
+(`application/studio/design/open_path.*`: `ShellExecuteW` on Windows, `xdg-open` on Linux, `open`
+on macOS); a double-click on a directory still re-roots the tree, and the row icons plus the
+context menu still send the path / `@path`. A file that cannot be opened puts
+`cannot open <name>: <reason>` in the receipt and nothing crashes.
+
+`--demo-sleep` fills the table with sleeping cards (identity only, no runtime, no manifest) so a
+screenshot can show that state.

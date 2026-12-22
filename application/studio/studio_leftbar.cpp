@@ -1,12 +1,19 @@
-// proJV studio -- the left column: sessions, the file tree.
+// proJV studio -- the left column: the Daily card, two tabs, and what the tab shows.
 //
-// One switchboard, two panels stacked in one column (the shape of the reference
-// window this was designed from):
+//   Daily          always on top of the column, in both tabs: the assistant that is
+//                  always there, its name on the left and its state on the right.
+//   Sessions tab   the panes THIS window owns, each one a CARD: "#<id+1> <leaf> :
+//                  <title>" and the state on the first line, then CPU / MEM / GPU as
+//                  three thin progress bars. A slot with no runtime instance says
+//                  "Sleeping zzZ" and shows "-" for all three.
+//   Files tab      the workspace tree, with `>`/`@` on every row (send the path, or
+//                  send `@path`); a double-click on a file opens it with the desktop's
+//                  default program, on a directory it re-roots the tree.
 //
-//   Sessions   the panes THIS window owns, each one CARD: title + state on the first
-//              line, then CPU / MEM / GPU as three thin progress bars.
-//   Files      the workspace tree, with `>`/`@` on every row: send the path, or send
-//              `@path` (the context form proJV already understands).
+// The two pages share one content card -- they are tabs of it, not two panels with a
+// splitter between them -- and the fold chevron lives on the tab strip: folding the
+// column leaves a narrow rail with the expand chevron, so a folded column can be
+// brought back (the chevron used to sit in the Files title row and folded away with it).
 //
 // This file draws and wires; it owns no state. Two rules learned the hard way:
 //   - every row is reserved with a Dummy() before it is drawn at absolute rects, or
@@ -26,6 +33,7 @@
 
 #include "studio/design/gauges.h"
 #include "studio/design/chrome.h"
+#include "studio/design/open_path.h"
 #include "studio/design/path_text.h"
 #include "studio/design/tokens.h"
 #include "studio/design/toolbar.h"
@@ -83,6 +91,22 @@ void drawPanelTitle(const Metrics& m, const Rect& head, const std::string& title
                0.5f);
 }
 
+// The fold chevron: a filled triangle, pointing down while the column is open and
+// right while it is folded. A shape, not a letter standing in for one. The Files
+// title carried this marker before the tab strip did.
+void drawChevron(const Metrics& m, const Rect& box, bool open, ImU32 color) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float cx = box.x + box.w * 0.5f;
+    const float cy = box.y + box.h * 0.5f;
+    const float r = tokens::typePx(m, Type::Small) * 0.30f;
+    if (open)
+        dl->AddTriangleFilled(ImVec2(cx - r, cy - r * 0.6f), ImVec2(cx + r, cy - r * 0.6f),
+                              ImVec2(cx, cy + r * 0.7f), color);
+    else
+        dl->AddTriangleFilled(ImVec2(cx - r * 0.6f, cy - r), ImVec2(cx - r * 0.6f, cy + r),
+                              ImVec2(cx + r * 0.7f, cy), color);
+}
+
 // One metric on ONE line: the label at the left, the track between, the value at the
 // right. It used to be a caption line with a track under it -- six text rows for
 // three numbers, which made the session card taller than the conversation it
@@ -122,10 +146,12 @@ void metricBar(const Metrics& m, const Rect& row, const std::string& label,
 // the last time it was looked at ("the background session finished long ago, and the
 // card still says it is running").
 std::string paneStateText(App& app, const view_model::Screen& s, int index) {
+    if (app.paneSleeping(index)) return "Sleeping zzZ"; // no instance: no phase to read
     const bool busy = app.paneBusy(index);
     // The active pane's own status line is current and says more ("Running:
     // read_file (2/5)"); a background pane gets the live phase word.
-    if (busy && index == app.activePane() && !s.statusText.empty()) return s.statusText;
+    if (busy && index == app.activePane() && !app.showingDaily() && !s.statusText.empty())
+        return s.statusText;
     std::string live = app.paneActivity(index);
     return live.empty() ? std::string("Idle") : live;
 }
@@ -136,8 +162,9 @@ std::string paneStateText(App& app, const view_model::Screen& s, int index) {
 // the row read as one object.
 void drawSessionRow(App& app, const Metrics& m, const Rect& row, int index) {
     const Palette p = ui::palette();
-    const bool activeRow = index == app.activePane();
+    const bool activeRow = index == app.activePane() && !app.showingDaily();
     const bool busy = app.paneBusy(index);
+    const bool sleeping = app.paneSleeping(index);
     const std::string state = paneStateText(app, app.screenOf(index), index);
     const float gap = tokens::spacePx(m, Space::Xs);
     const float padX = tokens::spacePx(m, Space::Sm);
@@ -169,14 +196,23 @@ void drawSessionRow(App& app, const Metrics& m, const Rect& row, int index) {
     ui::textAt(m, Rect{top.right() - stateW, top.y, stateW, lineH},
                ui::fitLine(m, state, stateW, Type::Small, false),
                busy ? fld(&ThemeColors::statusRunning) : p.textDim, Type::Small, false, 1.0f, 0.5f);
+    // What the shortened name cannot say: the whole "workspace : title" on hover.
+    if (ImGui::IsMouseHoveringRect(ImVec2(nameBox.x, nameBox.y),
+                                   ImVec2(nameBox.right(), nameBox.bottom()))) {
+        const std::string tip =
+            sleeping ? app.paneTooltip(index) + " (asleep: click to wake)" : app.paneTooltip(index);
+        ImGui::SetTooltip("%s", tip.c_str());
+    }
 
     // The figures, one progress bar per metric, stacked inside the same container. A
     // session with no child process costs nothing measurable: the sampler reports
-    // valid zeros there, and an unmeasurable GPU prints "-" with the reason. A pane
-    // that is not ready yet shows "-" everywhere -- "0% / 0 KB / 0%" on a card that is
-    // still starting reads as "measured, idle", which is a different claim.
+    // valid zeros there, and an unmeasurable GPU prints "-" with the reason. A slot
+    // that is asleep (or starting) shows "-" everywhere: it has no instance, so there
+    // is nothing to measure, and a stale sample from before it slept would be a lie.
     const GroupSample sample = app.paneSample(index);
     const bool ready = app.paneReady(index);
+    const std::string notReadyWhy = sleeping ? std::string("this session is asleep")
+                                             : std::string("this session is still starting");
     const float capH = tokens::linePx(m, Type::Caption);
     const float barH = std::max(4.0f, m.hairline * 4.0f);
     const float barW = std::max(1.0f, row.w - 2.0f * padX);
@@ -191,21 +227,21 @@ void drawSessionRow(App& app, const Metrics& m, const Rect& row, int index) {
     metricBar(m, Rect{row.x + padX, y, barW, metricH}, "CPU",
               ready ? gauges::percentLabel(sample.cpuValid ? cpuPct : 0.0) : std::string("-"),
               ready ? gauges::fraction(cpuPct, 100.0) : 0.0, ready ? p.accent : dim,
-              ready ? "this session's processes, percent of the whole machine"
-                    : "this session is still starting");
+              ready ? "this session's processes, percent of the whole machine" : notReadyWhy);
     y += metricH + gap * 0.5f;
     metricBar(m, Rect{row.x + padX, y, barW, metricH}, "MEM", memValue,
               ready
                   ? gauges::fraction(static_cast<double>(sample.rssBytes), 1024.0 * 1024.0 * 1024.0)
                   : 0.0,
-              ready ? p.info : dim, "resident memory of this session's processes");
+              ready ? p.info : dim,
+              ready ? "resident memory of this session's processes" : notReadyWhy);
     y += metricH + gap * 0.5f;
     metricBar(m, Rect{row.x + padX, y, barW, metricH}, "GPU",
               ready ? gauges::percentLabel(gpuPct) : std::string("-"),
               ready ? gauges::fraction(gpuPct.value_or(0.0), 100.0) : 0.0, ready ? p.success : dim,
               ready ? (sample.gpu.valid ? "GPU engine utilization of this session"
                                         : ("GPU unknown: " + sample.gpu.reason))
-                    : "this session is still starting");
+                    : notReadyWhy);
 
     if (clicked) app.activatePane(index);
     if (rightClicked) {
@@ -254,21 +290,69 @@ void drawDailyCard(App& app, const Metrics& m, const Rect& row) {
     if (clicked) app.showDaily();
 }
 
-void drawSessionsPanel(App& app, const Frame& f, const Rect& boxIn) {
+// ---- the tab strip -------------------------------------------------------
+
+// Two tabs and the fold chevron, in one row between the Daily card and the content
+// card. The selected tab is the bright word with an accent underline; the colours come
+// from the palette like everything else in this window.
+void drawTabStrip(App& app, const Frame& f, const Rect& box) {
     const Metrics& m = f.metrics;
     const Palette p = ui::palette();
-    if (boxIn.empty()) return;
-    // The Daily card sits ABOVE the Sessions panel: the assistant that is always
-    // there comes first in the column, and the sessions the user starts are the list
-    // below it. Sessions start at zero -- this card is what the window opens on.
-    const float cardH = m.rowH + 2.0f * tokens::spacePx(m, Space::Xs);
-    drawDailyCard(app, m, Rect{boxIn.x, boxIn.y, boxIn.w, cardH});
-    const float gapBelow = tokens::spacePx(m, Space::Sm);
-    const Rect box{boxIn.x, boxIn.y + cardH + gapBelow, boxIn.w,
-                   std::max(1.0f, boxIn.h - cardH - gapBelow)};
+    if (box.empty()) return;
+    const float padX = tokens::spacePx(m, Space::Sm);
+    const float underline = std::max(2.0f, m.hairline * 2.0f);
+    float x = box.x;
+    const struct {
+        LeftTab tab;
+        const char* label;
+        int id;
+    } tabs[] = {{LeftTab::Sessions, "Sessions", 9201}, {LeftTab::Files, "Files", 9202}};
+    for (const auto& t : tabs) {
+        const float w = ui::measure(m, t.label, Type::Small, false) + 2.0f * padX;
+        const Rect cell{x, box.y, w, box.h};
+        const bool on = app.leftTab() == t.tab;
+        ImGui::SetCursorScreenPos(ImVec2(cell.x, cell.y));
+        ImGui::PushID(t.id);
+        const bool clicked = ImGui::InvisibleButton("##tab", ImVec2(cell.w, cell.h));
+        const bool hovered = ImGui::IsItemHovered();
+        ImGui::PopID();
+        ui::textAt(m, cell, t.label, on ? p.text : p.textDim, Type::Small, false, 0.5f, 0.5f);
+        if (on) {
+            ui::fill(Rect{cell.x + padX * 0.5f, cell.bottom() - underline,
+                          std::max(1.0f, cell.w - padX), underline},
+                     p.accent);
+        } else if (hovered) {
+            ui::fill(Rect{cell.x + padX * 0.5f, cell.bottom() - underline,
+                          std::max(1.0f, cell.w - padX), underline},
+                     p.divider);
+        }
+        if (clicked && !on) app.setLeftTab(t.tab);
+        x += w + tokens::spacePx(m, Space::Xs);
+    }
+    // The fold chevron, at the right end of the strip: the one control that closes the
+    // column (the folded rail below brings it back).
+    const float side = std::min(m.controlH, box.h);
+    const Rect chevBox{box.right() - side, box.y + (box.h - side) * 0.5f, side, side};
+    ImGui::SetCursorScreenPos(ImVec2(chevBox.x, chevBox.y));
+    ImGui::PushID(9203);
+    const bool clicked = ImGui::InvisibleButton("##left_fold", ImVec2(chevBox.w, chevBox.h));
+    const bool hovered = ImGui::IsItemHovered();
+    ImGui::PopID();
+    if (hovered) ui::fillRound(chevBox, p.hover, tokens::radiusPx(m, Radius::Xs));
+    drawChevron(m, chevBox, true, hovered ? p.text : p.textDim);
+    if (hovered) ImGui::SetTooltip("fold the column (the chevron on the rail brings it back)");
+    if (clicked) app.setLeftOpen(false);
+}
+
+// ---- Sessions page -------------------------------------------------------
+
+void drawSessionsPanel(App& app, const Frame& f, const Rect& box) {
+    const Metrics& m = f.metrics;
+    const Palette p = ui::palette();
+    if (box.empty()) return;
     ui::fillRound(box, p.surface, tokens::radiusPx(m, Radius::Md));
     const Panel panel = splitPanel(m, box);
-    drawPanelTitle(m, panel.head, "Sessions  (" + std::to_string(app.paneCount()) + "/5)", "", p);
+    drawPanelTitle(m, panel.head, "Sessions (" + std::to_string(app.paneCount()) + ")", "", p);
     const float bw = ui::buttonWidth(m, "+ New", ui::Btn::Ghost);
     const Rect newBox{panel.head.right() - bw, panel.head.y, bw, panel.head.h};
     if (ui::buttonAt(m, newBox, "+ New", ui::Btn::Ghost,
@@ -282,7 +366,10 @@ void drawSessionsPanel(App& app, const Frame& f, const Rect& boxIn) {
         return;
     }
     const float gap = tokens::spacePx(m, Space::Sm);
-    for (int i = 0; i < app.paneCount(); ++i) {
+    // The card's index IS its slot (0..kMaxPanes-1): an empty slot has no card, and a
+    // closed pane's slot stays free for the next one instead of shifting the rest.
+    for (int i = 0; i < kMaxPanes; ++i) {
+        if (!app.slotFilled(i)) continue;
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         const float w = std::max(1.0f, ImGui::GetContentRegionAvail().x);
         // Reserve the card before drawing into it: the card is drawn at absolute
@@ -303,10 +390,11 @@ void drawSessionsPanel(App& app, const Frame& f, const Rect& boxIn) {
                         ImVec2(tokens::spacePx(m, Space::Sm), tokens::spacePx(m, Space::Xs)));
     if (ImGui::BeginPopup("##pane_menu")) {
         const int target = app.contextPane();
-        if (target >= 0 && target < app.paneCount()) {
+        if (app.slotFilled(target)) {
             ImGui::TextUnformatted(app.paneTitle(target).c_str());
             ImGui::Separator();
-            if (ImGui::MenuItem("Make this the active pane", nullptr, target == app.activePane()))
+            if (ImGui::MenuItem("Make this the active pane",
+                                nullptr, target == app.activePane() && !app.showingDaily()))
                 app.activatePane(target);
             if (ImGui::MenuItem("Close this pane")) app.closePane(target);
         }
@@ -316,7 +404,7 @@ void drawSessionsPanel(App& app, const Frame& f, const Rect& boxIn) {
     ui::endScroll(false);
 }
 
-// ---- Files ---------------------------------------------------------------
+// ---- Files page ----------------------------------------------------------
 
 void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
     const Metrics& m = f.metrics;
@@ -324,57 +412,19 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
     if (box.empty()) return;
     ui::fillRound(box, p.surface, tokens::radiusPx(m, Radius::Md));
     const Panel panel = splitPanel(m, box);
-
-    // The title carries the collapse chevron: a click folds the whole column to its
-    // strip, for the frames where the transcript should have the width. The chevron is a
-    // TRIANGLE, not a "v"/">" -- a letter standing in for a shape is the one thing design
-    // 03 rules out, and it also made the title's ink start 3 px right of every other row.
-    const float chev = std::min(m.iconSize, panel.head.h);
-    const Rect chevBox{panel.head.right() - chev, panel.head.y, chev, chev};
-    const Rect titleBox{panel.head.x, panel.head.y,
-                        std::max(1.0f, panel.head.w - chev - tokens::spacePx(m, Space::Sm)),
-                        panel.head.h};
-    if (ui::listRowAt(m, titleBox, "Files", false, false, Type::Small))
-        app.setLeftOpen(!app.leftOpen());
-    {
-        // The marker itself: down when the column is open, right when it is folded.
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        const float cx = chevBox.x + chevBox.w * 0.5f;
-        const float cy = chevBox.y + chevBox.h * 0.5f;
-        const float r = tokens::typePx(m, Type::Small) * 0.28f;
-        const ImU32 col = p.textDim;
-        if (app.leftOpen())
-            dl->AddTriangleFilled(ImVec2(cx - r, cy - r * 0.6f), ImVec2(cx + r, cy - r * 0.6f),
-                                  ImVec2(cx, cy + r * 0.7f), col);
-        else
-            dl->AddTriangleFilled(ImVec2(cx - r * 0.6f, cy - r), ImVec2(cx - r * 0.6f, cy + r),
-                                  ImVec2(cx + r * 0.7f, cy), col);
-    }
-    if (!app.leftOpen()) return;
-    drawPanelTitle(m,
-                   Rect{panel.head.x + titleBox.w, panel.head.y,
-                        std::max(1.0f, panel.head.w - titleBox.w), panel.head.h},
-                   "", app.tree().rootError(), p);
+    // The Files title keeps its right-hand text: the tree's last root error. The fold
+    // chevron that used to sit here moved to the tab strip.
+    drawPanelTitle(m, panel.head, "Files", app.tree().rootError(), p);
 
     // Toolbar: parent directory | path (Enter re-roots) | + a session here | refresh.
     // The four rects come from `design::splitToolbarRow` -- fixed squares, one growing
-    // field, one centre line, one margin at both ends. It was arithmetic written here for
-    // three rounds, and each round got one of those four rules wrong; the function has a
-    // unit test, so the fourth round cannot.
+    // field, one centre line, one margin at both ends.
     const float cell = m.controlH;
-    // The icon squares are SMALLER than the row: a 41 px square around a 21 px glyph left
-    // 10 px of dead space on each side, so the space between two icons measured twice the
-    // space between an icon and the field -- the two trailing glyphs read as detached
-    // ("left right, scattered"). The row keeps its full height; only the squares shrink.
-    // ONE control height for the row, from the token set: the field frame and the three
-    // icon squares are the same box, so they share a centre line at any window size or
-    // DPI -- no per-size number here.
     const float cellSide = m.controlH;
     const float gap = tokens::spacePx(m, Space::Sm);
     // The parent this takes is a BAND one cell tall, not the whole panel body: the
     // splitter centres its cells on the parent's middle, so handing it the body put the
-    // row in the vertical centre of a 1000 px panel -- the empty space above the toolbar
-    // was the rest of the "band" it thought it had been given.
+    // row in the vertical centre of a 1000 px panel.
     // The band stops where the ROWS stop, not where the card does: the tree scrolls, so
     // its rows give up the scrollbar's width, and a toolbar that ignored that ended 14 px
     // further right than every row under it -- the "left right do not line up" report.
@@ -506,7 +556,18 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
             if (row.isDir) app.tree().toggle(row.path);
         }
         if (doubleClicked && row.isDir) app.setTreeRoot(row.path);
-        if (doubleClicked && !row.isDir) app.injectPromptText(path_text::payload(row.path, false));
+        // A double-click on a FILE hands it to the desktop's default program. Sending
+        // the path to the prompt did not go away -- the two icons on the row and the
+        // context menu still do that; double-click now means "open it".
+        if (doubleClicked && !row.isDir) {
+            std::error_code ec;
+            std::string why;
+            if (!std::filesystem::exists(std::filesystem::path(row.path), ec) || ec)
+                why = "no such file";
+            else if (!openLocalPath(row.path, &why))
+                why = why.empty() ? std::string("the desktop refused") : why;
+            if (!why.empty()) app.setReceipt("cannot open " + row.name + ": " + why);
+        }
 
         ImGui::SetCursorScreenPos(ImVec2(origin.x, origin.y + m.rowH));
     }
@@ -535,6 +596,12 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
                 app.injectPromptText(path_text::payload(cpath, false));
             if (ImGui::MenuItem("Send @path"))
                 app.injectPromptText(path_text::payload(cpath, true));
+            if (!cisDir && ImGui::MenuItem("Open with the default program")) {
+                std::string why;
+                if (!openLocalPath(cpath, &why))
+                    app.setReceipt("cannot open " + cname + ": " +
+                                   (why.empty() ? std::string("the desktop refused") : why));
+            }
             if (ImGui::MenuItem("Copy the absolute path")) ImGui::SetClipboardText(cpath.c_str());
             if (cisDir) {
                 ImGui::Separator();
@@ -548,35 +615,45 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
     ui::endScroll(false);
 }
 
+// ---- the folded column ---------------------------------------------------
+
+// Folded, the column is a narrow rail with one control: the expand chevron. Without
+// it a folded column had no way back at all -- the fold lived in the Files title row,
+// which disappears together with the panel it was in.
+void drawLeftRail(App& app, const Frame& f, const Rect& box) {
+    const Metrics& m = f.metrics;
+    const Palette p = ui::palette();
+    if (box.empty()) return;
+    ui::fillRound(box, p.surface, tokens::radiusPx(m, Radius::Md));
+    const float side = std::min(box.w, m.controlH);
+    const Rect btn{box.x + (box.w - side) * 0.5f, box.y + tokens::spacePx(m, Space::Sm), side,
+                   side};
+    ImGui::SetCursorScreenPos(ImVec2(btn.x, btn.y));
+    ImGui::PushID(9300);
+    const bool clicked = ImGui::InvisibleButton("##left_expand", ImVec2(btn.w, btn.h));
+    const bool hovered = ImGui::IsItemHovered();
+    ImGui::PopID();
+    if (hovered) ui::fillRound(btn, p.hover, tokens::radiusPx(m, Radius::Xs));
+    drawChevron(m, btn, false, hovered ? p.text : p.textDim);
+    if (hovered) ImGui::SetTooltip("show the sessions and files column");
+    if (clicked) app.setLeftOpen(true);
+}
+
 } // namespace
 
 void drawLeftBar(App& app, const Frame& f) {
-    if (!f.leftOpen || f.left.empty()) return;
-    drawSessionsPanel(app, f, f.leftSessions);
-    drawFilesPanel(app, f, f.leftFiles);
-    // One handle between the panels. The tree takes every pixel that is left.
-    if (!f.leftSplit.empty()) {
-        const Metrics& m = f.metrics;
-        const Palette p = ui::palette();
-        const float y = f.leftSplit.y + f.leftSplit.h * 0.5f;
-        ui::fill(Rect{f.leftSplit.x, y - m.hairline * 0.5f, f.leftSplit.w, m.hairline}, p.divider);
-        ImGui::SetCursorScreenPos(ImVec2(f.leftSplit.x, f.leftSplit.y));
-        ImGui::InvisibleButton("##split", ImVec2(f.leftSplit.w, f.leftSplit.h));
-        if (ImGui::IsItemHovered() || ImGui::IsItemActive())
-            ImGui::SetMouseCursor(ImGuiMouseCursor_ResizeNS);
-        // The click used to be thrown away here: the cursor changed and nothing
-        // moved. The share is seeded from the height actually drawn, so the first
-        // drag starts exactly where the handle is.
-        if (ImGui::IsItemActive()) {
-            const float base = app.sessionsShareFrac() > 0.0f
-                                   ? app.sessionsShareFrac()
-                                   : (f.left.h > 0.0f ? f.leftSessions.h / f.left.h : 0.0f);
-            app.setSessionsShareFrac(chrome::dragSessionsShare(base, ImGui::GetIO().MouseDelta.y,
-                                                               f.left.h, m.rowH, m.factor));
-        } else if (ImGui::IsItemHovered() && ImGui::IsMouseDoubleClicked(ImGuiMouseButton_Left)) {
-            app.setSessionsShareFrac(chrome::kSessionsDefaultFrac);
-        }
+    if (!f.leftOpen) {
+        drawLeftRail(app, f, f.leftRail);
+        return;
     }
+    if (f.left.empty()) return;
+    // Daily first (always there), then the tab strip, then the one content card.
+    drawDailyCard(app, f.metrics, f.leftDaily);
+    drawTabStrip(app, f, f.leftTabs);
+    if (app.leftTab() == LeftTab::Sessions)
+        drawSessionsPanel(app, f, f.leftContent);
+    else
+        drawFilesPanel(app, f, f.leftContent);
 }
 
 } // namespace studio
