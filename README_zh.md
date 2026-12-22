@@ -166,6 +166,9 @@ VPN 掉线较多）。89 题里 8 题没有分数，plain 有 1 例判定无效�
 各平台验证到哪一步、macOS / Android 怎么编：
 [docs/zh/10_platforms.md](docs/zh/10_platforms.md)。
 
+特别感谢于鹏飞（PengFei Yu）：macOS 能顺利编译、跑通 22 项测试并打开 studio 窗口，靠的是他在
+Apple Silicon Mac 上的帮助。
+
 ## 怎么开始
 
 ### 当应用来用

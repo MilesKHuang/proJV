@@ -175,6 +175,9 @@ Details: [English](docs/en/09_benchmark.md) · [简体中文](docs/zh/09_benchma
 How each one is verified, and the macOS / Android build steps:
 [docs/en/10_platforms.md](docs/en/10_platforms.md).
 
+Special thanks to 于鹏飞 (PengFei Yu): macOS compiles, passes its 22 tests and opens the
+studio window thanks to his help on an Apple Silicon Mac.
+
 ## How to start
 
 ### Use the app

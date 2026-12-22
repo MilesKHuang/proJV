@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.16)
-project(proJV VERSION 0.9.2 LANGUAGES C CXX)
+project(proJV VERSION 0.9.3 LANGUAGES C CXX)
 
 # The C++ standard is a knob, not a constant. 17 is the default because the old
 # macOS toolchains this project is ported to (10.13 / 10.14) have no C++20, and
