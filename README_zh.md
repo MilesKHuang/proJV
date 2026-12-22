@@ -161,7 +161,7 @@ VPN 掉线较多）。89 题里 8 题没有分数，plain 有 1 例判定无效�
 | **Windows x64** | 主力平台 —— TUI、窗口、SDK 和发布包；日常使用、在使用中调试 |
 | **Android**（arm64-v8a、x86_64） | 只有库（没有 TUI、没有 shell）；真机验证 |
 | **Linux x64** | 能编，基础测试通过（`ctest` 22/22）；没有日常使用 |
-| **macOS** | 平台代码已就位，构建步骤已写；还没在 Mac 上编过 |
+| **macOS** | 在 Apple Silicon 的 Mac 上编过、测过（`ctest` 22/22，studio 窗口能开）；没有日常使用 |
 
 各平台验证到哪一步、macOS / Android 怎么编：
 [docs/zh/10_platforms.md](docs/zh/10_platforms.md)。

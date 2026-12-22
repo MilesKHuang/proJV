@@ -10,8 +10,12 @@
 //                  the studio then does.
 //   Notifier    -- NOT implemented either, for the same reason (libnotify pulls a
 //                  GLib loop into the frame). The beep stays: it needs nothing.
-//   Autostart   -- implemented: a .desktop file under ~/.config/autostart is the
-//                  freedesktop convention and needs no library at all.
+//   Autostart   -- implemented on Linux: a .desktop file under ~/.config/autostart
+//                  is the freedesktop convention and needs no library at all.
+//                  NOT on macOS: it starts login items from launchd agents under
+//                  ~/Library/LaunchAgents and never reads a .desktop file, so
+//                  setAutostart refuses there instead of writing an entry that
+//                  would never run.
 //
 // Adding the two missing halves is a self-contained job: link
 // libayatana-appindicator / libnotify, keep the same two functions, and report
@@ -23,6 +27,7 @@
 #ifndef _WIN32
 
 #include <cstdlib>
+#include "platform/app/paths.h"
 #include "platform/fs_compat.h"
 #include <fstream>
 #include <string>
@@ -48,10 +53,9 @@ fs::path autostartFile() {
 }
 
 std::string executablePath() {
-    std::error_code ec;
-    const fs::path self = fs::read_symlink("/proc/self/exe", ec);
-    if (!ec && !self.empty()) return self.string();
-    return std::string();
+    // macOS has no /proc; getExecutablePath() resolves the binary on every
+    // platform (Linux /proc/self/exe, macOS _NSGetExecutablePath).
+    return getExecutablePath();
 }
 
 } // namespace
@@ -61,6 +65,18 @@ ISystemNotifier* CreateSystemNotifier(void* nativeWindow) {
 }
 
 bool setAutostart(bool enabled, std::string* error) {
+#if defined(__APPLE__)
+    // macOS does not read freedesktop autostart entries, so writing one would
+    // report success for a setting that never takes effect. Before the
+    // executable path could be resolved on macOS this returned false by
+    // accident ("cannot resolve the executable path"); say why instead, until a
+    // launchd LaunchAgent implementation exists.
+    (void)enabled;
+    if (error)
+        *error = "autostart is not supported on macOS yet (it needs a launchd LaunchAgent)";
+    debugLogf("[autostart] refused on macOS: no LaunchAgent support");
+    return false;
+#else
     const fs::path file = autostartFile();
     if (file.empty()) {
         if (error) *error = "HOME is not set";
@@ -104,13 +120,20 @@ bool setAutostart(bool enabled, std::string* error) {
            "X-GNOME-Autostart-enabled=true\n";
     debugLogf("[autostart] entry written (%s)", file.string().c_str());
     return true;
+#endif
 }
 
 bool autostartEnabled() {
+#if defined(__APPLE__)
+    // No entry can be written on macOS (setAutostart refuses), so the login item
+    // is never on: say so even if an old ~/.config/autostart file is lying around.
+    return false;
+#else
     const fs::path file = autostartFile();
     if (file.empty()) return false;
     std::error_code ec;
     return fs::is_regular_file(file, ec);
+#endif
 }
 
 #endif // !_WIN32

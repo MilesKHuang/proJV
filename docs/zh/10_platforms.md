@@ -8,7 +8,7 @@ proJV 在四个平台上能编。两个平台长期用、长期调过；另外�
 | **Windows** x64 | `proJV_tui`、`proJV_studio`、SDK、发布包 | **主力平台**：日常在用、在用中调试；CI 每次改动都跑构建和测试 |
 | **Android** arm64-v8a、x86_64 | 只有 `proJV_lib` 静态库 —— 没有 TUI、没有窗口、没有 shell（`NoShell`） | **真机验证**过（Android demo 应用）；CI 编两个 ABI |
 | **Linux** x64 | `proJV_tui`、`proJV_studio`（要 SDL2）、SDK；CI 和发布 job 用 ubuntu | **平台编译与基础测试通过**（WSL Ubuntu 22.04，g++ 11.4：`ctest` 22/22）—— 没有日常使用 |
-| **macOS** 10.15+（10.13/10.14 走 Boost） | `proJV_tui`、`proJV_studio`（要 SDL2）、SDK | **平台代码已就位，构建步骤见下；还没在 Mac 上编过** |
+| **macOS** 10.15+（10.13/10.14 走 Boost） | `proJV_tui`、`proJV_studio`（要 SDL2）、SDK | **在 Apple Silicon 的 Mac 上编过：`ctest` 22/22，studio 窗口能开** —— 没有日常使用；macOS 的开机自启暂不支持（见下） |
 
 「基础测试」= `ctest --test-dir build -C Release`，22 项（5 个单测程序、16 个 SDK goal 程序、1 个 studio 测试）。
 
@@ -55,8 +55,10 @@ CI 编两个 ABI；发布 job 打包成 `proJV-<版本>-android.tar.gz`。
 - **macOS 10.13 / 10.14**：没有 `std::filesystem` —— 打开 `PROJV_LEGACY_FS`，`platform/fs_compat.h`
   会改用 `boost::filesystem`，同一份源码、换一个实现。
 
-> 状态：macOS 分支的代码（`platform.cmake` 的 `APPLE` 段、`__APPLE__` 的 `_NSGetExecutablePath` /
-> libproc）写了但还没在 Mac 上编过。下面的步骤来自代码本身，第一次跑如果卡住，看文末「排错」。
+> 状态：在 Apple Silicon 的 Mac 上编过、测过（10.15+ 这条路，含 SDL2 的 studio）：`ctest` 22/22，
+> studio 窗口能开。下面的步骤就是当时跑的；换一台新机器如果卡住，看文末「排错」。已知缺口：
+> macOS 上打开「开机自启」会被拒绝（`autostart is not supported on macOS yet`）—— Mac 的登录项
+> 是 launchd 的 LaunchAgent，不是 Linux 的 `.desktop` 文件。
 
 ### A. 现代 macOS（10.15 及以后）
 

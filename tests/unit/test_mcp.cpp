@@ -18,6 +18,7 @@
 #include "core/mcp/mcp_manager.h"
 #include "core/mcp/mcp_protocol.h"
 #include "core/tool/registry.h"
+#include "platform/app/paths.h"
 
 #include <atomic>
 #include <chrono>
@@ -59,7 +60,9 @@ std::string fakeServerPath() {
     const std::filesystem::path self(std::wstring(buf, n));
     return (self.parent_path() / "fake_mcp_server.exe").string();
 #else
-    const std::filesystem::path self = std::filesystem::read_symlink("/proc/self/exe");
+    // macOS has no /proc, so read_symlink("/proc/self/exe") throws there.
+    // getExecutablePath() resolves the binary the same way on every platform.
+    const std::filesystem::path self(getExecutablePath());
     return (self.parent_path() / "fake_mcp_server").string();
 #endif
 }

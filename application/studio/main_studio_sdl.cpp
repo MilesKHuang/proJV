@@ -141,11 +141,21 @@ int main(int argc, char** argv) {
         return 1;
     }
 
+#if defined(__APPLE__)
+    // macOS caps OpenGL at 3.2 Core and needs the forward-compatible flag; a
+    // 3.2 core context accepts GLSL 150, not 130.
+    const char* glslVersion = "#version 150";
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, SDL_GL_CONTEXT_FORWARD_COMPATIBLE_FLAG);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
+    SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 2);
+#else
     const char* glslVersion = "#version 130";
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_FLAGS, 0);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_PROFILE_MASK, SDL_GL_CONTEXT_PROFILE_CORE);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MAJOR_VERSION, 3);
     SDL_GL_SetAttribute(SDL_GL_CONTEXT_MINOR_VERSION, 3);
+#endif
     SDL_GL_SetAttribute(SDL_GL_DOUBLEBUFFER, 1);
     SDL_GL_SetAttribute(SDL_GL_DEPTH_SIZE, 24);
     SDL_GL_SetAttribute(SDL_GL_STENCIL_SIZE, 8);
@@ -179,12 +189,23 @@ int main(int argc, char** argv) {
     SDL_StartTextInput();
 
     float scale = 1.0f;
+#if defined(__APPLE__)
+    // macOS: the ImGui logical unit is the point, and the Retina backing scale
+    // (2.0) arrives through io.DisplayFramebufferScale -- it only affects glyph
+    // rasterization, not layout. The studio's tokens are 96-dpi css pixels, and on
+    // macOS 1 css pixel == 1 point (browsers do the same), so the UI scale is 1.0.
+    // SDL_GetDisplayDPI reports the panel's *physical* DPI here (~255 on this Mac),
+    // which is not a UI scale; dividing it by 96 made everything ~2.7x too large,
+    // and using the backing ratio (2.0) still made everything 2x too large.
+    scale = 1.0f;
+#else
     {
         const int display = SDL_GetWindowDisplayIndex(window);
         float ddpi = 0.0f, hdpi = 0.0f, vdpi = 0.0f;
         if (display >= 0 && SDL_GetDisplayDPI(display, &ddpi, &hdpi, &vdpi) == 0 && hdpi > 0.0f)
             scale = hdpi / 96.0f;
     }
+#endif
     app.setDpiScale(scale);
 
     IMGUI_CHECKVERSION();

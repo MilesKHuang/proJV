@@ -47,6 +47,18 @@ FaceList faceList() {
                {"C:\\Windows\\Fonts\\segoeui.ttf", "C:\\Windows\\Fonts\\tahoma.ttf",
                 "C:\\Windows\\Fonts\\arial.ttf", nullptr}};
     return f;
+#elif defined(__APPLE__)
+    // macOS system faces (verified present): Menlo is the monospace face,
+    // STHeiti/Hiragino/Songti cover simplified Chinese, Helvetica the UI face.
+    // PingFang.ttc moved out of /System/Library/Fonts, so it is not relied on.
+    FaceList f{{"/System/Library/Fonts/Menlo.ttc",
+                "/System/Library/Fonts/Monaco.ttf", nullptr, nullptr},
+               {"/System/Library/Fonts/STHeiti Light.ttc",
+                "/System/Library/Fonts/Hiragino Sans GB.ttc",
+                "/System/Library/Fonts/Supplemental/Songti.ttc", nullptr, nullptr},
+               {"/System/Library/Fonts/Helvetica.ttc",
+                "/System/Library/Fonts/Supplemental/Arial.ttf", nullptr, nullptr}};
+    return f;
 #else
     FaceList f{{"/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf",
                 "/usr/share/fonts/TTF/DejaVuSansMono.ttf",

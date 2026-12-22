@@ -9,7 +9,7 @@ a statement of fact, not a support promise.
 | **Windows** x64 | `proJV_tui`, `proJV_studio`, the SDK, the release zip | **Main platform**: used and debugged daily; CI builds and tests it on every change |
 | **Android** arm64-v8a, x86_64 | `proJV_lib` static library only — no TUI, no studio, no shell (`NoShell`) | **Verified on a real device** through the Android demo app; CI builds both ABIs |
 | **Linux** x64 | `proJV_tui`, `proJV_studio` (needs SDL2), the SDK; CI and release job on ubuntu | **Builds; basic tests pass** (WSL Ubuntu 22.04, g++ 11.4: `ctest` 22/22) — not used day to day |
-| **macOS** 10.15+ (10.13/10.14 with Boost) | `proJV_tui`, `proJV_studio` (needs SDL2), the SDK | **Platform code in place; build steps below. Not yet compiled on a Mac** |
+| **macOS** 10.15+ (10.13/10.14 with Boost) | `proJV_tui`, `proJV_studio` (needs SDL2), the SDK | **Compiled on an Apple Silicon Mac: `ctest` 22/22, the studio window opens** — not used day to day; macOS autostart is not supported yet (see below) |
 
 "Basic tests" means `ctest --test-dir build -C Release` — the 22 entries (5 unit binaries,
 16 SDK goal programs and 1 studio test).
@@ -61,9 +61,11 @@ Two paths, depending on the system:
   `platform/fs_compat.h` switches every `fs::` to `boost::filesystem`: same sources, another
   implementation underneath.
 
-> Status: the macOS branch of the code (`APPLE` in `platform.cmake`, the `__APPLE__`
-> `_NSGetExecutablePath` / libproc paths) is written but has not been compiled on a Mac yet.
-> The steps below come from the code itself; if the first run gets stuck, see Troubleshooting.
+> Status: compiled and tested on an Apple Silicon Mac (the 10.15+ path, SDL2 studio
+> included): `ctest` 22/22 and the studio window opens. The steps below are what was run;
+> if a new machine gets stuck, see Troubleshooting. Known gap: turning on "start at login"
+> is refused on macOS (`autostart is not supported on macOS yet`) — a login item there is a
+> launchd LaunchAgent, not the Linux `.desktop` entry.
 
 ### A. Modern macOS (10.15+)
 

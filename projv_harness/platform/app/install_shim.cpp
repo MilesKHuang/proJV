@@ -3,6 +3,8 @@
 
 #include "common/debug_log.h"
 
+#include "platform/app/paths.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cstdio>
@@ -263,22 +265,11 @@ Options current_options() {
     Options opt;
     opt.home = default_home();
     opt.shimDir = default_shim_dir();
-#ifdef _WIN32
-    wchar_t buffer[MAX_PATH] = {0};
-    const DWORD n = GetModuleFileNameW(nullptr, buffer, MAX_PATH);
-    if (n > 0) {
-        const fs::path exe(buffer);
-        opt.exePath = exe.string();
-        opt.exeDir = exe.parent_path().string();
+    const std::string exe = getExecutablePath();
+    if (!exe.empty()) {
+        opt.exePath = exe;
+        opt.exeDir = fs::path(exe).parent_path().string();
     }
-#else
-    std::error_code ec;
-    const fs::path self = fs::read_symlink("/proc/self/exe", ec);
-    if (!ec) {
-        opt.exePath = self.string();
-        opt.exeDir = self.parent_path().string();
-    }
-#endif
     return opt;
 }
 

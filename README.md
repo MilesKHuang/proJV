@@ -170,7 +170,7 @@ Details: [English](docs/en/09_benchmark.md) · [简体中文](docs/zh/09_benchma
 | **Windows x64** | The main platform — TUI, window, SDK and release packages; used and debugged daily |
 | **Android** (arm64-v8a, x86_64) | Library only (no TUI, no shell); verified on a real device |
 | **Linux x64** | Builds and passes the basic tests (`ctest` 22/22); not used day to day |
-| **macOS** | Platform code in place, build steps written; not yet compiled on a Mac |
+| **macOS** | Compiled and tested on an Apple Silicon Mac (`ctest` 22/22, the studio window opens); not used day to day |
 
 How each one is verified, and the macOS / Android build steps:
 [docs/en/10_platforms.md](docs/en/10_platforms.md).

@@ -510,6 +510,13 @@ void drawFilesPanel(App& app, const Frame& f, const Rect& box) {
 
         ImGui::SetCursorScreenPos(ImVec2(origin.x, origin.y + m.rowH));
     }
+    // The loop's trailing SetCursorScreenPos makes the rows contiguous, but it
+    // leaves ImGui's "cursor moved" flag set with no item after the last row.
+    // Because m.rowH is fractional at 2x DPI and ImGui truncates item positions,
+    // that cursor lands a sub-pixel past the content max and trips the "extend
+    // window boundaries" assert. Submit a zero-size item to clear the flag
+    // without changing the row layout.
+    ImGui::Dummy(ImVec2(0.0f, 0.0f));
     // One menu for the row that was right-clicked (see the file header). Same
     // padding rule as the pane menu: push before the popup, pop after it ends.
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,

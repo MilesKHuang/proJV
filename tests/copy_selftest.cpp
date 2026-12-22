@@ -55,10 +55,23 @@ void loadFaces() {
     ImGuiIO& io = ImGui::GetIO();
     ImFontConfig cfg;
     cfg.MergeMode = false;
-    ImFont* mono = io.Fonts->AddFontFromFileTTF("C:\\Windows\\Fonts\\consola.ttf", 18.0f, &cfg);
-    if (!mono) mono = io.Fonts->AddFontDefault();
+#ifdef _WIN32
+    const char* monoPath = "C:\\Windows\\Fonts\\consola.ttf";
     const char* cjk[] = {"C:\\Windows\\Fonts\\msyh.ttc", "C:\\Windows\\Fonts\\simhei.ttf",
                          "C:\\Windows\\Fonts\\simsun.ttc"};
+#elif defined(__APPLE__)
+    const char* monoPath = "/System/Library/Fonts/Menlo.ttc";
+    const char* cjk[] = {"/System/Library/Fonts/STHeiti Light.ttc",
+                         "/System/Library/Fonts/Hiragino Sans GB.ttc",
+                         "/System/Library/Fonts/Supplemental/Songti.ttc"};
+#else
+    const char* monoPath = "/usr/share/fonts/truetype/dejavu/DejaVuSansMono.ttf";
+    const char* cjk[] = {"/usr/share/fonts/opentype/noto/NotoSansMonoCJKsc-Regular.otf",
+                         "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+                         "/usr/share/fonts/truetype/wqy/wqy-microhei.ttc"};
+#endif
+    ImFont* mono = io.Fonts->AddFontFromFileTTF(monoPath, 18.0f, &cfg);
+    if (!mono) mono = io.Fonts->AddFontDefault();
     for (const char* path : cjk) {
         ImFontConfig merge;
         merge.MergeMode = true;
@@ -144,16 +157,23 @@ void dragAndCopy(ImGuiIO& io, studio::TextSurface& surface, const std::string& b
     frame(io, surface, body, [&] { io.AddMousePosEvent(bx, by); });
     // release
     frame(io, surface, body, [&] { io.AddMouseButtonEvent(0, false); });
-    // Ctrl+C
+    // Ctrl+C (Cmd+C on macOS): ImGui's ConfigMacOSXBehaviors swaps Cmd into
+    // io.KeyCtrl, which is what studio_text.cpp checks for the copy shortcut.
+    // Inject the physical key that maps to io.KeyCtrl on this platform.
+#ifdef __APPLE__
+    const ImGuiKey copyMod = ImGuiMod_Super;
+#else
+    const ImGuiKey copyMod = ImGuiMod_Ctrl;
+#endif
     g_copied.clear();
     frame(io, surface, body, [&] {
-        io.AddKeyEvent(ImGuiMod_Ctrl, true);
+        io.AddKeyEvent(copyMod, true);
         io.AddKeyEvent(ImGuiKey_C, true);
     });
     // settle the modifier state
     frame(io, surface, body, [&] {
         io.AddKeyEvent(ImGuiKey_C, false);
-        io.AddKeyEvent(ImGuiMod_Ctrl, false);
+        io.AddKeyEvent(copyMod, false);
     });
 }
 

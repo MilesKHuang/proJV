@@ -15,6 +15,10 @@
 //     the launch directory                  getWorkspaceDir()
 
 std::string getExeDir();
+// Absolute path of the running executable, resolved directly from the OS and
+// therefore usable before SystemUtil::Init() (tests, --post-install). macOS:
+// _NSGetExecutablePath; Linux: /proc/self/exe; Windows: GetModuleFileNameW.
+std::string getExecutablePath();
 std::string getConfigPath();
 std::string getProjvDir();
 std::string getThemeDir();

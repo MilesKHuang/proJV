@@ -14,6 +14,10 @@
 namespace {
 
 std::string normalize(const std::string& p) {
+    // An empty path means "not configured", not "the current directory":
+    // fs::absolute(fs::path("")) returns current_path(), which would turn an
+    // unset reports folder into the whole project dir.
+    if (p.empty()) return std::string();
     try {
         return fs::absolute(fs::path(p)).lexically_normal().string();
     } catch (...) {
