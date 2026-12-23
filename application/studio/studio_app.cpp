@@ -441,6 +441,33 @@ void App::buildSquadCards(view_model::Source& s) {
         s.bubbleKeys.push_back("sq:" + card.runId);
         squadCards_.push_back(std::move(card));
     }
+    // A run that left no bubble to group (crash, zero events, or the first frames of a
+    // run before its first message) still gets its card: keyed by the run id the
+    // session last saw, running while it runs, otherwise stopped with 0 items.
+    if (!squadUi_.lastRunId.empty()) {
+        bool seen = false;
+        for (const SquadCardData& c : squadCards_)
+            if (c.runId == squadUi_.lastRunId) seen = true;
+        if (!seen) {
+            SquadCardData card;
+            card.runId = squadUi_.lastRunId;
+            card.name = squadUi_.lastRunName;
+            const SquadRunView live = squadRun();
+            if (live.running && live.runId == card.runId) {
+                card.running = true;
+                card.status = "running";
+                card.progress = runtime_ ? runtime_->squadStatus() : std::string();
+            } else {
+                card.status = "stopped";
+            }
+            bubble_model::Bubble marker;
+            marker.role = "system";
+            marker.content = std::string("\x01squadcard:") + card.runId;
+            s.bubbles.push_back(std::move(marker));
+            s.bubbleKeys.push_back("sq:" + card.runId);
+            squadCards_.push_back(std::move(card));
+        }
+    }
 }
 
 void App::decorateSquadCards(view_model::Screen& scr) {

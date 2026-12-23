@@ -257,6 +257,8 @@ class App {
     SquadUiState& squadUi() { return squadUi_; }
     const SquadUiState& squadUi() const { return squadUi_; }
     void toggleSquadWindow() { squadUi_.open = !squadUi_.open; }
+    // Is the fold with this key open? (The same expandedKeys_ the chat rows use.)
+    bool isRowExpanded(const std::string& key) const { return expandedKeys_.count(key) != 0; }
     // --demo-squad <name>: open the Squad window on one squad (Edit mode) for a
     // screenshot run. Display only.
     void openSquadDemo(const std::string& name);

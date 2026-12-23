@@ -147,7 +147,7 @@ using tokens::Type;
 
 enum class SqIcon {
     Round1, RoundN, Loop, Parallel, Msg, Vote, Doc, Capture, Dots, Converge, NoLoop, Flag,
-    Dispatch, MaxRounds, Gear, Unknown
+    Dispatch, MaxRounds, Gear, Info, Unknown
 };
 
 // One key of the icon dictionary, painted from primitives (one colour, the rail's
@@ -246,6 +246,11 @@ void drawSqIcon(ImDrawList* dl, const Rect& box, SqIcon id, ImU32 col, float th)
                         ImVec2(cx + std::cos(a) * r, cy + std::sin(a) * r), col, th);
         }
         break;
+    case SqIcon::Info: // a circle with the i: the progress hint
+        dl->AddCircle(ImVec2(cx, cy), r, col, 14, th);
+        dl->AddLine(ImVec2(cx, cy - r * 0.15f), ImVec2(cx, cy + r * 0.55f), col, th);
+        dl->AddCircleFilled(ImVec2(cx, cy - r * 0.5f), th * 0.8f, col);
+        break;
     case SqIcon::Unknown:
     default: // a question mark drawn from an arc and a dot
         dl->PathArcTo(ImVec2(cx, cy - r * 0.25f), r * 0.45f, 3.4f, 6.9f, 8);
@@ -331,13 +336,19 @@ bool matchProgress(const std::string& tpl, const std::string& status, int* round
     return true;
 }
 
-// One action row: [agent] -> tool -> emit icon -> slot.
+// One action row: [agent] -> tool -> emit icon -> slot. The agent is a button (its
+// context panel); the tool carries the raw keys on hover.
 void drawActionRow(App& app, const Metrics& m, const SquadAction& a, const SquadConfig& cfg,
                    const std::vector<AgentStatus>& sts, bool live) {
+    SquadUiState& ui = app.squadUi();
     const ui::Palette p = ui::palette();
+    int agentIndex = -1;
     std::string agent = a.agent;
-    for (const SquadAgent& ag : cfg.agents)
-        if (ag.id == a.agent) agent = ag.displayName.empty() ? ag.id : ag.displayName;
+    for (size_t i = 0; i < cfg.agents.size(); ++i) {
+        if (cfg.agents[i].id != a.agent) continue;
+        agentIndex = static_cast<int>(i);
+        agent = cfg.agents[i].displayName.empty() ? cfg.agents[i].id : cfg.agents[i].displayName;
+    }
     ImU32 col = p.text;
     if (live) {
         for (const auto& s : sts) {
@@ -347,13 +358,27 @@ void drawActionRow(App& app, const Metrics& m, const SquadAction& a, const Squad
         }
     }
     ImGui::Bullet();
+    ImGui::PushID(static_cast<const void*>(&a));
     ImGui::PushStyleColor(ImGuiCol_Text, col);
-    ImGui::TextUnformatted(agent.c_str());
+    if (ImGui::SmallButton(agent.c_str()) && agentIndex >= 0) ui.contextAgent = agentIndex;
     ImGui::PopStyleColor();
+    ImGui::PopID();
+    if (agentIndex >= 0 && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)) {
+        const SquadAgent& ag = cfg.agents[static_cast<size_t>(agentIndex)];
+        ImGui::SetTooltip("id: %s\ndisplay_name: %s\nprompt: %s\nthinking: %s", ag.id.c_str(),
+                          ag.displayName.c_str(), ag.promptFile.c_str(),
+                          ag.thinking.empty() ? "(inherit)" : ag.thinking.c_str());
+    }
     ImGui::SameLine();
     ImGui::TextUnformatted("->");
     ImGui::SameLine();
     ImGui::TextUnformatted(a.tool.empty() ? "(none)" : a.tool.c_str());
+    if (ImGui::IsItemHovered()) {
+        ImGui::SetTooltip("tool: %s\nshape: %s\ncapture: %s\ninto: %s\nemit: %s\nmessage: %s",
+                          a.tool.c_str(), a.shape.c_str(), a.capture.c_str(),
+                          (a.into.empty() ? a.agent : a.into).c_str(), a.emit.c_str(),
+                          a.message.c_str());
+    }
     if (!a.emit.empty()) {
         ImGui::SameLine();
         iconBadge(m, emitIcon(a.emit), "emit: " + a.emit + (a.shape == "vote" ? " (shape: vote)" : ""),
@@ -413,80 +438,142 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
         if (ImGui::SmallButton(label.c_str())) ui.contextAgent = static_cast<int>(i);
         ImGui::PopStyleColor();
         ImGui::PopID();
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("id: %s\ndisplay_name: %s\nprompt: %s\nthinking: %s%s", a.id.c_str(),
+                              a.displayName.c_str(), a.promptFile.c_str(),
+                              a.thinking.empty() ? "(inherit)" : a.thinking.c_str(),
+                              star ? "\ndispatcher: dynamic_dispatch" : "");
         ImGui::SameLine();
     }
     ImGui::NewLine();
 
-    // 2. the loop container: its limits as the dictionary's icons (hover = key: value).
-    ImGui::Separator();
-    ImGui::TextUnformatted("loop");
-    ImGui::SameLine();
-    iconBadge(m, SqIcon::MaxRounds, "max_rounds: " + std::to_string(cfg.maxRounds) +
-                                        " -- at most this many rounds", p.textDim);
-    if (cfg.converge != "none")
-        iconBadge(m, SqIcon::Converge, "converge: " + cfg.converge + " -- every vote agrees stops the loop",
-                  p.textDim);
-    if (!cfg.loopDetect.empty())
-        iconBadge(m, SqIcon::NoLoop, "loop_detect: " + cfg.loopDetect + " -- stops when the slot stops changing",
-                  p.textDim);
-    if (!cfg.stopWhenFlag.empty())
-        iconBadge(m, SqIcon::Flag, "stop_when.flag: " + cfg.stopWhenFlag + " -- a verb call carrying it stops",
-                  p.textDim);
-    if (!cfg.stopWhenSlot.empty())
-        iconBadge(m, SqIcon::Flag,
-                  "stop_when.slot: " + cfg.stopWhenSlot +
-                      (cfg.stopWhenValue.empty() ? "" : " == " + cfg.stopWhenValue),
-                  p.textDim);
-    if (cfg.dynamicDispatch)
-        iconBadge(m, SqIcon::Dispatch, "dynamic_dispatch: true -- the dispatcher summons roles at run time",
-                  p.textDim);
-    if (!cfg.dispatchTool.empty())
-        iconBadge(m, SqIcon::Dispatch, "dispatch_tool: " + cfg.dispatchTool, p.textDim);
-    iconBadge(m, SqIcon::Gear,
-              "max_tool_iters " + std::to_string(cfg.maxToolIters) + " / max_parallel " +
-                  std::to_string(cfg.maxParallel) + " / max_fanout " + std::to_string(cfg.maxFanout) +
-                  " / submit_reserve " + std::to_string(cfg.submitReserve) + " / tool_mode " +
-                  cfg.toolMode + " / thinking " + cfg.thinking,
-              p.textDim);
-    ImGui::NewLine();
-
-    // 3. the step blocks. Live: the step whose progress template matches squadStatus()
-    // (and, when {{round}} was captured, whose `when` allows that round) is "current".
+    // 2 + 3. the loop container and its steps. An empty round_steps draws neither
+    // (the design's rule: no loop, nothing to show).
     const std::string status = live ? app.squadStatusText() : std::string();
-    std::vector<bool> hot(cfg.roundSteps.size(), false);
+    bool hotExit = false;
     if (live && !status.empty()) {
-        for (size_t si = 0; si < cfg.roundSteps.size(); ++si) {
-            const SquadStep& st = cfg.roundSteps[si];
-            if (st.progress.empty()) continue;
+        for (const SquadStep& st : cfg.onConverge) {
             int round = -1;
-            if (!matchProgress(st.progress, status, &round)) continue;
-            if (round >= 0) {
-                if (st.when == "round==1" && round != 1) continue;
-                if (st.when == "round>1" && round <= 1) continue;
+            if (!st.progress.empty() && matchProgress(st.progress, status, &round)) {
+                hotExit = true;
+                break;
             }
-            hot[si] = true;
         }
     }
-    for (size_t si = 0; si < cfg.roundSteps.size(); ++si) {
-        const SquadStep& st = cfg.roundSteps[si];
-        ImGui::PushStyleColor(ImGuiCol_Text, hot[si] ? studio_theme::field(&ThemeColors::statusRunning) : p.text);
-        ImGui::TextUnformatted(("step[" + std::to_string(si) + "]" + (hot[si] ? "   <- now" : "")).c_str());
-        ImGui::PopStyleColor();
+    if (!cfg.roundSteps.empty()) {
+        ImGui::Separator();
+        ImGui::TextUnformatted("loop");
         ImGui::SameLine();
-        iconBadge(m, whenIcon(st.when),
-                  "when: " + (st.when.empty() ? std::string("(empty) -- every round") : st.when),
+        iconBadge(m, SqIcon::MaxRounds, "max_rounds: " + std::to_string(cfg.maxRounds) +
+                                            " -- at most this many rounds", p.textDim);
+        if (cfg.converge != "none")
+            iconBadge(m, SqIcon::Converge, "converge: " + cfg.converge + " -- every vote agrees stops the loop",
+                      p.textDim);
+        if (!cfg.loopDetect.empty())
+            iconBadge(m, SqIcon::NoLoop, "loop_detect: " + cfg.loopDetect + " -- stops when the slot stops changing",
+                      p.textDim);
+        if (!cfg.stopWhenFlag.empty())
+            iconBadge(m, SqIcon::Flag, "stop_when.flag: " + cfg.stopWhenFlag + " -- a verb call carrying it stops",
+                      p.textDim);
+        if (!cfg.stopWhenSlot.empty())
+            iconBadge(m, SqIcon::Flag,
+                      "stop_when.slot: " + cfg.stopWhenSlot +
+                          (cfg.stopWhenValue.empty() ? "" : " == " + cfg.stopWhenValue),
+                      p.textDim);
+        if (cfg.dynamicDispatch)
+            iconBadge(m, SqIcon::Dispatch, "dynamic_dispatch: true -- the dispatcher summons roles at run time",
+                      p.textDim);
+        if (!cfg.dispatchTool.empty())
+            iconBadge(m, SqIcon::Dispatch, "dispatch_tool: " + cfg.dispatchTool, p.textDim);
+        iconBadge(m, SqIcon::Gear,
+                  "max_tool_iters " + std::to_string(cfg.maxToolIters) + " / max_parallel " +
+                      std::to_string(cfg.maxParallel) + " / max_fanout " + std::to_string(cfg.maxFanout) +
+                      " / submit_reserve " + std::to_string(cfg.submitReserve) + " / tool_mode " +
+                      cfg.toolMode + " / thinking " + cfg.thinking,
                   p.textDim);
-        if (st.parallel) iconBadge(m, SqIcon::Parallel, "parallel: true -- these actions run at once", p.textDim);
-        if (!st.progress.empty())
-            iconBadge(m, SqIcon::Unknown, "progress: " + st.progress, p.textDim);
         ImGui::NewLine();
-        for (const SquadAction& a : st.actions) drawActionRow(app, m, a, cfg, sts, live);
+
+        // Live: the step whose progress template matches squadStatus() (and, when
+        // {{round}} was captured, whose `when` allows that round) is "current".
+        std::vector<bool> hot(cfg.roundSteps.size(), false);
+        if (live && !status.empty()) {
+            for (size_t si = 0; si < cfg.roundSteps.size(); ++si) {
+                const SquadStep& st = cfg.roundSteps[si];
+                if (st.progress.empty()) continue;
+                int round = -1;
+                if (!matchProgress(st.progress, status, &round)) continue;
+                if (round >= 0) {
+                    if (st.when == "round==1" && round != 1) continue;
+                    if (st.when == "round>1" && round <= 1) continue;
+                }
+                hot[si] = true;
+            }
+        }
+        for (size_t si = 0; si < cfg.roundSteps.size(); ++si) {
+            const SquadStep& st = cfg.roundSteps[si];
+            ImGui::PushStyleColor(ImGuiCol_Text, hot[si] ? studio_theme::field(&ThemeColors::statusRunning) : p.text);
+            ImGui::TextUnformatted(("step[" + std::to_string(si) + "]" + (hot[si] ? "   <- now" : "")).c_str());
+            ImGui::PopStyleColor();
+            ImGui::SameLine();
+            iconBadge(m, whenIcon(st.when),
+                      "when: " + (st.when.empty() ? std::string("(empty) -- every round") : st.when),
+                      p.textDim);
+            if (st.parallel) iconBadge(m, SqIcon::Parallel, "parallel: true -- these actions run at once", p.textDim);
+            if (!st.progress.empty())
+                iconBadge(m, SqIcon::Info, "progress: " + st.progress, p.textDim);
+            ImGui::NewLine();
+            // Parallel actions that share tool + emit + capture fold into one xN row;
+            // opening it lists them one by one.
+            for (size_t ai = 0; ai < st.actions.size();) {
+                size_t aj = ai + 1;
+                if (st.parallel) {
+                    while (aj < st.actions.size() && st.actions[aj].tool == st.actions[ai].tool &&
+                           st.actions[aj].emit == st.actions[ai].emit &&
+                           st.actions[aj].capture == st.actions[ai].capture)
+                        ++aj;
+                }
+                const size_t n = aj - ai;
+                if (!st.parallel || n == 1) {
+                    drawActionRow(app, m, st.actions[ai], cfg, sts, live);
+                    ai = aj;
+                    continue;
+                }
+                const std::string key = std::string("sqfold:") + cfg.name + ":" +
+                                        std::to_string(si) + ":" + std::to_string(ai);
+                const bool open = app.isRowExpanded(key);
+                std::string names;
+                for (size_t k = ai; k < aj; ++k) {
+                    std::string an = st.actions[k].agent;
+                    for (const SquadAgent& ag : cfg.agents)
+                        if (ag.id == st.actions[k].agent)
+                            an = ag.displayName.empty() ? ag.id : ag.displayName;
+                    names += (names.empty() ? "" : " / ") + an;
+                }
+                const std::string head = names + "   x" + std::to_string(n) + "   -> " +
+                                         st.actions[ai].tool + (open ? "   (open)" : "   (open ...)");
+                ImGui::Bullet();
+                ImGui::PushID(key.c_str());
+                if (ImGui::SmallButton(head.c_str())) app.toggleRowCollapsed(key);
+                ImGui::PopID();
+                if (!st.actions[ai].emit.empty()) {
+                    ImGui::SameLine();
+                    iconBadge(m, emitIcon(st.actions[ai].emit),
+                              "emit: " + st.actions[ai].emit + " (x" + std::to_string(n) + ")", p.textDim);
+                }
+                ImGui::NewLine();
+                if (open)
+                    for (size_t k = ai; k < aj; ++k) drawActionRow(app, m, st.actions[k], cfg, sts, live);
+                ai = aj;
+            }
+        }
     }
 
     // 4. the exit block: on_converge runs after the loop and carries the deliverable.
     if (!cfg.onConverge.empty()) {
         ImGui::Separator();
-        ImGui::TextUnformatted("on_converge");
+        ImGui::PushStyleColor(ImGuiCol_Text, hotExit ? studio_theme::field(&ThemeColors::statusRunning) : p.text);
+        ImGui::TextUnformatted(hotExit ? "on_converge   <- now" : "on_converge");
+        ImGui::PopStyleColor();
         ImGui::SameLine();
         iconBadge(m, SqIcon::Converge, "on_converge -- the closing step of the run", p.textDim);
         ImGui::NewLine();
@@ -616,7 +703,7 @@ void drawSquadWindow(App& app, const Frame& frame) {
         ImGui::SameLine();
         if (!runMode) {
             // Edit: the squad selector (the installed squads).
-            ImGui::SetNextItemWidth(170.0f * m.factor);
+            ImGui::SetNextItemWidth(110.0f * m.factor);
             if (ImGui::BeginCombo("##sq_pick", ui.selected.empty() ? "(choose)" : ui.selected.c_str())) {
                 const std::vector<std::string> names = app.installedSquads();
                 for (const std::string& n : names) {

@@ -826,9 +826,6 @@ void drawChat(App& app, const Frame& f) {
     const view_model::Screen& s = app.screen();
 
     ui::card(f.chat, m, false);
-    // The wish glow (design 05, P3-2): a low-resolution gradient over the card fill,
-    // under every bubble -- a no-op without an active wish or without the GL program.
-    if (app.wishGlow() > 0.001f) wish_glow::draw(app, f.chat);
     // The cards float over the transcript; the RAIL does not: the scrollbar lives on
     // the scroll region's right edge, and a button parked on top of it is a button
     // that costs a drag. The region stops short of the rail instead, which moves the
@@ -853,6 +850,11 @@ void drawChat(App& app, const Frame& f) {
     bool clipBandTop = false;
 
     if (open) {
+        // The wish glow (design 05, P3-2): painted on the scroll child's own draw list.
+        // Before beginScroll() it sat UNDER the child's opaque background fill and read
+        // as hidden behind it; here it is above that fill and below every bubble (each
+        // keeps its own surface). Screen coordinates, so it does not scroll with rows.
+        if (app.wishGlow() > 0.001f) wish_glow::draw(app, f.chat);
         if (req != 0) ui::scrollBy(-static_cast<float>(req) * tokens::linePx(m, Type::Body));
         // The team band is an OVERLAY, not part of the layout, not part of the layout: nothing is reserved, so a band
         // whose height changes (a squad starting, a role joining, a run ending) cannot move the

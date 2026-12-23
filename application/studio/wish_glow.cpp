@@ -452,10 +452,10 @@ void draw(App& app, const layout::Rect& chat) {
 
     // Composite through ImGui: the alpha is the vertex colour's, so the gradient sits
     // over the card fill and under every bubble (which keeps its own opaque surface).
-    float alpha = glow * 0.16f;
+    float alpha = glow * 0.18f;
     if (app.wishGlowDim()) alpha *= 0.60f;
     if (app.busy()) alpha *= 1.10f;
-    alpha = std::min(alpha, 0.22f);
+    alpha = std::min(alpha, 0.26f);
     const ImU32 tint = IM_COL32(255, 255, 255, static_cast<int>(alpha * 255.0f + 0.5f));
     ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(g.tex),
                                          ImVec2(chat.x, chat.y), ImVec2(chat.right(), chat.bottom()),
