@@ -63,6 +63,21 @@ every push, so a red build is a broken release.
   `python tests/baseline/run.py --check` identical; when a baseline moves on purpose, read the diff
   and re-record it in the same commit.
 
+## When a change is done
+
+- **Done means seen to be right.** Compiling and a green ctest are not it: a change is done
+  when it has been checked the way a user sees it -- for the window, a screenshot of the real
+  running app compared against the same part of the existing GUI.
+- **Changing the UI? Read the component that already does it.** `drawHeader`, `drawChatRow`, the
+  dialogs in `studio_modals.cpp` and `studio/design/tokens.h` are the reference. Use the same
+  geometry and the same tokens; do not write a parallel way to draw the same thing.
+- **No number that tokens already name.** `spacePx` / `radiusPx` / `linePx` / `typePx`, and the
+  component metrics (`gridGap`, `pagePad`, `iconButton`, `chipH`, `cardH`) are the only place a
+  size is chosen; a literal typed at a call site is how misaligned margins happen.
+- **Nothing speculative.** No unused helper, no fallback for a case that does not exist.
+- **Before the commit.** Read `git diff`, check `git status` has no untracked leftovers, and say
+  where it was verified.
+
 ## Where the rules live
 
 | If you are | Read |
