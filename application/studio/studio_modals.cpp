@@ -613,6 +613,11 @@ void drawModals(App& app) {
     // takes every click, so the screen behind a modal is read-only.
     ImGui::SetNextWindowPos(vp->WorkPos);
     ImGui::SetNextWindowSize(vp->WorkSize);
+    // Pinned to the main viewport (like the ##projv shell): with multi-viewport on,
+    // a full-window overlay whose rect is 1 px off the main viewport's gets its own
+    // OS window -- an opaque black window covering the app the moment any dialog
+    // opened (the palette dialog included).
+    ImGui::SetNextWindowViewport(vp->ID);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
     ImGui::PushStyleColor(ImGuiCol_WindowBg, withAlpha(p.window, 0.66f));
     // NOTE: no ImGuiWindowFlags_NoBringToFrontOnFocus here. With that flag a freshly

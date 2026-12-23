@@ -753,6 +753,8 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
     // 2 + 3. the loop box and the step boxes inside it
     if (!cfg.roundSteps.empty()) {
         const float boxTop = y;
+        const float sx = x + gap;       // the step boxes sit inset inside the loop box
+        const float sright = right - gap;
         y += small;
         {
             float hx = x + gap;
@@ -784,7 +786,10 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             const float sTop = y;
             y += small;
             {
-                float hx = x + gap;
+                float hx = sx + gap;
+                ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(sx, y), ImVec2(sright, y + rh),
+                                                          p.surfaceAlt,
+                                                          tokens::radiusPx(m, Radius::Sm));
                 const std::string sl = "step[" + std::to_string(si) + "]";
                 const float sw = ui::measure(m, sl, Type::Small, false);
                 ui::textAt(m, Rect{hx, y, sw, rh}, sl,
@@ -799,12 +804,12 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                 if (hot[si]) tag(hx, y, "now", studio_theme::field(&ThemeColors::statusRunning));
                 if (live) tag(hx, y, std::to_string(produced[si]) + " out", p.textDim);
                 bool hov = false;
-                hitBoxP(&st, 30, Rect{x, y, right - x, rh}, &hov);
+                hitBoxP(&st, 30, Rect{sx, y, sright - sx, rh}, &hov);
                 if (hov && !st.progress.empty())
                     ImGui::SetTooltip("progress: %s", st.progress.c_str());
                 y += rh + small;
             }
-            const float ax = x + gap + tokens::spacePx(m, Space::Md);
+            const float ax = sx + gap + tokens::spacePx(m, Space::Md);
             for (size_t ai = 0; ai < st.actions.size();) {
                 size_t aj = ai + 1;
                 if (st.parallel) {
@@ -853,7 +858,7 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                 ai = aj;
             }
             y += small;
-            ImGui::GetWindowDrawList()->AddRect(ImVec2(x, sTop), ImVec2(right, y),
+            ImGui::GetWindowDrawList()->AddRect(ImVec2(sx, sTop), ImVec2(sright, y),
                                                 hot[si] ? p.accent : p.border,
                                                 tokens::radiusPx(m, Radius::Md), 0, m.hairline);
             y += small;
@@ -971,12 +976,6 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             ui::textAt(m, Rect{x, y, width, rh}, ui::fitLine(m, line, width, Type::Small, false), wc,
                        Type::Small, false, 0.0f, 0.5f);
             y += rh;
-            if (!s.statusMessage.empty()) {
-                const std::string last = "last: " + s.statusMessage;
-                ui::textAt(m, Rect{x, y, width, rh}, ui::fitLine(m, last, width, Type::Small, false),
-                           p.textDim, Type::Small, false, 0.0f, 0.5f);
-                y += rh;
-            }
         }
     }
 
@@ -993,40 +992,64 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             }
         }
     }
+    // A bubble: a card with a colour bar, a small kind word and the wrapped text.
+    auto bubble = [&](const std::string& kind, const std::string& body, ImU32 barCol) {
+        const float padB = tokens::spacePx(m, Space::Sm);
+        const float bx = x;
+        const float bw = width;
+        const float textW = std::max(1.0f, bw - 3.0f * padB);
+        const std::string text = body.empty() ? std::string("(empty)") : body;
+        ui::pushType(m, Type::Small, false);
+        const float th = ImGui::CalcTextSize(text.c_str(), nullptr, false, textW).y;
+        ui::popType();
+        const float hdrH = tokens::linePx(m, Type::Caption) + small * 0.5f;
+        const float h = padB + hdrH + th + padB;
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const float radius = tokens::radiusPx(m, Radius::Md);
+        dl->AddRectFilled(ImVec2(bx, y), ImVec2(bx + bw, y + h), p.surface, radius);
+        dl->AddRect(ImVec2(bx, y), ImVec2(bx + bw, y + h), p.border, radius, 0, m.hairline);
+        dl->AddRectFilled(ImVec2(bx, y + 2.0f),
+                          ImVec2(bx + std::max(2.0f, m.hairline * 2.0f), y + h - 2.0f), barCol, 1.0f);
+        ui::textAt(m, Rect{bx + padB, y + padB * 0.6f, bw - 2.0f * padB, hdrH}, kind, p.textDim,
+                   Type::Caption, false, 0.0f, 0.5f);
+        ImGui::PushStyleColor(ImGuiCol_Text, p.text);
+        ui::pushType(m, Type::Small, false);
+        ImGui::SetCursorScreenPos(ImVec2(bx + padB, y + padB * 0.6f + hdrH));
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + textW);
+        ImGui::TextWrapped("%s", text.c_str());
+        ImGui::PopTextWrapPos();
+        ui::popType();
+        ImGui::PopStyleColor();
+        y += h + small;
+    };
+    std::string liveWord;
+    std::string liveText;
+    if (live) {
+        for (const AgentStatus& s : app.squadAgentStatuses()) {
+            if (s.id != a.id) continue;
+            liveWord = s.activity == AgentActivity::Working ? "working"
+                       : s.activity == AgentActivity::Error ? "error"
+                                                             : "idle";
+            liveText = s.statusMessage;
+        }
+    }
     ui::textAt(m, Rect{x, y, width, rh},
                "this run · " + std::to_string(mine.size()) + " line(s)", p.textDim, Type::Small,
                false, 0.0f, 0.5f);
     y += rh + small;
-    if (mine.empty()) {
+    for (const SquadCardLine& l : mine) {
+        const ImU32 bar = l.vote ? studio_theme::field(&ThemeColors::todoDone)
+                                 : (l.document ? p.accent : p.border);
+        const std::string kind = l.document ? "document" : (l.vote ? "vote" : "message");
+        bubble(kind, l.text, bar);
+    }
+    const bool liveBubble = live && !liveText.empty();
+    if (liveBubble)
+        bubble("live · " + liveWord, liveText, studio_theme::field(&ThemeColors::statusRunning));
+    if (mine.empty() && !liveBubble) {
         ui::textAt(m, Rect{x + gap, y, width - gap, rh}, "(nothing yet)", p.textDim, Type::Small,
                    false, 0.0f, 0.5f);
         y += rh + small;
-    }
-    for (const SquadCardLine& l : mine) {
-        const float bTop = y;
-        const ImU32 bar = l.vote ? studio_theme::field(&ThemeColors::todoDone)
-                                 : (l.document ? p.accent : p.border);
-        const float bx = x + gap;
-        const float bw = std::max(1.0f, width - gap);
-        y += small * 0.5f;
-        const std::string kind = l.document ? "document" : (l.vote ? "vote" : "message");
-        ui::textAt(m, Rect{bx + small, y, bw - small, rh},
-                   ui::fitLine(m, kind, bw - small, Type::Caption, false), p.textDim, Type::Caption,
-                   false, 0.0f, 0.5f);
-        y += tokens::linePx(m, Type::Caption) + small * 0.5f;
-        ImGui::PushStyleColor(ImGuiCol_Text, p.text);
-        ui::pushType(m, Type::Small, false);
-        ImGui::SetCursorScreenPos(ImVec2(bx + small, y));
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::max(1.0f, bw - 2.0f * small));
-        ImGui::TextWrapped("%s", l.text.empty() ? "(empty)" : l.text.c_str());
-        ImGui::PopTextWrapPos();
-        y = ImGui::GetItemRectMax().y + small;
-        ui::popType();
-        ImGui::PopStyleColor();
-        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(bx, bTop + small * 0.5f),
-                                                  ImVec2(bx + std::max(2.0f, m.hairline * 2.0f), y),
-                                                  bar, 1.0f);
-        y += small;
     }
     y += small;
 
