@@ -111,42 +111,41 @@ TEST_CASE("wish: wish_block records the reason and becomes a stop reason") {
     CHECK(agent.wishStopReason(w).find("blocked") != std::string::npos);
 }
 
-TEST_CASE("wish: an idle pass counts, a pass with any tool call does not") {
-    DeepSeekClient client;
-    ToolRegistry tools;
-    Agent agent(client, tools);
-    agent.installStateTools();
-    agent.startWish("refactor the loader");
+TEST_CASE("wish: a pass counts as progress only when a work tool succeeds") {
+    // The rule (wish_mode::countsAsProgress, the one place Agent::executeToolInner
+    // asks): every tool is work except the bookkeeping ones, and a call that answered
+    // "Error: ..." did nothing. The pass loop around it is the same as before.
+    CHECK(wish_mode::countsAsProgress("read_file", false));
+    CHECK(wish_mode::countsAsProgress("exec_shell", false));
+    CHECK(wish_mode::countsAsProgress("edit_file", false));
+    CHECK_FALSE(wish_mode::countsAsProgress("update_todo", false));
+    CHECK_FALSE(wish_mode::countsAsProgress("wish_decide", false));
+    CHECK_FALSE(wish_mode::countsAsProgress("wish_block", false));
+    CHECK_FALSE(wish_mode::countsAsProgress("update_memory", false));
+    CHECK_FALSE(wish_mode::countsAsProgress("read_file", true)); // "Error: ..."
+    CHECK_FALSE(wish_mode::countsAsProgress("exec_shell", true));
 
-    // Pass 1: no tool call at all -> idle.
-    CHECK(agent.endWishPass().idleRounds == 1);
-    // Pass 2: the model talked again -> idle twice, which is the stop condition.
-    const Wish w2 = agent.endWishPass();
-    CHECK(w2.idleRounds == wish_mode::kMaxIdleRounds);
-    CHECK(agent.wishStopReason(w2).find("idle") != std::string::npos);
-
-    // A pass that called a tool resets the idle counter.
-    agent.startWish("refactor the loader");
-    agent.endWishPass();
-    tools.execute("wish_decide", R"({"decision":"split the header"})");
-    CHECK(agent.endWishPass().idleRounds == 0);
+    CHECK(wish_mode::isWorkTool("read_file"));
+    CHECK_FALSE(wish_mode::isWorkTool("update_todo"));
+    CHECK_FALSE(wish_mode::isWorkTool("wish_decide"));
+    CHECK_FALSE(wish_mode::isWorkTool("wish_block"));
+    CHECK_FALSE(wish_mode::isWorkTool("update_memory"));
 }
 
-TEST_CASE("wish: the pass ceiling stops the loop") {
+TEST_CASE("wish: two passes without progress stop the wish with the idle reason") {
     DeepSeekClient client;
     ToolRegistry tools;
     Agent agent(client, tools);
     agent.installStateTools();
-    agent.startWish("a very long wish");
-    driveTodo(tools, R"({"action":"init","tasks":"1. never finish this"})");
+    agent.startWish("refactor the loader");
 
-    Wish w = agent.wishSnapshot();
-    for (int i = 0; i < wish_mode::kMaxPasses; ++i) {
-        tools.execute("wish_decide", R"({"decision":"keep going"})"); // never idle
-        w = agent.endWishPass();
-    }
-    CHECK(w.passes == wish_mode::kMaxPasses);
-    CHECK(agent.wishStopReason(w).find("ceiling") != std::string::npos);
+    // Pass 1: nothing progressed -> idle once.
+    CHECK(agent.endWishPass().idleRounds == 1);
+    CHECK(agent.wishStopReason(agent.wishSnapshot()).empty());
+    // Pass 2: idle twice, which is the stop condition, and the reason names the rule.
+    const Wish w2 = agent.endWishPass();
+    CHECK(w2.idleRounds == wish_mode::kMaxIdleRounds);
+    CHECK(agent.wishStopReason(w2).rfind("idle: two passes without real progress", 0) == 0);
 }
 
 TEST_CASE("wish: todo done is the definition of done") {
@@ -207,14 +206,15 @@ TEST_CASE("wish: clearSession drops the wish state and the decisions") {
 // so a model with a live checklist is not pushed by a countdown.
 TEST_CASE("wish: the idle line states the fact, and the ending rule only when nothing is open") {
     const std::string open = wish_mode::idleNudge(true, "- [ ] a\n- [ ] b");
-    CHECK(open.find("This pass ended without a tool call") != std::string::npos);
+    CHECK(open.find("This pass did no work") != std::string::npos);
+    CHECK(open.find("no work tool ran") != std::string::npos);
     CHECK(open.find("Still open:") != std::string::npos);
     CHECK(open.find("- [ ] a") != std::string::npos);
-    CHECK(open.find("A second pass without a tool call ends the wish") == std::string::npos);
+    CHECK(open.find("A second pass without work ends the wish") == std::string::npos);
 
     const std::string clear = wish_mode::idleNudge(false, "");
-    CHECK(clear.find("This pass ended without a tool call") != std::string::npos);
-    CHECK(clear.find("A second pass without a tool call ends the wish") != std::string::npos);
+    CHECK(clear.find("This pass did no work") != std::string::npos);
+    CHECK(clear.find("A second pass without work ends the wish") != std::string::npos);
     CHECK(clear.find("Still open") == std::string::npos);
 
     // Both variants: the three phrases that pushed are gone, the one useful instruction

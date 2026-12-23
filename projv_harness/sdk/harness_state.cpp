@@ -245,6 +245,17 @@ std::vector<SquadAgentState> Harness::squadAgents() const {
 
 std::string Harness::squadStatus() const { return impl_->rt.squadStatus(); }
 
+SquadRunView Harness::squadRun() const {
+    SquadRunView out;
+    if (!impl_ || !impl_->ok) return out;
+    const Engine::SquadRunSnapshot s = impl_->rt.squadRun();
+    out.running = s.running;
+    out.name = s.name;
+    out.topic = s.topic;
+    out.runId = s.runId;
+    return out;
+}
+
 std::vector<std::string> Harness::installedSquads() const { return impl_->rt.installedSquads(); }
 
 std::vector<McpServerState> Harness::mcpServers() const {

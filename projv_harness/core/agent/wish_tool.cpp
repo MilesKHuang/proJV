@@ -49,7 +49,8 @@ void registerWishTools(ToolRegistry& registry, TodoData* data, std::mutex* todoM
             std::lock_guard<std::mutex> lk(*wishMtx);
             if (!wish->active) return std::string("Error: /wish is not active");
             ++wish->decisions;
-            wish->progressedThisPass = true;
+            // Recording a decision is bookkeeping, not work: it does not count as a
+            // wish pass's progress (see wish_mode::isWorkTool, agent.cpp).
             const int n = wish->decisions;
             {
                 std::lock_guard<std::mutex> tlk(*todoMtx);

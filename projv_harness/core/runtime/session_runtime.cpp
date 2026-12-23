@@ -421,6 +421,10 @@ std::string SessionRuntime::squadStatus() const {
     return harness_ ? harness_->squadStatus() : std::string();
 }
 
+SquadRunView SessionRuntime::squadRun() const {
+    return harness_ ? harness_->squadRun() : SquadRunView{};
+}
+
 std::vector<std::string> SessionRuntime::installedSquads() const {
     return harness_ ? harness_->installedSquads() : std::vector<std::string>{};
 }

@@ -185,7 +185,7 @@ std::string Agent::wishStopReason(const Wish& w) const {
     if (w.blocked) return "blocked: " + w.blockReason;
     if (w.sawTodo && !hasUnfinishedTodo()) return std::string("todo:done");
     if (w.idleRounds >= wish_mode::kMaxIdleRounds)
-        return "idle: two passes without a single tool call";
+        return "idle: two passes without real progress";
     if (w.passes >= wish_mode::kMaxPasses)
         return "passes: " + std::to_string(w.passes) + " (the ceiling)";
     return std::string();
@@ -211,8 +211,9 @@ std::string Agent::wishSystemMessage(const Wish& w) {
            "stopped.\n"
            "- Rework is normal work. When you find an earlier design was wrong, redo it and "
            "say what changed. A redraw is progress, not a reason to stop.\n"
-           "- A pass in which you call no tool at all advances nothing. If you are not "
-           "finished, call the tool that moves the checklist.\n"
+           "- A pass counts as progress only when a work tool succeeds; calling no tool at "
+           "all, or only the bookkeeping tools (update_todo, wish_decide, wish_block, "
+           "update_memory), advances nothing.\n"
            "- Never end a turn with a question. If the wish is impossible as written -- "
            "not merely hard -- call wish_block with the reason.\n"
            "- The wish is done when every TODO line is marked done.\n";

@@ -494,9 +494,12 @@ ToolResult Agent::executeToolInner(const ToolCall& call) {
                        std::chrono::steady_clock::now() - startedAt)
                        .count();
     r.isError = (r.content.compare(0, 6, "Error:") == 0);
-    // A wish pass counts as progress when the model did anything at all -- reading,
-    // grepping and running commands are work. Only a pass with no tool call is idle.
-    if (call.name != "wish_block") {
+    // A wish pass counts as progress only when a WORK tool succeeded -- reading,
+    // grepping, editing, running commands. The bookkeeping tools change no work
+    // product (see wish_mode::isWorkTool), and a refused call ("Error: ...") did
+    // nothing either. Counting every tool call was how "update_todo pass, empty pass,
+    // update_todo pass ..." kept idleRounds at 0 until the 50-pass ceiling.
+    if (wish_mode::countsAsProgress(call.name, r.isError)) {
         std::lock_guard<std::mutex> lk(wishMutex_);
         if (wish_.active) wish_.progressedThisPass = true;
     }

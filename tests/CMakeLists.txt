@@ -14,6 +14,7 @@ set(ENGINE_TESTS
     unit/test_persist_sink.cpp
     unit/test_role_report.cpp
     unit/test_squad_boundary.cpp
+    unit/test_squad_run.cpp
     unit/test_agent_role.cpp
     unit/test_agent_status.cpp
     unit/test_agent_archetypes.cpp
@@ -81,6 +82,7 @@ set(ENGINE_TESTS
     unit/test_worker_wait.cpp
     unit/test_wish.cpp
     unit/test_wish_close.cpp
+    unit/test_wish_progress.cpp
 )
 
 set(TOOLS_TESTS

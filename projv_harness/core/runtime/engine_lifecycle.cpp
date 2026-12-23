@@ -495,7 +495,22 @@ bool Engine::runSquadBlocking(const std::string& name, const std::string& topic,
     {
         std::lock_guard<std::mutex> lk(squadMutex_);
         squadStatus_ = "Preparing squad...";
+        // The run's identity (design 05, P1): from here until the locked block that
+        // resets the runner, squadRun() names this run -- the same id the messages of
+        // the run carry (below), the same name and topic it was started with.
+        squadRunning_ = true;
+        squadName_ = name;
+        squadTopic_ = topic;
+        squadRunId_ = squadRunId;
     }
+    // Whatever leaves this function -- the normal path, an exception, or an early
+    // return somebody adds later -- the identity is cleared. The normal path also
+    // clears it in the same locked block that resets the runner; this guard only
+    // catches the ways out that skip that block.
+    struct SquadRunEnd {
+        Engine* self;
+        ~SquadRunEnd() { self->clearSquadRun(); }
+    } squadRunEnd{this};
     // The main loop is Idle during a squad phase, so the state has to be
     // reported from here or the host would show "idle" while a debate runs.
     if (terminalStatusEnabled_) terminal_status::working("squad: " + name);
@@ -600,6 +615,10 @@ bool Engine::runSquadBlocking(const std::string& name, const std::string& topic,
         std::lock_guard<std::mutex> lk(squadMutex_);
         squadRunner_.reset();
         squadStatus_.clear();
+        squadRunning_ = false;
+        squadName_.clear();
+        squadTopic_.clear();
+        squadRunId_.clear();
     }
     if (terminalStatusEnabled_) terminal_status::done("squad: " + name + " finished");
     if (onTurnComplete) onTurnComplete();

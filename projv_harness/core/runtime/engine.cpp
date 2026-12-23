@@ -456,6 +456,24 @@ std::string Engine::squadStatus() const {
     return squadStatus_;
 }
 
+Engine::SquadRunSnapshot Engine::squadRun() const {
+    std::lock_guard<std::mutex> lk(squadMutex_);
+    SquadRunSnapshot out;
+    out.running = squadRunning_;
+    out.name = squadName_;
+    out.topic = squadTopic_;
+    out.runId = squadRunId_;
+    return out;
+}
+
+void Engine::clearSquadRun() {
+    std::lock_guard<std::mutex> lk(squadMutex_);
+    squadRunning_ = false;
+    squadName_.clear();
+    squadTopic_.clear();
+    squadRunId_.clear();
+}
+
 std::vector<AgentStatus> Engine::squadAgentStatuses() const {
     std::lock_guard<std::mutex> lk(squadMutex_);
     if (!squadRunner_) return {};

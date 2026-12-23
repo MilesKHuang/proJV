@@ -74,6 +74,10 @@ if (!h.ok()) return 1;                                // h.error() 会说为什�
 | `h.state()` / `todo()` / `tasks()` / `transcriptSince(id)` | UI 要画的那几个值 |
 | `h.cancel()` / `turns()` / `pendingCount()` / `turnFailed()` | 控制和轮询 |
 | `h.listSquads()` / `listSkills()` / `use(tool)` | 装了哪些东西，以及中途加一个宿主工具 |
+| `h.squadRun()` | 正在跑的那次 squad：`running`、squad 名、topic，以及盖在该 run 每条消息上的 `runId`（"squad-<epoch-ms>"，`ChatItem::squadRunId`） |
+
+`h.squadRun()` 是只读快照（`projv::SquadRunView`）。一个会话同一时刻至多一个 squad，所以它描述
+的是当前这次 run 而不是历史：从 run 开始到结束（完成、取消、失败或零事件）字段都有值，不跑时为空。
 
 两个刻度必须分开：`approvalMode`（判多严）和 `onApproval*`（谁回答）。`ask()` 永远不走斜杠那一层；
 只有 `activate()` 会拼命令串；`submit()` 是唯一的解析点。

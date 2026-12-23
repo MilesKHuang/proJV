@@ -59,24 +59,46 @@ struct Wish {
 
 namespace wish_mode {
 
-// The line a wish gets after its FIRST pass with no tool call. State, not a verdict:
+// The tools whose success counts as progress in a wish pass (design 05, P3-1). Every
+// tool is work EXCEPT the bookkeeping ones: rewriting the plan (update_todo),
+// recording a decision (wish_decide), ending the wish (wish_block) and editing the
+// note file (update_memory) change no work product. Counting them was how
+// "update_todo pass, empty pass, update_todo pass ..." kept idleRounds at 0 until
+// the 50-pass ceiling.
+inline bool isWorkTool(const std::string& name) {
+    return name != "update_todo" && name != "wish_decide" && name != "wish_block" &&
+           name != "update_memory";
+}
+
+// Does one tool call count as a wish pass's progress? A work tool that SUCCEEDED:
+// the bookkeeping tools do not count, and a call that answered "Error: ..." did
+// nothing either. The one place Agent::executeToolInner asks.
+inline bool countsAsProgress(const std::string& toolName, bool isError) {
+    return !isError && isWorkTool(toolName);
+}
+
+// The line a wish gets after its FIRST pass with no progress. State, not a verdict:
 // the earlier wording ("nothing advanced", "not progress", "take the next action now")
 // read as an accusation to a model that was thinking, and it answered by inventing
 // work -- measured: ten passes in a row, none of them needed.
+//
+// "No progress" means no WORK tool ran (isWorkTool): a pass that only edited the
+// checklist or the memory file moved no work product.
 //
 // The ending rule ("a second pass ends the wish") is told ONLY when nothing is open.
 // A model with a live checklist must not be pressured by a countdown; a model whose
 // list is clear gets the one fact it needs to stop cleanly. `todoOpen` is the caller's
 // hasUnfinishedTodo(), `todo` the remaining list (may be empty).
 inline std::string idleNudge(bool todoOpen, const std::string& todo) {
-    std::string nudge = "[wish] This pass ended without a tool call.";
+    std::string nudge =
+        "[wish] This pass did no work: no work tool ran (changing the checklist is not work).";
     if (todoOpen && !todo.empty()) nudge += " Still open:\n" + todo;
     nudge += "\nCall update_todo(action=\"done\") if the work is finished; otherwise continue.";
-    if (!todoOpen) nudge += "\nA second pass without a tool call ends the wish.";
+    if (!todoOpen) nudge += "\nA second pass without work ends the wish.";
     return nudge;
 }
 
-// Two idle passes in a row: the model produced no tool call twice, so no amount of
+// Two passes in a row without real progress (no work tool succeeded): no amount of
 // further passes will advance the TODO. Reported with the remaining checklist.
 // The FIRST idle pass is not silent any more: the turn chain injects one state line
 // (idleNudge above), because a model that is only talking cannot tell from its own

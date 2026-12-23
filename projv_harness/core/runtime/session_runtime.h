@@ -46,8 +46,8 @@ using SquadAgentState = projv::SquadAgentState;
 using PendingApproval = projv::PendingApproval;
 using TodoView = projv::TodoView;
 using McpServerState = projv::McpServerState;
+using SquadRunView = projv::SquadRunView;
 using WishView = projv::WishView;
-
 class SessionRuntime {
   public:
     // What a pane is. The workspace is the instance identity (one pane = one workspace =
@@ -119,6 +119,8 @@ class SessionRuntime {
     std::vector<AgentStatus> squadAgentStatuses() const;
     std::string squadsDir() const;    std::vector<SquadAgentState> squadAgents() const;
     std::string squadStatus() const;
+    // The squad run this session is executing right now (running / name / topic / runId).
+    SquadRunView squadRun() const;
     std::vector<std::string> installedSquads() const;
     const std::vector<skill_index::Doc>& skillDocs() const { return skillDocs_; }
     const ToolPaths& toolPaths() const { return toolPaths_; }

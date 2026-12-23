@@ -75,6 +75,12 @@ if (!h.ok()) return 1;                                // h.error() says why
 | `h.state()` / `todo()` / `tasks()` / `transcriptSince(id)` | the values a UI paints |
 | `h.cancel()` / `turns()` / `pendingCount()` / `turnFailed()` | control and polling |
 | `h.listSquads()` / `listSkills()` / `use(tool)` | what is installed, and adding a host tool mid-session |
+| `h.squadRun()` | the squad run in flight: `running`, the squad's name, its topic, and the `runId` ("squad-<epoch-ms>") stamped on every message the run writes (`ChatItem::squadRunId`) |
+
+`h.squadRun()` is a read-only snapshot (`projv::SquadRunView`). One session runs at most one squad
+at a time, so it describes the current run, not history: all fields are set from the moment the
+run starts until it ends (done, cancelled, failed or with no events at all), and empty while
+nothing runs.
 
 Two dials are separate and must stay so: `approvalMode` (how strict the policy is) and
 `onApproval*` (who answers). `ask()` never goes through the slash layer; only `activate()` builds a

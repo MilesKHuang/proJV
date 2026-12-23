@@ -461,6 +461,19 @@ struct SquadAgentState {
     int messages = 0;
 };
 
+// The squad run this session is executing right now (read-only snapshot).
+// `running` is true from the moment the run starts until the run ends (done, cancelled,
+// failed or with no events at all); name / topic / runId are what it was started with
+// and are empty when nothing runs. runId is the "squad-<epoch-ms>" the run stamps on
+// every message it writes (ChatItem::squadRunId), so a host can bind a card to the run.
+// One session runs at most one squad at a time, so this is the current run, not history.
+struct SquadRunView {
+    bool running = false;
+    std::string name;   // installed squad folder name ("bigbang")
+    std::string topic;  // the topic this run was started with
+    std::string runId;  // "squad-<epoch-ms>", the id on the run's messages
+};
+
 // One MCP server, for the settings dialog.
 struct McpServerState {
     std::string name;
@@ -551,6 +564,8 @@ class Harness {
     // Squad rows for a dock, and the squads installed in this session's directory.
     std::vector<SquadAgentState> squadAgents() const;
     std::string squadStatus() const;
+    // The squad run this session is executing right now (running / name / topic / runId).
+    SquadRunView squadRun() const;
     std::vector<std::string> installedSquads() const;
     // MCP servers this session knows about, for a settings dialog.
     std::vector<McpServerState> mcpServers() const;

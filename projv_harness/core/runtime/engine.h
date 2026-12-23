@@ -301,6 +301,18 @@ class Engine {
     std::vector<std::string> installedSquads() const;
     std::string squadStatus() const;
     std::vector<AgentStatus> squadAgentStatuses() const;
+    // The squad run this session is executing right now (read-only snapshot): the
+    // identity runSquadBlocking stamps on every message of the run. `running` is true
+    // from the moment the run starts until the same locked block that resets the
+    // runner; name / topic / runId are what the run was started with and are empty
+    // while nothing runs. One struct so the four fields are read at one instant.
+    struct SquadRunSnapshot {
+        bool running = false;
+        std::string name;  // installed squad folder name ("bigbang")
+        std::string topic; // the topic this run was started with
+        std::string runId; // "squad-<epoch-ms>", the id stamped on the run's messages
+    };
+    SquadRunSnapshot squadRun() const;
     // Saved sessions, newest first. `title` is the database's (may be empty);
     // view_model::formatSessionRow decides what a picker shows, so the TUI and the
     // studio cannot drift on it.
@@ -518,6 +530,16 @@ class Engine {
     std::shared_ptr<SquadRunner> squadRunner_;
     std::string squadStatus_;
     mutable std::mutex squadMutex_;
+    // What runSquadBlocking is executing right now (design 05, P1). Set under
+    // squadMutex_ right before the runner is published, cleared in the same locked
+    // block that resets the runner -- and by the scope guard for any exit that skips
+    // that block. Identity only: no events, no state stream.
+    bool squadRunning_ = false;
+    std::string squadName_;
+    std::string squadTopic_;
+    std::string squadRunId_;
+    // Clears the four fields above under squadMutex_ (idempotent).
+    void clearSquadRun();
 
     std::vector<ModelInfo> availableModels_;
     mutable std::mutex modelsMutex_;
