@@ -178,11 +178,9 @@ bool hitBoxP(const void* id, int slot, const Rect& box, bool* hovered = nullptr)
 float lineH(const Metrics& m) {
     return tokens::linePx(m, Type::Small);
 }
+
 float rowH(const Metrics& m) {
     return lineH(m) + 2.0f * tokens::spacePx(m, Space::Xs);
-}
-float chipW(const Metrics& m, const std::string& label) {
-    return ui::measure(m, label, Type::Small, false) + 2.0f * tokens::spacePx(m, Space::Sm);
 }
 
 // A small clickable chip (an agent, a chip): surface + hairline + pill radius.
@@ -792,6 +790,7 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
     // A bubble drawn the way the chat pane draws one (drawChatRow): an auto-height
     // child on the theme's bubble background, the same radius and padding tokens, the
     // kind word above the wrapped text -- not a hand-rolled box with a colour edge.
+    int mdSeq = 0; // stable block id per bubble (the markdown surface caches by id)
     auto bubble = [&](const std::string& kind, const std::string& body, ImU32 kindCol) {
         ImGui::SetCursorScreenPos(ImVec2(x, y));
         ImGui::PushStyleColor(ImGuiCol_ChildBg,
@@ -805,7 +804,8 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                               ImGuiWindowFlags_NoScrollWithMouse)) {
             ui::text(m, kind, kindCol, Type::Caption);
             ImGui::Dummy(ImVec2(1.0f, tokens::spacePx(m, Space::Xs)));
-            drawChatMarkdown(body.empty() ? std::string("(empty)") : body,
+            drawChatMarkdown(500000 + (mdSeq++) * 10,
+                             body.empty() ? std::string("(empty)") : body,
                              std::max(1.0f, ImGui::GetContentRegionAvail().x));
         }
         ImGui::EndChild();
@@ -929,7 +929,6 @@ void drawSquadWindow(App& app, const Frame& frame) {
     const ui::Palette p = ui::palette();
     const SquadRunView run = app.squadRun();
     const bool runMode = run.running || ui.demoLive;
-    const float pad = tokens::spacePx(m, Space::Md);
     const float small = tokens::spacePx(m, Space::Xs);
     const float gap = tokens::spacePx(m, Space::Sm);
     const float padY = gap;

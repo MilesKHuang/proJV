@@ -129,7 +129,8 @@ ShotArgs shotWanted(int argc, char** argv) {
                 a.wish = std::atoi(argv[i + 1]);
         } else if (std::strcmp(argv[i], "--demo-squad") == 0) {
             a.squad = "bigbang";
-            if (i + 1 < argc && argv[i + 1][0] != '-') a.squad = argv[i + 1];        } else if (std::strcmp(argv[i], "--tab") == 0) {
+            if (i + 1 < argc && argv[i + 1][0] != '-') a.squad = argv[i + 1];
+        } else if (std::strcmp(argv[i], "--tab") == 0) {
             if (i + 1 < argc) a.tab = argv[i + 1];
         } else if (std::strcmp(argv[i], "--demo-squad-live") == 0) {
             a.squadLive = true;

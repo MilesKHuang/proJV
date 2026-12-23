@@ -37,7 +37,9 @@ actions::State actionState(const App& app);
 void drawModals(App& app);
 
 // One markdown block drawn by the chat's own text surface (the "bubble area" renderer).
-void drawChatMarkdown(const std::string& text, float width);
+// The block id must be STABLE across frames (the surface caches the layout by id): the
+// Squad window's bubbles use the 500000+ id space, apart from the chat rows' ids.
+void drawChatMarkdown(int blockId, const std::string& text, float width);
 
 // The bands of the main window for one frame, plus the metrics they were
 // resolved at. Published so the composer and the modals can align to the same
