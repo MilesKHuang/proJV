@@ -1816,6 +1816,11 @@ void drawFrame(App& app) {
     ui::setZoom(ui::zoom()); // re-assert FontScaleMain; metrics already cover it
 
     const ImGuiViewport* vp = ImGui::GetMainViewport();
+    // The shell is the main window's own content, never a platform window: with
+    // multi-viewport on, ImGui compares the window rect with the main viewport's
+    // and a 1-px rounding difference made ##projv its own OS window (an extra
+    // full-screen "ImGui Platform" window behind the real one). Pin it.
+    ImGui::SetNextWindowViewport(vp->ID);
     ImGui::SetNextWindowPos(vp->WorkPos);
     ImGui::SetNextWindowSize(vp->WorkSize);
     // The window itself has no padding: every band is placed by the frame, which

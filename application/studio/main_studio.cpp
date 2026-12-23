@@ -198,6 +198,55 @@ void setImeData(ImGuiContext*, ImGuiViewport*, ImGuiPlatformImeData* data) {
     ImmReleaseContext(g_hwnd, himc);
 }
 
+// ---- multi-viewport hooks (Win32 + OpenGL) ---------------------------------
+// Win32+OpenGL is the one backend pair imgui cannot finish by itself: the Win32
+// backend creates the second window and the OpenGL3 one draws into whatever context
+// is current, but the pixel format on the new window's DC, the wglMakeCurrent switch
+// and its SwapBuffers are the app's job (imgui example_win32_opengl3: "Win32+GL
+// needs specific hooks for viewport"). Without them the Squad window is created,
+// nothing is drawn into it (black), and the main window stops answering because
+// RenderPlatformWindowsDefault clears and paints the secondary viewport into the
+// MAIN back buffer.
+struct ViewportWgl {
+    HDC hdc = nullptr;
+};
+
+void viewportCreateWindow(ImGuiViewport* viewport) {
+    HWND hwnd = static_cast<HWND>(viewport->PlatformHandle);
+    ViewportWgl* data = new ViewportWgl();
+    data->hdc = GetDC(hwnd);
+    PIXELFORMATDESCRIPTOR pfd = {};
+    pfd.nSize = sizeof(pfd);
+    pfd.nVersion = 1;
+    pfd.dwFlags = PFD_DRAW_TO_WINDOW | PFD_SUPPORT_OPENGL | PFD_DOUBLEBUFFER;
+    pfd.iPixelType = PFD_TYPE_RGBA;
+    pfd.cColorBits = 32;
+    pfd.cDepthBits = 24;
+    pfd.cStencilBits = 8;
+    const int pf = ChoosePixelFormat(data->hdc, &pfd);
+    if (pf) SetPixelFormat(data->hdc, pf, &pfd);
+    viewport->RendererUserData = data;
+}
+
+void viewportDestroyWindow(ImGuiViewport* viewport) {
+    ViewportWgl* data = static_cast<ViewportWgl*>(viewport->RendererUserData);
+    if (!data) return;
+    if (data->hdc && viewport->PlatformHandle)
+        ReleaseDC(static_cast<HWND>(viewport->PlatformHandle), data->hdc);
+    delete data;
+    viewport->RendererUserData = nullptr;
+}
+
+void viewportRenderWindow(ImGuiViewport* viewport, void*) {
+    ViewportWgl* data = static_cast<ViewportWgl*>(viewport->RendererUserData);
+    if (data && data->hdc && g_hglrc) wglMakeCurrent(data->hdc, g_hglrc);
+}
+
+void viewportSwapBuffers(ImGuiViewport* viewport, void*) {
+    ViewportWgl* data = static_cast<ViewportWgl*>(viewport->RendererUserData);
+    if (data && data->hdc) ::SwapBuffers(data->hdc);
+}
+
 LRESULT WINAPI wndProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     const LRESULT handled = ImGui_ImplWin32_WndProcHandler(hwnd, msg, w, l);
     // Probe the raw message path: without this I could not tell "the key map is
@@ -514,7 +563,7 @@ int runStudio(int argc, char** argv) {
                      mi.rcWork.bottom - mi.rcWork.top, mi.rcWork.left, mi.rcWork.top);
     }
 
-    ImGui_ImplWin32_Init(g_hwnd);
+    ImGui_ImplWin32_InitForOpenGL(g_hwnd);
     if (std::getenv("PROJV_STUDIO_DEBUG_LAYOUT")) {
         // A silently failed Init leaves BackendPlatformUserData null, and then EVERY key is
         // dropped by the WndProc handler while the window still paints. That bug is fixed;
@@ -529,6 +578,15 @@ int runStudio(int argc, char** argv) {
         }
     }
     ImGui_ImplOpenGL3_Init("#version 130");
+    if (io.ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
+        // See viewportCreateWindow: Win32+GL needs these four hooks or a second
+        // window comes up black and the main one stops taking input.
+        ImGuiPlatformIO& pio = ImGui::GetPlatformIO();
+        pio.Renderer_CreateWindow = viewportCreateWindow;
+        pio.Renderer_DestroyWindow = viewportDestroyWindow;
+        pio.Platform_RenderWindow = viewportRenderWindow;
+        pio.Renderer_SwapBuffers = viewportSwapBuffers;
+    }
 
     studio_theme::applyStyle();
     // Metrics ONCE, scaled by the monitor DPI. ImGui does not scale its sizes with
