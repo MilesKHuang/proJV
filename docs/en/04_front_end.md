@@ -158,7 +158,10 @@ screenshot can show that state.
 ## 7. The Squad window, the run card, and the wish cards
 
 - **Squad window** (design 05, P2): the chat rail's fifth round button (`Icon::Squad`, not in the
-  actions table) opens a floating panel. While the active pane's squad runs it is the **Run** view —
+  actions table) opens the Squad window. It is a window of its own: ImGui multi-viewport is on in
+  the window (and off in a `--screenshot` run, where it floats inside the main one), so the Squad
+  window gets its own OS window with its own title bar. While the active pane's squad runs it is
+  the **Run** view —
   the definition frozen when the run was first seen, the live `squadStatus()` line, the current step
   lit by matching its `progress` template; otherwise **Edit** — the selected squad's `config.json`
   read through `SquadConfig::loadFromJson` and re-read when its files' signature changes (once a

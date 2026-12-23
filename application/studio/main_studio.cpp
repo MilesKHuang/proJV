@@ -7,8 +7,9 @@
 //             defect, not a configuration problem) + an SDL GL context
 //   Both    : imgui_impl_opengl3 for rendering, so there is ONE render path.
 //
-// Viewports stay OFF (multi-viewport focus bugs come from moving windows to a
-// separate OS window). Docking is ON. The layout is the TUI's fixed one for now;
+// Docking is ON and multi-viewport is ON for a real window: the Squad window runs in
+// its own OS window (design 05, P2-1). A --screenshot run turns viewports off so the
+// frame is read back from one back buffer. The layout is the TUI's fixed one for now;
 // the dockspace host arrives with the blueprint editor (08.7).
 #include <chrono>
 #include <cstdio>
@@ -476,7 +477,14 @@ int runStudio(int argc, char** argv) {
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable; // D1: docking on
-    // No viewports (D1): one OS window, no focus surprises.
+    // The Squad window is a window of its own, not a panel painted over the chat:
+    // multi-viewport on, and a floating ImGui window never auto-merges into the main
+    // one -- it gets its own OS window (design 05, P2-1). A --screenshot run keeps
+    // viewports off: the frame is read back from the one main back buffer.
+    if (shot.path.empty()) {
+        io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+        io.ConfigViewportsNoAutoMerge = true;
+    }
     // NOT ConfigDpiScaleFonts: the studio scales its metrics itself (applyMetrics)
     // AND sets FontScaleDpi (studio_theme::loadFonts). Letting ImGui scale the atlas
     // as well multiplied the glyphs by the monitor scale twice -- at 150% every
@@ -605,6 +613,13 @@ int runStudio(int argc, char** argv) {
                      ((bg >> IM_COL32_B_SHIFT) & 0xFF) / 255.0f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
+            // The Squad window (and anything else with its own viewport) is rendered
+            // into its own OS window here; the call switches the current GL context.
+            ImGui::UpdatePlatformWindows();
+            ImGui::RenderPlatformWindowsDefault();
+            wglMakeCurrent(g_hdc, g_hglrc);
+        }
         if (!shot.path.empty()) {
             // The back buffer holds this frame until the swap, so read here, then
             // flip (OpenGL hands rows bottom-up) and write. No swap in shot mode:

@@ -673,23 +673,26 @@ void drawSquadWindow(App& app, const Frame& frame) {
     const SquadRunView run = app.squadRun();
     const bool runMode = run.running;
 
-    // A floating panel centred over the chat card.
+    // A window of its own, NOT a panel painted over the chat: with multi-viewport on
+    // (main_studio.cpp) a floating window never auto-merges into the main one, so this
+    // is its own OS window with an opaque background, a title bar and a close button.
+    // A --screenshot run turns viewports off; the same window then floats inside the
+    // main one, legible because it keeps its own background.
     const float w = std::min(std::max(420.0f, frame.chat.w - 80.0f), 780.0f * m.factor);
     const float h = std::min(std::max(300.0f, frame.chat.h - 60.0f), 640.0f * m.factor);
-    const float x = frame.window.x + (frame.window.w - w) * 0.5f;
-    const float y = frame.window.y + (frame.window.h - h) * 0.5f;
-    ImGui::SetCursorScreenPos(ImVec2(x, y));
-    ImGui::PushStyleColor(ImGuiCol_ChildBg, p.overlay);
-    ImGui::PushStyleColor(ImGuiCol_Border, p.border);
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, tokens::radiusPx(m, Radius::Md));
+    // First open: a spot that does not sit on the reading column (the right half of
+    // the main window). After that the user's own position and size are kept.
+    ImGui::SetNextWindowPos(ImVec2(frame.window.x + frame.window.w - w - 24.0f, frame.window.y + 84.0f),
+                            ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSize(ImVec2(w, h), ImGuiCond_FirstUseEver);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(360.0f * m.factor, 240.0f * m.factor),
+                                        ImVec2(1200.0f * m.factor, 1000.0f * m.factor));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
                         ImVec2(tokens::spacePx(m, Space::Md), tokens::spacePx(m, Space::Sm)));
-    ImGui::PushStyleVar(ImGuiStyleVar_ChildBorderSize, m.hairline);
-    const ImGuiChildFlags cf = ImGuiChildFlags_Borders | ImGuiChildFlags_AlwaysUseWindowPadding;
-    if (ImGui::BeginChild("##squadwin", ImVec2(w, h), cf)) {
+    if (ImGui::Begin("Squad", &ui.open)) {
         // --- title bar ---
         const std::string name = runMode ? run.name : ui.selected;
-        ImGui::TextUnformatted(("Squad - " + (name.empty() ? std::string("(none)") : name)).c_str());
+        ImGui::TextUnformatted((name.empty() ? std::string("(none)") : name).c_str());
         ImGui::SameLine();
         if (runMode) {
             ImGui::PushStyleColor(ImGuiCol_Text, studio_theme::field(&ThemeColors::statusRunning));
@@ -769,9 +772,8 @@ void drawSquadWindow(App& app, const Frame& frame) {
                                                        : "(no definition loaded yet)");
         }
     }
-    ImGui::EndChild();
-    ImGui::PopStyleVar(3);
-    ImGui::PopStyleColor(2);
+    ImGui::End();
+    ImGui::PopStyleVar();
 }
 
 } // namespace studio

@@ -215,6 +215,10 @@ int main(int argc, char** argv) {
     ImGuiIO& io = ImGui::GetIO();
     io.ConfigFlags |= ImGuiConfigFlags_NavEnableKeyboard;
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
+    // The Squad window runs in its own OS window (design 05, P2-1): multi-viewport on,
+    // floating windows never auto-merge into the main one (same as the Win32 half).
+    io.ConfigFlags |= ImGuiConfigFlags_ViewportsEnable;
+    io.ConfigViewportsNoAutoMerge = true;
     // Same rule as the Win32 front-end: the studio scales its own metrics
     // (applyMetrics) and sets FontScaleDpi (loadFonts), so ImGui must not scale the
     // atlas a second time. With both on, a 150% display drew every glyph at 2.25x
@@ -280,6 +284,11 @@ int main(int argc, char** argv) {
                      ((bg >> IM_COL32_B_SHIFT) & 0xFF) / 255.0f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
         ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData());
+        if (ImGui::GetIO().ConfigFlags & ImGuiConfigFlags_ViewportsEnable) {
+            ImGui::UpdatePlatformWindows();
+            ImGui::RenderPlatformWindowsDefault();
+            SDL_GL_MakeCurrent(window, gl); // the call switches the current GL context
+        }
         SDL_GL_SwapWindow(window);
 
         nextFrame += std::chrono::milliseconds(kFrameBudgetMs);
