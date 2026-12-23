@@ -277,7 +277,14 @@ void main() {
     vec3 n = normalize(vec3(gx, gy, 0.75));
     vec3 rd = normalize(vec3(uv, 3.0));
     vec3 rf = reflect(-rd, n);
-    vec3 rfr = refract(-rd, n, 1.0 / 1.4);
+    // refract() returns zero past the total-internal-reflection limit, and the sample
+    // jumps to base(0 + off) -- a hard seam that aliases under the linear upscale.
+    // Blend to the reflected direction over the last bit of k instead.
+    float eta = 1.0 / 1.4;
+    float cosi = dot(n, -rd);
+    float k = 1.0 - eta * eta * (1.0 - cosi * cosi);
+    vec3 rfr = refract(-rd, n, eta);
+    rfr = mix(rf, rfr, smoothstep(0.0, 0.06, k));
     vec3 off = vec3(uv * kDetail, t * kTemporal);
     vec3 col = base(rf - off) + base(rfr + off);
     col = max(col, vec3(0.0)) * 0.6;
@@ -452,10 +459,10 @@ void draw(App& app, const layout::Rect& chat) {
 
     // Composite through ImGui: the alpha is the vertex colour's, so the gradient sits
     // over the card fill and under every bubble (which keeps its own opaque surface).
-    float alpha = glow * 0.18f;
+    float alpha = glow * 0.09f;
     if (app.wishGlowDim()) alpha *= 0.60f;
     if (app.busy()) alpha *= 1.10f;
-    alpha = std::min(alpha, 0.26f);
+    alpha = std::min(alpha, 0.14f);
     const ImU32 tint = IM_COL32(255, 255, 255, static_cast<int>(alpha * 255.0f + 0.5f));
     ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(g.tex),
                                          ImVec2(chat.x, chat.y), ImVec2(chat.right(), chat.bottom()),
