@@ -246,6 +246,11 @@ class Engine {
     void cancel();
     bool isBusy() const { return busy_.load(); }
     size_t pendingCount() const;
+    // A host that keeps its OWN input queue (the SDK harness) tells the engine when a
+    // line was queued while a turn chain is running: the wish loop leaves at the next
+    // pass boundary instead of holding the queue until it ends. Thread-safe; the flag
+    // is consumed by the next driveQueue() and cleared when a line is submitted.
+    void noteHostPendingInput() { pendingInput_.store(true, std::memory_order_release); }
     // Pop one queued user line and start it. A front-end calls this once the
     // previous turn is over (TuiApp does it from its per-frame sync).
     void drainPendingQueue();
@@ -506,6 +511,9 @@ class Engine {
     int activePromptIndex_ = 0;
 
     std::vector<std::string> pendingQueue_;
+    // Set by a host that queues its own input (see noteHostPendingInput): a line is
+    // waiting, so the wish loop must leave at the next pass boundary.
+    std::atomic<bool> pendingInput_{false};
     std::thread agentThread_;
     // Signalled by the worker as its last statement, so an exit can tell "finished"
     // from "stuck" instead of blocking in join() forever.

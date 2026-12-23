@@ -109,7 +109,14 @@ Engine::DriverDecision Engine::driveTask() {
 // A queued user message outranks the wish. Leaving it until the wish finishes would
 // hide it for hours, so leave the loop here: the caller drains the queue and starts a
 // normal turn, and the wish state survives for it.
+//
+// Two queues can hold that message: the engine's own (a direct Engine host submitting
+// while busy) and the SDK harness's (SessionRuntime::submit -- the TUI and the studio).
+// The harness queue lives outside the engine, so it announces itself through
+// noteHostPendingInput(); without that a "/wish cancel" typed during a wish sat in the
+// harness queue until the wish ended, which read as "cancel does not work".
 Engine::DriverDecision Engine::driveQueue() {
+    if (pendingInput_.exchange(false, std::memory_order_acq_rel)) return DriverDecision::Break;
     return pendingCount() > 0 ? DriverDecision::Break : DriverDecision::Stop;
 }
 

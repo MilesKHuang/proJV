@@ -20,6 +20,8 @@
 #include "platform/app/paths.h"
 
 bool Engine::submit(const std::string& text) {    if (!agent_ || text.empty()) return false;
+    // A line is being submitted: any host-pending hint is consumed (this line IS it).
+    pendingInput_.store(false, std::memory_order_release);
 
     // Skills are injected only when the user asks for one (/skill <name> [text]).
     // The description match that used to run here decided on its own and injected

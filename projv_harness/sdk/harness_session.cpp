@@ -38,14 +38,21 @@ Harness::Impl::~Impl() {
 }
 
 void Harness::Impl::enqueue(Item item) {
+    bool busy = false;
     {
         std::lock_guard<std::mutex> lk(mutex);
         queue.push_back(std::move(item));
+        busy = working;
         if (!started) {
             started = true;
             worker = std::thread([this] { loop(); });
         }
     }
+    // A line queued while a turn chain is running (the TUI and the studio submit
+    // through here): tell the engine, so a wish loop leaves at its next pass boundary
+    // and this line -- "/wish cancel", say -- is the next thing to run. Without it the
+    // line waited in this queue until the whole wish ended.
+    if (busy) rt.noteHostPendingInput();
     wake.notify_all();
 }
 

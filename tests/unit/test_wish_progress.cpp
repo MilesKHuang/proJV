@@ -145,3 +145,48 @@ TEST_CASE("wish (sdk): a work tool that succeeds keeps the wish alive to the 50-
     std::error_code ec;
     fs::remove_all(dir, ec);
 }
+
+TEST_CASE("wish (sdk): /wish cancel queued while the wish runs stops it at the next pass") {
+    // The TUI and the studio submit through the harness queue (submitAsync). A line
+    // queued while the wish chain is running must break the loop at its next pass
+    // boundary; without that it waited in the harness queue until the whole wish
+    // ended, which read as "wish cancel does not work".
+    const fs::path dir = freshDir("cancel");
+    int toolCalls = 0;
+    int passes = 0;
+    projv::HarnessConfig cfg;
+    cfg.workspace = dir.string();
+    cfg.customTools.push_back(projv::CustomTool{
+        "tick", "does work", {}, [&toolCalls](const std::string&) {
+            ++toolCalls;
+            return std::string("ok");
+        }});
+    projv::Harness* hp = nullptr;
+    cfg.testResponder = [&passes, &hp](const std::vector<projv::TestMessage>& msgs) {
+        projv::TestReply r;
+        if (lastIsTool(msgs)) {
+            r.text = "done";
+            return r;
+        }
+        ++passes;
+        // After a few passes the user types the cancel line, the way the studio does.
+        if (passes == 3 && hp) hp->submitAsync("/wish cancel");
+        r.calls.push_back({"tick", "{}"});
+        return r;
+    };
+    projv::Harness h(cfg);
+    hp = &h;
+    REQUIRE(h.ok());
+    std::string notices;
+    h.onNotice = [&notices](const std::string& t) { notices += t + "\n"; };
+    REQUIRE(h.activate(projv::Func::Wish, "goal"));
+    h.waitIdle();
+
+    CHECK(notices.find("[wish] cancelled") != std::string::npos);
+    CHECK_FALSE(h.wish().active);
+    CHECK(passes < 10); // stopped at the pass boundary after the cancel, not at pass 50
+    CHECK(toolCalls < 50);
+
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+}
