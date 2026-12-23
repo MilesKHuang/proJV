@@ -132,8 +132,8 @@ Engine::DriverDecision Engine::driveWish() {
         // One line after the first pass with no tool call: state, not a verdict, and
         // the ending rule only when nothing is open (see wish_mode::idleNudge).
         if (w.idleRounds == 1)
-            agent_->setTurnNudge(wish_mode::idleNudge(agent_->hasUnfinishedTodo(),
-                                                      agent_->unfinishedTodoText()));
+            agent_->setTurnNudge(
+                wish_mode::idleNudge(agent_->hasUnfinishedTodo(), agent_->unfinishedTodoText()));
         return DriverDecision::Continue;
     }
     std::string msg = "**Wish stopped** (" + stop + ")\n";

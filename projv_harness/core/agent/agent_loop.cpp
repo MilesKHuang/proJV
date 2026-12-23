@@ -143,8 +143,9 @@ TurnResult Agent::runTurnLoop(const TurnParams& params, const TurnPolicy& policy
                 r.tools.clear();
                 r.toolChoice.clear();
             }
-            r.messages.push_back(Message::System("[tools left: " + std::to_string(left < 0 ? 0 : left) +
-                                                 "/" + std::to_string(maxIters) + "]"));
+            r.messages.push_back(
+                Message::System("[tools left: " + std::to_string(left < 0 ? 0 : left) + "/" +
+                                std::to_string(maxIters) + "]"));
         }
         // The --dump-request seam sees the request exactly as it will be sent, the
         // budget line and the tool strip included.

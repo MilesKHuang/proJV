@@ -128,7 +128,8 @@ inline std::string toolArgsHead(const std::string& args, size_t head = 400) {
     // then throws type_error.316 while serializing (the Android bridge aborted
     // with exactly that).
     size_t cut = head;
-    while (cut > 0 && (static_cast<unsigned char>(args[cut]) & 0xC0) == 0x80) --cut;
+    while (cut > 0 && (static_cast<unsigned char>(args[cut]) & 0xC0) == 0x80)
+        --cut;
     return args.substr(0, cut) + " ...(+" + std::to_string(args.size() - cut) + " chars)";
 }
 

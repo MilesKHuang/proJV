@@ -6,7 +6,6 @@
 #include <fstream>
 #include <sstream>
 
-
 namespace skill_index {
 
 namespace {

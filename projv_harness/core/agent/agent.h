@@ -47,7 +47,7 @@ class Agent {
 
     // Put this agent's own state tools (update_todo, wish_decide/wish_block) into the
     // table it was built with. The factory calls this once, on a table nobody else
-    // holds (design "Agent 工厂�?, §5.4); a caller that hands Agent a SHARED table
+    // holds (design "Agent 工厂化", §5.4); a caller that hands Agent a SHARED table�    // holds (design "Agent 工厂化", §5.4); a caller that hands Agent a SHARED table
     // has to call it too -- and then it owns the consequence, which is that the tools
     // now point at this agent's state for everyone using that table.
     void installStateTools();
@@ -579,8 +579,8 @@ class Agent {
     std::vector<ToolDefinition> roleToolDefs_;
     std::vector<std::string> roleWhitelist_;
     int roleMaxIters_ = 3;
-    int mainMaxIters_ = 0;        // main-turn tool budget; 0 = no budget
-    bool contextNotices_ = true;  // the 90% checkpoint and the "Context is at" warning
+    int mainMaxIters_ = 0;       // main-turn tool budget; 0 = no budget
+    bool contextNotices_ = true; // the 90% checkpoint and the "Context is at" warning
     int roleSubmitReserve_ = 0;
     std::string roleFinishFlag_;
     int roleMaxParallel_ = 16;

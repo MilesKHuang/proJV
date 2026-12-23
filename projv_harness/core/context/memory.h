@@ -47,8 +47,7 @@ std::string buildMemoryBlock(const std::string& file = std::string(),
 // -- pure core (tested without touching the disk) ------------------------
 // Parse `text`, drop the oldest items until every cap holds, and render the
 // [MEMORY] block. Empty when nothing is stored. `prompt` as in buildMemoryBlock.
-std::string buildBlockFromText(const std::string& text,
-                               const std::string& prompt = std::string());
+std::string buildBlockFromText(const std::string& text, const std::string& prompt = std::string());
 
 // Apply one update to the file's text and return the new text. `section` is
 // profile|doing|achievement, `action` is append|replace; `itemText` is one line

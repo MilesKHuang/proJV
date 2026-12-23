@@ -9,7 +9,6 @@
 #include <string>
 #include <vector>
 
-
 namespace {
 
 constexpr const char* PROJECT_CONTEXT_PREFIX =

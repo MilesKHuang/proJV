@@ -117,7 +117,8 @@ class SessionRuntime {
     TodoData copyTodoData() const;
     std::vector<bg_task::Snapshot> taskSnapshots() const;
     std::vector<AgentStatus> squadAgentStatuses() const;
-    std::string squadsDir() const;    std::vector<SquadAgentState> squadAgents() const;
+    std::string squadsDir() const;
+    std::vector<SquadAgentState> squadAgents() const;
     std::string squadStatus() const;
     // The squad run this session is executing right now (running / name / topic / runId).
     SquadRunView squadRun() const;

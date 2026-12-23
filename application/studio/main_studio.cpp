@@ -85,6 +85,7 @@ struct ShotArgs {
     std::string tab;            // --tab files: which left-column page the acceptance image shows
     int wish = -1;              // --demo-wish N: a fixed wish card (0 start, 1..3 stop, 4 cancel)
     std::string squad;          // --demo-squad NAME: the Squad window open on one definition
+    bool squadLive = false;     // --demo-squad-live: the Run view without a run (working/idle shot)
     bool composer = false;      // a chip and text in the composer: the strip and the field
     bool insert = false;        // the insert selector, open, for a layout shot
     bool palette = false;       // the visual system panel: theme cards over the editor
@@ -130,6 +131,8 @@ ShotArgs shotWanted(int argc, char** argv) {
             a.squad = "bigbang";
             if (i + 1 < argc && argv[i + 1][0] != '-') a.squad = argv[i + 1];        } else if (std::strcmp(argv[i], "--tab") == 0) {
             if (i + 1 < argc) a.tab = argv[i + 1];
+        } else if (std::strcmp(argv[i], "--demo-squad-live") == 0) {
+            a.squadLive = true;
         } else if (std::strcmp(argv[i], "--demo-composer") == 0) {
             a.composer = true;
         } else if (std::strcmp(argv[i], "--demo-insert") == 0) {
@@ -468,6 +471,7 @@ int runStudio(int argc, char** argv) {
     if (shot.agents) app.demoAgents(shot.agentCount);
     if (shot.wish >= 0) app.demoWish(shot.wish);
     if (!shot.squad.empty()) app.openSquadDemo(shot.squad);
+    if (shot.squadLive) app.demoSquadLive();
     if (shot.todo) app.demoTodo();
     if (shot.task) app.demoTask();
     // Which page of the left column the picture shows (the default is Sessions).

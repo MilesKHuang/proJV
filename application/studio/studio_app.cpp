@@ -86,7 +86,8 @@ App::App() = default;
 App::~App() {
     stopSampling();
     pendingInit_.clear(); // raw pointers: drop them before their owners
-    for (auto& slot : panes_) slot.reset();
+    for (auto& slot : panes_)
+        slot.reset();
 }
 
 // Answers for "there is no pane". Closing the last pane leaves the window with an
@@ -207,7 +208,8 @@ bool App::initialize() {
         std::vector<std::string> notes;
         const std::string path = statePath();
         if (readStudioState(path, &saved, &notes)) {
-            for (const std::string& n : notes) debugLogWarnf("[state] %s", n.c_str());
+            for (const std::string& n : notes)
+                debugLogWarnf("[state] %s", n.c_str());
             if (!saved.panes.empty()) restoreStudioState(saved);
         } else {
             // Missing is the normal first run; a file that IS there but cannot be used
@@ -260,8 +262,8 @@ void App::decorateWishCards(view_model::Screen& scr) {
         row.summary = card.hint;
         row.extra = card.reason; // the raw reason, for the hover
         row.children.clear();
-        auto addList = [&](const char* label, const std::vector<std::string>& items,
-                           bool dash, const char* suffix) {
+        auto addList = [&](const char* label, const std::vector<std::string>& items, bool dash,
+                           const char* suffix) {
             if (items.empty()) return;
             view_model::ChatRow child;
             child.kind = "wishlist";
@@ -297,11 +299,43 @@ std::string App::squadsDir() const {
 }
 
 std::string App::squadStatusText() const {
+    if (squadUi_.demoLive) return "Round 2/8 - proposals (Sheldon + Penny)";
     return runtime_ ? runtime_->squadStatus() : std::string();
 }
 
 std::vector<AgentStatus> App::squadAgentStatuses() const {
+    if (squadUi_.demoLive) {
+        // --demo-squad-live: a fixed live state for an acceptance picture (the same
+        // two-working-one-idle reading a mid-run window shows).
+        std::vector<AgentStatus> out;
+        const std::vector<SquadAgent>& agents = squadUi_.snapCfg.agents;
+        for (size_t i = 0; i < agents.size(); ++i) {
+            AgentStatus s;
+            s.id = agents[i].id;
+            s.displayName = agents[i].displayName;
+            if (i < 2) {
+                s.activity = AgentActivity::Working;
+                s.msgCount = static_cast<int>(2 - i);
+                s.statusMessage = i == 0 ? "drafting the proposal" : "reading the draft";
+            } else {
+                s.activity = AgentActivity::Idle;
+            }
+            out.push_back(std::move(s));
+        }
+        return out;
+    }
     return runtime_ ? runtime_->squadAgentStatuses() : std::vector<AgentStatus>{};
+}
+
+void App::demoSquadLive() {
+    // Acceptance only: show the Run view against the definition Edit already loaded.
+    SquadUiState& ui = squadUi_;
+    if (!ui.haveCfg) return;
+    ui.demoLive = true;
+    ui.snapCfg = ui.cfg;
+    ui.snapValid = true;
+    ui.snapRunId.clear();
+    ui.snapSignature = ui.signature;
 }
 
 void App::openSquadDemo(const std::string& name) {
@@ -320,6 +354,15 @@ void App::tickSquadUi(long long nowMs) {
             ui.lastRunId = run.runId;
             ui.lastRunName = run.name;
             ui.selected = run.name; // when it ends, Edit shows the squad that just ran
+        }
+        // The pane's own record of its last run: the fallback card and the card's
+        // name lookup read this, so the card never shows up in another pane.
+        if (active_ >= 0 && active_ < kMaxPanes && panes_[static_cast<size_t>(active_)]) {
+            Pane& ap = *panes_[static_cast<size_t>(active_)];
+            if (ap.lastSquadRunId != run.runId) {
+                ap.lastSquadRunId = run.runId;
+                ap.lastSquadRunName = run.name;
+            }
         }
         // Freeze the definition when the run is first seen (a window opened later in
         // the same run would take the then-current file; we take it at the first frame
@@ -399,7 +442,8 @@ void App::buildSquadCards(view_model::Source& s) {
             card.progress = runtime_ ? runtime_->squadStatus() : std::string();
             card.name = run.name;
         } else {
-            if (sysAll.find("finished after") != std::string::npos) card.status = "done";
+            if (sysAll.find("finished after") != std::string::npos)
+                card.status = "done";
             else if (sysAll.find("cancelled") != std::string::npos ||
                      sysAll.find("Cancelled") != std::string::npos)
                 card.status = "cancelled";
@@ -408,7 +452,7 @@ void App::buildSquadCards(view_model::Source& s) {
                 card.status = "stopped";
             else
                 card.status = "done";
-            if (squadUi_.lastRunId == card.runId) card.name = squadUi_.lastRunName;
+            if (pane.lastSquadRunId == card.runId) card.name = pane.lastSquadRunName;
         }
         // The deliverable: live, the on_converge output from the frozen definition
         // (and a document when there is none); from the database, the last document.
@@ -442,16 +486,18 @@ void App::buildSquadCards(view_model::Source& s) {
         squadCards_.push_back(std::move(card));
     }
     // A run that left no bubble to group (crash, zero events, or the first frames of a
-    // run before its first message) still gets its card: keyed by the run id the
-    // session last saw, running while it runs, otherwise stopped with 0 items.
-    if (!squadUi_.lastRunId.empty()) {
+    // run before its first message) still gets its card: keyed by the run id THIS pane
+    // last saw (Pane::lastSquadRunId, not a window-wide one: with that, monica's
+    // cancelled card appeared in the esp32_pet pane right after a pane switch),
+    // running while it runs, otherwise stopped with 0 items.
+    if (!pane.lastSquadRunId.empty()) {
         bool seen = false;
         for (const SquadCardData& c : squadCards_)
-            if (c.runId == squadUi_.lastRunId) seen = true;
+            if (c.runId == pane.lastSquadRunId) seen = true;
         if (!seen) {
             SquadCardData card;
-            card.runId = squadUi_.lastRunId;
-            card.name = squadUi_.lastRunName;
+            card.runId = pane.lastSquadRunId;
+            card.name = pane.lastSquadRunName;
             const SquadRunView live = squadRun();
             if (live.running && live.runId == card.runId) {
                 card.running = true;
@@ -873,8 +919,8 @@ void App::absorbFacts(Pane& pane) {
     if (changed || pane.titleDirty.exchange(false)) {
         // The title is read from the database every time the session moved or a turn
         // ended: the database is the truth, the pane and the manifest keep a snapshot.
-        const std::string title = pane.sessionPath.empty() ? std::string()
-                                                           : readSessionTitle(pane.sessionPath);
+        const std::string title =
+            pane.sessionPath.empty() ? std::string() : readSessionTitle(pane.sessionPath);
         if (title != pane.sessionTitle) {
             pane.sessionTitle = title;
             changed = true;
@@ -1074,8 +1120,8 @@ void App::ensureDaily() {
         // scheduler, right after this hook) opens the new one. Nothing may be submitted
         // in between -- a lazy-create would land in the sessions dir instead of the
         // day's file.
-        dailyRt_->newChat();   // through the runtime: its onSessionReset clears the view
-        applyDailyPrompt();    // newChat re-seeds the role; this re-reads prompt.md
+        dailyRt_->newChat(); // through the runtime: its onSessionReset clears the view
+        applyDailyPrompt();  // newChat re-seeds the role; this re-reads prompt.md
     };
     dailySched_->onNotice = [this](const std::string& text) { dailyNotices_.push_back(text); };
     dailyReady_ = true;
@@ -1229,7 +1275,7 @@ bool App::closePane(int index) {
         if (next >= 0) {
             showingDaily_ = true; // so activatePane sees a focused-slot change
             active_ = -1;
-            activatePane(next);   // wakes it if it was asleep, and writes the manifest
+            activatePane(next); // wakes it if it was asleep, and writes the manifest
         } else {
             showingDaily_ = true;
             active_ = -1;
@@ -1265,8 +1311,7 @@ void App::fillSource() {
     s.version = PROJV_VERSION;
     s.modal = modal_;
     s.dock = dock_;
-    s.phase =
-        demoBusy_ ? AgentPhase::ExecutingTools : phaseOf(runtime_);
+    s.phase = demoBusy_ ? AgentPhase::ExecutingTools : phaseOf(runtime_);
     s.busy = busy() || demoBusy_;
     s.spinnerFrame = spinnerFrame_;
     s.model = runtime_ ? runtime_->config().model : std::string();
@@ -1560,8 +1605,7 @@ void App::fillModalSource(view_model::Source& s) {
         s.approval.visible = true;
         s.approval.title = "COMMAND APPROVAL";
         s.approval.intro = "This command deletes or overwrites files:";
-        const PendingApproval pending =
-            runtime_ ? runtime_->pendingApproval() : PendingApproval{};
+        const PendingApproval pending = runtime_ ? runtime_->pendingApproval() : PendingApproval{};
         std::string cmd = pending.command;
         s.approval.command = cmd.empty() ? "(arguments unreadable)" : cmd;
         const auto files = approval_logic::extractDeleteFiles(cmd);
@@ -1941,13 +1985,13 @@ std::vector<SessionInfo> App::sessionInfos() const {
 }
 
 void App::listMove(int delta) {
-    const int count = modal_ == "open"      ? static_cast<int>(listPaths_.size())
-                      : modal_ == "model"   ? static_cast<int>(modelRows_.size())
-                      : modal_ == "palette" ? static_cast<int>(themeRows_.size())
-                      : modal_ == "mcp"     ? [&] {
-                            return runtime_ ? static_cast<int>(runtime_->mcpServers().size()) : 0;
-                        }()
-                                            : 0;
+    const int count =
+        modal_ == "open"      ? static_cast<int>(listPaths_.size())
+        : modal_ == "model"   ? static_cast<int>(modelRows_.size())
+        : modal_ == "palette" ? static_cast<int>(themeRows_.size())
+        : modal_ == "mcp"
+            ? [&] { return runtime_ ? static_cast<int>(runtime_->mcpServers().size()) : 0; }()
+            : 0;
     if (modal_ == "palette" && paletteEdit_) {
         const int n = static_cast<int>(themeColorFields().size());
         if (n > 0) themeSelect((themeField_ + delta + n) % n);
@@ -2562,7 +2606,8 @@ void App::demoSleep() {
         {"E:\\WS\\projV-main", "修 USB 描述符"},
         {"E:\\WS\\notes", ""},
     };
-    for (int i = 0; i < kMaxPanes; ++i) panes_[static_cast<size_t>(i)].reset();
+    for (int i = 0; i < kMaxPanes; ++i)
+        panes_[static_cast<size_t>(i)].reset();
     pendingInit_.clear();
     int slot = 0;
     for (const auto& r : rows) {
@@ -2593,20 +2638,18 @@ void App::demoWish(int variant) {
     std::string notice;
     switch (variant) {
     case 1:
-        notice =
-            "**Wish stopped** (todo:done)\n"
-            "\nDecisions taken for you:\n- use the existing ring buffer\n- keep the 5 V regulator\n";
+        notice = "**Wish stopped** (todo:done)\n"
+                 "\nDecisions taken for you:\n- use the existing ring buffer\n- keep the 5 V "
+                 "regulator\n";
         break;
     case 2:
-        notice =
-            "**Wish stopped** (blocked: the release signing key is missing)\n"
-            "\nDecisions taken for you:\n- use SQLite -- zero install\n- C++17, not C++20\n"
-            "\nStill open:\n- [ ] sign the build\n- [ ] upload the artefact\n";
+        notice = "**Wish stopped** (blocked: the release signing key is missing)\n"
+                 "\nDecisions taken for you:\n- use SQLite -- zero install\n- C++17, not C++20\n"
+                 "\nStill open:\n- [ ] sign the build\n- [ ] upload the artefact\n";
         break;
     case 3:
-        notice =
-            "**Wish stopped** (idle: two passes without real progress)\n"
-            "\nDecisions taken for you:\n- retry with the smaller buffer\n";
+        notice = "**Wish stopped** (idle: two passes without real progress)\n"
+                 "\nDecisions taken for you:\n- retry with the smaller buffer\n";
         break;
     case 4:
         notice = "[wish] cancelled. The TODO list and the recorded decisions are kept.";
@@ -2900,10 +2943,12 @@ void App::tick() {
         wishGlowMs_ = nowMs;
         if (dt < 0) dt = 0;
         const bool wishing = demoWishGlow_ || (runtime_ && runtime_->wishActive());
-        const WishView w = (wishing && runtime_ && runtime_->wishActive()) ? runtime_->wish() : WishView{};
+        const WishView w =
+            (wishing && runtime_ && runtime_->wishActive()) ? runtime_->wish() : WishView{};
         wishGlowDim_ = wishing && w.idleRounds >= 1;
         const float target = wishing ? 1.0f : 0.0f;
-        const float step = static_cast<float>(std::min<long long>(dt, 1000)) / (wishing ? 400.0f : 600.0f);
+        const float step =
+            static_cast<float>(std::min<long long>(dt, 1000)) / (wishing ? 400.0f : 600.0f);
         if (wishGlow_ < target)
             wishGlow_ = std::min(target, wishGlow_ + step);
         else if (wishGlow_ > target)

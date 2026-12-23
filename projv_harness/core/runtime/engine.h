@@ -255,10 +255,10 @@ class Engine {
     // previous turn is over (TuiApp does it from its per-frame sync).
     void drainPendingQueue();
 
-    // Idle housekeeping, called from the same per-frame place as    // drainPendingQueue: a background task finished and nothing else is going on,
-    // so start a turn for it -- the model reads the output and carries the work
-    // on. Silent while a turn runs (that turn reports at its own round boundary)
-    // and while a user line is queued (the user's turn carries the report).
+    // Idle housekeeping, called from the same per-frame place as    // drainPendingQueue: a
+    // background task finished and nothing else is going on, so start a turn for it -- the model
+    // reads the output and carries the work on. Silent while a turn runs (that turn reports at its
+    // own round boundary) and while a user line is queued (the user's turn carries the report).
     void wakeForFinishedTasks();
     // Whether a finished background task is waiting to be reported. A host that owns the
     // turn pump (the SDK) asks this instead of calling wakeForFinishedTasks(), because

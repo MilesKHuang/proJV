@@ -115,10 +115,16 @@ enum class SlotState { Empty, Sleeping, Awake };
 enum class LeftTab { Sessions, Files };
 
 struct Pane {
-    int id = 0;                               // slot index 0..kMaxPanes-1
-    SlotState slot = SlotState::Awake;        // Empty never has a Pane object
-    std::string sessionPath;                  // absolute .db path of the current session, "" = none yet
-    std::string sessionTitle;                 // session_meta.title, "" = shown as "New session"
+    int id = 0;                        // slot index 0..kMaxPanes-1
+    SlotState slot = SlotState::Awake; // Empty never has a Pane object
+    std::string sessionPath;           // absolute .db path of the current session, "" = none yet
+    std::string sessionTitle;          // session_meta.title, "" = shown as "New session"
+    // The last squad run THIS pane saw. Per pane on purpose: with one window-wide
+    // lastRunId the zero-bubble fallback card (buildSquadCards) was built into
+    // whichever pane became active next -- monica's cancelled card surfaced in the
+    // esp32_pet pane after a pane switch.
+    std::string lastSquadRunId;
+    std::string lastSquadRunName;
     // This pane's child-process runner, created with the pane and destroyed with it.
     // ONE PER PANE, on purpose, and it does NOT weaken the runner's own invariant:
     // a runner still runs exactly one child at a time and holds its lock for the
@@ -187,7 +193,7 @@ struct Pane {
     // model wrote has landed. The callbacks only set these; tick() on the UI thread
     // absorbs them into sessionPath / sessionTitle and writes the manifest.
     std::mutex factMutex;
-    std::string seenSession;     // TurnStart.session: the .db file name without extension
+    std::string seenSession; // TurnStart.session: the .db file name without extension
     bool sessionFactSeen = false;
     std::atomic<bool> titleDirty{false};
 
@@ -262,6 +268,8 @@ class App {
     // --demo-squad <name>: open the Squad window on one squad (Edit mode) for a
     // screenshot run. Display only.
     void openSquadDemo(const std::string& name);
+    // --demo-squad-live: the Run view (working/idle state) without a real run.
+    void demoSquadLive();
     // The squad run in flight on the active pane's runtime (running/named empty otherwise).
     SquadRunView squadRun() const;
     std::vector<std::string> installedSquads() const;
@@ -363,7 +371,7 @@ class App {
     // below them. Default Sessions on every start; nothing is persisted.
     LeftTab leftTab() const { return leftTab_; }
     void setLeftTab(LeftTab tab) { leftTab_ = tab; }
-    // The three draggable sizes (design 08.7 §4). Read through these, never from
+    // The three draggable sizes (design 08.7 sec. 4). Read through these, never from
     // the fields: the getters are the only thing computeFrame and the drag handles
     // share, and a default of 0 for the dock means "whatever the tokens say".
     float leftWidthFrac() const { return leftWidthFrac_; }
@@ -705,8 +713,8 @@ class App {
     float leftWidthFrac_ = 0.26f; // left column as a share of the content width
     float dockWidthPx_ = 0.0f;    // 0 = the design token's dock width
     LeftTab leftTab_ = LeftTab::Sessions;
-    bool beepPending_ = false;        // a pane's turn just ended; the platform layer beeps
-    bool notifyPending_ = false;      // ... and may also want to tell the desktop
+    bool beepPending_ = false;   // a pane's turn just ended; the platform layer beeps
+    bool notifyPending_ = false; // ... and may also want to tell the desktop
     int contextPane_ = -1;
     std::string contextPath_;
     bool contextIsDir_ = false;

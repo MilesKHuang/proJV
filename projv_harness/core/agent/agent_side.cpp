@@ -184,8 +184,7 @@ std::string Agent::wishStopReason(const Wish& w) const {
     if (!w.active) return std::string();
     if (w.blocked) return "blocked: " + w.blockReason;
     if (w.sawTodo && !hasUnfinishedTodo()) return std::string("todo:done");
-    if (w.idleRounds >= wish_mode::kMaxIdleRounds)
-        return "idle: two passes without real progress";
+    if (w.idleRounds >= wish_mode::kMaxIdleRounds) return "idle: two passes without real progress";
     if (w.passes >= wish_mode::kMaxPasses)
         return "passes: " + std::to_string(w.passes) + " (the ceiling)";
     return std::string();

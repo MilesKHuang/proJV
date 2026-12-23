@@ -175,8 +175,8 @@ int TaskRegistry::start(const std::string& command, const std::string& workDir,
 #else
     const std::string owner = std::to_string(::getpid());
 #endif
-    const std::string base = (ec ? fs::path(".") : dir).string() + "/projv_bg_" +
-                             owner + "_" + std::to_string(task->id) + ".log";
+    const std::string base = (ec ? fs::path(".") : dir).string() + "/projv_bg_" + owner + "_" +
+                             std::to_string(task->id) + ".log";
     task->path = base;
 
 #ifdef _WIN32

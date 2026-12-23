@@ -16,14 +16,14 @@ namespace studio {
 // The Squad window's state. Edit or Run is not a field: it is decided every frame
 // from squadRun().running (a run in flight is the Run view, otherwise Edit).
 struct SquadUiState {
-    bool open = false;       // the window is shown
-    std::string selected;    // the squad the Edit view shows (folder name)
-    int contextAgent = -1;   // index into cfg.agents whose context panel is open; -1 = diagram
+    bool open = false;     // the window is shown
+    std::string selected;  // the squad the Edit view shows (folder name)
+    int contextAgent = -1; // index into cfg.agents whose context panel is open; -1 = diagram
     // The parsed definition of `selected` (Edit mode) and the signature it was read at.
     SquadConfig cfg;
     bool haveCfg = false;
-    std::string cfgError;   // the last parse error ("" = none)
-    std::string signature;  // see squadDefinitionSignature()
+    std::string cfgError;  // the last parse error ("" = none)
+    std::string signature; // see squadDefinitionSignature()
     long long lastPollMs = 0;
     // The run snapshot: the definition frozen when the run was first seen.
     std::string snapRunId;
@@ -33,6 +33,8 @@ struct SquadUiState {
     // The last run this session saw (name + id), for "back to Edit" after it ends.
     std::string lastRunName;
     std::string lastRunId;
+    // --demo-squad-live only: draw the Run view (working/idle stripes) without a run.
+    bool demoLive = false;
 };
 
 // One run message, reduced to what the card draws.
@@ -47,12 +49,12 @@ struct SquadCardLine {
 // One run as the chat shows it: the whole run in one card.
 struct SquadCardData {
     std::string runId;
-    std::string name;    // "" when unknown (a run restored from the database)
+    std::string name; // "" when unknown (a run restored from the database)
     bool running = false;
-    std::string progress; // squadStatus() while running
-    std::string status;   // running | done | stopped | cancelled
+    std::string progress;             // squadStatus() while running
+    std::string status;               // running | done | stopped | cancelled
     std::vector<SquadCardLine> lines; // the run's raw output, in arrival order
-    int deliverable = -1; // index into lines, -1 = none
+    int deliverable = -1;             // index into lines, -1 = none
 };
 
 // A signature of one squad's definition files: config.json, every prompt file it

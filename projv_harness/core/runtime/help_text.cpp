@@ -29,7 +29,7 @@ const std::vector<CmdHint>& commands() {
     // A menu entry that does nothing when picked is worse than a missing one.
     static const std::vector<CmdHint> table = {
         {"/help", "", "Show the command help in chat"},
-            {"/compress", "", "Summarize early messages to free context"},
+        {"/compress", "", "Summarize early messages to free context"},
         {"/undo", "", "Undo the file changes of the last turn"},
         {"/undo!", "", "Undo, discarding later hand edits too"},
         {"/restore", "<turn> confirm", "Roll the workspace back to before turn N"},

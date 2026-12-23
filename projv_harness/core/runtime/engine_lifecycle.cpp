@@ -19,7 +19,8 @@
 #include <utility>
 #include "platform/app/paths.h"
 
-bool Engine::submit(const std::string& text) {    if (!agent_ || text.empty()) return false;
+bool Engine::submit(const std::string& text) {
+    if (!agent_ || text.empty()) return false;
     // A line is being submitted: any host-pending hint is consumed (this line IS it).
     pendingInput_.store(false, std::memory_order_release);
 
@@ -477,7 +478,7 @@ void Engine::runTurnLoop() {
 }
 
 bool Engine::runSquadBlocking(const std::string& name, const std::string& topic,
-                                      const std::string& rawInput) {
+                              const std::string& rawInput) {
     if (!agent_) return false;
     if (agent_->ensureStorage) agent_->ensureStorage();
 
@@ -628,7 +629,7 @@ bool Engine::runSquadBlocking(const std::string& name, const std::string& topic,
 }
 
 void Engine::startSquad(const std::string& name, const std::string& topic,
-                                const std::string& rawInput) {
+                        const std::string& rawInput) {
     // Identical to the user typing "/<squad> <topic>": one code path, so the
     // history row, the bubbles and the dock behave the same either way.
     const std::string line = rawInput.empty() ? ("/" + name + " " + topic) : rawInput;

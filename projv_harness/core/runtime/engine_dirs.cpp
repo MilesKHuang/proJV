@@ -18,7 +18,6 @@
 
 #include "platform/fs_compat.h"
 
-
 namespace {
 
 std::string under(const std::string& root, const char* leaf) {
@@ -65,9 +64,8 @@ std::string Engine::memoryFilePath() const {
     return under(getProjvDir(), "memory.md");
 }
 
-void Engine::setSquadResponders(
-    std::vector<std::pair<std::string, SquadResponder>> rs,
-    std::vector<std::pair<std::string, SquadTextResponder>> ts) {
+void Engine::setSquadResponders(std::vector<std::pair<std::string, SquadResponder>> rs,
+                                std::vector<std::pair<std::string, SquadTextResponder>> ts) {
     squadResponders_ = std::move(rs);
     squadTextResponders_ = std::move(ts);
 }

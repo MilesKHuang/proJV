@@ -78,17 +78,18 @@ std::string dailyStateWord(bool ready, bool haveRuntime, bool busy);
 // reason or any other [wish] notice ([wish] active: …) is not a card.
 struct WishCard {
     enum class Kind {
-        Start,     // "[wish] started: <goal>"
-        Complete,  // todo:done
-        Needs,     // blocked: <why>
-        Stopped,   // idle: …  or  passes: N (the ceiling)
-        Cancelled  // "[wish] cancelled. …"
+        Start,    // "[wish] started: <goal>"
+        Complete, // todo:done
+        Needs,    // blocked: <why>
+        Stopped,  // idle: …  or  passes: N (the ceiling)
+        Cancelled // "[wish] cancelled. …"
     };
     Kind kind = Kind::Start;
-    std::string title;   // "Wish" / "Wish complete" / "Wish needs you" / "Wish stopped" / "Wish cancelled"
-    std::string main;    // the objective (start) or the one main sentence (end)
-    std::string hint;    // the dim second line under a start card, "" otherwise
-    std::string reason;  // the raw stop reason (hover), "" when there is none
+    std::string
+        title; // "Wish" / "Wish complete" / "Wish needs you" / "Wish stopped" / "Wish cancelled"
+    std::string main;                   // the objective (start) or the one main sentence (end)
+    std::string hint;                   // the dim second line under a start card, "" otherwise
+    std::string reason;                 // the raw stop reason (hover), "" when there is none
     std::vector<std::string> decisions; // "- <text>" items, prefix removed
     std::vector<std::string> stillOpen; // remaining checklist lines, as the engine wrote them
 };

@@ -22,7 +22,8 @@ std::string summarize(DeepSeekClient& client, const std::string& model,
     std::string err;
     ChatResponse resp = client.sendMessage(req, &err);
     if (!err.empty() || resp.messages.empty()) {
-        debugLogWarnf("[Compact] LLM call failed: %s", err.empty() ? "empty response" : err.c_str());
+        debugLogWarnf("[Compact] LLM call failed: %s",
+                      err.empty() ? "empty response" : err.c_str());
         return std::string();
     }
     std::string s = resp.messages.back().content;

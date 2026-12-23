@@ -22,7 +22,8 @@ std::string workspaceLeaf(const std::string& workspace) {
     std::string s = workspace;
     // "E:\WS\firmware\" and "E:\WS\firmware" are the same folder: drop trailing separators
     // before taking the last component, or std::filesystem answers "" for the former.
-    while (s.size() > 1 && (s.back() == '/' || s.back() == '\\')) s.pop_back();
+    while (s.size() > 1 && (s.back() == '/' || s.back() == '\\'))
+        s.pop_back();
     std::string leaf = std::filesystem::path(s).filename().string();
     if (leaf.empty()) leaf = s;
     if (leaf.empty()) leaf = "projV";
@@ -59,8 +60,10 @@ std::string dailyStateWord(bool ready, bool haveRuntime, bool busy) {
 namespace {
 std::string trimCopy(const std::string& s) {
     size_t a = 0, b = s.size();
-    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r' || s[a] == '\n')) ++a;
-    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r' || s[b - 1] == '\n')) --b;
+    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r' || s[a] == '\n'))
+        ++a;
+    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r' || s[b - 1] == '\n'))
+        --b;
     return s.substr(a, b - a);
 }
 
@@ -130,7 +133,8 @@ bool parseWishNotice(const std::string& text, WishCard* out) {
     } else if (reason.rfind("passes:", 0) == 0) {
         int n = 0;
         size_t p = 7; // after "passes:"
-        while (p < reason.size() && !(reason[p] >= '0' && reason[p] <= '9')) ++p;
+        while (p < reason.size() && !(reason[p] >= '0' && reason[p] <= '9'))
+            ++p;
         while (p < reason.size() && reason[p] >= '0' && reason[p] <= '9') {
             n = n * 10 + (reason[p] - '0');
             ++p;
@@ -142,7 +146,8 @@ bool parseWishNotice(const std::string& text, WishCard* out) {
         return false; // an unknown reason is not a card: the text row stays
     }
     // The two optional sections the engine appends after the first line.
-    const std::string rest = lineEnd == std::string::npos ? std::string() : text.substr(lineEnd + 1);
+    const std::string rest =
+        lineEnd == std::string::npos ? std::string() : text.substr(lineEnd + 1);
     const std::string kDecisions = "Decisions taken for you:";
     const std::string kStillOpen = "Still open:";
     const size_t dpos = rest.find(kDecisions);
@@ -151,7 +156,8 @@ bool parseWishNotice(const std::string& text, WishCard* out) {
         const size_t from = dpos + kDecisions.size();
         const size_t to = (opos != std::string::npos && opos > dpos) ? opos : rest.size();
         for (const std::string& line : splitLines(rest.substr(from, to - from))) {
-            if (line.rfind("- ", 0) == 0) c.decisions.push_back(line.substr(2));
+            if (line.rfind("- ", 0) == 0)
+                c.decisions.push_back(line.substr(2));
             else if (!trimCopy(line).empty() && !c.decisions.empty())
                 c.decisions.back() += " " + trimCopy(line); // a wrapped decision
         }
@@ -201,7 +207,8 @@ StudioState sanitizeStudioState(const StudioState& in, std::vector<std::string>*
     int next = 0;
     for (size_t i = 0; i < rows.size(); ++i) {
         if (kept[i]) continue;
-        while (next < kMaxPanes && taken[static_cast<size_t>(next)]) ++next;
+        while (next < kMaxPanes && taken[static_cast<size_t>(next)])
+            ++next;
         if (next >= kMaxPanes) break; // cannot happen: rows.size() <= kMaxPanes
         note("slot " + std::to_string(rows[i].id) + " re-assigned to " + std::to_string(next));
         rows[i].id = next;

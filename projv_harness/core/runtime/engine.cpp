@@ -31,7 +31,6 @@
 #include <utility>
 #include "platform/app/paths.h"
 
-
 Engine::Engine() : sink_(&storage_) {}
 
 Engine::~Engine() {
@@ -570,8 +569,7 @@ void Engine::refreshMemoryBlock() {
     // all -- an empty string inserts nothing, so the request is the one it always was.
     const std::string memoryFile = memoryFilePath();
     std::string block =
-        memoryFile.empty() ? std::string()
-                           : memory::buildMemoryBlock(memoryFile, memoryPrompt_);
+        memoryFile.empty() ? std::string() : memory::buildMemoryBlock(memoryFile, memoryPrompt_);
     if (block.empty()) {
         agent_->setMemoryBlock(std::string());
         return;

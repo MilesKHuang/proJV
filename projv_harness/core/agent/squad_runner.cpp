@@ -17,7 +17,6 @@
 #include "platform/app/paths.h"
 #include "core/agent/squad_runner_internal.h"
 
-
 // ---- squad metrics -------------------------------------------------------
 // One tab-separated line per turn, appended to projv_files/logs/squad_metrics.log.
 // This exists because a squad's own tool calls live in the role sessions and

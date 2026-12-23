@@ -11,7 +11,7 @@
 // Truncation / compaction strings (moved from prompts.h)
 // ============================================================================
 static constexpr const char* CONTEXT_COMPACT_SUMMARY_FULL_PREFIX =
-    "\xf0\x9f\x93\x8c [Earlier work, summarized: ";  // a bookmark, not an alarm
+    "\xf0\x9f\x93\x8c [Earlier work, summarized: "; // a bookmark, not an alarm
 
 // The one place the compaction message is worded (design 02, sections 3.3 and 3.5).
 // It is rebuilt by Session::loadMessages()'s caller after a restart, so it must not
@@ -22,8 +22,7 @@ std::string Session::compactionMessage(const std::string& summary) {
     // previous wording ("do not treat it as tight") read as a caution and was honoured
     // as one, which is the opposite of useful.
     return std::string(CONTEXT_COMPACT_SUMMARY_FULL_PREFIX) +
-           "a routine checkpoint, room to spare. Keep going.]\n\n" +
-           summary;
+           "a routine checkpoint, room to spare. Keep going.]\n\n" + summary;
 }
 
 // -- Vision: charge a flat per-image budget (deepseek docs: <=1024/image) --
@@ -865,8 +864,7 @@ int64_t Session::applyCompaction(const CompactionPlan& plan, const std::string& 
     size_t insertAt = sysCount;
 
     // Insert summary as system message (one wording, shared with the load path)
-    messages.insert(messages.begin() + insertAt,
-                    Message::System(compactionMessage(summary)));
+    messages.insert(messages.begin() + insertAt, Message::System(compactionMessage(summary)));
 
     // Repair orphaned tool calls inline (no lock -- mtx is already held).
     // We cannot call repairOrphanedToolCalls() here because it tries to

@@ -19,7 +19,6 @@
 #include <algorithm>
 #include "platform/fs_compat.h"
 
-
 namespace {
 
 projv::ApprovalMode toSdk(::ApprovalMode m) {
@@ -73,7 +72,9 @@ events::Kind toEvents(projv::EventKind k) {
 
 SessionRuntime::SessionRuntime(Options options) : options_(std::move(options)) {}
 
-SessionRuntime::~SessionRuntime() { shutdown(); }
+SessionRuntime::~SessionRuntime() {
+    shutdown();
+}
 
 std::string SessionRuntime::projvRoot() const {
     return options_.projvRoot.empty() ? getProjvDir() : options_.projvRoot;
@@ -103,13 +104,15 @@ bool SessionRuntime::initialize() {
     // ensureDefaultPrompts() is the only thing that creates the prompts directory and
     // seeds the default role, so it runs before anything reads the list.
     const std::string root = projvRoot();
-    const std::string promptsDir = root.empty() ? std::string() : (fs::path(root) / "prompts").string();
+    const std::string promptsDir =
+        root.empty() ? std::string() : (fs::path(root) / "prompts").string();
     if (!promptsDir.empty()) promptFiles_ = ensureDefaultPrompts(promptsDir);
     promptFiles_.erase(std::remove(promptFiles_.begin(), promptFiles_.end(), "compactor.md"),
                        promptFiles_.end());
     activePromptIndex_ = defaultPromptIndex(promptFiles_);
 
-    const std::string skillsDir = root.empty() ? std::string() : (fs::path(root) / "skills").string();
+    const std::string skillsDir =
+        root.empty() ? std::string() : (fs::path(root) / "skills").string();
     if (!skillsDir.empty()) skillDocs_ = skill_index::scan(skillsDir);
 
     // --- the engine --------------------------------------------------------
@@ -222,9 +225,8 @@ bool SessionRuntime::initialize() {
     };
 
     mcpServers_ = harness_->mcpServers();
-    toolPaths_ = ToolPaths::forSession(options_.workspace.empty() ? getWorkspaceDir()
-                                                                  : options_.workspace,
-                                       root, false);
+    toolPaths_ = ToolPaths::forSession(
+        options_.workspace.empty() ? getWorkspaceDir() : options_.workspace, root, false);
     canAlways_ = true;
     initialized_ = true;
     return true;
@@ -240,7 +242,9 @@ void SessionRuntime::shutdown() {
     initialized_ = false;
 }
 
-void SessionRuntime::emergencyShutdown() { shutdown(); }
+void SessionRuntime::emergencyShutdown() {
+    shutdown();
+}
 
 const std::string& SessionRuntime::workspace() const {
     static const std::string kEmpty;
@@ -248,7 +252,9 @@ const std::string& SessionRuntime::workspace() const {
     return options_.workspace.empty() ? kEmpty : options_.workspace;
 }
 
-Harness& SessionRuntime::harness() { return *harness_; }
+Harness& SessionRuntime::harness() {
+    return *harness_;
+}
 
 // ---- one turn in ---------------------------------------------------------
 
@@ -264,8 +270,12 @@ void SessionRuntime::startAsync() {}
 void SessionRuntime::drainPendingQueue() {}
 void SessionRuntime::wakeForFinishedTasks() {}
 
-size_t SessionRuntime::pendingCount() const { return harness_ ? harness_->pendingCount() : 0; }
-bool SessionRuntime::isBusy() const { return harness_ && harness_->isBusy(); }
+size_t SessionRuntime::pendingCount() const {
+    return harness_ ? harness_->pendingCount() : 0;
+}
+bool SessionRuntime::isBusy() const {
+    return harness_ && harness_->isBusy();
+}
 
 void SessionRuntime::waitIdle() {
     if (harness_) harness_->waitIdle();
@@ -288,7 +298,9 @@ HarnessState SessionRuntime::state() const {
     return harness_ ? harness_->state() : HarnessState{};
 }
 
-TodoView SessionRuntime::todo() const { return harness_ ? harness_->todo() : TodoView{}; }
+TodoView SessionRuntime::todo() const {
+    return harness_ ? harness_->todo() : TodoView{};
+}
 
 std::vector<TaskState> SessionRuntime::tasks() const {
     return harness_ ? harness_->tasks() : std::vector<TaskState>{};
@@ -326,9 +338,13 @@ std::vector<Message> SessionRuntime::messagesSince(long long afterId) const {
     return out;
 }
 
-bool SessionRuntime::wishActive() const { return harness_ && state().wishActive; }
+bool SessionRuntime::wishActive() const {
+    return harness_ && state().wishActive;
+}
 
-WishView SessionRuntime::wish() const { return harness_ ? harness_->wish() : WishView{}; }
+WishView SessionRuntime::wish() const {
+    return harness_ ? harness_->wish() : WishView{};
+}
 
 void SessionRuntime::setRoleText(const std::string& text) {
     if (harness_) harness_->setRole(text);
@@ -380,8 +396,8 @@ std::vector<AgentStatus> SessionRuntime::squadAgentStatuses() const {
         st.statusMessage = s.message;
         st.msgCount = s.messages;
         st.activity = s.activity == "working" ? AgentActivity::Working
-                       : s.activity == "error" ? AgentActivity::Error
-                                                : AgentActivity::Idle;
+                      : s.activity == "error" ? AgentActivity::Error
+                                              : AgentActivity::Idle;
         out.push_back(std::move(st));
     }
     return out;
@@ -392,8 +408,8 @@ std::string SessionRuntime::squadsDir() const {
     return root.empty() ? std::string() : (fs::path(root) / "squads").string();
 }
 
-
-std::vector<bg_task::Snapshot> SessionRuntime::taskSnapshots() const {    std::vector<bg_task::Snapshot> out;
+std::vector<bg_task::Snapshot> SessionRuntime::taskSnapshots() const {
+    std::vector<bg_task::Snapshot> out;
     for (const TaskState& t : tasks()) {
         bg_task::Snapshot s;
         s.id = t.id;
@@ -436,7 +452,9 @@ PendingApproval SessionRuntime::pendingApproval() const {
     return approval_ ? *approval_ : PendingApproval{};
 }
 
-bool SessionRuntime::canAlways() const { return canAlways_; }
+bool SessionRuntime::canAlways() const {
+    return canAlways_;
+}
 
 void SessionRuntime::approveTool(int action) {
     {
@@ -490,7 +508,9 @@ bool SessionRuntime::useSessionFile(const std::string& dbPath) {
     return harness_ && harness_->openSession(dbPath);
 }
 
-bool SessionRuntime::snapshotsAvailable() const { return harness_ && harness_->canUndo(); }
+bool SessionRuntime::snapshotsAvailable() const {
+    return harness_ && harness_->canUndo();
+}
 
 // ---- the role prompt -----------------------------------------------------
 
@@ -514,8 +534,7 @@ void SessionRuntime::saveApiKeyAndConnect(const std::string& apiKey) {
 void SessionRuntime::saveFullConfig(const AppConfig& next) {
     applyEditableConfig(config_, next);
     config_.loaded = true;
-    if (!saveConfig(config_, config_.configPath))
-        config_.loadError = "Failed to save config file!";
+    if (!saveConfig(config_, config_.configPath)) config_.loadError = "Failed to save config file!";
     if (harness_) {
         harness_->setModel(config_.model);
         harness_->setApprovalMode(toSdk(config_.approvalMode));
@@ -546,7 +565,9 @@ std::vector<ModelInfo> SessionRuntime::getAvailableModels() const {
     return out;
 }
 
-bool SessionRuntime::modelsLoading() const { return harness_ && harness_->modelsLoading(); }
+bool SessionRuntime::modelsLoading() const {
+    return harness_ && harness_->modelsLoading();
+}
 
 bool SessionRuntime::restartMcp(const std::string& name) {
     if (!harness_) return false;

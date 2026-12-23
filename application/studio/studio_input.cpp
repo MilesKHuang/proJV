@@ -121,9 +121,20 @@ void drawPrompt(App& app, const Frame& f) {
     // dropdown popup, say -- must not pull the keyboard back: SetKeyboardFocusHere()
     // sets the nav window to ##projv and ImGui then closes that popup before its
     // Selectable ever sees the mouse release (the squad config could not be switched).
-    const bool clickUnclaimed =
-        !modalOpen && ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
-        !ImGui::IsAnyItemActive() && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
+    // The rail and the agent strip are drawn LATER in the frame (drawOverlayLayers), so
+    // a click on the Squad button is, at this point of the frame, "no item active". It
+    // must not be taken for a click on the chat: the field would grab the keyboard
+    // (SetKeyboardFocusHere) and steal the active item from the rail button on the next
+    // frame -- the button worked every other click after the Squad window appeared.
+    const ImVec2 mp = ImGui::GetIO().MousePos;
+    auto overRect = [&mp](const layout::Rect& r) {
+        return !r.empty() && mp.x >= r.x && mp.x <= r.right() && mp.y >= r.y && mp.y <= r.bottom();
+    };
+    const bool overOverlay = overRect(f.chatRail) || overRect(f.agentStrip);
+    const bool clickUnclaimed = !modalOpen && ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
+                                !ImGui::IsAnyItemActive() &&
+                                ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
+                                !overOverlay;
     bool barClicked = false;
 
     // ---- the control strip ------------------------------------------------
