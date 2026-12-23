@@ -379,6 +379,34 @@ void App::tickSquadUi(long long nowMs) {
             }
             ui.snapSignature = squadDefinitionSignature(dir.string());
         }
+        // Narration stack per agent: the statusMessage history of this run (Studio
+        // side, no SDK change). One entry per change; a growing prefix (streaming)
+        // updates the last entry instead of adding one.
+        if (ui.narrRunId != run.runId) {
+            ui.narrRunId = run.runId;
+            ui.narr.assign(ui.snapCfg.agents.size(), std::vector<std::string>{});
+        }
+        if (ui.narr.size() != ui.snapCfg.agents.size())
+            ui.narr.resize(ui.snapCfg.agents.size());
+        for (const AgentStatus& s : squadAgentStatuses()) {
+            int ai = -1;
+            for (size_t i = 0; i < ui.snapCfg.agents.size(); ++i)
+                if (ui.snapCfg.agents[i].id == s.id) {
+                    ai = static_cast<int>(i);
+                    break;
+                }
+            if (ai < 0 || s.statusMessage.empty()) continue;
+            std::vector<std::string>& st = ui.narr[static_cast<size_t>(ai)];
+            if (!st.empty()) {
+                if (st.back() == s.statusMessage) continue;
+                if (s.statusMessage.rfind(st.back(), 0) == 0) {
+                    st.back() = s.statusMessage;
+                    continue;
+                }
+            }
+            st.push_back(s.statusMessage);
+            if (st.size() > 200) st.erase(st.begin());
+        }
         return; // Run mode: the definition is the frozen snapshot, no polling
     }
     if (!ui.open) return; // Edit view: nothing to poll while the window is closed

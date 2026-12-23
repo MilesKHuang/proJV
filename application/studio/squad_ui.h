@@ -35,6 +35,11 @@ struct SquadUiState {
     std::string lastRunId;
     // --demo-squad-live only: draw the Run view (working/idle stripes) without a run.
     bool demoLive = false;
+    // The narration history of each agent in the current run (statusMessage stack):
+    // Studio-side pseudo transcript for the context panel. Sized when the run starts
+    // (ui.snapCfg.agents.size()), reset on a new runId.
+    std::string narrRunId;
+    std::vector<std::vector<std::string>> narr;
 };
 
 // One run message, reduced to what the card draws.

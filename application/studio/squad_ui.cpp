@@ -824,10 +824,38 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             liveText = s.statusMessage;
         }
     }
+    // the narration stack (statusMessage history of this run, Studio-side)
+    const std::vector<std::string>* narr =
+        (ui.contextAgent >= 0 && ui.contextAgent < static_cast<int>(ui.narr.size()))
+            ? &ui.narr[static_cast<size_t>(ui.contextAgent)]
+            : nullptr;
+    auto inMine = [&mine](const std::string& t) {
+        for (const SquadCardLine& l : mine)
+            if (l.text == t) return true;
+        return false;
+    };
+    int extra = 0;
+    if (narr)
+        for (const std::string& t : *narr)
+            if (!inMine(t)) ++extra;
     ui::textAt(m, Rect{x, y, width, rh},
-               "this run · " + std::to_string(mine.size()) + " line(s)", p.textDim, Type::Small,
-               false, 0.0f, 0.5f);
+               "this run · " + std::to_string(mine.size() + static_cast<size_t>(extra)) + " line(s)",
+               p.textDim, Type::Small, false, 0.0f, 0.5f);
     y += rh + small;
+    if (narr) {
+        for (const std::string& t : *narr) {
+            if (inMine(t)) continue;
+            if (t.rfind("\xe2\x86\x92 ", 0) == 0) {
+                // a tool line ("-> toolname"): small mono, dim, no bubble
+                ui::textAt(m, Rect{x + gap, y, width - gap, rh},
+                           ui::fitLine(m, t, width - gap, Type::Small, true), p.textDim, Type::Small,
+                           true, 0.0f, 0.5f);
+                y += rh;
+            } else {
+                bubble("said", t, p.textDim);
+            }
+        }
+    }
     for (const SquadCardLine& l : mine) {
         const std::string kind = l.document ? "document" : (l.vote ? "vote" : "message");
         const ImU32 kindCol = l.vote ? studio_theme::field(&ThemeColors::todoDone)
