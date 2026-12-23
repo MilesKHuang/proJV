@@ -533,14 +533,15 @@ bool matchProgress(const std::string& tpl, const std::string& status, int* round
     return true;
 }
 
-// One action row: [agent chip] -> tool -> emit icon -> -> slot. Clicking the agent
-// opens its context panel; the tool carries the raw keys on hover. Draws on the line
-// at (x, y); returns the next y.
+// One action row: [agent] -> tool -> what it emits -> where it lands. Words, not a
+// row of glyphs: message / vote / document / save to sheldon read at a glance; the raw
+// JSON keys are on hover. Returns the next y.
 float drawActionRow(App& app, const Metrics& m, const SquadAction& a, const SquadConfig& cfg,
                     const std::vector<AgentStatus>& sts, bool live, float x, float y, float right) {
     const ui::Palette p = ui::palette();
     const float rh = rowH(m);
     const float small = tokens::spacePx(m, Space::Xs);
+    const float gap = tokens::spacePx(m, Space::Sm);
     float cx = x;
     int agentIndex = -1;
     std::string agent = a.agent;
@@ -558,18 +559,18 @@ float drawActionRow(App& app, const Metrics& m, const SquadAction& a, const Squa
                 else if (s.activity == AgentActivity::Error)
                     col = studio_theme::field(&ThemeColors::statusError);
             }
-    // the agent chip: clicking it opens the context panel
-    const float cw = chipW(m, agent);
+    // the agent chip: clicking it opens its context panel
+    const float cw = agentChipW(m, agent, false);
     std::string tip;
     if (agentIndex >= 0) {
         const SquadAgent& ag = cfg.agents[static_cast<size_t>(agentIndex)];
-        tip = "id: " + ag.id + "\ndisplay_name: " + ag.displayName + "\nprompt: " + ag.promptFile +
-              "\nthinking: " + (ag.thinking.empty() ? std::string("(inherit)") : ag.thinking);
+        tip = "id: " + ag.id + "\ndisplay_name: " + ag.displayName + "\nprompt: " + ag.promptFile;
     }
     if (chipAt(&a, 0, m, Rect{cx, y, cw, rh}, agent, col, false, tip) && agentIndex >= 0)
         app.squadUi().contextAgent = agentIndex;
-    cx += cw + tokens::spacePx(m, Space::Sm);
-    // -> tool
+    cx += cw + gap;
+
+    // -> tool  (hover carries the raw keys)
     const std::string tool = a.tool.empty() ? std::string("(none)") : a.tool;
     const std::string arrow = "-> " + tool;
     const float tw = ui::measure(m, arrow, Type::Small, false);
@@ -583,38 +584,34 @@ float drawActionRow(App& app, const Metrics& m, const SquadAction& a, const Squa
                               a.message.c_str());
     }
     ui::textAt(m, Rect{cx, y, tw, rh}, arrow, p.text, Type::Small, false, 0.0f, 0.5f);
-    cx += tw + tokens::spacePx(m, Space::Sm);
-    // emit badge
-    if (!a.emit.empty())
-        cx += badgeAt(&a, 2, m, emitIcon(a.emit),
-                      "emit: " + a.emit + (a.shape == "vote" ? " (shape: vote)" : ""), p.textDim,
-                      cx, y, rh);
-    // vars
-    if (!a.vars.empty()) {
-        std::string vs;
-        for (const auto& kv : a.vars)
-            vs += (vs.empty() ? "" : ", ") + kv.first + "=" + kv.second;
-        cx += badgeAt(&a, 3, m, SqIcon::Dots, "vars: {" + vs + "}", p.textDim, cx, y, rh);
+    cx += tw + gap;
+
+    // what it emits / where it lands, as words in small tags
+    auto tag = [&](const std::string& word, ImU32 fg) {
+        const float w = ui::measure(m, word, Type::Caption, false) + 2.0f * small;
+        const float h = rh - small;
+        const Rect tb{cx, y + (rh - h) * 0.5f, w, h};
+        ui::fillRound(tb, p.surfaceAlt, tokens::radiusPx(m, Radius::Sm));
+        ui::textAt(m, tb, word, fg, Type::Caption, false, 0.5f, 0.5f);
+        cx += w + small;
+    };
+    if (!a.emit.empty()) {
+        const std::string word = a.emit == "message" ? "message"
+                                 : a.emit == "vote"    ? "vote"
+                                 : a.emit == "document" ? "document"
+                                                        : a.emit;
+        tag(word, p.textDim);
     }
-    // capture / into
-    const std::string into = a.into.empty() ? a.agent : a.into;
-    if (!a.capture.empty() || !a.into.empty()) {
-        cx += badgeAt(&a, 4, m, SqIcon::Capture,
-                      "capture: " + a.capture + " -> into: " + into +
-                          " (the result lands in slot " + into + ")",
-                      p.textDim, cx, y, rh);
-        const std::string slot = "-> " + into;
-        const float sw = ui::measure(m, slot, Type::Small, false);
-        ui::textAt(m, Rect{cx, y, sw, rh}, slot, p.textDim, Type::Small, false, 0.0f, 0.5f);
-        cx += sw + small;
-    }
+    if (!a.vars.empty()) tag("vars", p.textDim);
+    if (!a.capture.empty() || !a.into.empty())
+        tag("save " + (a.into.empty() ? a.agent : a.into), p.textDim);
     (void)right;
     return y + rh + small;
 }
-// The definition as the block diagram (design 05, P2-3): agents strip, the loop (its
-// limits as icons), the step blocks, the on_converge exit block and the config fold.
-// Nothing per-squad: the shape is the JSON's shape. Draws from (x, y) down and
-// advances `y`.
+
+// The definition as a tree of boxes, live state on them: the loop is a box, every step
+// a box inside it (step[i], when, parallel, "now", "N out"), an action a line of words;
+// on_converge its own box. Draws from (x, y) down and advances `y`.
 void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool live, float x,
                       float& y, float width) {
     SquadUiState& ui = app.squadUi();
@@ -634,18 +631,19 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
         }
         return 0;
     };
-    auto colourOf = [&p](int act) -> ImU32 {
-        if (act == 2) return studio_theme::field(&ThemeColors::statusRunning);
-        if (act == 3) return studio_theme::field(&ThemeColors::statusError);
-        if (act == 1) return p.text;
-        return p.textDim;
-    };
     const std::vector<std::string> dispatchers = squadDispatchers(cfg);
 
-    // 1. the agents strip: who is in the squad and who is busy right now. A live run
-    // gets the counts on the label line and a word on every chip: dot + name +
-    // working / idle / error (the state was a colour shade and a "*" suffix before,
-    // which was not readable at a glance). Clicking a chip opens the context panel.
+    // a small text tag in a row: fills, writes, advances tx
+    auto tag = [&](float& tx, float ty, const std::string& word, ImU32 fg) {
+        const float w = ui::measure(m, word, Type::Caption, false) + 2.0f * small;
+        const float h = rh - small;
+        const Rect tb{tx, ty + (rh - h) * 0.5f, w, h};
+        ui::fillRound(tb, p.surfaceAlt, tokens::radiusPx(m, Radius::Sm));
+        ui::textAt(m, tb, word, fg, Type::Caption, false, 0.5f, 0.5f);
+        tx += w + small;
+    };
+
+    // 1. the agents strip: who is in the squad and who is busy right now
     {
         const std::string lab = "agents";
         const float lw = ui::measure(m, lab, Type::Small, false);
@@ -699,10 +697,25 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
         y += rh + gap;
     }
 
-    // the exit block is "now" when squadStatus() matches one of its progress templates
+    // live: the step whose progress template matches squadStatus() is "now"; the
+    // captured {{round}} is the round counter.
     const std::string status = live ? app.squadStatusText() : std::string();
+    int nowRound = -1;
+    std::vector<bool> hot(cfg.roundSteps.size(), false);
     bool hotExit = false;
-    if (live && !status.empty())
+    if (live && !status.empty()) {
+        for (size_t si = 0; si < cfg.roundSteps.size(); ++si) {
+            const SquadStep& st = cfg.roundSteps[si];
+            if (st.progress.empty()) continue;
+            int round = -1;
+            if (!matchProgress(st.progress, status, &round)) continue;
+            if (round >= 0) {
+                if (st.when == "round==1" && round != 1) continue;
+                if (st.when == "round>1" && round <= 1) continue;
+                if (nowRound < 0) nowRound = round;
+            }
+            hot[si] = true;
+        }
         for (const SquadStep& st : cfg.onConverge) {
             int round = -1;
             if (!st.progress.empty() && matchProgress(st.progress, status, &round)) {
@@ -710,96 +723,88 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                 break;
             }
         }
+    }
+    // outputs so far, per step: the run's lines whose speaker is one of the step's agents
+    std::vector<int> produced(cfg.roundSteps.size(), 0);
+    if (live) {
+        const SquadRunView run = app.squadRun();
+        for (const SquadCardData& card : app.squadCards()) {
+            if (!run.runId.empty() && card.runId != run.runId) continue;
+            for (const SquadCardLine& l : card.lines) {
+                if (l.isSystem || l.speaker.empty()) continue;
+                for (size_t si = 0; si < cfg.roundSteps.size(); ++si) {
+                    bool mine = false;
+                    for (const SquadAction& a : cfg.roundSteps[si].actions)
+                        for (const SquadAgent& ag : cfg.agents)
+                            if (ag.id == a.agent) {
+                                const std::string dn =
+                                    ag.displayName.empty() ? ag.id : ag.displayName;
+                                if (l.speaker == dn || l.speaker == ag.id) mine = true;
+                            }
+                    if (mine) {
+                        ++produced[si];
+                        break;
+                    }
+                }
+            }
+        }
+    }
 
-    // 2 + 3. the loop container and its steps
+    // 2 + 3. the loop box and the step boxes inside it
     if (!cfg.roundSteps.empty()) {
         const float boxTop = y;
-        const float boxX = x;
         y += small;
-        float bx = boxX + gap;
-        bx +=
-            badgeAt(&cfg.maxRounds, 20, m, SqIcon::MaxRounds,
-                    "max_rounds: " + std::to_string(cfg.maxRounds) + " -- at most this many rounds",
-                    p.textDim, bx, y, rh);
-        if (cfg.converge != "none")
-            bx += badgeAt(&cfg.converge, 21, m, SqIcon::Converge,
-                          "converge: " + cfg.converge + " -- every vote agrees stops the loop",
-                          p.textDim, bx, y, rh);
-        if (!cfg.loopDetect.empty())
-            bx +=
-                badgeAt(&cfg.loopDetect, 22, m, SqIcon::NoLoop,
-                        "loop_detect: " + cfg.loopDetect + " -- stops when the slot stops changing",
-                        p.textDim, bx, y, rh);
-        if (!cfg.stopWhenFlag.empty())
-            bx +=
-                badgeAt(&cfg.stopWhenFlag, 23, m, SqIcon::Flag,
-                        "stop_when.flag: " + cfg.stopWhenFlag + " -- a verb call carrying it stops",
-                        p.textDim, bx, y, rh);
-        if (!cfg.stopWhenSlot.empty())
-            bx += badgeAt(&cfg.stopWhenSlot, 24, m, SqIcon::Flag,
-                          "stop_when.slot: " + cfg.stopWhenSlot +
-                              (cfg.stopWhenValue.empty() ? "" : " == " + cfg.stopWhenValue),
-                          p.textDim, bx, y, rh);
-        if (cfg.dynamicDispatch)
-            bx += badgeAt(&cfg.dynamicDispatch, 25, m, SqIcon::Dispatch,
-                          "dynamic_dispatch: true -- the dispatcher summons roles at run time",
-                          p.textDim, bx, y, rh);
-        if (!cfg.dispatchTool.empty())
-            bx += badgeAt(&cfg.dispatchTool, 26, m, SqIcon::Dispatch,
-                          "dispatch_tool: " + cfg.dispatchTool, p.textDim, bx, y, rh);
-        bx += badgeAt(&cfg.toolMode, 27, m, SqIcon::Gear,
-                      "max_tool_iters " + std::to_string(cfg.maxToolIters) + " / max_parallel " +
-                          std::to_string(cfg.maxParallel) + " / max_fanout " +
-                          std::to_string(cfg.maxFanout) + " / submit_reserve " +
-                          std::to_string(cfg.submitReserve) + " / tool_mode " + cfg.toolMode +
-                          " / thinking " + cfg.thinking,
-                      p.textDim, bx, y, rh);
-        y += rh + small;
-
-        // Live: the step whose progress template matches squadStatus() (and, when
-        // {{round}} was captured, whose `when` allows that round) is "current".
-        std::vector<bool> hot(cfg.roundSteps.size(), false);
-        if (live && !status.empty())
-            for (size_t si = 0; si < cfg.roundSteps.size(); ++si) {
-                const SquadStep& st = cfg.roundSteps[si];
-                if (st.progress.empty()) continue;
-                int round = -1;
-                if (!matchProgress(st.progress, status, &round)) continue;
-                if (round >= 0) {
-                    if (st.when == "round==1" && round != 1) continue;
-                    if (st.when == "round>1" && round <= 1) continue;
-                }
-                hot[si] = true;
-            }
-        const float rowX = boxX + gap + tokens::spacePx(m, Space::Sm);
+        {
+            float hx = x + gap;
+            const std::string lw = "loop";
+            const float lww = ui::measure(m, lw, Type::Small, false);
+            ui::textAt(m, Rect{hx, y, lww, rh}, lw, p.text, Type::Small, false, 0.0f, 0.5f);
+            hx += lww + gap;
+            const std::string rounds =
+                (live && nowRound > 0)
+                    ? ("round " + std::to_string(nowRound) + " / " + std::to_string(cfg.maxRounds))
+                    : ("max " + std::to_string(cfg.maxRounds) + " rounds");
+            tag(hx, y, rounds,
+                (live && nowRound > 0) ? studio_theme::field(&ThemeColors::statusRunning) : p.textDim);
+            if (cfg.converge != "none") tag(hx, y, "stop: votes agree", p.textDim);
+            if (!cfg.loopDetect.empty())
+                tag(hx, y, "stop: " + cfg.loopDetect + " unchanged", p.textDim);
+            if (!cfg.stopWhenFlag.empty())
+                tag(hx, y, "stop flag: " + cfg.stopWhenFlag, p.textDim);
+            if (!cfg.stopWhenSlot.empty())
+                tag(hx, y, "stop: " + cfg.stopWhenSlot +
+                               (cfg.stopWhenValue.empty() ? "" : " == " + cfg.stopWhenValue),
+                    p.textDim);
+            if (cfg.dynamicDispatch) tag(hx, y, "dynamic dispatch", p.textDim);
+            if (!cfg.dispatchTool.empty()) tag(hx, y, "dispatch: " + cfg.dispatchTool, p.textDim);
+            y += rh + small;
+        }
         for (size_t si = 0; si < cfg.roundSteps.size(); ++si) {
             const SquadStep& st = cfg.roundSteps[si];
-            const std::string sl = "step[" + std::to_string(si) + "]" + (hot[si] ? "  <- now" : "");
-            const ImU32 sc = hot[si] ? studio_theme::field(&ThemeColors::statusRunning) : p.text;
-            const float sw = ui::measure(m, sl, Type::Small, false);
-            ui::textAt(m, Rect{rowX, y, sw, rh}, sl, sc, Type::Small, false, 0.0f, 0.5f);
-            float hx = rowX + sw + gap;
-            hx += badgeAt(&st.when, 30 + static_cast<int>(si), m, whenIcon(st.when),
-                          "when: " +
-                              (st.when.empty() ? std::string("(empty) -- every round") : st.when),
-                          p.textDim, hx, y, rh);
-            if (st.parallel)
-                hx += badgeAt(&st.parallel, 60 + static_cast<int>(si), m, SqIcon::Parallel,
-                              "parallel: true -- these actions run at once", p.textDim, hx, y, rh);
-            if (!st.progress.empty())
-                hx += badgeAt(&st.progress, 90 + static_cast<int>(si), m, SqIcon::Info,
-                              "progress: " + st.progress, p.textDim, hx, y, rh);
-            if (hot[si]) {
-                ImDrawList* dl = ImGui::GetWindowDrawList();
-                dl->AddRectFilled(
-                    ImVec2(boxX + gap, y + rh * 0.15f),
-                    ImVec2(boxX + gap + std::max(2.0f, m.hairline * 2.0f), y + rh * 0.85f),
-                    studio_theme::field(&ThemeColors::statusRunning));
+            const float sTop = y;
+            y += small;
+            {
+                float hx = x + gap;
+                const std::string sl = "step[" + std::to_string(si) + "]";
+                const float sw = ui::measure(m, sl, Type::Small, false);
+                ui::textAt(m, Rect{hx, y, sw, rh}, sl,
+                           hot[si] ? studio_theme::field(&ThemeColors::statusRunning) : p.text,
+                           Type::Small, false, 0.0f, 0.5f);
+                hx += sw + gap;
+                const std::string when = st.when == "round==1" ? "round 1 only"
+                                         : st.when == "round>1" ? "round 2+"
+                                         : (st.when.empty() ? "every round" : st.when);
+                tag(hx, y, when, p.textDim);
+                if (st.parallel) tag(hx, y, "parallel", p.textDim);
+                if (hot[si]) tag(hx, y, "now", studio_theme::field(&ThemeColors::statusRunning));
+                if (live) tag(hx, y, std::to_string(produced[si]) + " out", p.textDim);
+                bool hov = false;
+                hitBoxP(&st, 30, Rect{x, y, right - x, rh}, &hov);
+                if (hov && !st.progress.empty())
+                    ImGui::SetTooltip("progress: %s", st.progress.c_str());
+                y += rh + small;
             }
-            y += rh + small;
-
-            // actions: parallel actions sharing tool + emit + capture fold into one xN row
-            const float ax = rowX + tokens::spacePx(m, Space::Md);
+            const float ax = x + gap + tokens::spacePx(m, Space::Md);
             for (size_t ai = 0; ai < st.actions.size();) {
                 size_t aj = ai + 1;
                 if (st.parallel) {
@@ -833,11 +838,14 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                 if (hitBoxP(&st.actions[ai], 200, hbox, &hov)) app.toggleRowCollapsed(key);
                 ui::textAt(m, hbox, ui::fitLine(m, head, hbox.w, Type::Small, false),
                            hov ? p.text : p.textDim, Type::Small, false, 0.0f, 0.5f);
-                float ix = ax + hw + gap;
-                if (!st.actions[ai].emit.empty())
-                    ix += badgeAt(&st.actions[ai], 201, m, emitIcon(st.actions[ai].emit),
-                                  "emit: " + st.actions[ai].emit + " (x" + std::to_string(n) + ")",
-                                  p.textDim, ix, y, rh);
+                if (!st.actions[ai].emit.empty()) {
+                    float tx = ax + hw + gap;
+                    const std::string w = st.actions[ai].emit == "message" ? "message"
+                                          : st.actions[ai].emit == "vote"  ? "vote"
+                                          : st.actions[ai].emit == "document" ? "document"
+                                                                              : st.actions[ai].emit;
+                    tag(tx, y, w + " x" + std::to_string(n), p.textDim);
+                }
                 y += rh + small;
                 if (open)
                     for (size_t k = ai; k < aj; ++k)
@@ -845,36 +853,48 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                 ai = aj;
             }
             y += small;
+            ImGui::GetWindowDrawList()->AddRect(ImVec2(x, sTop), ImVec2(right, y),
+                                                hot[si] ? p.accent : p.border,
+                                                tokens::radiusPx(m, Radius::Md), 0, m.hairline);
+            y += small;
         }
         y += small;
-        // the loop container border, drawn on top of its content
-        ImGui::GetWindowDrawList()->AddRect(ImVec2(boxX, boxTop), ImVec2(right, y), p.border,
+        ImGui::GetWindowDrawList()->AddRect(ImVec2(x, boxTop), ImVec2(right, y), p.border,
                                             tokens::radiusPx(m, Radius::Md), 0, m.hairline);
         y += gap;
     }
 
-    // 4. the exit block: on_converge runs after the loop and carries the deliverable.
+    // 4. the exit box: on_converge runs after the loop
     if (!cfg.onConverge.empty()) {
-        const std::string el = hotExit ? "on_converge  <- now" : "on_converge";
-        const float ew = ui::measure(m, el, Type::Small, false);
-        ui::textAt(m, Rect{x, y, ew, rh}, el,
-                   hotExit ? studio_theme::field(&ThemeColors::statusRunning) : p.text, Type::Small,
-                   false, 0.0f, 0.5f);
-        badgeAt(&cfg.onConverge, 300, m, SqIcon::Converge,
-                "on_converge -- the closing step of the run", p.textDim, x + ew + gap, y, rh);
-        y += rh + small;
-        const float ax = x + tokens::spacePx(m, Space::Md);
+        const float boxTop = y;
+        y += small;
+        {
+            float hx = x + gap;
+            const std::string el = "on_converge";
+            const float ew = ui::measure(m, el, Type::Small, false);
+            ui::textAt(m, Rect{hx, y, ew, rh}, el,
+                       hotExit ? studio_theme::field(&ThemeColors::statusRunning) : p.text,
+                       Type::Small, false, 0.0f, 0.5f);
+            hx += ew + gap;
+            if (hotExit) tag(hx, y, "now", studio_theme::field(&ThemeColors::statusRunning));
+            tag(hx, y, "when the loop ends", p.textDim);
+            y += rh + small;
+        }
+        const float ax = x + gap + tokens::spacePx(m, Space::Md);
         for (const SquadStep& st : cfg.onConverge)
             for (const SquadAction& a : st.actions)
                 y = drawActionRow(app, m, a, cfg, sts, live, ax, y, right);
         y += small;
+        ImGui::GetWindowDrawList()->AddRect(ImVec2(x, boxTop), ImVec2(right, y), p.border,
+                                            tokens::radiusPx(m, Radius::Md), 0, m.hairline);
+        y += gap;
     }
 
     // 5. the config fold: the fields that are not part of the diagram, verbatim.
     {
         static int foldKey = 0;
-        const bool open =
-            foldHeader(app, m, &foldKey, std::string("sqcfg:") + cfg.name, "config", x, y, width);
+        const bool open = foldHeader(app, m, &foldKey, std::string("sqcfg:") + cfg.name, "config", x,
+                                     y, width);
         y += rh;
         if (open) {
             const float tx = x + tokens::spacePx(m, Space::Md);
@@ -889,30 +909,31 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             if (!cfg.description.empty()) line("description: " + cfg.description);
             line("max_rounds " + std::to_string(cfg.maxRounds) + " / max_tool_iters " +
                  std::to_string(cfg.maxToolIters) + " / max_parallel " +
-                 std::to_string(cfg.maxParallel) + " / max_fanout " +
-                 std::to_string(cfg.maxFanout));
-            line("converge " + cfg.converge + " / loop_detect " + cfg.loopDetect +
-                 " / stop_when flag '" + cfg.stopWhenFlag + "' slot '" + cfg.stopWhenSlot +
-                 "' equals '" + cfg.stopWhenValue + "'");
-            line("tool_mode " + cfg.toolMode + " / thinking " + cfg.thinking +
-                 " / submit_reserve " + std::to_string(cfg.submitReserve) + " / dynamic_dispatch " +
+                 std::to_string(cfg.maxParallel) + " / max_fanout " + std::to_string(cfg.maxFanout));
+            line("converge " + cfg.converge + " / loop_detect " + cfg.loopDetect + " / stop_when flag '" +
+                 cfg.stopWhenFlag + "' slot '" + cfg.stopWhenSlot + "' equals '" + cfg.stopWhenValue +
+                 "'");
+            line("tool_mode " + cfg.toolMode + " / thinking " + cfg.thinking + " / submit_reserve " +
+                 std::to_string(cfg.submitReserve) + " / dynamic_dispatch " +
                  (cfg.dynamicDispatch ? "true" : "false") + " / dispatch_tool " + cfg.dispatchTool);
             std::string tools;
-            for (const auto& t : cfg.tools)
-                tools += (tools.empty() ? "" : ", ") + t;
+            for (const auto& t : cfg.tools) tools += (tools.empty() ? "" : ", ") + t;
             line("tools: " + (tools.empty() ? std::string("(all)") : tools));
         }
         y += small;
     }
 }
 
-// The context panel (design 05, P2-4): one agent's prompt, what it can see in this
-// run, what it is asked to do, what it produced. Read-only; nothing is persisted.
+// The context panel (design 05, P2-4, reworked): the agent's own bubbles for this run
+// (message / vote / document, arrival order -- the Sessions reading), then its actions
+// from the definition, then the prompt file. Read-only; nothing is persisted.
 void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool live, float x,
                       float& y, float width) {
     SquadUiState& ui = app.squadUi();
     const ui::Palette p = ui::palette();
     const float rh = rowH(m);
+    const float small = tokens::spacePx(m, Space::Xs);
+    const float gap = tokens::spacePx(m, Space::Sm);
     if (ui.contextAgent < 0 || ui.contextAgent >= static_cast<int>(cfg.agents.size())) {
         ui.contextAgent = -1;
         return;
@@ -922,19 +943,18 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
 
     // header: who, and the way back to the diagram
     const std::string head = disp + "  (" + a.id + ")";
-    ui::textAt(m, Rect{x, y, std::min(ui::measure(m, head, Type::Body, false), width * 0.6f), rh},
-               head, p.text, Type::Body, false, 0.0f, 0.5f);
+    ui::textAt(m, Rect{x, y, std::min(ui::measure(m, head, Type::Body, false), width * 0.6f), rh}, head,
+               p.text, Type::Body, false, 0.0f, 0.5f);
     {
         const float bw = ui::buttonWidth(m, "Back to diagram", ui::Btn::Ghost);
         if (ui::buttonAt(m, Rect{x + width - bw, y, bw, rh}, "Back to diagram", ui::Btn::Ghost))
             ui.contextAgent = -1;
     }
-    y += rh + tokens::spacePx(m, Space::Xs);
+    y += rh + small;
     ImGui::GetWindowDrawList()->AddLine(ImVec2(x, y), ImVec2(x + width, y), p.divider, m.hairline);
-    y += tokens::spacePx(m, Space::Xs);
+    y += small;
 
-    // live state of this agent (the same words as the strip): the word, its message
-    // count and the last line it published.
+    // live state of this agent (the same words as the strip)
     if (live) {
         for (const AgentStatus& s : app.squadAgentStatuses()) {
             if (s.id != a.id) continue;
@@ -960,106 +980,101 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
         }
     }
 
-    // prompt: the role's markdown file, verbatim.
-    const std::string dir =
-        (std::filesystem::path(app.squadsDir()) / (live ? app.squadRun().name : ui.selected))
-            .string();
-    std::string promptText;
-    if (!a.promptFile.empty()) {
-        std::ifstream in(std::filesystem::path(dir) / a.promptFile, std::ios::binary);
-        if (in)
-            promptText.assign((std::istreambuf_iterator<char>(in)),
-                              std::istreambuf_iterator<char>());
-        const std::string pl = "prompt   " + a.promptFile;
-        ui::textAt(m, Rect{x, y, std::min(ui::measure(m, pl, Type::Small, false), width), rh}, pl,
-                   p.textDim, Type::Small, false, 0.0f, 0.5f);
-        y += rh;
-        static int promptKey = 0;
-        if (foldHeader(app, m, &promptKey, "sqctx:prompt", "prompt text", x, y, width)) {
-            y += rh;
-            const float tw = std::max(1.0f, width - tokens::spacePx(m, Space::Md));
-            const std::string body =
-                promptText.empty() ? std::string("(cannot read the file)") : promptText;
-            ImGui::PushStyleColor(ImGuiCol_Text, p.text);
-            ui::pushType(m, Type::Small, true);
-            ImGui::SetCursorScreenPos(ImVec2(x + tokens::spacePx(m, Space::Md), y));
-            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + tw);
-            ImGui::TextWrapped("%s", body.c_str());
-            ImGui::PopTextWrapPos();
-            y = ImGui::GetItemRectMax().y + tokens::spacePx(m, Space::Xs);
-            ui::popType();
-            ImGui::PopStyleColor();
-        } else {
-            y += rh;
-        }
-        if (a.thinking == "off") {
-            ui::textAt(m, Rect{x, y, width, rh}, "thinking: off", p.textDim, Type::Small, false,
-                       0.0f, 0.5f);
-            y += rh;
-        }
-    } else {
-        y += rh;
-    }
-
-    // what it can see: the run's topic and the shared record so far.
-    const SquadRunView run = app.squadRun();
-    if (live && run.running && !run.topic.empty()) {
-        const std::string tl = "topic: " + run.topic;
-        ui::textAt(m, Rect{x, y, width, rh}, ui::fitLine(m, tl, width, Type::Small, false),
-                   p.textDim, Type::Small, false, 0.0f, 0.5f);
-        y += rh;
-    }
-    int mine = 0, votes = 0;
-    std::string produced;
-    for (const SquadCardData& card : app.squadCards()) {
-        if (live && card.runId != run.runId) continue;
-        for (const SquadCardLine& l : card.lines) {
-            if (l.speaker != disp && l.speaker != a.id) continue;
-            if (l.vote)
-                ++votes;
-            else
-                ++mine;
-            if (!produced.empty()) produced += "\n";
-            produced += l.text.substr(0, 400);
-        }
-    }
+    // ---- this run's bubbles for this agent (arrival order) -----------------
+    std::vector<SquadCardLine> mine;
     {
-        const std::string sl = "this run so far: " + std::to_string(mine) + " message(s), " +
-                               std::to_string(votes) + " vote(s)";
-        ui::textAt(m, Rect{x, y, width, rh}, sl, p.textDim, Type::Small, false, 0.0f, 0.5f);
-        y += rh;
+        const SquadRunView run = app.squadRun();
+        for (const SquadCardData& card : app.squadCards()) {
+            if (live && !run.runId.empty() && card.runId != run.runId) continue;
+            for (const SquadCardLine& l : card.lines) {
+                if (l.isSystem) continue;
+                if (l.speaker != disp && l.speaker != a.id) continue;
+                mine.push_back(l);
+            }
+        }
     }
+    ui::textAt(m, Rect{x, y, width, rh},
+               "this run · " + std::to_string(mine.size()) + " line(s)", p.textDim, Type::Small,
+               false, 0.0f, 0.5f);
+    y += rh + small;
+    if (mine.empty()) {
+        ui::textAt(m, Rect{x + gap, y, width - gap, rh}, "(nothing yet)", p.textDim, Type::Small,
+                   false, 0.0f, 0.5f);
+        y += rh + small;
+    }
+    for (const SquadCardLine& l : mine) {
+        const float bTop = y;
+        const ImU32 bar = l.vote ? studio_theme::field(&ThemeColors::todoDone)
+                                 : (l.document ? p.accent : p.border);
+        const float bx = x + gap;
+        const float bw = std::max(1.0f, width - gap);
+        y += small * 0.5f;
+        const std::string kind = l.document ? "document" : (l.vote ? "vote" : "message");
+        ui::textAt(m, Rect{bx + small, y, bw - small, rh},
+                   ui::fitLine(m, kind, bw - small, Type::Caption, false), p.textDim, Type::Caption,
+                   false, 0.0f, 0.5f);
+        y += tokens::linePx(m, Type::Caption) + small * 0.5f;
+        ImGui::PushStyleColor(ImGuiCol_Text, p.text);
+        ui::pushType(m, Type::Small, false);
+        ImGui::SetCursorScreenPos(ImVec2(bx + small, y));
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + std::max(1.0f, bw - 2.0f * small));
+        ImGui::TextWrapped("%s", l.text.empty() ? "(empty)" : l.text.c_str());
+        ImGui::PopTextWrapPos();
+        y = ImGui::GetItemRectMax().y + small;
+        ui::popType();
+        ImGui::PopStyleColor();
+        ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(bx, bTop + small * 0.5f),
+                                                  ImVec2(bx + std::max(2.0f, m.hairline * 2.0f), y),
+                                                  bar, 1.0f);
+        y += small;
+    }
+    y += small;
 
-    // what it is asked to do: every action of the definition that names this agent.
+    // ---- what it is asked to do (the definition's actions naming this agent) ----
     ui::textAt(m, Rect{x, y, width, rh}, "actions", p.textDim, Type::Small, false, 0.0f, 0.5f);
     y += rh;
     std::vector<AgentStatus> none;
     const float ax = x + tokens::spacePx(m, Space::Md);
     for (const SquadStep& st : cfg.roundSteps)
         for (const SquadAction& act : st.actions)
-            if (act.agent == a.id)
-                y = drawActionRow(app, m, act, cfg, none, false, ax, y, x + width);
+            if (act.agent == a.id) y = drawActionRow(app, m, act, cfg, none, false, ax, y, x + width);
     for (const SquadStep& st : cfg.onConverge)
         for (const SquadAction& act : st.actions)
-            if (act.agent == a.id)
-                y = drawActionRow(app, m, act, cfg, none, false, ax, y, x + width);
+            if (act.agent == a.id) y = drawActionRow(app, m, act, cfg, none, false, ax, y, x + width);
+    y += small;
 
-    // what it produced in this run: the raw lines, verbatim in a fold.
-    static int prodKey = 0;
-    if (foldHeader(app, m, &prodKey, "sqctx:produced", "produced in this run", x, y, width)) {
+    // ---- the prompt file (folded) ------------------------------------------
+    const std::string dir =
+        (std::filesystem::path(app.squadsDir()) / (live ? app.squadRun().name : ui.selected)).string();
+    if (!a.promptFile.empty()) {
+        std::ifstream in(std::filesystem::path(dir) / a.promptFile, std::ios::binary);
+        std::string promptText;
+        if (in) promptText.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        const std::string pl = "prompt   " + a.promptFile;
+        ui::textAt(m, Rect{x, y, width, rh}, ui::fitLine(m, pl, width, Type::Small, false), p.textDim,
+                   Type::Small, false, 0.0f, 0.5f);
         y += rh;
-        const float tw = std::max(1.0f, width - tokens::spacePx(m, Space::Md));
-        ImGui::PushStyleColor(ImGuiCol_Text, p.text);
-        ui::pushType(m, Type::Small, false);
-        ImGui::SetCursorScreenPos(ImVec2(x + tokens::spacePx(m, Space::Md), y));
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + tw);
-        ImGui::TextWrapped("%s", produced.empty() ? "(nothing yet)" : produced.c_str());
-        ImGui::PopTextWrapPos();
-        y = ImGui::GetItemRectMax().y + tokens::spacePx(m, Space::Xs);
-        ui::popType();
-        ImGui::PopStyleColor();
-    } else {
-        y += rh;
+        static int promptKey = 0;
+        if (foldHeader(app, m, &promptKey, "sqctx:prompt", "prompt text", x, y, width)) {
+            y += rh;
+            const float tw = std::max(1.0f, width - tokens::spacePx(m, Space::Md));
+            const std::string body = promptText.empty() ? std::string("(cannot read the file)") : promptText;
+            ImGui::PushStyleColor(ImGuiCol_Text, p.text);
+            ui::pushType(m, Type::Small, true);
+            ImGui::SetCursorScreenPos(ImVec2(x + tokens::spacePx(m, Space::Md), y));
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + tw);
+            ImGui::TextWrapped("%s", body.c_str());
+            ImGui::PopTextWrapPos();
+            y = ImGui::GetItemRectMax().y + small;
+            ui::popType();
+            ImGui::PopStyleColor();
+        } else {
+            y += rh;
+        }
+        if (a.thinking == "off") {
+            ui::textAt(m, Rect{x, y, width, rh}, "thinking: off", p.textDim, Type::Small, false, 0.0f, 0.5f);
+            y += rh;
+        }
     }
 }
 
