@@ -1112,6 +1112,7 @@ void drawSquadWindow(App& app, const Frame& frame) {
     const float pad = tokens::spacePx(m, Space::Md);
     const float small = tokens::spacePx(m, Space::Xs);
     const float gap = tokens::spacePx(m, Space::Sm);
+    const float padY = gap;
 
     const float w = std::min(std::max(520.0f * m.factor, frame.chat.w - 80.0f), 780.0f * m.factor);
     const float h = std::min(std::max(360.0f * m.factor, frame.chat.h - 60.0f), 640.0f * m.factor);
@@ -1126,7 +1127,7 @@ void drawSquadWindow(App& app, const Frame& frame) {
     ImGui::SetNextWindowSize(ImVec2(w, h), ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSizeConstraints(ImVec2(420.0f * m.factor, 320.0f * m.factor),
                                         ImVec2(1200.0f * m.factor, 1000.0f * m.factor));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad, pad));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(m.pagePad, padY));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
     ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, tokens::radiusPx(m, Radius::Md));
     ImGui::PushStyleColor(ImGuiCol_WindowBg, p.window);
@@ -1145,23 +1146,22 @@ void drawSquadWindow(App& app, const Frame& frame) {
 
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         const float availW = ImGui::GetContentRegionAvail().x;
-        const float headerH = m.controlH;
+        const float headerH = m.iconButton;
+        // The header is a band in the main window's own header language: surfaceAlt,
+        // its content on the row, a hairline underneath that separates chrome from
+        // content (drawHeader: bg surfaceAlt, hairline p.border).
+        const float bandBottom = origin.y + headerH + padY;
+        dl->AddRectFilled(wpos, ImVec2(wpos.x + wsz.x, bandBottom), p.surfaceAlt,
+                          tokens::radiusPx(m, Radius::Md), ImDrawFlags_RoundCornersTop);
+        dl->AddLine(ImVec2(wpos.x, bandBottom), ImVec2(wpos.x + wsz.x, bandBottom), p.border,
+                    m.hairline);
 
         // ---- the header: "Squad - <name>", the mode chip, the selector (Edit),
         // [Open config] and the close cross -------------------------------------
         float rx = origin.x + availW;
         {
             const Rect closeBox{rx - headerH, origin.y, headerH, headerH};
-            bool hov = false;
-            if (hitBox("sq_close", closeBox, &hov)) ui.open = false;
-            if (hov) ui::fillRound(closeBox, p.hover, tokens::radiusPx(m, Radius::Sm));
-            const ImU32 col = hov ? p.text : p.textDim;
-            const float c = headerH * 0.18f;
-            const ImVec2 cc{closeBox.x + closeBox.w * 0.5f, closeBox.y + closeBox.h * 0.5f};
-            dl->AddLine(ImVec2(cc.x - c, cc.y - c), ImVec2(cc.x + c, cc.y + c), col,
-                        std::max(1.4f, m.hairline));
-            dl->AddLine(ImVec2(cc.x - c, cc.y + c), ImVec2(cc.x + c, cc.y - c), col,
-                        std::max(1.4f, m.hairline));
+            if (ui::iconButton(m, closeBox, "x")) ui.open = false;
             rx -= headerH + gap;
         }
         {
@@ -1225,20 +1225,24 @@ void drawSquadWindow(App& app, const Frame& frame) {
         {
             const std::string name = runMode ? (run.name.empty() ? ui.selected : run.name) : ui.selected;
             const std::string title = "Squad - " + (name.empty() ? std::string("(none)") : name);
+            // the wordmark's own treatment (drawHeader): a badge, Small tier, textDim on
+            // surface, padded by spacePx(Sm)
+            const float titlePadX = tokens::spacePx(m, Space::Sm);
+            const float markH = tokens::linePx(m, Type::Small) + 2.0f * small;
             const float tw =
-                std::min(ui::measure(m, title, Type::Body, false), std::max(1.0f, rx - origin.x));
-            ui::textAt(m, Rect{origin.x, origin.y, tw, headerH},
-                       ui::fitLine(m, title, tw, Type::Body, false), p.text, Type::Body, false,
-                       0.0f, 0.5f);
+                std::min(ui::measure(m, title, Type::Small, false) + 2.0f * titlePadX,
+                         std::max(1.0f, rx - origin.x));
+            ui::badge(m, Rect{origin.x, origin.y + (headerH - markH) * 0.5f, tw, markH},
+                      ui::fitLine(m, title, tw - 2.0f * titlePadX, Type::Small, false), p.textDim,
+                      p.surface);
             float cx = origin.x + tw + gap;
             const std::string chip = runMode ? "running" : "edit";
             const ImU32 col =
                 runMode ? studio_theme::field(&ThemeColors::statusRunning) : p.textDim;
-            const float cw = ui::measure(m, chip, Type::Caption, false) + 2.0f * gap;
-            const float ch = tokens::linePx(m, Type::Caption) + 2.0f * small;
+            const float cw = ui::measure(m, chip, Type::Small, false) + 2.0f * gap;
             if (cx + cw <= rx)
-                ui::badge(m, Rect{cx, origin.y + (headerH - ch) * 0.5f, cw, ch}, chip, col,
-                          p.surfaceAlt);
+                ui::badge(m, Rect{cx, origin.y + (headerH - markH) * 0.5f, cw, markH}, chip, col,
+                          p.surface);
         }
         // The whole header is the drag handle: the window has no title bar of its own
         // (NoDecoration viewport). Submitted last so the buttons above keep their own
@@ -1258,9 +1262,10 @@ void drawSquadWindow(App& app, const Frame& frame) {
         // bodyTop is a SCREEN y (the cursor position); the height is the window's own
         // size minus what is above the body -- relative to the window, not the screen
         // (a window dragged down the screen collapsed the body to 1 px otherwise).
-        const float bodyTop = origin.y + headerH + gap;
-        const Rect bodyBox{wpos.x + pad, bodyTop, std::max(1.0f, wsz.x - 2.0f * pad),
-                           std::max(1.0f, wsz.y - pad - (bodyTop - wpos.y))};
+        const float bodyTop = bandBottom + gap;
+        const Rect bodyBox{wpos.x + m.pagePad, bodyTop,
+                           std::max(1.0f, wsz.x - 2.0f * m.pagePad),
+                           std::max(1.0f, wsz.y - padY - (bodyTop - wpos.y))};
         const bool bodyOpen = ui::beginScroll("##sqbody", bodyBox, m, p.window);
         if (bodyOpen) {
             const ImVec2 c0 = ImGui::GetCursorScreenPos();
