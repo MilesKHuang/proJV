@@ -36,6 +36,9 @@ actions::State actionState(const App& app);
 // Draw only the modal layer (called by drawFrame; exposed for screenshots).
 void drawModals(App& app);
 
+// One markdown block drawn by the chat's own text surface (the "bubble area" renderer).
+void drawChatMarkdown(const std::string& text, float width);
+
 // The bands of the main window for one frame, plus the metrics they were
 // resolved at. Published so the composer and the modals can align to the same
 // grid the shell used.

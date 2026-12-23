@@ -654,14 +654,15 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                 ai = aj;
             }
             y += small;
+            // square box, like the band it shares its top edge with (a rounded box
+            // under a square band left the band's corner poking out at the top left)
             ImGui::GetWindowDrawList()->AddRect(ImVec2(sx, sTop), ImVec2(sright, y),
-                                                hot[si] ? p.accent : p.border,
-                                                tokens::radiusPx(m, Radius::Md), 0, m.hairline);
+                                                hot[si] ? p.accent : p.border, 0.0f, 0, m.hairline);
             y += small;
         }
         y += small;
-        ImGui::GetWindowDrawList()->AddRect(ImVec2(x, boxTop), ImVec2(right, y), p.border,
-                                            tokens::radiusPx(m, Radius::Md), 0, m.hairline);
+        ImGui::GetWindowDrawList()->AddRect(ImVec2(x, boxTop), ImVec2(right, y), p.border, 0.0f, 0,
+                                            m.hairline);
         y += gap;
     }
 
@@ -686,8 +687,8 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             for (const SquadAction& a : st.actions)
                 y = drawActionRow(app, m, a, cfg, sts, live, ax, y, right);
         y += small;
-        ImGui::GetWindowDrawList()->AddRect(ImVec2(x, boxTop), ImVec2(right, y), p.border,
-                                            tokens::radiusPx(m, Radius::Md), 0, m.hairline);
+        ImGui::GetWindowDrawList()->AddRect(ImVec2(x, boxTop), ImVec2(right, y), p.border, 0.0f, 0,
+                                            m.hairline);
         y += gap;
     }
 
@@ -804,13 +805,8 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                               ImGuiWindowFlags_NoScrollWithMouse)) {
             ui::text(m, kind, kindCol, Type::Caption);
             ImGui::Dummy(ImVec2(1.0f, tokens::spacePx(m, Space::Xs)));
-            ui::pushType(m, Type::Small, false);
-            ImGui::PushStyleColor(ImGuiCol_Text, p.text);
-            ImGui::PushTextWrapPos(0.0f);
-            ImGui::TextUnformatted(body.empty() ? "(empty)" : body.c_str());
-            ImGui::PopTextWrapPos();
-            ImGui::PopStyleColor();
-            ui::popType();
+            drawChatMarkdown(body.empty() ? std::string("(empty)") : body,
+                             std::max(1.0f, ImGui::GetContentRegionAvail().x));
         }
         ImGui::EndChild();
         ImGui::PopStyleVar(2);

@@ -1873,4 +1873,14 @@ void drawFrame(App& app) {
     drawModals(app);
 }
 
+void drawChatMarkdown(const std::string& text, float width) {
+    static int seq = 0;
+    // the surface clips to whatever drawChat set last: give it this window's own clip
+    // rect (drawChatMarkdown is called from the Squad window, another viewport)
+    const ImVec2 mn = ImGui::GetWindowDrawList()->GetClipRectMin();
+    const ImVec2 mx = ImGui::GetWindowDrawList()->GetClipRectMax();
+    g_surface.setClip(mn.x, mn.y, mx.x, mx.y);
+    g_surface.drawBlock(seq++ * 10, text, true, width, 0);
+}
+
 } // namespace studio
