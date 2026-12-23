@@ -182,14 +182,15 @@ void drawSqIcon(ImDrawList* dl, const Rect& box, SqIcon id, ImU32 col, float th)
         dl->AddLine(ImVec2(cx - r * 0.30f, cy + r * 0.46f), ImVec2(cx + r * 0.34f, cy + r * 0.46f),
                     col, t * 0.95f);
         break;
-    case SqIcon::Loop: // a circular arrow: every round
+    case SqIcon::Loop: // a circular arrow (clockwise): every round
     {
-        const float a0 = 0.9f, a1 = 5.3f;
+        const float a0 = 0.75f, a1 = 5.0f;
         dl->PathArcTo(ImVec2(cx, cy), r, a0, a1, 18);
         dl->PathStroke(col, 0, t);
         const ImVec2 e{cx + std::cos(a1) * r, cy + std::sin(a1) * r};
-        const float back = a1 + 3.14159f;
-        const float len = r * 0.80f;
+        // the arc's tangent at its end is (-sin, cos); the head's prongs point back
+        const float back = std::atan2(std::cos(a1), -std::sin(a1)) + 3.14159265f;
+        const float len = r * 0.85f;
         dl->AddLine(e, ImVec2(e.x + std::cos(back + 0.55f) * len, e.y + std::sin(back + 0.55f) * len),
                     col, t);
         dl->AddLine(e, ImVec2(e.x + std::cos(back - 0.55f) * len, e.y + std::sin(back - 0.55f) * len),
@@ -200,11 +201,11 @@ void drawSqIcon(ImDrawList* dl, const Rect& box, SqIcon id, ImU32 col, float th)
         dl->AddLine(ImVec2(cx - r * 0.36f, cy - r), ImVec2(cx - r * 0.36f, cy + r), col, t * 1.3f);
         dl->AddLine(ImVec2(cx + r * 0.36f, cy - r), ImVec2(cx + r * 0.36f, cy + r), col, t * 1.3f);
         break;
-    case SqIcon::Msg: { // an envelope
+    case SqIcon::Msg: { // an envelope: the body, and the flap from the two top corners
         const ImVec2 a(cx - r, cy - r * 0.66f), b(cx + r, cy + r * 0.66f);
         dl->AddRect(a, b, col, 0.0f, 0, t);
-        dl->AddLine(a, ImVec2(cx, cy + r * 0.12f), col, t);
-        dl->AddLine(b, ImVec2(cx, cy + r * 0.12f), col, t);
+        dl->AddLine(a, ImVec2(cx, cy + r * 0.14f), col, t);
+        dl->AddLine(ImVec2(cx + r, cy - r * 0.66f), ImVec2(cx, cy + r * 0.14f), col, t);
         break;
     }
     case SqIcon::Vote: { // a ticked box
@@ -225,13 +226,10 @@ void drawSqIcon(ImDrawList* dl, const Rect& box, SqIcon id, ImU32 col, float th)
                     col, t);
         break;
     case SqIcon::Capture: // the arrow of capture X into Y: an arrow into a bar
-        dl->AddLine(ImVec2(cx - r, cy - r * 0.45f), ImVec2(cx + r * 0.30f, cy - r * 0.45f), col, t);
-        dl->AddLine(ImVec2(cx + r * 0.30f, cy - r * 0.45f), ImVec2(cx + r * 0.02f, cy - r * 0.78f),
-                    col, t);
-        dl->AddLine(ImVec2(cx + r * 0.30f, cy - r * 0.45f), ImVec2(cx + r * 0.02f, cy - r * 0.12f),
-                    col, t);
-        dl->AddLine(ImVec2(cx + r * 0.86f, cy - r), ImVec2(cx + r * 0.86f, cy + r), col, t * 1.2f);
-        dl->AddLine(ImVec2(cx - r, cy + r * 0.55f), ImVec2(cx + r * 0.30f, cy + r * 0.55f), col, t);
+        dl->AddLine(ImVec2(cx - r, cy), ImVec2(cx + r * 0.32f, cy), col, t);
+        dl->AddLine(ImVec2(cx + r * 0.32f, cy), ImVec2(cx + r * 0.00f, cy - r * 0.36f), col, t);
+        dl->AddLine(ImVec2(cx + r * 0.32f, cy), ImVec2(cx + r * 0.00f, cy + r * 0.36f), col, t);
+        dl->AddLine(ImVec2(cx + r * 0.86f, cy - r), ImVec2(cx + r * 0.86f, cy + r), col, t * 1.3f);
         break;
     case SqIcon::Dots: // ...: vars
         dl->AddCircleFilled(ImVec2(cx - r * 0.78f, cy), t * 0.95f, col);
@@ -259,22 +257,23 @@ void drawSqIcon(ImDrawList* dl, const Rect& box, SqIcon id, ImU32 col, float th)
                     col, t);
         break;
     }
-    case SqIcon::Dispatch: { // a fork: dynamic_dispatch / dispatch_tool
-        dl->AddLine(ImVec2(cx - r * 0.70f, cy + r), ImVec2(cx - r * 0.70f, cy), col, t);
-        dl->AddLine(ImVec2(cx - r * 0.70f, cy), ImVec2(cx + r * 0.10f, cy - r * 0.70f), col, t);
-        dl->AddLine(ImVec2(cx - r * 0.70f, cy), ImVec2(cx + r * 0.10f, cy + r * 0.70f), col, t);
-        dl->AddCircleFilled(ImVec2(cx + r * 0.40f, cy - r * 0.78f), t * 0.9f, col);
-        dl->AddCircleFilled(ImVec2(cx + r * 0.40f, cy + r * 0.78f), t * 0.9f, col);
+    case SqIcon::Dispatch: { // a branch: one dot, two arms out with end dots
+        dl->AddCircleFilled(ImVec2(cx - r * 0.80f, cy), t * 1.1f, col);
+        dl->AddLine(ImVec2(cx - r * 0.80f, cy), ImVec2(cx + r * 0.10f, cy), col, t);
+        dl->AddLine(ImVec2(cx + r * 0.10f, cy), ImVec2(cx + r * 0.70f, cy - r * 0.60f), col, t);
+        dl->AddLine(ImVec2(cx + r * 0.10f, cy), ImVec2(cx + r * 0.70f, cy + r * 0.60f), col, t);
+        dl->AddCircleFilled(ImVec2(cx + r * 0.78f, cy - r * 0.66f), t * 1.1f, col);
+        dl->AddCircleFilled(ImVec2(cx + r * 0.78f, cy + r * 0.66f), t * 1.1f, col);
         break;
     }
     case SqIcon::MaxRounds: // a loop arrow with a stop bar: max_rounds
     {
-        const float a0 = 0.9f, a1 = 5.3f;
+        const float a0 = 0.75f, a1 = 5.0f;
         dl->PathArcTo(ImVec2(cx, cy), r, a0, a1, 18);
         dl->PathStroke(col, 0, t);
         const ImVec2 e{cx + std::cos(a1) * r, cy + std::sin(a1) * r};
-        const float back = a1 + 3.14159f;
-        const float len = r * 0.80f;
+        const float back = std::atan2(std::cos(a1), -std::sin(a1)) + 3.14159265f;
+        const float len = r * 0.85f;
         dl->AddLine(e, ImVec2(e.x + std::cos(back + 0.55f) * len, e.y + std::sin(back + 0.55f) * len),
                     col, t);
         dl->AddLine(e, ImVec2(e.x + std::cos(back - 0.55f) * len, e.y + std::sin(back - 0.55f) * len),
@@ -283,13 +282,15 @@ void drawSqIcon(ImDrawList* dl, const Rect& box, SqIcon id, ImU32 col, float th)
                     col, t * 1.4f);
         break;
     }
-    case SqIcon::Gear: // settings
-        dl->AddCircle(ImVec2(cx, cy), r * 0.42f, col, 12, t);
+    case SqIcon::Gear: // settings: a cog -- the ring, stubby teeth, the axle hole
+        dl->AddCircle(ImVec2(cx, cy), r * 0.52f, col, 14, t);
         for (int i = 0; i < 8; ++i) {
             const float a = 3.14159265f * 0.25f * static_cast<float>(i);
-            dl->AddLine(ImVec2(cx + std::cos(a) * r * 0.68f, cy + std::sin(a) * r * 0.68f),
-                        ImVec2(cx + std::cos(a) * r, cy + std::sin(a) * r), col, t);
+            dl->AddLine(ImVec2(cx + std::cos(a) * r * 0.52f, cy + std::sin(a) * r * 0.52f),
+                        ImVec2(cx + std::cos(a) * r * 0.86f, cy + std::sin(a) * r * 0.86f), col,
+                        t * 2.4f);
         }
+        dl->AddCircleFilled(ImVec2(cx, cy), r * 0.16f, col);
         break;
     case SqIcon::Info: // a circle with an i: the progress hint
         dl->AddCircle(ImVec2(cx, cy), r, col, 16, t);
@@ -1059,9 +1060,12 @@ void drawSquadWindow(App& app, const Frame& frame) {
         }
 
         // ---- the body, one scroll region -------------------------------------
+        // bodyTop is a SCREEN y (the cursor position); the height is the window's own
+        // size minus what is above the body -- relative to the window, not the screen
+        // (a window dragged down the screen collapsed the body to 1 px otherwise).
         const float bodyTop = origin.y + headerH + gap;
         const Rect bodyBox{wpos.x + pad, bodyTop, std::max(1.0f, wsz.x - 2.0f * pad),
-                           std::max(1.0f, wsz.y - pad - bodyTop)};
+                           std::max(1.0f, wsz.y - pad - (bodyTop - wpos.y))};
         const bool bodyOpen = ui::beginScroll("##sqbody", bodyBox, m, p.window);
         if (bodyOpen) {
             const ImVec2 c0 = ImGui::GetCursorScreenPos();
