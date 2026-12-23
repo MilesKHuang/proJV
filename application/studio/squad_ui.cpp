@@ -589,7 +589,7 @@ float drawActionRow(App& app, const Metrics& m, const SquadAction& a, const Squa
     // what it emits / where it lands, as words in small tags
     auto tag = [&](const std::string& word, ImU32 fg) {
         const float w = ui::measure(m, word, Type::Caption, false) + 2.0f * small;
-        const float h = rh - small;
+        const float h = tokens::linePx(m, Type::Caption) + 2.0f * small;
         const Rect tb{cx, y + (rh - h) * 0.5f, w, h};
         ui::fillRound(tb, p.surfaceAlt, tokens::radiusPx(m, Radius::Sm));
         ui::textAt(m, tb, word, fg, Type::Caption, false, 0.5f, 0.5f);
@@ -636,7 +636,7 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
     // a small text tag in a row: fills, writes, advances tx
     auto tag = [&](float& tx, float ty, const std::string& word, ImU32 fg) {
         const float w = ui::measure(m, word, Type::Caption, false) + 2.0f * small;
-        const float h = rh - small;
+        const float h = tokens::linePx(m, Type::Caption) + 2.0f * small;
         const Rect tb{tx, ty + (rh - h) * 0.5f, w, h};
         ui::fillRound(tb, p.surfaceAlt, tokens::radiusPx(m, Radius::Sm));
         ui::textAt(m, tb, word, fg, Type::Caption, false, 0.5f, 0.5f);
@@ -992,35 +992,34 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             }
         }
     }
-    // A bubble: a card with a colour bar, a small kind word and the wrapped text.
-    auto bubble = [&](const std::string& kind, const std::string& body, ImU32 barCol) {
-        const float padB = tokens::spacePx(m, Space::Sm);
-        const float bx = x;
-        const float bw = width;
-        const float textW = std::max(1.0f, bw - 3.0f * padB);
-        const std::string text = body.empty() ? std::string("(empty)") : body;
-        ui::pushType(m, Type::Small, false);
-        const float th = ImGui::CalcTextSize(text.c_str(), nullptr, false, textW).y;
-        ui::popType();
-        const float hdrH = tokens::linePx(m, Type::Caption) + small * 0.5f;
-        const float h = padB + hdrH + th + padB;
-        ImDrawList* dl = ImGui::GetWindowDrawList();
-        const float radius = tokens::radiusPx(m, Radius::Md);
-        dl->AddRectFilled(ImVec2(bx, y), ImVec2(bx + bw, y + h), p.surface, radius);
-        dl->AddRect(ImVec2(bx, y), ImVec2(bx + bw, y + h), p.border, radius, 0, m.hairline);
-        dl->AddRectFilled(ImVec2(bx, y + 2.0f),
-                          ImVec2(bx + std::max(2.0f, m.hairline * 2.0f), y + h - 2.0f), barCol, 1.0f);
-        ui::textAt(m, Rect{bx + padB, y + padB * 0.6f, bw - 2.0f * padB, hdrH}, kind, p.textDim,
-                   Type::Caption, false, 0.0f, 0.5f);
-        ImGui::PushStyleColor(ImGuiCol_Text, p.text);
-        ui::pushType(m, Type::Small, false);
-        ImGui::SetCursorScreenPos(ImVec2(bx + padB, y + padB * 0.6f + hdrH));
-        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + textW);
-        ImGui::TextWrapped("%s", text.c_str());
-        ImGui::PopTextWrapPos();
-        ui::popType();
+    // A bubble drawn the way the chat pane draws one (drawChatRow): an auto-height
+    // child on the theme's bubble background, the same radius and padding tokens, the
+    // kind word above the wrapped text -- not a hand-rolled box with a colour edge.
+    auto bubble = [&](const std::string& kind, const std::string& body, ImU32 kindCol) {
+        ImGui::SetCursorScreenPos(ImVec2(x, y));
+        ImGui::PushStyleColor(ImGuiCol_ChildBg,
+                              studio_theme::field(&ThemeColors::bubbleAssistantBg));
+        ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, tokens::radiusPx(m, Radius::Md));
+        ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
+                            ImVec2(tokens::spacePx(m, Space::Md), tokens::spacePx(m, Space::Sm)));
+        const ImGuiChildFlags cf =
+            ImGuiChildFlags_AutoResizeY | ImGuiChildFlags_AlwaysUseWindowPadding;
+        if (ImGui::BeginChild("##sqbubble", ImVec2(width, 0.0f), cf,
+                              ImGuiWindowFlags_NoScrollWithMouse)) {
+            ui::text(m, kind, kindCol, Type::Caption);
+            ImGui::Dummy(ImVec2(1.0f, tokens::spacePx(m, Space::Xs)));
+            ui::pushType(m, Type::Small, false);
+            ImGui::PushStyleColor(ImGuiCol_Text, p.text);
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextUnformatted(body.empty() ? "(empty)" : body.c_str());
+            ImGui::PopTextWrapPos();
+            ImGui::PopStyleColor();
+            ui::popType();
+        }
+        ImGui::EndChild();
+        ImGui::PopStyleVar(2);
         ImGui::PopStyleColor();
-        y += h + small;
+        y = ImGui::GetItemRectMax().y + tokens::spacePx(m, Space::Xs);
     };
     std::string liveWord;
     std::string liveText;
@@ -1038,10 +1037,10 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                false, 0.0f, 0.5f);
     y += rh + small;
     for (const SquadCardLine& l : mine) {
-        const ImU32 bar = l.vote ? studio_theme::field(&ThemeColors::todoDone)
-                                 : (l.document ? p.accent : p.border);
         const std::string kind = l.document ? "document" : (l.vote ? "vote" : "message");
-        bubble(kind, l.text, bar);
+        const ImU32 kindCol = l.vote ? studio_theme::field(&ThemeColors::todoDone)
+                                     : (l.document ? p.accent : p.textDim);
+        bubble(kind, l.text, kindCol);
     }
     const bool liveBubble = live && !liveText.empty();
     if (liveBubble)
