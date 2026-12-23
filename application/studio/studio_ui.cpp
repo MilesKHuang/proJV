@@ -34,6 +34,8 @@
 #include "studio/studio_markdown.h"
 #include "studio/studio_text.h"
 #include "studio/studio_theme.h"
+#include "studio/squad_ui.h"
+#include "studio/wish_glow.h"
 #include "view/theme_manager.h"
 #include "studio/ui/ui.h"
 
@@ -395,6 +397,278 @@ void drawFoldedTool(const Metrics& m, const view_model::ChatRow& row) {
     }
 }
 
+// ---- the wish cards (design 05, P3-2) --------------------------------------
+//
+// The engine emits three wish notices; studio_app turns a matching system row into
+// kind "wishcard" (status = start | complete | needs | stopped | cancelled). The card
+// is a surface with a colour bar on the left, a drawn state glyph, the title, one
+// sentence, and the optional Decisions / Still open lists (folded, counted).
+
+ImU32 wishAccent(const std::string& status) {
+    if (status == "complete") return studio_theme::field(&ThemeColors::todoDone);
+    if (status == "needs") return studio_theme::field(&ThemeColors::statusAwaiting);
+    if (status == "stopped") return studio_theme::field(&ThemeColors::textDisabled);
+    if (status == "cancelled") return studio_theme::field(&ThemeColors::statusError);
+    return studio_theme::field(&ThemeColors::phaseStreaming);
+}
+
+std::string wishTitle(const std::string& status) {
+    if (status == "complete") return "Wish complete";
+    if (status == "needs") return "Wish needs you";
+    if (status == "stopped") return "Wish stopped";
+    if (status == "cancelled") return "Wish cancelled";
+    return "Wish";
+}
+
+// The state glyph, painted from primitives (check / half disc / bar / cross / spark).
+void drawWishGlyph(const Rect& box, const std::string& status, ImU32 col) {
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float cx = box.x + box.w * 0.5f;
+    const float cy = box.y + box.h * 0.5f;
+    const float r = std::min(box.w, box.h) * 0.30f;
+    const float th = std::max(1.4f, r * 0.32f);
+    if (status == "complete") {
+        dl->AddLine(ImVec2(cx - r, cy), ImVec2(cx - r * 0.25f, cy + r * 0.7f), col, th);
+        dl->AddLine(ImVec2(cx - r * 0.25f, cy + r * 0.7f), ImVec2(cx + r, cy - r * 0.6f), col, th);
+    } else if (status == "needs") {
+        dl->PathArcTo(ImVec2(cx, cy), r, 3.14159f * 0.5f, 3.14159f * 1.5f, 12);
+        dl->PathStroke(col, 0, th);
+        dl->AddLine(ImVec2(cx, cy - r), ImVec2(cx, cy + r), col, th);
+    } else if (status == "cancelled") {
+        dl->AddLine(ImVec2(cx - r, cy - r), ImVec2(cx + r, cy + r), col, th);
+        dl->AddLine(ImVec2(cx - r, cy + r), ImVec2(cx + r, cy - r), col, th);
+    } else if (status == "stopped") {
+        dl->AddLine(ImVec2(cx - r, cy - r), ImVec2(cx - r, cy + r), col, th * 1.6f);
+        dl->AddLine(ImVec2(cx - r * 0.2f, cy - r * 0.7f), ImVec2(cx + r, cy - r * 0.7f), col, th);
+        dl->AddLine(ImVec2(cx - r * 0.2f, cy + r * 0.7f), ImVec2(cx + r, cy + r * 0.7f), col, th);
+    } else { // start: a spark
+        dl->AddLine(ImVec2(cx, cy - r), ImVec2(cx, cy + r), col, th);
+        dl->AddLine(ImVec2(cx - r, cy), ImVec2(cx + r, cy), col, th);
+        dl->AddLine(ImVec2(cx - r * 0.55f, cy - r * 0.55f), ImVec2(cx + r * 0.55f, cy + r * 0.55f),
+                    col, th * 0.55f);
+        dl->AddLine(ImVec2(cx - r * 0.55f, cy + r * 0.55f), ImVec2(cx + r * 0.55f, cy - r * 0.55f),
+                    col, th * 0.55f);
+    }
+}
+
+void drawWishCard(App& app, const Metrics& m, const view_model::ChatRow& row) {
+    const Palette p = ui::palette();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float padX = tokens::spacePx(m, Space::Sm);
+    const float step = tokens::spacePx(m, Space::Xs);
+    const float availW = std::max(40.0f, ImGui::GetContentRegionAvail().x);
+    const ImVec2 o = ImGui::GetCursorScreenPos();
+    const float lh = tokens::linePx(m, Type::Small);
+    const ImU32 accent = wishAccent(row.status);
+    const float glyphSide = lh + step;
+
+    ui::pushType(m, Type::Body, false);
+
+    // 1. header: the state glyph, then the title in the state colour.
+    drawWishGlyph(Rect{o.x, o.y, glyphSide, glyphSide}, row.status, accent);
+    const Rect titleBox{o.x + glyphSide + step, o.y, std::max(1.0f, availW - glyphSide - step),
+                        glyphSide};
+    ui::textAt(m, titleBox, wishTitle(row.status), accent, Type::Small, false, 0.0f, 0.5f);
+    if (!row.extra.empty() &&
+        ImGui::IsMouseHoveringRect(ImVec2(titleBox.x, titleBox.y),
+                                   ImVec2(titleBox.right(), titleBox.bottom())))
+        ImGui::SetTooltip("%s", row.extra.c_str()); // the raw reason, on hover
+    ImGui::Dummy(ImVec2(availW, glyphSide));
+
+    // 2. the one main sentence (the objective on a start card).
+    if (!row.text.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, p.text);
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextUnformatted(row.text.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::PopStyleColor();
+    }
+    // 3. the dim second line (a start card's hint, a "needs you" instruction).
+    if (!row.summary.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, p.textDim);
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextUnformatted(row.summary.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::PopStyleColor();
+    }
+
+    // 4. the optional lists: folded headers with a count (Decisions / Still open).
+    for (const auto& child : row.children) {
+        int count = 1;
+        for (char ch : child.text)
+            if (ch == '\n') ++count;
+        const float rowH = lh + 2.0f * step;
+        ImGui::Dummy(ImVec2(availW, step));
+        ImGui::PushID(child.key.c_str());
+        const bool hit = ImGui::InvisibleButton("##wl", ImVec2(availW, rowH));
+        const bool hovered = ImGui::IsItemHovered();
+        ImGui::PopID();
+        const ImVec2 hp = ImGui::GetCursorScreenPos();
+        // The header sits `rowH + step` above the cursor now (the Dummy before it).
+        const Rect hbox{hp.x, hp.y - rowH - step, availW, rowH};
+        { // disclosure triangle: right when folded, down when open (drawn, not a glyph)
+            const float cx = hbox.x + lh * 0.5f;
+            const float cy = hbox.y + rowH * 0.5f;
+            const float r = lh * 0.16f;
+            const ImU32 tri = hovered ? p.text : p.textDim;
+            if (!child.collapsed)
+                dl->AddTriangleFilled(ImVec2(cx - r, cy - r * 0.6f), ImVec2(cx + r, cy - r * 0.6f),
+                                      ImVec2(cx, cy + r * 0.7f), tri);
+            else
+                dl->AddTriangleFilled(ImVec2(cx - r * 0.6f, cy - r), ImVec2(cx - r * 0.6f, cy + r),
+                                      ImVec2(cx + r * 0.7f, cy), tri);
+        }
+        const std::string head =
+            child.label + " (" + std::to_string(count) + ")";
+        ui::textAt(m, Rect{hbox.x + lh + step, hbox.y, std::max(1.0f, availW - lh - step), rowH},
+                   head, hovered ? p.text : p.textDim, Type::Small, false, 0.0f, 0.5f);
+        if (hit) app.toggleRowCollapsed(child.key);
+        if (!child.collapsed) {
+            ImGui::Indent(lh + step);
+            ImGui::PushStyleColor(ImGuiCol_Text, p.textDim);
+            ImGui::PushTextWrapPos(0.0f);
+            ImGui::TextUnformatted(child.text.c_str());
+            ImGui::PopTextWrapPos();
+            ImGui::PopStyleColor();
+            ImGui::Unindent(lh + step);
+        }
+    }
+
+    ui::popType();
+
+    // The colour bar down the left edge of the card.
+    const ImVec2 end = ImGui::GetCursorScreenPos();
+    dl->AddRectFilled(ImVec2(o.x - padX + 2.0f, o.y), ImVec2(o.x - padX + 5.0f, end.y), accent,
+                      1.5f);
+}
+
+// ---- the squad run card (design 05, P2-7) ----------------------------------
+//
+// One card per squad run: the title, the state chip, the live progress line while
+// the run is going, the deliverable (folded) and the process fold. The roles' own
+// bubbles, the [squad] system lines and the floating role strip no longer appear.
+void drawSquadCard(App& app, const Metrics& m, const view_model::ChatRow& row, int blockId) {
+    const Palette p = ui::palette();
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float padX = tokens::spacePx(m, Space::Sm);
+    const float step = tokens::spacePx(m, Space::Xs);
+    const float lh = tokens::linePx(m, Type::Small);
+    const float availW = std::max(40.0f, ImGui::GetContentRegionAvail().x);
+    const ImVec2 o = ImGui::GetCursorScreenPos();
+
+    ImU32 chipCol = studio_theme::field(&ThemeColors::statusRunning);
+    std::string chipWord = "running";
+    if (row.status == "done") {
+        chipCol = studio_theme::field(&ThemeColors::todoDone);
+        chipWord = "done";
+    } else if (row.status == "stopped") {
+        chipCol = studio_theme::field(&ThemeColors::textDisabled);
+        chipWord = "stopped";
+    } else if (row.status == "cancelled") {
+        chipCol = studio_theme::field(&ThemeColors::statusError);
+        chipWord = "cancelled";
+    }
+
+    ui::pushType(m, Type::Body, false);
+
+    // 1. header: the squad mark, "Squad - <name>", the state chip at the right. The
+    // whole header is the hit target and opens the Squad window.
+    ImGui::PushID("##sqcard_head");
+    const float headH = lh + step;
+    const bool hit = ImGui::InvisibleButton("##sqcard", ImVec2(availW, headH));
+    const bool hov = ImGui::IsItemHovered();
+    ImGui::PopID();
+    const ImVec2 hp = ImGui::GetItemRectMin();
+    ui::icon(m, Rect{hp.x, hp.y, headH, headH}, actions::Icon::Squad, chipCol);
+    const float chipW = ui::measure(m, chipWord, Type::Small, false);
+    ui::textAt(m, Rect{hp.x + availW - chipW, hp.y, chipW, headH}, chipWord, chipCol, Type::Small,
+               false, 1.0f, 0.5f);
+    const std::string title =
+        row.speaker.empty() ? std::string("Squad run") : ("Squad - " + row.speaker);
+    const Rect titleBox{hp.x + headH + step, hp.y,
+                        std::max(1.0f, availW - headH - step - chipW - step), headH};
+    ui::textAt(m, titleBox, ui::fitLine(m, title, titleBox.w, Type::Small, false),
+               hov ? p.text : p.textDim, Type::Small, false, 0.0f, 0.5f);
+    if (hit) app.squadUi().open = true;
+
+    // 2. the live progress line (squadStatus() while the run is going).
+    if (!row.text.empty()) {
+        ImGui::PushStyleColor(ImGuiCol_Text, p.textDim);
+        ImGui::PushTextWrapPos(0.0f);
+        ImGui::TextUnformatted(row.text.c_str());
+        ImGui::PopTextWrapPos();
+        ImGui::PopStyleColor();
+    }
+
+    // 3. the deliverable fold and the process fold.
+    for (const auto& child : row.children) {
+        if (child.kind != "squaddeliver" && child.kind != "squadfold") continue;
+        ImGui::Dummy(ImVec2(availW, step));
+        const float rowH = lh + 2.0f * step;
+        ImGui::PushID(child.key.c_str());
+        const bool fhit = ImGui::InvisibleButton("##fold", ImVec2(availW, rowH));
+        const bool fhov = ImGui::IsItemHovered();
+        ImGui::PopID();
+        const ImVec2 after = ImGui::GetCursorScreenPos();
+        const Rect hbox{after.x, after.y - rowH - step, availW, rowH};
+        { // disclosure triangle
+            const float cx = hbox.x + lh * 0.5f;
+            const float cy = hbox.y + rowH * 0.5f;
+            const float r = lh * 0.16f;
+            const ImU32 tri = fhov ? p.text : p.textDim;
+            if (!child.collapsed)
+                dl->AddTriangleFilled(ImVec2(cx - r, cy - r * 0.6f), ImVec2(cx + r, cy - r * 0.6f),
+                                      ImVec2(cx, cy + r * 0.7f), tri);
+            else
+                dl->AddTriangleFilled(ImVec2(cx - r * 0.6f, cy - r), ImVec2(cx - r * 0.6f, cy + r),
+                                      ImVec2(cx + r * 0.7f, cy), tri);
+        }
+        std::string head = child.label;
+        if (!child.summary.empty()) head += "  " + child.summary;
+        const Rect headBox{hbox.x + lh + step, hbox.y, std::max(1.0f, availW - lh - step), rowH};
+        ui::textAt(m, headBox, ui::fitLine(m, head, headBox.w, Type::Small, false),
+                   fhov ? p.text : p.textDim, Type::Small, false, 0.0f, 0.5f);
+        if (fhit) app.toggleRowCollapsed(child.key);
+        if (child.collapsed) continue;
+        if (child.kind == "squaddeliver") {
+            if (child.markdown) {
+                g_surface.drawBlock(blockId + 1, child.text, true, std::max(40.0f, availW - 2.0f * step),
+                                    0);
+            } else {
+                ImGui::PushStyleColor(ImGuiCol_Text, p.text);
+                ImGui::PushTextWrapPos(0.0f);
+                ImGui::TextUnformatted(child.text.c_str());
+                ImGui::PopTextWrapPos();
+                ImGui::PopStyleColor();
+            }
+        } else {
+            for (const auto& ln : child.children) {
+                const bool sys = ln.label == "system";
+                const bool doc = ln.label == "document";
+                const std::string who = sys ? std::string("system") : (doc ? std::string("document") : ln.label);
+                ImU32 col = (sys || doc) ? p.textDim : p.text;
+                if (ln.vote)
+                    col = ln.text.rfind("DISSENT", 0) == 0
+                              ? studio_theme::field(&ThemeColors::phaseError)
+                              : studio_theme::field(&ThemeColors::todoDone);
+                ImGui::PushStyleColor(ImGuiCol_Text, col);
+                ImGui::PushTextWrapPos(0.0f);
+                const std::string body = "[" + who + "] " + ln.text;
+                ImGui::TextUnformatted(body.c_str());
+                ImGui::PopTextWrapPos();
+                ImGui::PopStyleColor();
+            }
+        }
+    }
+
+    ui::popType();
+
+    // The colour bar down the left edge of the card (the state colour).
+    const ImVec2 end = ImGui::GetCursorScreenPos();
+    dl->AddRectFilled(ImVec2(o.x - padX + 2.0f, o.y), ImVec2(o.x - padX + 5.0f, end.y), chipCol,
+                      1.5f);
+}
+
 // Returns true when the row consumed the click this frame: the text-selection
 // surface listens to the same press and must stay out of it.
 bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, int index, App& app,
@@ -408,7 +682,8 @@ bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, in
     // a continuation of the one above it and stays on the surface.
     const bool carded = !row.label.empty() || row.kind == "tool" || row.kind == "result" ||
                         row.kind == "diff" || row.kind == "system" || row.kind == "squadrun" ||
-                        row.kind == "compaction";
+                        row.kind == "compaction" || row.kind == "wishcard" ||
+                        row.kind == "squadcard";
     // A frame-local counter, not the row index: a container's children need ids
     // that cannot collide with the next row's, and index*10 ran out of room the
     // moment a block could hold children of its own.
@@ -428,7 +703,11 @@ bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, in
         // not work" report.
         if (ImGui::BeginChild("##bubble", ImVec2(width, 0.0f), flags,
                               ImGuiWindowFlags_NoScrollWithMouse)) {
-            if (row.kind == "squadrun" || row.kind == "compaction") {
+            if (row.kind == "wishcard") {
+                drawWishCard(app, m, row);
+            } else if (row.kind == "squadcard") {
+                drawSquadCard(app, m, row, blockId);
+            } else if (row.kind == "squadrun" || row.kind == "compaction") {
                 // A squad run's role block. The header stays in BOTH states: it is
                 // the fold's own hit target, and a header that disappears when the
                 // block opens leaves no way back.
@@ -547,6 +826,9 @@ void drawChat(App& app, const Frame& f) {
     const view_model::Screen& s = app.screen();
 
     ui::card(f.chat, m, false);
+    // The wish glow (design 05, P3-2): a low-resolution gradient over the card fill,
+    // under every bubble -- a no-op without an active wish or without the GL program.
+    if (app.wishGlow() > 0.001f) wish_glow::draw(app, f.chat);
     // The cards float over the transcript; the RAIL does not: the scrollbar lives on
     // the scroll region's right edge, and a button parked on top of it is a button
     // that costs a drag. The region stops short of the rail instead, which moves the
@@ -1007,7 +1289,7 @@ void drawChatRail(App& app, const Frame& f) {
     const float gap = tokens::spacePx(m, Space::Sm);
     const float side = f.railSide > 0.0f ? f.railSide : f.chatRail.w;
     const float x = origin.x + (f.chatRail.w - side) * 0.5f;
-    const float n = static_cast<float>(items.size());
+    const float n = static_cast<float>(items.size()) + 1.0f; // + the Squad button below
     const float stack = n * side + std::max(0.0f, n - 1.0f) * gap;
     float y = origin.y + std::max(0.0f, (f.chatRail.h - stack) * 0.5f);
     for (const actions::Item* item : items) {
@@ -1016,6 +1298,27 @@ void drawChatRail(App& app, const Frame& f) {
         const bool on = actions::isOn(item->id, st);
         if (ui::fabButton(m, box, item->icon, on, tip.c_str())) app.handleKey(keyFor(item->id));
         y += side + gap;
+    }
+    // The fifth button: the Squad window (design 05, P2-1). Not in the actions table
+    // -- the key map stays as it is. It belongs to the active pane: lit while that
+    // pane's squad runs (with a breathing dot), also lit while the window is open.
+    {
+        const SquadRunView run = app.squadRun();
+        const layout::Rect box{x, y, side, side};
+        const std::string tip = run.running ? ("Squad - " + run.name + " running")
+                                            : std::string("Squad - view / edit a definition");
+        if (ui::fabButton(m, box, actions::Icon::Squad, run.running || app.squadUi().open,
+                          tip.c_str()))
+            app.toggleSquadWindow();
+        if (run.running) {
+            ImDrawList* dl = ImGui::GetWindowDrawList();
+            const float breath = static_cast<float>(app.screen().spinnerFrame % 4) / 3.0f;
+            const ImU32 dot = (static_cast<ImU32>(studio_theme::field(&ThemeColors::statusRunning)) &
+                               ~IM_COL32_A_MASK) |
+                              (static_cast<ImU32>(90.0f + 165.0f * breath) << IM_COL32_A_SHIFT);
+            dl->AddCircleFilled(ImVec2(box.right() - side * 0.22f, box.y + side * 0.22f),
+                                std::max(2.0f, side * 0.085f), dot);
+        }
     }
     (void)p;
 }
@@ -1382,7 +1685,8 @@ Frame computeFrame(App& app, const Metrics& m) {
         const float side = m.iconButton;
         f.railSide = side;
         const float railW = side + 2.0f * m.gridGap;
-        const float stack = 4.0f * side + 3.0f * m.gridGap + 2.0f * m.gridGap;
+        // Four actions from the table plus the Squad button drawn beside them.
+        const float stack = 5.0f * side + 4.0f * m.gridGap + 2.0f * m.gridGap;
         f.chatRail =
             layout::Rect{f.chat.right() - m.gridGap - railW, f.chat.y + m.gridGap, railW, stack};
 
@@ -1544,6 +1848,7 @@ void drawFrame(App& app) {
         drawStatusBar(app, g_frame);
         drawStatusFigures(app, g_frame);
         drawOverlayLayers(app, g_frame);
+        if (app.squadUi().open) drawSquadWindow(app, g_frame);
         drawSlash(app, g_frame);
     }
     ImGui::End();

@@ -141,3 +141,22 @@ workspace 的行丢弃，最多保留文件顺序前 15 条，重复 / 缺失 / 
 仍然负责发送路径 / `@path`。打不开时收据显示 `cannot open <name>: <reason>`，不会崩。
 
 `--demo-sleep` 只把槽位摆成休眠卡（只有身份，没有运行时，不写清单），用于截图。
+
+## 7. Squad 窗口、run 卡、wish 卡
+
+- **Squad 窗口**（设计 05，P2）：聊天栏第 5 个圆钮（`Icon::Squad`，不进 actions 表）打开浮窗。当前
+  激活 pane 的 squad 在跑时是 **Run** 视图——第一次看到这次 run 时冻结的定义、实时
+  `squadStatus()` 行、按 `progress` 模板匹配点亮当前 step；否则是 **Edit**——选中 squad 的
+  `config.json` 经 `SquadConfig::loadFromJson` 解析，文件签名变了就重读（约 1 秒轮询）。方块图就是
+  JSON 的形状（agents 条、loop 限制图标、step、action、`on_converge`、config 折叠）；点一个角色打开
+  它的上下文面板（prompt 文件、topic、本次 run 产出、它的 action）。`Open config` 用系统默认程序
+  打开 `config.json`。
+- **run 卡**（P2-7）：聊天区每个 squad run 一张卡（`kind == "squadcard"`）：名字（只有数据库时
+  `Squad run`）、状态 chip、实时 progress、交付折叠与过程折叠。角色气泡、`[squad]` 系统行、浮动角色
+  条都不再出现。Studio 侧从 run 的 bubble 构建卡片（`studio_app.cpp` 的 `buildSquadCards` /
+  `decorateSquadCards` + `squad_ui.*`）；TUI 输出不变。
+- **wish 卡**（P3-2）：引擎的三条 wish notice 由 `parseWishNotice`（`studio_state.*`）解析成卡片，
+  带状态图标和左侧色条；Decisions / Still open 是折叠列表头。`wishActive()` 时 `wish_glow.cpp` 在
+  气泡后面画一层低分辨率渐变（`#version 150`，离屏靶，一个 ImGui 贴图铺到聊天卡上）；0.4 秒淡入、
+  0.6 秒淡出，空转一个 pass 后变暗变慢。没有 GL program 就不画，卡片照常。
+- 验收开关：`--demo-sleep`、`--demo-wish N`、`--demo-squad NAME`、`--tab files`。

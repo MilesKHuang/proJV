@@ -154,3 +154,27 @@ context menu still send the path / `@path`. A file that cannot be opened puts
 
 `--demo-sleep` fills the table with sleeping cards (identity only, no runtime, no manifest) so a
 screenshot can show that state.
+
+## 7. The Squad window, the run card, and the wish cards
+
+- **Squad window** (design 05, P2): the chat rail's fifth round button (`Icon::Squad`, not in the
+  actions table) opens a floating panel. While the active pane's squad runs it is the **Run** view —
+  the definition frozen when the run was first seen, the live `squadStatus()` line, the current step
+  lit by matching its `progress` template; otherwise **Edit** — the selected squad's `config.json`
+  read through `SquadConfig::loadFromJson` and re-read when its files' signature changes (once a
+  second). The diagram is the JSON's shape (agents strip, loop limits as icons, steps, actions,
+  `on_converge`, a config fold); clicking an agent opens its context panel (prompt file, topic,
+  what it produced in this run, its actions). `Open config` hands `config.json` to the desktop.
+- **Run card** (P2-7): the chat shows one card per squad run (`kind == "squadcard"`): name (or
+  `Squad run` for a run known only from the database), state chip, live progress, the deliverable
+  fold and the process fold. The roles' own bubbles, the `[squad]` system lines and the floating
+  role strip are gone. Studio builds the card from the run's bubbles (`buildSquadCards` /
+  `decorateSquadCards` in `studio_app.cpp`, `squad_ui.*`); the TUI output is untouched.
+- **Wish cards** (P3-2): the engine's three wish notices (`[wish] started: …`,
+  `**Wish stopped** (reason)…`, `[wish] cancelled…`) are parsed by `parseWishNotice`
+  (`studio_state.*`) and drawn as a card with a state glyph and a colour bar; Decisions / Still
+  open are folded list headers. While `wishActive()`, `wish_glow.cpp` paints a low-resolution
+  gradient (`#version 150`, off-screen target, stretched over the chat card with one ImGui image)
+  behind the bubbles; it fades in over 0.4 s, out over 0.6 s, dims and slows after an idle pass.
+  No GL program, no glow: the card simply stays plain.
+- Acceptance switches: `--demo-sleep`, `--demo-wish N`, `--demo-squad NAME`, `--tab files`.

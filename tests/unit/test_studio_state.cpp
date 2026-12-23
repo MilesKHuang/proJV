@@ -271,3 +271,104 @@ TEST_CASE("identity line: slot number, workspace leaf, session title or its plac
     CHECK(sessionTitleOrNew("") == "New session");
     CHECK(sessionTitleOrNew("t") == "t");
 }
+
+TEST_CASE("sleep rule: a focus change restarts only the slot that lost the focus") {
+    // Three awake slots: A (0) focused, B (1) lost the focus ten minutes ago, C (2).
+    const long long now = 1000LL * 60 * 60; // an arbitrary monotonic base
+    long long idleSince[kMaxPanes] = {now, now - 10 * 60 * 1000, now};
+
+    // A -> C: only A lost the focus, so only A's clock restarts.
+    const int blurred = idleBlurSlot(0, 2);
+    CHECK(blurred == 0);
+    if (blurred >= 0) idleSince[blurred] = now;
+    CHECK(idleSince[1] == now - 10 * 60 * 1000); // B still counts from its own blur
+    CHECK(idleSince[2] == now);                  // the slot gaining focus is untouched
+
+    // Five minutes later B is at exactly 15:00 and may sleep. With the old code one
+    // focus change pushed every background slot back to 10:00, so B never got there.
+    SleepFacts b;
+    b.ready = true;
+    b.idleMs = (now + 5 * 60 * 1000) - idleSince[1];
+    CHECK(b.idleMs == kIdleSleepMs);
+    CHECK(sleepEligible(b));
+
+    // C -> B: C is the one that lost the focus and counts from now.
+    const int blurred2 = idleBlurSlot(2, 1);
+    CHECK(blurred2 == 2);
+    idleSince[blurred2] = now + 60000;
+    CHECK(idleSince[2] == now + 60000);
+    CHECK(idleSince[0] == now); // A is untouched by this second move
+
+    // Coming from the Daily view restarts nobody; re-focusing the same slot is no move;
+    // going TO the Daily view blurs the slot that had the focus.
+    CHECK(idleBlurSlot(-1, 2) == -1);
+    CHECK(idleBlurSlot(2, 2) == -1);
+    CHECK(idleBlurSlot(2, -1) == 2);
+}
+
+TEST_CASE("daily state word: the Daily view says off when the assistant is not running") {
+    // The chat area's state word for the Daily view comes from the assistant's own
+    // state. It used to call paneStateName(-1), which answered "ready".
+    CHECK(dailyStateWord(false, false, false) == "off");
+    CHECK(dailyStateWord(false, true, true) == "off");
+    CHECK(dailyStateWord(true, false, false) == "starting...");
+    CHECK(dailyStateWord(true, true, false) == "idle");
+    CHECK(dailyStateWord(true, true, true) == "working ...");
+}
+
+TEST_CASE("wish notice -> card: start, complete, needs you, stopped, cancelled") {
+    WishCard c;
+    REQUIRE(parseWishNotice(
+        "[wish] started: add a USB CDC console to the firmware\n"
+        "The model decides the open questions itself and keeps working until its TODO list is "
+        "empty. /wish cancel stops it.",
+        &c));
+    CHECK(c.kind == WishCard::Kind::Start);
+    CHECK(c.title == "Wish");
+    CHECK(c.main == "add a USB CDC console to the firmware");
+    CHECK(c.hint.rfind("The model decides", 0) == 0);
+
+    REQUIRE(parseWishNotice("**Wish stopped** (todo:done)\n", &c));
+    CHECK(c.kind == WishCard::Kind::Complete);
+    CHECK(c.title == "Wish complete");
+    CHECK(c.main == "The list is clear.");
+    CHECK(c.reason == "todo:done");
+
+    REQUIRE(parseWishNotice(
+        "**Wish stopped** (blocked: the release key is missing)\n"
+        "\nDecisions taken for you:\n- use SQLite -- zero install\n- std::filesystem\n"
+        "\nStill open:\n- [ ] sign the build\n- [ ] upload\n",
+        &c));
+    CHECK(c.kind == WishCard::Kind::Needs);
+    CHECK(c.main == "the release key is missing");
+    CHECK(c.hint == "Add it, then say \"continue\".");
+    CHECK(c.decisions.size() == 2);
+    CHECK(c.decisions[0] == "use SQLite -- zero install");
+    CHECK(c.decisions[1] == "std::filesystem");
+    CHECK(c.stillOpen.size() == 2);
+    CHECK(c.stillOpen[0] == "- [ ] sign the build");
+
+    REQUIRE(parseWishNotice("**Wish stopped** (idle: two passes without real progress)\n", &c));
+    CHECK(c.kind == WishCard::Kind::Stopped);
+    CHECK(c.title == "Wish stopped");
+    CHECK(c.main == "Two passes without real progress.");
+    CHECK(c.reason == "idle: two passes without real progress");
+
+    // The reason carries its own parentheses: the card still reads the whole thing.
+    REQUIRE(parseWishNotice("**Wish stopped** (passes: 50 (the ceiling))\n", &c));
+    CHECK(c.kind == WishCard::Kind::Stopped);
+    CHECK(c.main == "Reached the 50-pass limit.");
+    CHECK(c.reason == "passes: 50 (the ceiling)");
+
+    REQUIRE(
+        parseWishNotice("[wish] cancelled. The TODO list and the recorded decisions are kept.", &c));
+    CHECK(c.kind == WishCard::Kind::Cancelled);
+    CHECK(c.title == "Wish cancelled");
+    CHECK(c.main == "Checklist and decisions are kept.");
+
+    // Other [wish] notices are not cards; an unknown reason falls back to the text row.
+    CHECK_FALSE(parseWishNotice("[wish] active: x\n3 pass(es), 1 decision(s).", &c));
+    CHECK_FALSE(parseWishNotice("[wish] not active. Usage: /wish <what you want built>", &c));
+    CHECK_FALSE(parseWishNotice("**Wish stopped** (something-new)\n", &c));
+    CHECK_FALSE(parseWishNotice("an ordinary system line", &c));
+}

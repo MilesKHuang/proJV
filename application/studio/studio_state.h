@@ -57,6 +57,46 @@ struct SleepFacts {
 // background task all count as doing something), and quiet for kIdleSleepMs.
 bool sleepEligible(const SleepFacts& facts);
 
+// Which slot's idle clock a focus move restarts: ONLY the slot that lost the focus,
+// `before` (-1 = the move came from the Daily view, so nothing lost a slot's focus).
+// The slot gaining the focus is never touched, and re-focusing the same slot is no
+// move at all. Without this, one focus change pushed every background slot's clock
+// forward and no background pane could ever reach its 15 minutes.
+int idleBlurSlot(int before, int after);
+
+// The chat-area state word while the DAILY view is on screen. The Daily is not a slot,
+// and paneStateName(-1) answered "ready" whenever the assistant was not running; the
+// word comes from the assistant's own state instead: "off" when it is not ready, the
+// live word while it works, "idle" otherwise.
+std::string dailyStateWord(bool ready, bool haveRuntime, bool busy);
+
+// ---- the wish cards (design 05, P3-2) ------------------------------------
+//
+// The three wish notices the engine emits ("[wish] started: …", "**Wish stopped**
+// (reason)…", "[wish] cancelled…") are turned into one card each by the Studio. The
+// parsing is plain string work so it can be pinned without a window; an unknown
+// reason or any other [wish] notice ([wish] active: …) is not a card.
+struct WishCard {
+    enum class Kind {
+        Start,     // "[wish] started: <goal>"
+        Complete,  // todo:done
+        Needs,     // blocked: <why>
+        Stopped,   // idle: …  or  passes: N (the ceiling)
+        Cancelled  // "[wish] cancelled. …"
+    };
+    Kind kind = Kind::Start;
+    std::string title;   // "Wish" / "Wish complete" / "Wish needs you" / "Wish stopped" / "Wish cancelled"
+    std::string main;    // the objective (start) or the one main sentence (end)
+    std::string hint;    // the dim second line under a start card, "" otherwise
+    std::string reason;  // the raw stop reason (hover), "" when there is none
+    std::vector<std::string> decisions; // "- <text>" items, prefix removed
+    std::vector<std::string> stillOpen; // remaining checklist lines, as the engine wrote them
+};
+
+// Parse one notice text. False when the text is not a wish notice this draws as a
+// card (then it stays an ordinary text row).
+bool parseWishNotice(const std::string& text, WishCard* out);
+
 // The identity line on a card: "<leaf> : <title>", with "New session" standing in
 // while the session database has no title yet. paneIdentityLine prefixes the slot
 // number: "#3 projV : New session".

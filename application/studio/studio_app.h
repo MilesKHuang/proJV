@@ -31,6 +31,7 @@
 #include "core/runtime/daily_routine.h"
 #include "studio/design/file_tree.h"
 #include "studio/design/work_clock.h"
+#include "studio/squad_ui.h"
 #include "studio/studio_state.h"
 #include "client/models.h"
 #include "platform/process/iprocess_runner.h"
@@ -247,6 +248,26 @@ class App {
     // move the transcript under the reader.
     float chatBandReserve() const { return active().chatBandReserve; }
     void setChatBandReserve(float v) { active().chatBandReserve = v; }
+    // The wish background glow (design 05, P3-2): 0 = off, 1 = fully on. wishGlowDim is
+    // true after the first idle wish pass (dim, and slower in the shader).
+    float wishGlow() const { return wishGlow_; }
+    bool wishGlowDim() const { return wishGlowDim_; }
+
+    // ---- the squad window + run cards (design 05, P2) ---------------------------
+    SquadUiState& squadUi() { return squadUi_; }
+    const SquadUiState& squadUi() const { return squadUi_; }
+    void toggleSquadWindow() { squadUi_.open = !squadUi_.open; }
+    // --demo-squad <name>: open the Squad window on one squad (Edit mode) for a
+    // screenshot run. Display only.
+    void openSquadDemo(const std::string& name);
+    // The squad run in flight on the active pane's runtime (running/named empty otherwise).
+    SquadRunView squadRun() const;
+    std::vector<std::string> installedSquads() const;
+    std::string squadsDir() const;
+    const std::vector<SquadCardData>& squadCards() const { return squadCards_; }
+    // The live squad status line and the role rows of the active pane's run.
+    std::string squadStatusText() const;
+    std::vector<AgentStatus> squadAgentStatuses() const;
     bool paneBusy(int index) const;
     // The card's identity line, "#<id+1> <leaf> : <title>" (see studio_state.h).
     const std::string& paneTitle(int index) const;
@@ -478,6 +499,10 @@ class App {
     // --demo-sleep: fill the slot table with sleeping cards (identity + state only,
     // no runtime, no manifest). Display only, never set outside a --screenshot run.
     void demoSleep();
+    // --demo-wish N: a fixed wish notice in the chat (0 start, 1 complete, 2 needs you,
+    // 3 stopped, 4 cancelled), so the wish cards and the glow can be photographed
+    // without a model. Display only.
+    void demoWish(int variant);
 
     void requestExit() { wantExit_ = true; }
     bool wantExit() const { return wantExit_; }
@@ -524,6 +549,18 @@ class App {
     // Move a slot's facts from the turn thread into the UI thread's copy: the session
     // database the TurnStart event named, and the title a finished turn has landed.
     void absorbFacts(Pane& pane);
+    // Turn the engine's three wish notices into cards (design 05, P3-2): a row of kind
+    // "system" whose text parses as a wish notice becomes a "wishcard" row. Studio-only
+    // decoration of the derived screen; the TUI never runs it.
+    void decorateWishCards(view_model::Screen& scr);
+    // The squad run cards (design 05, P2-7): buildSquadCards() takes the run's bubbles
+    // out of the view model's input and leaves one marker bubble per run;
+    // decorateSquadCards() swaps each marker row for a "squadcard" row after the build.
+    void buildSquadCards(view_model::Source& s);
+    void decorateSquadCards(view_model::Screen& scr);
+    // Once a frame: track the live run (snapshot its definition), poll the Edit view's
+    // files, remember the last run's name.
+    void tickSquadUi(long long nowMs);
     // Put one awake slot to sleep: drop its runtime and runner (rt before runner),
     // keep identity, drafts and the transcript, write sleeping=true.
     void sleepSlot(int slot);
@@ -598,7 +635,15 @@ class App {
     // The manifest (projv_files/studio_state.json). Off for one-shot runs.
     bool persistState_ = true;
     long long lastSleepSweepMs_ = 0;
-
+    // The wish glow's fade state (design 05, P3-2): 0..1, and whether the last pass was
+    // an idle one (the card is dimmer then, and the shader runs slower).
+    float wishGlow_ = 0.0f;
+    bool wishGlowDim_ = false;
+    long long wishGlowMs_ = 0;
+    bool demoWishGlow_ = false; // --demo-wish: hold the glow on for the screenshot
+    // The Squad window's state and the run cards of this frame (design 05, P2).
+    SquadUiState squadUi_;
+    std::vector<SquadCardData> squadCards_;
     // Shared chrome state.
     std::string modal_ = "none";
     bool slashOpen_ = false;

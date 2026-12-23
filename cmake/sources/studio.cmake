@@ -26,6 +26,7 @@ set(PROJV_STUDIO_SOURCES
     ${STUDIO_DIR}/studio_leftbar.cpp
     ${STUDIO_DIR}/studio_markdown.cpp
     ${STUDIO_DIR}/studio_modals.cpp
+    ${STUDIO_DIR}/squad_ui.cpp
     # The pane manifest (projv_files/studio_state.json) and the sleep rule: plain data
     # and arithmetic, no ImGui, so the unit tests compile it on its own.
     ${STUDIO_DIR}/studio_state.cpp
@@ -33,6 +34,7 @@ set(PROJV_STUDIO_SOURCES
     ${STUDIO_DIR}/studio_theme.cpp
     ${STUDIO_DIR}/studio_ui.cpp
     ${STUDIO_DIR}/ui/ui.cpp
+    ${STUDIO_DIR}/wish_glow.cpp
     # The line icons (design 03): one stroke drawing per action, painted from
     # primitives so nothing depends on a glyph being present in a font.
     ${STUDIO_DIR}/ui/icons.cpp

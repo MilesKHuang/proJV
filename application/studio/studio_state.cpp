@@ -45,6 +45,127 @@ bool sleepEligible(const SleepFacts& f) {
     return f.idleMs >= kIdleSleepMs;
 }
 
+int idleBlurSlot(int before, int after) {
+    if (before < 0 || before == after) return -1;
+    return before;
+}
+
+std::string dailyStateWord(bool ready, bool haveRuntime, bool busy) {
+    if (!ready) return "off";
+    if (!haveRuntime) return "starting...";
+    return busy ? "working ..." : "idle";
+}
+
+namespace {
+std::string trimCopy(const std::string& s) {
+    size_t a = 0, b = s.size();
+    while (a < b && (s[a] == ' ' || s[a] == '\t' || s[a] == '\r' || s[a] == '\n')) ++a;
+    while (b > a && (s[b - 1] == ' ' || s[b - 1] == '\t' || s[b - 1] == '\r' || s[b - 1] == '\n')) --b;
+    return s.substr(a, b - a);
+}
+
+std::vector<std::string> splitLines(const std::string& s) {
+    std::vector<std::string> out;
+    size_t pos = 0;
+    while (pos <= s.size()) {
+        size_t nl = s.find('\n', pos);
+        if (nl == std::string::npos) nl = s.size();
+        std::string line = s.substr(pos, nl - pos);
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        out.push_back(std::move(line));
+        if (nl == s.size()) break;
+        pos = nl + 1;
+    }
+    return out;
+}
+} // namespace
+
+bool parseWishNotice(const std::string& text, WishCard* out) {
+    if (!out) return false;
+    const std::string kStarted = "[wish] started: ";
+    const std::string kStopped = "**Wish stopped** (";
+    if (text.rfind(kStarted, 0) == 0) {
+        WishCard c;
+        c.kind = WishCard::Kind::Start;
+        c.title = "Wish";
+        const std::string rest = text.substr(kStarted.size());
+        const size_t nl = rest.find('\n');
+        c.main = trimCopy(nl == std::string::npos ? rest : rest.substr(0, nl));
+        if (nl != std::string::npos) c.hint = trimCopy(rest.substr(nl + 1));
+        *out = std::move(c);
+        return true;
+    }
+    if (text.rfind("[wish] cancelled.", 0) == 0) {
+        WishCard c;
+        c.kind = WishCard::Kind::Cancelled;
+        c.title = "Wish cancelled";
+        c.main = "Checklist and decisions are kept.";
+        *out = std::move(c);
+        return true;
+    }
+    if (text.rfind(kStopped, 0) != 0) return false;
+    // The reason is what sits between the parentheses of the FIRST line -- its own text
+    // may carry parentheses ("passes: 50 (the ceiling)"), so take the line's LAST ')'.
+    const size_t lineEnd = text.find('\n');
+    const std::string firstLine =
+        text.substr(0, lineEnd == std::string::npos ? text.size() : lineEnd);
+    const size_t close = firstLine.rfind(')');
+    if (close == std::string::npos || close < kStopped.size()) return false;
+    const std::string reason = firstLine.substr(kStopped.size(), close - kStopped.size());
+    WishCard c;
+    c.reason = reason;
+    if (reason == "todo:done") {
+        c.kind = WishCard::Kind::Complete;
+        c.title = "Wish complete";
+        c.main = "The list is clear.";
+    } else if (reason.rfind("blocked:", 0) == 0) {
+        c.kind = WishCard::Kind::Needs;
+        c.title = "Wish needs you";
+        c.main = trimCopy(reason.substr(8));
+        c.hint = "Add it, then say \"continue\".";
+    } else if (reason.rfind("idle:", 0) == 0) {
+        c.kind = WishCard::Kind::Stopped;
+        c.title = "Wish stopped";
+        c.main = "Two passes without real progress.";
+    } else if (reason.rfind("passes:", 0) == 0) {
+        int n = 0;
+        size_t p = 7; // after "passes:"
+        while (p < reason.size() && !(reason[p] >= '0' && reason[p] <= '9')) ++p;
+        while (p < reason.size() && reason[p] >= '0' && reason[p] <= '9') {
+            n = n * 10 + (reason[p] - '0');
+            ++p;
+        }
+        c.kind = WishCard::Kind::Stopped;
+        c.title = "Wish stopped";
+        c.main = "Reached the " + std::to_string(n) + "-pass limit.";
+    } else {
+        return false; // an unknown reason is not a card: the text row stays
+    }
+    // The two optional sections the engine appends after the first line.
+    const std::string rest = lineEnd == std::string::npos ? std::string() : text.substr(lineEnd + 1);
+    const std::string kDecisions = "Decisions taken for you:";
+    const std::string kStillOpen = "Still open:";
+    const size_t dpos = rest.find(kDecisions);
+    const size_t opos = rest.find(kStillOpen);
+    if (dpos != std::string::npos) {
+        const size_t from = dpos + kDecisions.size();
+        const size_t to = (opos != std::string::npos && opos > dpos) ? opos : rest.size();
+        for (const std::string& line : splitLines(rest.substr(from, to - from))) {
+            if (line.rfind("- ", 0) == 0) c.decisions.push_back(line.substr(2));
+            else if (!trimCopy(line).empty() && !c.decisions.empty())
+                c.decisions.back() += " " + trimCopy(line); // a wrapped decision
+        }
+    }
+    if (opos != std::string::npos) {
+        const std::string body = rest.substr(opos + kStillOpen.size());
+        for (const std::string& line : splitLines(body)) {
+            if (!trimCopy(line).empty()) c.stillOpen.push_back(line);
+        }
+    }
+    *out = std::move(c);
+    return true;
+}
+
 StudioState sanitizeStudioState(const StudioState& in, std::vector<std::string>* notes) {
     auto note = [&](const std::string& text) {
         if (notes) notes->push_back(text);

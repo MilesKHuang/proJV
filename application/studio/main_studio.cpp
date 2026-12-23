@@ -82,6 +82,8 @@ struct ShotArgs {
     bool task = false;          // two background tasks, to see the dock's task rows
     bool sleep = false;         // sleeping cards: identity + "Sleeping zzZ", no runtime at all
     std::string tab;            // --tab files: which left-column page the acceptance image shows
+    int wish = -1;              // --demo-wish N: a fixed wish card (0 start, 1..3 stop, 4 cancel)
+    std::string squad;          // --demo-squad NAME: the Squad window open on one definition
     bool composer = false;      // a chip and text in the composer: the strip and the field
     bool insert = false;        // the insert selector, open, for a layout shot
     bool palette = false;       // the visual system panel: theme cards over the editor
@@ -119,7 +121,13 @@ ShotArgs shotWanted(int argc, char** argv) {
             a.task = true;
         } else if (std::strcmp(argv[i], "--demo-sleep") == 0) {
             a.sleep = true;
-        } else if (std::strcmp(argv[i], "--tab") == 0) {
+        } else if (std::strcmp(argv[i], "--demo-wish") == 0) {
+            a.wish = 0;
+            if (i + 1 < argc && argv[i + 1][0] >= '0' && argv[i + 1][0] <= '9')
+                a.wish = std::atoi(argv[i + 1]);
+        } else if (std::strcmp(argv[i], "--demo-squad") == 0) {
+            a.squad = "bigbang";
+            if (i + 1 < argc && argv[i + 1][0] != '-') a.squad = argv[i + 1];        } else if (std::strcmp(argv[i], "--tab") == 0) {
             if (i + 1 < argc) a.tab = argv[i + 1];
         } else if (std::strcmp(argv[i], "--demo-composer") == 0) {
             a.composer = true;
@@ -372,11 +380,17 @@ int runStudio(int argc, char** argv) {
     }
 
     studio::App app;
-    // A one-frame run: nobody is going to answer a scheduled task, and the process
-    // exits before its turn could finish. See setDailyScheduleEnabled. The pane
-    // manifest is off for the same reason: a user's real desk must not decide the
-    // bytes of an acceptance artifact, and such a run must not overwrite that desk.
-    if (dumpOnly || !shot.path.empty()) {
+    // A one-shot run: nobody is going to answer a scheduled task, and the process exits
+    // before its turn could finish (see setDailyScheduleEnabled). The pane manifest is
+    // off for the same reason: a user's real desk must not decide the bytes of an
+    // acceptance artifact, and such a run must not overwrite that desk. `--demo-*`
+    // without --screenshot is one too: it used to restore and overwrite the real desk.
+    const bool oneShot = dumpOnly || !shot.path.empty() || shot.demo || shot.sleep ||
+                         shot.agents || shot.todo || shot.task || shot.composer ||
+                         shot.insert || shot.palette || shot.paletteEditor ||
+                         shot.streamEvery > 0 || !shot.tab.empty() || shot.wish >= 0 ||
+                         !shot.squad.empty();
+    if (oneShot) {
         app.setDailyScheduleEnabled(false);
         app.setStatePersistenceEnabled(false);
     }
@@ -402,6 +416,8 @@ int runStudio(int argc, char** argv) {
     // with a chip in it. Both need state a screenshot run does not have, so they get
     // the same treatment the fold got: a fixed demo state, set only from the CLI.
     if (shot.agents) app.demoAgents(shot.agentCount);
+    if (shot.wish >= 0) app.demoWish(shot.wish);
+    if (!shot.squad.empty()) app.openSquadDemo(shot.squad);
     if (shot.todo) app.demoTodo();
     if (shot.task) app.demoTask();
     // Which page of the left column the picture shows (the default is Sessions).

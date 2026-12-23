@@ -8,6 +8,7 @@
 #include "common/debug_log.h"
 #include "studio/design/agents.h"
 #include "studio/design/path_text.h"
+#include "studio/wish_glow.h"
 #include "platform/process/iprocess_runner.h"
 #include "platform/desktop/idesktop.h"
 #include "platform/system/isystem_stats.h"
@@ -243,6 +244,273 @@ bool App::initialize() {
     return true;
 }
 
+void App::decorateWishCards(view_model::Screen& scr) {
+    // Studio-only: the engine's wish notices arrive as ordinary system rows; a row
+    // whose text parses as a wish notice becomes a card (drawWishCard in studio_ui).
+    static const char* const kStatus[] = {"start", "complete", "needs", "stopped", "cancelled"};
+    for (auto& row : scr.chat) {
+        if (row.kind != "system") continue;
+        WishCard card;
+        if (!parseWishNotice(row.text, &card)) continue;
+        row.kind = "wishcard";
+        row.status = kStatus[static_cast<int>(card.kind)];
+        row.label.clear();
+        row.markdown = false;
+        row.text = card.main;
+        row.summary = card.hint;
+        row.extra = card.reason; // the raw reason, for the hover
+        row.children.clear();
+        auto addList = [&](const char* label, const std::vector<std::string>& items,
+                           bool dash, const char* suffix) {
+            if (items.empty()) return;
+            view_model::ChatRow child;
+            child.kind = "wishlist";
+            child.label = label;
+            std::string body;
+            for (const std::string& item : items) {
+                if (!body.empty()) body += "\n";
+                body += dash ? ("- " + item) : item;
+            }
+            child.text = body;
+            child.key = row.key + suffix;
+            child.collapsible = true;
+            child.collapsed = expandedKeys_.count(child.key) == 0; // folded until opened
+            row.children.push_back(std::move(child));
+        };
+        addList("Decisions", card.decisions, true, ":dec");
+        addList("Still open", card.stillOpen, false, ":open");
+    }
+}
+
+// ---- the squad window and the run cards (design 05, P2) -------------------
+
+SquadRunView App::squadRun() const {
+    return runtime_ ? runtime_->squadRun() : SquadRunView{};
+}
+
+std::vector<std::string> App::installedSquads() const {
+    return runtime_ ? runtime_->installedSquads() : std::vector<std::string>{};
+}
+
+std::string App::squadsDir() const {
+    return runtime_ ? runtime_->squadsDir() : std::string();
+}
+
+std::string App::squadStatusText() const {
+    return runtime_ ? runtime_->squadStatus() : std::string();
+}
+
+std::vector<AgentStatus> App::squadAgentStatuses() const {
+    return runtime_ ? runtime_->squadAgentStatuses() : std::vector<AgentStatus>{};
+}
+
+void App::openSquadDemo(const std::string& name) {
+    if (!name.empty()) squadUi_.selected = name;
+    squadUi_.open = true;
+    squadUi_.haveCfg = false;
+    squadUi_.lastPollMs = 0;
+    tickSquadUi(monotonicMs());
+}
+
+void App::tickSquadUi(long long nowMs) {
+    SquadUiState& ui = squadUi_;
+    const SquadRunView run = squadRun();
+    if (run.running) {
+        if (run.runId != ui.lastRunId) {
+            ui.lastRunId = run.runId;
+            ui.lastRunName = run.name;
+            ui.selected = run.name; // when it ends, Edit shows the squad that just ran
+        }
+        // Freeze the definition when the run is first seen (a window opened later in
+        // the same run would take the then-current file; we take it at the first frame
+        // the run is observed, which is as close as the host can get).
+        if (ui.snapRunId != run.runId) {
+            ui.snapRunId = run.runId;
+            ui.snapValid = false;
+            const std::filesystem::path dir = std::filesystem::path(squadsDir()) / run.name;
+            SquadConfig cfg;
+            std::string err;
+            if (SquadConfig::loadFromJson((dir / "config.json").string(), cfg, err)) {
+                ui.snapCfg = std::move(cfg);
+                ui.snapValid = true;
+            }
+            ui.snapSignature = squadDefinitionSignature(dir.string());
+        }
+        return; // Run mode: the definition is the frozen snapshot, no polling
+    }
+    if (!ui.open) return; // Edit view: nothing to poll while the window is closed
+    if (ui.haveCfg && nowMs - ui.lastPollMs < 1000) return;
+    ui.lastPollMs = nowMs;
+    const std::vector<std::string> names = installedSquads();
+    if (ui.selected.empty()) {
+        if (names.empty()) return;
+        std::string pick = names.front();
+        if (!ui.lastRunName.empty() &&
+            std::find(names.begin(), names.end(), ui.lastRunName) != names.end())
+            pick = ui.lastRunName; // after a run: back to that squad
+        ui.selected = pick;
+    }
+    const std::filesystem::path dir = std::filesystem::path(squadsDir()) / ui.selected;
+    const std::string sig = squadDefinitionSignature(dir.string());
+    if (ui.haveCfg && sig == ui.signature) return;
+    ui.signature = sig;
+    SquadConfig cfg;
+    std::string err;
+    if (!SquadConfig::loadFromJson((dir / "config.json").string(), cfg, err)) {
+        ui.cfgError = err.empty() ? "cannot read config.json" : err; // keep the last good picture
+        return;
+    }
+    ui.cfg = std::move(cfg);
+    ui.haveCfg = true;
+    ui.cfgError.clear();
+}
+
+void App::buildSquadCards(view_model::Source& s) {
+    squadCards_.clear();
+    Pane& pane = active();
+    const std::vector<bubble_model::Bubble>& bubbles = pane.chat;
+    auto keyAt = [&pane](size_t i) {
+        return i < pane.chatKeys.size() ? pane.chatKeys[i] : std::string();
+    };
+    const SquadRunView run = squadRun();
+    size_t i = 0;
+    while (i < bubbles.size()) {
+        const bubble_model::Bubble& b = bubbles[i];
+        if (b.squadRunId.empty()) {
+            s.bubbles.push_back(b);
+            s.bubbleKeys.push_back(keyAt(i));
+            ++i;
+            continue;
+        }
+        SquadCardData card;
+        card.runId = b.squadRunId;
+        std::string sysAll;
+        while (i < bubbles.size() && bubbles[i].squadRunId == card.runId) {
+            const bubble_model::Bubble& m = bubbles[i];
+            SquadCardLine line = squadCardLineFrom(m.speaker, m.content, m.isVote);
+            if (line.isSystem) sysAll += line.text + "\n";
+            card.lines.push_back(std::move(line));
+            ++i;
+        }
+        const bool live = run.running && run.runId == card.runId;
+        if (live) {
+            card.running = true;
+            card.status = "running";
+            card.progress = runtime_ ? runtime_->squadStatus() : std::string();
+            card.name = run.name;
+        } else {
+            if (sysAll.find("finished after") != std::string::npos) card.status = "done";
+            else if (sysAll.find("cancelled") != std::string::npos ||
+                     sysAll.find("Cancelled") != std::string::npos)
+                card.status = "cancelled";
+            else if (sysAll.find("crashed") != std::string::npos ||
+                     sysAll.find("without producing") != std::string::npos)
+                card.status = "stopped";
+            else
+                card.status = "done";
+            if (squadUi_.lastRunId == card.runId) card.name = squadUi_.lastRunName;
+        }
+        // The deliverable: live, the on_converge output from the frozen definition
+        // (and a document when there is none); from the database, the last document.
+        int del = -1;
+        std::string want;
+        if (live && squadUi_.snapRunId == card.runId && squadUi_.snapValid)
+            want = squadDeliverableAgent(squadUi_.snapCfg);
+        if (!want.empty()) {
+            for (int k = static_cast<int>(card.lines.size()) - 1; k >= 0; --k)
+                if (card.lines[static_cast<size_t>(k)].speaker == want &&
+                    !card.lines[static_cast<size_t>(k)].isSystem) {
+                    del = k;
+                    break;
+                }
+        }
+        if (del < 0) {
+            for (int k = static_cast<int>(card.lines.size()) - 1; k >= 0; --k)
+                if (card.lines[static_cast<size_t>(k)].document) {
+                    del = k;
+                    break;
+                }
+        }
+        card.deliverable = del;
+        // The marker bubble keeps the run's place in the transcript; decorateSquadCards
+        // swaps the row view_model makes of it for the card.
+        bubble_model::Bubble marker;
+        marker.role = "system";
+        marker.content = std::string("\x01squadcard:") + card.runId;
+        s.bubbles.push_back(std::move(marker));
+        s.bubbleKeys.push_back("sq:" + card.runId);
+        squadCards_.push_back(std::move(card));
+    }
+}
+
+void App::decorateSquadCards(view_model::Screen& scr) {
+    static const char kMark[] = "\x01squadcard:";
+    const size_t markLen = sizeof(kMark) - 1;
+    for (auto& row : scr.chat) {
+        if (row.kind != "system" || row.text.rfind(kMark, 0) != 0) continue;
+        const std::string runId = row.text.substr(markLen);
+        const SquadCardData* card = nullptr;
+        for (const auto& c : squadCards_)
+            if (c.runId == runId) card = &c;
+        if (!card) continue;
+        row.kind = "squadcard";
+        row.label.clear();
+        row.markdown = false;
+        row.status = card->status; // running | done | stopped | cancelled
+        row.speaker = card->name;  // "" = unknown (a run restored from the database)
+        row.text = card->progress; // the live progress line (running only)
+        row.summary.clear();
+        row.children.clear();
+        if (card->deliverable >= 0) {
+            const SquadCardLine& d = card->lines[static_cast<size_t>(card->deliverable)];
+            view_model::ChatRow del;
+            del.kind = "squaddeliver";
+            del.label = d.document ? "Document" : "Message";
+            del.text = d.text;
+            del.markdown = d.document;
+            del.key = row.key + ":del";
+            del.collapsible = true;
+            del.collapsed = expandedKeys_.count(del.key) == 0;
+            row.children.push_back(std::move(del));
+        }
+        view_model::ChatRow fold;
+        fold.kind = "squadfold";
+        fold.label = "Process";
+        fold.key = row.key + ":proc";
+        fold.collapsible = true;
+        fold.collapsed = expandedKeys_.count(fold.key) == 0;
+        // "Process (12: Sheldon x4, Penny x4, ...)": per-speaker counts, in first-seen order.
+        std::vector<std::pair<std::string, int>> counts;
+        int shown = 0;
+        for (const SquadCardLine& l : card->lines) {
+            if (l.isSystem) continue;
+            ++shown;
+            const std::string who = l.speaker.empty() ? std::string("document") : l.speaker;
+            bool found = false;
+            for (auto& kv : counts)
+                if (kv.first == who) {
+                    ++kv.second;
+                    found = true;
+                }
+            if (!found) counts.emplace_back(who, 1);
+        }
+        fold.summary = std::to_string(shown) + (shown == 1 ? " item" : " items");
+        for (const auto& kv : counts)
+            fold.summary += " - " + kv.first + " x" + std::to_string(kv.second);
+        for (size_t k = 0; k < card->lines.size(); ++k) {
+            const SquadCardLine& l = card->lines[k];
+            view_model::ChatRow c;
+            c.kind = "squadline";
+            c.label = l.document ? std::string("document") : l.speaker;
+            c.text = l.text;
+            c.vote = l.vote;
+            c.key = row.key + ":" + std::to_string(k);
+            fold.children.push_back(std::move(c));
+        }
+        row.children.push_back(std::move(fold));
+    }
+}
+
 void App::showDaily() {
     if (!dailyReady_) {
         setReceipt("the daily pane is not running (see projv_files/logs)");
@@ -254,21 +522,19 @@ void App::showDaily() {
     bindActive();
     promptReload_ = true;
     if (focusedSlot() != before) {
-        // Every awake slot just lost focus: the 15-minute clock starts now, and
-        // "focused" is -1 from here on.
-        const long long now = monotonicMs();
-        for (auto& owned : panes_) {
-            if (!owned || owned->slot != SlotState::Awake) continue;
-            owned->idleSinceMs = now;
-        }
+        // Only the slot that just LOST the focus restarts its 15-minute clock: every
+        // other awake slot keeps counting from the moment it lost it. A move that
+        // came from the Daily view (before == -1) restarts nobody.
+        const int blurred = idleBlurSlot(before, focusedSlot());
+        if (blurred >= 0 && slotFilled(blurred) &&
+            panes_[static_cast<size_t>(blurred)]->slot == SlotState::Awake)
+            panes_[static_cast<size_t>(blurred)]->idleSinceMs = monotonicMs();
         saveManifest();
     }
 }
 
 std::string App::dailyStateText() const {
-    if (!dailyReady_) return "off";
-    if (!dailyRt_) return "starting...";
-    return dailyRt_->isBusy() ? "working ..." : "idle";
+    return dailyStateWord(dailyReady_, dailyRt_ != nullptr, dailyRt_ && dailyRt_->isBusy());
 }
 
 int App::paneCount() const {
@@ -444,19 +710,19 @@ void App::activatePane(int index) {
     treeSelected_ = 0;
     promptReload_ = true;
     if (focusedSlot() != before) {
-        // Every other awake slot just lost focus: its 15-minute clock starts now.
-        const long long now = monotonicMs();
-        for (int i = 0; i < kMaxPanes; ++i) {
-            Pane* pane = panes_[static_cast<size_t>(i)].get();
-            if (!pane || i == index || pane->slot != SlotState::Awake) continue;
-            pane->idleSinceMs = now;
-        }
+        // The slot this move took the focus FROM is the only one whose idle clock
+        // restarts; the other awake slots keep counting from when they lost it.
+        const int blurred = idleBlurSlot(before, focusedSlot());
+        if (blurred >= 0 && slotFilled(blurred) &&
+            panes_[static_cast<size_t>(blurred)]->slot == SlotState::Awake)
+            panes_[static_cast<size_t>(blurred)]->idleSinceMs = monotonicMs();
         saveManifest();
     }
 }
 
 void App::shutdown() {
     stopSampling();
+    wish_glow::shutdown(); // the GL context is still current here
     for (auto& pane : panes_) {
         if (pane && pane->rt && pane->slot == SlotState::Awake && pane->state == Pane::State::Ready)
             pane->rt->shutdown();
@@ -1039,18 +1305,19 @@ void App::fillSource() {
         s.estimatedTokens = static_cast<int>(st.estimatedTokens);
         s.windowTokens = static_cast<int>(st.windowTokens);
     }
-    s.bubbles = active().chat;
-    s.bubbleKeys = active().chatKeys;
+    // One card per squad run (design 05, P2-7): the run's bubbles leave the view
+    // model's input, a marker bubble keeps their place, and decorateSquadCards() swaps
+    // the row view_model made for the card after the build. Studio only.
+    buildSquadCards(s);
     s.toolsCollapsed = toolsCollapsed_;
     s.squadsCollapsed = squadsCollapsed_;
     // std::set, so the order is sorted: build() must stay deterministic.
     s.expandedKeys.assign(expandedKeys_.begin(), expandedKeys_.end());
     s.reasoningExpanded = reasoningExpanded_;
 
-    // Agent strip: the same cells the TUI lays out, from the same snapshot.
+    // The floating role strip is gone (design 05, P2-7): the roles live in the Squad
+    // window and the run card now. --demo-agents still fabricates rows for the shot.
     if (runtime_) {
-        for (const auto& a : runtime_->squadAgentStatuses())
-            s.agents.push_back(design::agentRow(a));
         for (const auto& row : demoAgentRows_)
             s.agents.push_back(row);
         for (const auto& row : demoTaskRows_)
@@ -2291,6 +2558,48 @@ void App::demoSleep() {
     bindActive();
 }
 
+// --demo-wish N: one fixed wish notice in the transcript, so the cards and the glow
+// can be photographed without a model. 0 = start, 1 = complete, 2 = needs you,
+// 3 = stopped, 4 = cancelled. Display only.
+void App::demoWish(int variant) {
+    Pane& pane = active();
+    std::string notice;
+    switch (variant) {
+    case 1:
+        notice =
+            "**Wish stopped** (todo:done)\n"
+            "\nDecisions taken for you:\n- use the existing ring buffer\n- keep the 5 V regulator\n";
+        break;
+    case 2:
+        notice =
+            "**Wish stopped** (blocked: the release signing key is missing)\n"
+            "\nDecisions taken for you:\n- use SQLite -- zero install\n- C++17, not C++20\n"
+            "\nStill open:\n- [ ] sign the build\n- [ ] upload the artefact\n";
+        break;
+    case 3:
+        notice =
+            "**Wish stopped** (idle: two passes without real progress)\n"
+            "\nDecisions taken for you:\n- retry with the smaller buffer\n";
+        break;
+    case 4:
+        notice = "[wish] cancelled. The TODO list and the recorded decisions are kept.";
+        break;
+    case 0:
+    default:
+        notice =
+            "[wish] started: add a USB CDC console to the firmware\n"
+            "The model decides the open questions itself and keeps working until its TODO list is "
+            "empty. /wish cancel stops it.";
+        demoWishGlow_ = true; // the glow is on while the wish runs
+        break;
+    }
+    bubble_model::Bubble cb;
+    cb.role = "system";
+    cb.content = notice;
+    pane.chatKeys.push_back("n" + std::to_string(++pane.keySeq) + ":0");
+    pane.chat.push_back(std::move(cb));
+}
+
 void App::demoAgents(int count) {
     const struct {
         const char* name;
@@ -2411,9 +2720,17 @@ void App::tick() {
                 } else {
                     // The file was deleted while the pane slept: start a new chat and
                     // keep the card, instead of silently opening a recovery database.
+                    // The chat is cleared the way onSessionReset does it: the old
+                    // transcript belongs to a database that is gone, and its
+                    // lastMessageId would hide the new session's messages (ids start
+                    // again at 1, and messagesSince(lastMessageId) would skip them).
                     debugLogWarnf("[state] session file is gone: %s", pane.sessionPath.c_str());
                     pane.sessionPath.clear();
                     pane.sessionTitle.clear();
+                    pane.chat.clear();
+                    pane.chatKeys.clear();
+                    pane.lastMessageId = 0;
+                    pane.followBottom = true;
                 }
                 refreshPaneTitles();
                 saveManifest();
@@ -2545,6 +2862,26 @@ void App::tick() {
 
     // The 15-minute rule: a sweep every kSleepSweepMs, never a sleep outside it.
     sweepIdleSleep(nowMs);
+    // The Squad window's snapshot + file poll (design 05, P2-1 / P2-2).
+    tickSquadUi(nowMs);
+
+    // The wish glow (design 05, P3-2): fade in over 0.4 s, out over 0.6 s; after the
+    // first idle pass it dims (and slows in the shader); a busy turn brightens it a
+    // little (wish_glow.cpp). Driven by the shell's own wish surface.
+    {
+        long long dt = wishGlowMs_ == 0 ? 0 : nowMs - wishGlowMs_;
+        wishGlowMs_ = nowMs;
+        if (dt < 0) dt = 0;
+        const bool wishing = demoWishGlow_ || (runtime_ && runtime_->wishActive());
+        const WishView w = (wishing && runtime_ && runtime_->wishActive()) ? runtime_->wish() : WishView{};
+        wishGlowDim_ = wishing && w.idleRounds >= 1;
+        const float target = wishing ? 1.0f : 0.0f;
+        const float step = static_cast<float>(std::min<long long>(dt, 1000)) / (wishing ? 400.0f : 600.0f);
+        if (wishGlow_ < target)
+            wishGlow_ = std::min(target, wishGlow_ + step);
+        else if (wishGlow_ > target)
+            wishGlow_ = std::max(target, wishGlow_ - step);
+    }
 
     // One sampler group per occupied slot: its background tasks, its MCP servers and --
     // for an awake, ready slot -- the runner's single child, which can only belong to
@@ -2594,7 +2931,7 @@ void App::tick() {
         waiting.tasks.clear();
         waiting.todoText.clear();
         view_model::Screen scr = view_model::build(waiting);
-        scr.statusText = paneStateName(active_);
+        scr.statusText = showingDaily_ ? dailyStateText() : paneStateName(active_);
         scr.statusSpinner = active().state.load() == Pane::State::Starting;
         scr.chat.clear();
         scr.agents.clear();
@@ -2605,6 +2942,8 @@ void App::tick() {
         scr.todoEmpty = true;
         active().screen = std::move(scr);
     }
+    decorateWishCards(active().screen);
+    decorateSquadCards(active().screen);
     spinnerFrame_ = (spinnerFrame_ + 1) % 4;
 }
 
