@@ -116,8 +116,14 @@ void drawPrompt(App& app, const Frame& f) {
     // keyboard back whenever a control, a selector or a dialog handed it over. The
     // rule is design 03, 5.4's acceptance item, and it is unit-tested as arithmetic.
     static design::Focus focus;
+    // A click only counts as "placing the caret in the field" when it landed in the
+    // studio shell's own window tree. A click in another window -- the Squad window's
+    // dropdown popup, say -- must not pull the keyboard back: SetKeyboardFocusHere()
+    // sets the nav window to ##projv and ImGui then closes that popup before its
+    // Selectable ever sees the mouse release (the squad config could not be switched).
     const bool clickUnclaimed =
-        !modalOpen && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::IsAnyItemActive();
+        !modalOpen && ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
+        !ImGui::IsAnyItemActive() && ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows);
     bool barClicked = false;
 
     // ---- the control strip ------------------------------------------------

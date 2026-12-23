@@ -117,8 +117,14 @@ SquadCardLine squadCardLineFrom(const std::string& speaker, const std::string& t
 } // namespace studio
 
 // ---- the Squad window (design 05, P2) --------------------------------------
+//
+// A window of its own (multi-viewport: main_studio.cpp). Everything inside it is
+// painted with the studio's own widget kit and palette -- no ImGui title bar, no
+// docking, no ImGui-style buttons/combo -- so it reads as the same program as the
+// main window.
 
 #include "imgui.h"
+#include "imgui_internal.h"
 
 #include "studio/design/layout.h"
 #include "studio/design/open_path.h"
@@ -150,127 +156,236 @@ enum class SqIcon {
     Dispatch, MaxRounds, Gear, Info, Unknown
 };
 
-// One key of the icon dictionary, painted from primitives (one colour, the rail's
-// stroke weight) -- never a text character. `box` is the square it lives in.
+// One key of the icon dictionary (design 05, P2-3), painted from primitives at the
+// studio's line weight -- never a text glyph.
 void drawSqIcon(ImDrawList* dl, const Rect& box, SqIcon id, ImU32 col, float th) {
     const float cx = box.x + box.w * 0.5f;
     const float cy = box.y + box.h * 0.5f;
-    const float r = std::min(box.w, box.h) * 0.30f;
+    const float r = std::min(box.w, box.h) * 0.33f;
+    const float t = std::max(th, 1.35f);
     switch (id) {
-    case SqIcon::Round1: // a circle with one tick: the first round only
-        dl->AddCircle(ImVec2(cx, cy), r, col, 14, th);
-        dl->AddLine(ImVec2(cx, cy - r * 0.5f), ImVec2(cx, cy + r * 0.45f), col, th);
+    case SqIcon::Round1: // (1): the first round only
+        dl->AddCircle(ImVec2(cx, cy), r, col, 16, t);
+        dl->AddLine(ImVec2(cx + r * 0.05f, cy - r * 0.52f), ImVec2(cx + r * 0.05f, cy + r * 0.52f),
+                    col, t);
+        dl->AddLine(ImVec2(cx + r * 0.05f, cy - r * 0.52f), ImVec2(cx - r * 0.28f, cy - r * 0.22f),
+                    col, t);
+        dl->AddLine(ImVec2(cx - r * 0.30f, cy + r * 0.52f), ImVec2(cx + r * 0.36f, cy + r * 0.52f),
+                    col, t);
         break;
-    case SqIcon::RoundN: // a circle with a small arrow: round 2 and later
-        dl->AddCircle(ImVec2(cx, cy), r, col, 14, th);
-        dl->AddLine(ImVec2(cx - r * 0.45f, cy + r * 0.5f), ImVec2(cx, cy - r * 0.45f), col, th);
-        dl->AddLine(ImVec2(cx, cy - r * 0.45f), ImVec2(cx + r * 0.45f, cy + r * 0.5f), col, th);
+    case SqIcon::RoundN: // a circled 2: round 2 and later (the dictionary's 2+)
+        dl->AddCircle(ImVec2(cx, cy), r, col, 16, t);
+        dl->PathArcTo(ImVec2(cx, cy - r * 0.18f), r * 0.34f, 3.25f, 6.1f, 6);
+        dl->PathStroke(col, 0, t * 0.95f);
+        dl->AddLine(ImVec2(cx + r * 0.30f, cy + r * 0.00f), ImVec2(cx - r * 0.30f, cy + r * 0.46f),
+                    col, t * 0.95f);
+        dl->AddLine(ImVec2(cx - r * 0.30f, cy + r * 0.46f), ImVec2(cx + r * 0.34f, cy + r * 0.46f),
+                    col, t * 0.95f);
         break;
     case SqIcon::Loop: // a circular arrow: every round
-        dl->PathArcTo(ImVec2(cx, cy), r, 0.6f, 5.4f, 14);
-        dl->PathStroke(col, 0, th);
-        dl->AddLine(ImVec2(cx + r * 0.55f, cy - r * 0.85f), ImVec2(cx + r * 0.95f, cy - r * 0.30f),
-                    col, th);
-        dl->AddLine(ImVec2(cx + r * 0.55f, cy - r * 0.85f), ImVec2(cx + r * 0.10f, cy - r * 0.92f),
-                    col, th);
+    {
+        const float a0 = 0.9f, a1 = 5.3f;
+        dl->PathArcTo(ImVec2(cx, cy), r, a0, a1, 18);
+        dl->PathStroke(col, 0, t);
+        const ImVec2 e{cx + std::cos(a1) * r, cy + std::sin(a1) * r};
+        const float back = a1 + 3.14159f;
+        const float len = r * 0.80f;
+        dl->AddLine(e, ImVec2(e.x + std::cos(back + 0.55f) * len, e.y + std::sin(back + 0.55f) * len),
+                    col, t);
+        dl->AddLine(e, ImVec2(e.x + std::cos(back - 0.55f) * len, e.y + std::sin(back - 0.55f) * len),
+                    col, t);
         break;
-    case SqIcon::Parallel: // two bars
-        dl->AddLine(ImVec2(cx - r * 0.35f, cy - r), ImVec2(cx - r * 0.35f, cy + r), col, th * 1.4f);
-        dl->AddLine(ImVec2(cx + r * 0.35f, cy - r), ImVec2(cx + r * 0.35f, cy + r), col, th * 1.4f);
+    }
+    case SqIcon::Parallel: // ||
+        dl->AddLine(ImVec2(cx - r * 0.36f, cy - r), ImVec2(cx - r * 0.36f, cy + r), col, t * 1.3f);
+        dl->AddLine(ImVec2(cx + r * 0.36f, cy - r), ImVec2(cx + r * 0.36f, cy + r), col, t * 1.3f);
         break;
     case SqIcon::Msg: { // an envelope
-        const ImVec2 a(cx - r, cy - r * 0.65f), b(cx + r, cy + r * 0.65f);
-        dl->AddRect(a, b, col, 0.0f, 0, th);
-        dl->AddLine(a, ImVec2(cx, cy + r * 0.1f), col, th);
-        dl->AddLine(b, ImVec2(cx, cy + r * 0.1f), col, th);
+        const ImVec2 a(cx - r, cy - r * 0.66f), b(cx + r, cy + r * 0.66f);
+        dl->AddRect(a, b, col, 0.0f, 0, t);
+        dl->AddLine(a, ImVec2(cx, cy + r * 0.12f), col, t);
+        dl->AddLine(b, ImVec2(cx, cy + r * 0.12f), col, t);
         break;
     }
     case SqIcon::Vote: { // a ticked box
         const ImVec2 a(cx - r, cy - r), b(cx + r, cy + r);
-        dl->AddRect(a, b, col, 0.0f, 0, th);
-        dl->AddLine(ImVec2(cx - r * 0.5f, cy), ImVec2(cx - r * 0.1f, cy + r * 0.45f), col, th);
+        dl->AddRect(a, b, col, 0.0f, 0, t);
+        dl->AddLine(ImVec2(cx - r * 0.5f, cy), ImVec2(cx - r * 0.1f, cy + r * 0.45f), col, t);
         dl->AddLine(ImVec2(cx - r * 0.1f, cy + r * 0.45f), ImVec2(cx + r * 0.55f, cy - r * 0.45f),
-                    col, th);
+                    col, t);
         break;
     }
     case SqIcon::Doc: // a page with lines
-        dl->AddRect(ImVec2(cx - r * 0.8f, cy - r), ImVec2(cx + r * 0.8f, cy + r), col, 0.0f, 0, th);
-        dl->AddLine(ImVec2(cx - r * 0.45f, cy - r * 0.35f), ImVec2(cx + r * 0.45f, cy - r * 0.35f), col, th);
-        dl->AddLine(ImVec2(cx - r * 0.45f, cy + r * 0.1f), ImVec2(cx + r * 0.45f, cy + r * 0.1f), col, th);
-        dl->AddLine(ImVec2(cx - r * 0.45f, cy + r * 0.55f), ImVec2(cx + r * 0.1f, cy + r * 0.55f), col, th);
+        dl->AddRect(ImVec2(cx - r * 0.78f, cy - r), ImVec2(cx + r * 0.78f, cy + r), col, 0.0f, 0, t);
+        dl->AddLine(ImVec2(cx - r * 0.42f, cy - r * 0.38f), ImVec2(cx + r * 0.42f, cy - r * 0.38f),
+                    col, t);
+        dl->AddLine(ImVec2(cx - r * 0.42f, cy + r * 0.02f), ImVec2(cx + r * 0.42f, cy + r * 0.02f),
+                    col, t);
+        dl->AddLine(ImVec2(cx - r * 0.42f, cy + r * 0.42f), ImVec2(cx + r * 0.08f, cy + r * 0.42f),
+                    col, t);
         break;
-    case SqIcon::Capture: // an arrow into a box
-        dl->AddRect(ImVec2(cx - r, cy - r * 0.5f), ImVec2(cx + r, cy + r), col, 0.0f, 0, th);
-        dl->AddLine(ImVec2(cx - r * 1.1f, cy - r * 0.9f), ImVec2(cx + r * 0.1f, cy - r * 0.9f), col, th);
-        dl->AddLine(ImVec2(cx + r * 0.1f, cy - r * 0.9f), ImVec2(cx - r * 0.2f, cy - r * 1.15f), col, th);
+    case SqIcon::Capture: // the arrow of capture X into Y: an arrow into a bar
+        dl->AddLine(ImVec2(cx - r, cy - r * 0.45f), ImVec2(cx + r * 0.30f, cy - r * 0.45f), col, t);
+        dl->AddLine(ImVec2(cx + r * 0.30f, cy - r * 0.45f), ImVec2(cx + r * 0.02f, cy - r * 0.78f),
+                    col, t);
+        dl->AddLine(ImVec2(cx + r * 0.30f, cy - r * 0.45f), ImVec2(cx + r * 0.02f, cy - r * 0.12f),
+                    col, t);
+        dl->AddLine(ImVec2(cx + r * 0.86f, cy - r), ImVec2(cx + r * 0.86f, cy + r), col, t * 1.2f);
+        dl->AddLine(ImVec2(cx - r, cy + r * 0.55f), ImVec2(cx + r * 0.30f, cy + r * 0.55f), col, t);
         break;
-    case SqIcon::Dots: // three dots: vars
-        dl->AddCircleFilled(ImVec2(cx - r * 0.8f, cy), th * 0.9f, col);
-        dl->AddCircleFilled(ImVec2(cx, cy), th * 0.9f, col);
-        dl->AddCircleFilled(ImVec2(cx + r * 0.8f, cy), th * 0.9f, col);
+    case SqIcon::Dots: // ...: vars
+        dl->AddCircleFilled(ImVec2(cx - r * 0.78f, cy), t * 0.95f, col);
+        dl->AddCircleFilled(ImVec2(cx, cy), t * 0.95f, col);
+        dl->AddCircleFilled(ImVec2(cx + r * 0.78f, cy), t * 0.95f, col);
         break;
-    case SqIcon::Converge: { // a diamond with a tick
-        dl->AddQuad(ImVec2(cx, cy - r), ImVec2(cx + r, cy), ImVec2(cx, cy + r), ImVec2(cx - r, cy), col, th);
-        dl->AddLine(ImVec2(cx - r * 0.4f, cy), ImVec2(cx - r * 0.05f, cy + r * 0.4f), col, th);
-        dl->AddLine(ImVec2(cx - r * 0.05f, cy + r * 0.4f), ImVec2(cx + r * 0.45f, cy - r * 0.4f), col, th);
+    case SqIcon::Converge: { // a diamond with a tick: converge
+        dl->AddQuad(ImVec2(cx, cy - r), ImVec2(cx + r, cy), ImVec2(cx, cy + r), ImVec2(cx - r, cy),
+                    col, t);
+        dl->AddLine(ImVec2(cx - r * 0.40f, cy), ImVec2(cx - r * 0.05f, cy + r * 0.38f), col, t);
+        dl->AddLine(ImVec2(cx - r * 0.05f, cy + r * 0.38f), ImVec2(cx + r * 0.45f, cy - r * 0.40f),
+                    col, t);
         break;
     }
     case SqIcon::NoLoop: { // a circle with a slash: loop_detect
-        dl->AddCircle(ImVec2(cx, cy), r, col, 14, th);
-        dl->AddLine(ImVec2(cx - r * 0.7f, cy + r * 0.7f), ImVec2(cx + r * 0.7f, cy - r * 0.7f), col, th);
+        dl->AddCircle(ImVec2(cx, cy), r, col, 16, t);
+        dl->AddLine(ImVec2(cx - r * 0.70f, cy + r * 0.70f), ImVec2(cx + r * 0.70f, cy - r * 0.70f),
+                    col, t);
         break;
     }
-    case SqIcon::Flag: { // a flag
-        dl->AddLine(ImVec2(cx - r * 0.6f, cy - r), ImVec2(cx - r * 0.6f, cy + r), col, th);
-        dl->AddLine(ImVec2(cx - r * 0.6f, cy - r), ImVec2(cx + r * 0.8f, cy - r * 0.45f), col, th);
-        dl->AddLine(ImVec2(cx + r * 0.8f, cy - r * 0.45f), ImVec2(cx - r * 0.6f, cy + r * 0.15f), col, th);
+    case SqIcon::Flag: { // a flag: stop_when
+        dl->AddLine(ImVec2(cx - r * 0.60f, cy - r), ImVec2(cx - r * 0.60f, cy + r), col, t);
+        dl->AddLine(ImVec2(cx - r * 0.60f, cy - r), ImVec2(cx + r * 0.80f, cy - r * 0.45f), col, t);
+        dl->AddLine(ImVec2(cx + r * 0.80f, cy - r * 0.45f), ImVec2(cx - r * 0.60f, cy + r * 0.15f),
+                    col, t);
         break;
     }
     case SqIcon::Dispatch: { // a fork: dynamic_dispatch / dispatch_tool
-        dl->AddLine(ImVec2(cx - r * 0.7f, cy + r), ImVec2(cx - r * 0.7f, cy), col, th);
-        dl->AddLine(ImVec2(cx - r * 0.7f, cy), ImVec2(cx + r * 0.1f, cy - r * 0.7f), col, th);
-        dl->AddLine(ImVec2(cx - r * 0.7f, cy), ImVec2(cx + r * 0.1f, cy + r * 0.7f), col, th);
-        dl->AddCircleFilled(ImVec2(cx + r * 0.35f, cy - r * 0.75f), th * 0.8f, col);
-        dl->AddCircleFilled(ImVec2(cx + r * 0.35f, cy + r * 0.75f), th * 0.8f, col);
+        dl->AddLine(ImVec2(cx - r * 0.70f, cy + r), ImVec2(cx - r * 0.70f, cy), col, t);
+        dl->AddLine(ImVec2(cx - r * 0.70f, cy), ImVec2(cx + r * 0.10f, cy - r * 0.70f), col, t);
+        dl->AddLine(ImVec2(cx - r * 0.70f, cy), ImVec2(cx + r * 0.10f, cy + r * 0.70f), col, t);
+        dl->AddCircleFilled(ImVec2(cx + r * 0.40f, cy - r * 0.78f), t * 0.9f, col);
+        dl->AddCircleFilled(ImVec2(cx + r * 0.40f, cy + r * 0.78f), t * 0.9f, col);
         break;
     }
-    case SqIcon::MaxRounds: // a circle with a stop mark: max_rounds
-        dl->AddCircle(ImVec2(cx, cy), r, col, 14, th);
-        dl->AddRectFilled(ImVec2(cx - r * 0.4f, cy - r * 0.4f), ImVec2(cx + r * 0.4f, cy + r * 0.4f), col);
+    case SqIcon::MaxRounds: // a loop arrow with a stop bar: max_rounds
+    {
+        const float a0 = 0.9f, a1 = 5.3f;
+        dl->PathArcTo(ImVec2(cx, cy), r, a0, a1, 18);
+        dl->PathStroke(col, 0, t);
+        const ImVec2 e{cx + std::cos(a1) * r, cy + std::sin(a1) * r};
+        const float back = a1 + 3.14159f;
+        const float len = r * 0.80f;
+        dl->AddLine(e, ImVec2(e.x + std::cos(back + 0.55f) * len, e.y + std::sin(back + 0.55f) * len),
+                    col, t);
+        dl->AddLine(e, ImVec2(e.x + std::cos(back - 0.55f) * len, e.y + std::sin(back - 0.55f) * len),
+                    col, t);
+        dl->AddLine(ImVec2(cx - r * 0.32f, cy + r * 0.08f), ImVec2(cx + r * 0.32f, cy + r * 0.08f),
+                    col, t * 1.4f);
         break;
+    }
     case SqIcon::Gear: // settings
-        dl->AddCircle(ImVec2(cx, cy), r * 0.45f, col, 10, th);
-        for (int i = 0; i < 6; ++i) {
-            const float a = 3.14159f / 3.0f * static_cast<float>(i);
-            dl->AddLine(ImVec2(cx + std::cos(a) * r * 0.7f, cy + std::sin(a) * r * 0.7f),
-                        ImVec2(cx + std::cos(a) * r, cy + std::sin(a) * r), col, th);
+        dl->AddCircle(ImVec2(cx, cy), r * 0.42f, col, 12, t);
+        for (int i = 0; i < 8; ++i) {
+            const float a = 3.14159265f * 0.25f * static_cast<float>(i);
+            dl->AddLine(ImVec2(cx + std::cos(a) * r * 0.68f, cy + std::sin(a) * r * 0.68f),
+                        ImVec2(cx + std::cos(a) * r, cy + std::sin(a) * r), col, t);
         }
         break;
-    case SqIcon::Info: // a circle with the i: the progress hint
-        dl->AddCircle(ImVec2(cx, cy), r, col, 14, th);
-        dl->AddLine(ImVec2(cx, cy - r * 0.15f), ImVec2(cx, cy + r * 0.55f), col, th);
-        dl->AddCircleFilled(ImVec2(cx, cy - r * 0.5f), th * 0.8f, col);
+    case SqIcon::Info: // a circle with an i: the progress hint
+        dl->AddCircle(ImVec2(cx, cy), r, col, 16, t);
+        dl->AddLine(ImVec2(cx, cy - r * 0.10f), ImVec2(cx, cy + r * 0.55f), col, t);
+        dl->AddCircleFilled(ImVec2(cx, cy - r * 0.48f), t * 0.85f, col);
         break;
     case SqIcon::Unknown:
     default: // a question mark drawn from an arc and a dot
         dl->PathArcTo(ImVec2(cx, cy - r * 0.25f), r * 0.45f, 3.4f, 6.9f, 8);
-        dl->PathStroke(col, 0, th);
-        dl->AddCircleFilled(ImVec2(cx, cy + r * 0.62f), th * 0.8f, col);
+        dl->PathStroke(col, 0, t);
+        dl->AddCircleFilled(ImVec2(cx, cy + r * 0.62f), t * 0.85f, col);
         break;
     }
 }
 
-// One icon badge: the glyph in its square, and the dictionary's hover text
-// ("key: raw value -- what it means").
-void iconBadge(const Metrics& m, SqIcon id, const std::string& tip, ImU32 col) {
-    const float side = tokens::linePx(m, Type::Small) + tokens::spacePx(m, Space::Xs);
-    const ImVec2 at = ImGui::GetCursorScreenPos();
-    ImGui::Dummy(ImVec2(side, side));
-    drawSqIcon(ImGui::GetWindowDrawList(), Rect{at.x, at.y, side, side}, id,
-               col, std::max(1.0f, m.hairline));
-    if (!tip.empty() && ImGui::IsMouseHoveringRect(at, ImVec2(at.x + side, at.y + side)))
-        ImGui::SetTooltip("%s", tip.c_str());
-    ImGui::SameLine(0.0f, tokens::spacePx(m, Space::Xs));
+// ---- small studio-styled controls ------------------------------------------
+
+// A hit rect at an absolute position. The caller draws the content; this only
+// gives the rect an InvisibleButton so hover / click work like any studio control.
+bool hitBox(const char* id, const Rect& box, bool* hovered = nullptr) {
+    ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
+    ImGui::PushID(id);
+    const bool hit = ImGui::InvisibleButton("##hit", ImVec2(box.w, box.h));
+    if (hovered) *hovered = ImGui::IsItemHovered();
+    ImGui::PopID();
+    return hit;
+}
+
+bool hitBoxP(const void* id, int slot, const Rect& box, bool* hovered = nullptr) {
+    ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
+    ImGui::PushID(id);
+    ImGui::PushID(slot);
+    const bool hit = ImGui::InvisibleButton("##hit", ImVec2(box.w, box.h));
+    if (hovered) *hovered = ImGui::IsItemHovered();
+    ImGui::PopID();
+    ImGui::PopID();
+    return hit;
+}
+
+float lineH(const Metrics& m) { return tokens::linePx(m, Type::Small); }
+float rowH(const Metrics& m) { return lineH(m) + 2.0f * tokens::spacePx(m, Space::Xs); }
+float chipW(const Metrics& m, const std::string& label) {
+    return ui::measure(m, label, Type::Small, false) + 2.0f * tokens::spacePx(m, Space::Sm);
+}
+
+// A small clickable chip (an agent, a chip): surface + hairline + pill radius.
+bool chipAt(const void* id, int slot, const Metrics& m, const Rect& box, const std::string& label,
+            ImU32 fg, bool lit, const std::string& tip) {
+    const ui::Palette p = ui::palette();
+    bool hov = false;
+    const bool hit = hitBoxP(id, slot, box, &hov);
+    const float radius = tokens::radiusPx(m, Radius::Pill);
+    ui::fillRound(box, lit ? p.selected : (hov ? p.hover : p.surface), radius);
+    ui::stroke(box, lit ? p.accent : p.border, m.hairline, radius);
+    ui::textAt(m, box, label, fg, Type::Small, false, 0.5f, 0.5f);
+    if (hov && !tip.empty()) ImGui::SetTooltip("%s", tip.c_str());
+    return hit;
+}
+
+// One icon badge at (x, y): the glyph in a square of side `side`, hover text from the
+// dictionary. Returns the width it takes (side + gap).
+float badgeAt(const void* id, int slot, const Metrics& m, SqIcon icon, const std::string& tip,
+              ImU32 col, float x, float y, float side) {
+    const Rect box{x, y, side, side};
+    bool hov = false;
+    hitBoxP(id, slot, box, &hov);
+    drawSqIcon(ImGui::GetWindowDrawList(), box, icon, hov ? ui::palette().text : col,
+               std::max(1.0f, m.hairline));
+    if (hov && !tip.empty()) ImGui::SetTooltip("%s", tip.c_str());
+    return side + tokens::spacePx(m, Space::Xs);
+}
+// A fold header (disclosure triangle + label) at (x, y), width w. Click toggles the
+// app's row key; returns whether it is open now.
+bool foldHeader(App& app, const Metrics& m, const void* id, const std::string& key,
+                const std::string& label, float x, float y, float w) {
+    const ui::Palette p = ui::palette();
+    const float rh = rowH(m);
+    const Rect box{x, y, w, rh};
+    bool hov = false;
+    const bool hit = hitBoxP(id, 1, box, &hov);
+    if (hit) app.toggleRowCollapsed(key);
+    const bool open = app.isRowExpanded(key);
+    ImDrawList* dl = ImGui::GetWindowDrawList();
+    const float cx = x + rh * 0.5f;
+    const float cy = y + rh * 0.5f;
+    const float r = rh * 0.17f;
+    const ImU32 tri = hov ? p.text : p.textDim;
+    if (open)
+        dl->AddTriangleFilled(ImVec2(cx - r, cy - r * 0.6f), ImVec2(cx + r, cy - r * 0.6f),
+                              ImVec2(cx, cy + r * 0.7f), tri);
+    else
+        dl->AddTriangleFilled(ImVec2(cx - r * 0.6f, cy - r), ImVec2(cx - r * 0.6f, cy + r),
+                              ImVec2(cx + r * 0.7f, cy), tri);
+    ui::textAt(m, Rect{x + rh + tokens::spacePx(m, Space::Xs), y, std::max(1.0f, w - rh), rh}, label,
+               hov ? p.text : p.textDim, Type::Small, false, 0.0f, 0.5f);
+    return open;
 }
 
 SqIcon whenIcon(const std::string& when) {
@@ -336,12 +451,15 @@ bool matchProgress(const std::string& tpl, const std::string& status, int* round
     return true;
 }
 
-// One action row: [agent] -> tool -> emit icon -> slot. The agent is a button (its
-// context panel); the tool carries the raw keys on hover.
-void drawActionRow(App& app, const Metrics& m, const SquadAction& a, const SquadConfig& cfg,
-                   const std::vector<AgentStatus>& sts, bool live) {
-    SquadUiState& ui = app.squadUi();
+// One action row: [agent chip] -> tool -> emit icon -> -> slot. Clicking the agent
+// opens its context panel; the tool carries the raw keys on hover. Draws on the line
+// at (x, y); returns the next y.
+float drawActionRow(App& app, const Metrics& m, const SquadAction& a, const SquadConfig& cfg,
+                    const std::vector<AgentStatus>& sts, bool live, float x, float y, float right) {
     const ui::Palette p = ui::palette();
+    const float rh = rowH(m);
+    const float small = tokens::spacePx(m, Space::Xs);
+    float cx = x;
     int agentIndex = -1;
     std::string agent = a.agent;
     for (size_t i = 0; i < cfg.agents.size(); ++i) {
@@ -350,63 +468,78 @@ void drawActionRow(App& app, const Metrics& m, const SquadAction& a, const Squad
         agent = cfg.agents[i].displayName.empty() ? cfg.agents[i].id : cfg.agents[i].displayName;
     }
     ImU32 col = p.text;
-    if (live) {
-        for (const auto& s : sts) {
-            if (s.id != a.agent) continue;
-            if (s.activity == AgentActivity::Working) col = studio_theme::field(&ThemeColors::statusRunning);
-            else if (s.activity == AgentActivity::Error) col = studio_theme::field(&ThemeColors::statusError);
-        }
-    }
-    ImGui::Bullet();
-    ImGui::PushID(static_cast<const void*>(&a));
-    ImGui::PushStyleColor(ImGuiCol_Text, col);
-    if (ImGui::SmallButton(agent.c_str()) && agentIndex >= 0) ui.contextAgent = agentIndex;
-    ImGui::PopStyleColor();
-    ImGui::PopID();
-    if (agentIndex >= 0 && ImGui::IsItemHovered(ImGuiHoveredFlags_AllowWhenBlockedByActiveItem)) {
+    if (live)
+        for (const auto& s : sts)
+            if (s.id == a.agent) {
+                if (s.activity == AgentActivity::Working) col = studio_theme::field(&ThemeColors::statusRunning);
+                else if (s.activity == AgentActivity::Error) col = studio_theme::field(&ThemeColors::statusError);
+            }
+    // the agent chip: clicking it opens the context panel
+    const float cw = chipW(m, agent);
+    std::string tip;
+    if (agentIndex >= 0) {
         const SquadAgent& ag = cfg.agents[static_cast<size_t>(agentIndex)];
-        ImGui::SetTooltip("id: %s\ndisplay_name: %s\nprompt: %s\nthinking: %s", ag.id.c_str(),
-                          ag.displayName.c_str(), ag.promptFile.c_str(),
-                          ag.thinking.empty() ? "(inherit)" : ag.thinking.c_str());
+        tip = "id: " + ag.id + "\ndisplay_name: " + ag.displayName + "\nprompt: " + ag.promptFile +
+              "\nthinking: " + (ag.thinking.empty() ? std::string("(inherit)") : ag.thinking);
     }
-    ImGui::SameLine();
-    ImGui::TextUnformatted("->");
-    ImGui::SameLine();
-    ImGui::TextUnformatted(a.tool.empty() ? "(none)" : a.tool.c_str());
-    if (ImGui::IsItemHovered()) {
-        ImGui::SetTooltip("tool: %s\nshape: %s\ncapture: %s\ninto: %s\nemit: %s\nmessage: %s",
-                          a.tool.c_str(), a.shape.c_str(), a.capture.c_str(),
-                          (a.into.empty() ? a.agent : a.into).c_str(), a.emit.c_str(),
-                          a.message.c_str());
+    if (chipAt(&a, 0, m, Rect{cx, y, cw, rh}, agent, col, false, tip) && agentIndex >= 0)
+        app.squadUi().contextAgent = agentIndex;
+    cx += cw + tokens::spacePx(m, Space::Sm);
+    // -> tool
+    const std::string tool = a.tool.empty() ? std::string("(none)") : a.tool;
+    const std::string arrow = "-> " + tool;
+    const float tw = ui::measure(m, arrow, Type::Small, false);
+    {
+        bool hov = false;
+        hitBoxP(&a, 1, Rect{cx, y, tw, rh}, &hov);
+        if (hov)
+            ImGui::SetTooltip("tool: %s\nshape: %s\ncapture: %s\ninto: %s\nemit: %s\nmessage: %s",
+                              a.tool.c_str(), a.shape.c_str(), a.capture.c_str(),
+                              (a.into.empty() ? a.agent : a.into).c_str(), a.emit.c_str(),
+                              a.message.c_str());
     }
-    if (!a.emit.empty()) {
-        ImGui::SameLine();
-        iconBadge(m, emitIcon(a.emit), "emit: " + a.emit + (a.shape == "vote" ? " (shape: vote)" : ""),
-                  p.textDim);
-    }
-    const std::string into = a.into.empty() ? a.agent : a.into;
+    ui::textAt(m, Rect{cx, y, tw, rh}, arrow, p.text, Type::Small, false, 0.0f, 0.5f);
+    cx += tw + tokens::spacePx(m, Space::Sm);
+    // emit badge
+    if (!a.emit.empty())
+        cx += badgeAt(&a, 2, m, emitIcon(a.emit),
+                      "emit: " + a.emit + (a.shape == "vote" ? " (shape: vote)" : ""), p.textDim, cx,
+                      y, rh);
+    // vars
     if (!a.vars.empty()) {
         std::string vs;
         for (const auto& kv : a.vars) vs += (vs.empty() ? "" : ", ") + kv.first + "=" + kv.second;
-        ImGui::SameLine();
-        iconBadge(m, SqIcon::Dots, "vars: {" + vs + "}", p.textDim);
+        cx += badgeAt(&a, 3, m, SqIcon::Dots, "vars: {" + vs + "}", p.textDim, cx, y, rh);
     }
+    // capture / into
+    const std::string into = a.into.empty() ? a.agent : a.into;
     if (!a.capture.empty() || !a.into.empty()) {
-        iconBadge(m, SqIcon::Capture, "capture: " + a.capture + " -> into: " + into +
-                                          " (the result lands in slot " + into + ")", p.textDim);
-        ImGui::TextUnformatted(("-> " + into).c_str());
-        ImGui::SameLine();
+        cx += badgeAt(&a, 4, m, SqIcon::Capture,
+                      "capture: " + a.capture + " -> into: " + into + " (the result lands in slot " +
+                          into + ")",
+                      p.textDim, cx, y, rh);
+        const std::string slot = "-> " + into;
+        const float sw = ui::measure(m, slot, Type::Small, false);
+        ui::textAt(m, Rect{cx, y, sw, rh}, slot, p.textDim, Type::Small, false, 0.0f, 0.5f);
+        cx += sw + small;
     }
-    ImGui::NewLine();
+    (void)right;
+    return y + rh + small;
 }
-
-// The definition as the block diagram: agents strip, the loop (its limits as icons),
-// the step blocks, and the on_converge exit block. Nothing per-squad: the shape is
-// the JSON's shape.
-void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool live) {
+// The definition as the block diagram (design 05, P2-3): agents strip, the loop (its
+// limits as icons), the step blocks, the on_converge exit block and the config fold.
+// Nothing per-squad: the shape is the JSON's shape. Draws from (x, y) down and
+// advances `y`.
+void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool live, float x,
+                      float& y, float width) {
     SquadUiState& ui = app.squadUi();
     const ui::Palette p = ui::palette();
-    const std::vector<AgentStatus> sts = live ? app.squadAgentStatuses() : std::vector<AgentStatus>{};
+    const float rh = rowH(m);
+    const float small = tokens::spacePx(m, Space::Xs);
+    const float gap = tokens::spacePx(m, Space::Sm);
+    const float right = x + width;
+    const std::vector<AgentStatus> sts =
+        live ? app.squadAgentStatuses() : std::vector<AgentStatus>{};
     auto activityOf = [&sts](const std::string& id) -> int {
         for (const auto& s : sts) {
             if (s.id != id) continue;
@@ -424,34 +557,42 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
     };
     const std::vector<std::string> dispatchers = squadDispatchers(cfg);
 
-    // 1. agents strip: every agent one clickable chip; clicking opens its context.
-    ImGui::TextUnformatted("agents");
-    ImGui::SameLine();
-    for (size_t i = 0; i < cfg.agents.size(); ++i) {
-        const SquadAgent& a = cfg.agents[i];
-        const std::string disp = a.displayName.empty() ? a.id : a.displayName;
-        const bool star = std::find(dispatchers.begin(), dispatchers.end(), disp) != dispatchers.end();
-        const int act = activityOf(a.id);
-        const std::string label = (star ? "* " : "") + disp + (act == 2 ? "  *" : act == 3 ? "  !" : "");
-        ImGui::PushID(static_cast<int>(i) + 4000);
-        ImGui::PushStyleColor(ImGuiCol_Text, colourOf(act));
-        if (ImGui::SmallButton(label.c_str())) ui.contextAgent = static_cast<int>(i);
-        ImGui::PopStyleColor();
-        ImGui::PopID();
-        if (ImGui::IsItemHovered())
-            ImGui::SetTooltip("id: %s\ndisplay_name: %s\nprompt: %s\nthinking: %s%s", a.id.c_str(),
-                              a.displayName.c_str(), a.promptFile.c_str(),
-                              a.thinking.empty() ? "(inherit)" : a.thinking.c_str(),
-                              star ? "\ndispatcher: dynamic_dispatch" : "");
-        ImGui::SameLine();
+    // 1. the agents strip: one chip per agent; clicking opens its context panel.
+    {
+        const std::string lab = "agents";
+        const float lw = ui::measure(m, lab, Type::Small, false);
+        ui::textAt(m, Rect{x, y, lw, rh}, lab, p.textDim, Type::Small, false, 0.0f, 0.5f);
+        float cx = x + lw + gap;
+        for (size_t i = 0; i < cfg.agents.size(); ++i) {
+            const SquadAgent& a = cfg.agents[i];
+            const std::string disp = a.displayName.empty() ? a.id : a.displayName;
+            const bool star =
+                std::find(dispatchers.begin(), dispatchers.end(), disp) != dispatchers.end();
+            const int act = activityOf(a.id);
+            std::string label = (star ? "* " : "") + disp;
+            if (act == 2) label += " *";
+            if (act == 3) label += " !";
+            const float cw = chipW(m, label);
+            if (cx + cw > right && cx > x + lw + gap) {
+                cx = x;
+                y += rh + small;
+            }
+            std::string tip = "id: " + a.id + "\ndisplay_name: " + a.displayName +
+                              "\nprompt: " + a.promptFile +
+                              "\nthinking: " + (a.thinking.empty() ? std::string("(inherit)") : a.thinking);
+            if (star) tip += "\ndispatcher: dynamic_dispatch";
+            if (chipAt(&cfg.agents[i], 4000 + static_cast<int>(i), m, Rect{cx, y, cw, rh}, label,
+                       colourOf(act), false, tip))
+                ui.contextAgent = static_cast<int>(i);
+            cx += cw + small;
+        }
+        y += rh + gap;
     }
-    ImGui::NewLine();
 
-    // 2 + 3. the loop container and its steps. An empty round_steps draws neither
-    // (the design's rule: no loop, nothing to show).
+    // the exit block is "now" when squadStatus() matches one of its progress templates
     const std::string status = live ? app.squadStatusText() : std::string();
     bool hotExit = false;
-    if (live && !status.empty()) {
+    if (live && !status.empty())
         for (const SquadStep& st : cfg.onConverge) {
             int round = -1;
             if (!st.progress.empty() && matchProgress(st.progress, status, &round)) {
@@ -459,44 +600,55 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                 break;
             }
         }
-    }
+
+    // 2 + 3. the loop container and its steps
     if (!cfg.roundSteps.empty()) {
-        ImGui::Separator();
-        ImGui::TextUnformatted("loop");
-        ImGui::SameLine();
-        iconBadge(m, SqIcon::MaxRounds, "max_rounds: " + std::to_string(cfg.maxRounds) +
-                                            " -- at most this many rounds", p.textDim);
+        const float boxTop = y;
+        const float boxX = x;
+        y += small;
+        float bx = boxX + gap;
+        bx += badgeAt(&cfg.maxRounds, 20, m, SqIcon::MaxRounds,
+                      "max_rounds: " + std::to_string(cfg.maxRounds) + " -- at most this many rounds",
+                      p.textDim, bx, y, rh);
         if (cfg.converge != "none")
-            iconBadge(m, SqIcon::Converge, "converge: " + cfg.converge + " -- every vote agrees stops the loop",
-                      p.textDim);
+            bx += badgeAt(&cfg.converge, 21, m, SqIcon::Converge,
+                          "converge: " + cfg.converge + " -- every vote agrees stops the loop",
+                          p.textDim, bx, y, rh);
         if (!cfg.loopDetect.empty())
-            iconBadge(m, SqIcon::NoLoop, "loop_detect: " + cfg.loopDetect + " -- stops when the slot stops changing",
-                      p.textDim);
+            bx += badgeAt(&cfg.loopDetect, 22, m, SqIcon::NoLoop,
+                          "loop_detect: " + cfg.loopDetect +
+                              " -- stops when the slot stops changing",
+                          p.textDim, bx, y, rh);
         if (!cfg.stopWhenFlag.empty())
-            iconBadge(m, SqIcon::Flag, "stop_when.flag: " + cfg.stopWhenFlag + " -- a verb call carrying it stops",
-                      p.textDim);
+            bx += badgeAt(&cfg.stopWhenFlag, 23, m, SqIcon::Flag,
+                          "stop_when.flag: " + cfg.stopWhenFlag +
+                              " -- a verb call carrying it stops",
+                          p.textDim, bx, y, rh);
         if (!cfg.stopWhenSlot.empty())
-            iconBadge(m, SqIcon::Flag,
-                      "stop_when.slot: " + cfg.stopWhenSlot +
-                          (cfg.stopWhenValue.empty() ? "" : " == " + cfg.stopWhenValue),
-                      p.textDim);
+            bx += badgeAt(&cfg.stopWhenSlot, 24, m, SqIcon::Flag,
+                          "stop_when.slot: " + cfg.stopWhenSlot +
+                              (cfg.stopWhenValue.empty() ? "" : " == " + cfg.stopWhenValue),
+                          p.textDim, bx, y, rh);
         if (cfg.dynamicDispatch)
-            iconBadge(m, SqIcon::Dispatch, "dynamic_dispatch: true -- the dispatcher summons roles at run time",
-                      p.textDim);
+            bx += badgeAt(&cfg.dynamicDispatch, 25, m, SqIcon::Dispatch,
+                          "dynamic_dispatch: true -- the dispatcher summons roles at run time",
+                          p.textDim, bx, y, rh);
         if (!cfg.dispatchTool.empty())
-            iconBadge(m, SqIcon::Dispatch, "dispatch_tool: " + cfg.dispatchTool, p.textDim);
-        iconBadge(m, SqIcon::Gear,
-                  "max_tool_iters " + std::to_string(cfg.maxToolIters) + " / max_parallel " +
-                      std::to_string(cfg.maxParallel) + " / max_fanout " + std::to_string(cfg.maxFanout) +
-                      " / submit_reserve " + std::to_string(cfg.submitReserve) + " / tool_mode " +
-                      cfg.toolMode + " / thinking " + cfg.thinking,
-                  p.textDim);
-        ImGui::NewLine();
+            bx += badgeAt(&cfg.dispatchTool, 26, m, SqIcon::Dispatch,
+                          "dispatch_tool: " + cfg.dispatchTool, p.textDim, bx, y, rh);
+        bx += badgeAt(&cfg.toolMode, 27, m, SqIcon::Gear,
+                      "max_tool_iters " + std::to_string(cfg.maxToolIters) + " / max_parallel " +
+                          std::to_string(cfg.maxParallel) + " / max_fanout " +
+                          std::to_string(cfg.maxFanout) + " / submit_reserve " +
+                          std::to_string(cfg.submitReserve) + " / tool_mode " + cfg.toolMode +
+                          " / thinking " + cfg.thinking,
+                      p.textDim, bx, y, rh);
+        y += rh + small;
 
         // Live: the step whose progress template matches squadStatus() (and, when
         // {{round}} was captured, whose `when` allows that round) is "current".
         std::vector<bool> hot(cfg.roundSteps.size(), false);
-        if (live && !status.empty()) {
+        if (live && !status.empty())
             for (size_t si = 0; si < cfg.roundSteps.size(); ++si) {
                 const SquadStep& st = cfg.roundSteps[si];
                 if (st.progress.empty()) continue;
@@ -508,22 +660,34 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                 }
                 hot[si] = true;
             }
-        }
+        const float rowX = boxX + gap + tokens::spacePx(m, Space::Sm);
         for (size_t si = 0; si < cfg.roundSteps.size(); ++si) {
             const SquadStep& st = cfg.roundSteps[si];
-            ImGui::PushStyleColor(ImGuiCol_Text, hot[si] ? studio_theme::field(&ThemeColors::statusRunning) : p.text);
-            ImGui::TextUnformatted(("step[" + std::to_string(si) + "]" + (hot[si] ? "   <- now" : "")).c_str());
-            ImGui::PopStyleColor();
-            ImGui::SameLine();
-            iconBadge(m, whenIcon(st.when),
-                      "when: " + (st.when.empty() ? std::string("(empty) -- every round") : st.when),
-                      p.textDim);
-            if (st.parallel) iconBadge(m, SqIcon::Parallel, "parallel: true -- these actions run at once", p.textDim);
+            const std::string sl = "step[" + std::to_string(si) + "]" + (hot[si] ? "  <- now" : "");
+            const ImU32 sc = hot[si] ? studio_theme::field(&ThemeColors::statusRunning) : p.text;
+            const float sw = ui::measure(m, sl, Type::Small, false);
+            ui::textAt(m, Rect{rowX, y, sw, rh}, sl, sc, Type::Small, false, 0.0f, 0.5f);
+            float hx = rowX + sw + gap;
+            hx += badgeAt(&st.when, 30 + static_cast<int>(si), m, whenIcon(st.when),
+                          "when: " + (st.when.empty() ? std::string("(empty) -- every round") : st.when),
+                          p.textDim, hx, y, rh);
+            if (st.parallel)
+                hx += badgeAt(&st.parallel, 60 + static_cast<int>(si), m, SqIcon::Parallel,
+                              "parallel: true -- these actions run at once", p.textDim, hx, y, rh);
             if (!st.progress.empty())
-                iconBadge(m, SqIcon::Info, "progress: " + st.progress, p.textDim);
-            ImGui::NewLine();
-            // Parallel actions that share tool + emit + capture fold into one xN row;
-            // opening it lists them one by one.
+                hx += badgeAt(&st.progress, 90 + static_cast<int>(si), m, SqIcon::Info,
+                              "progress: " + st.progress, p.textDim, hx, y, rh);
+            if (hot[si]) {
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                dl->AddRectFilled(
+                    ImVec2(boxX + gap, y + rh * 0.15f),
+                    ImVec2(boxX + gap + std::max(2.0f, m.hairline * 2.0f), y + rh * 0.85f),
+                    studio_theme::field(&ThemeColors::statusRunning));
+            }
+            y += rh + small;
+
+            // actions: parallel actions sharing tool + emit + capture fold into one xN row
+            const float ax = rowX + tokens::spacePx(m, Space::Md);
             for (size_t ai = 0; ai < st.actions.size();) {
                 size_t aj = ai + 1;
                 if (st.parallel) {
@@ -534,7 +698,7 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                 }
                 const size_t n = aj - ai;
                 if (!st.parallel || n == 1) {
-                    drawActionRow(app, m, st.actions[ai], cfg, sts, live);
+                    y = drawActionRow(app, m, st.actions[ai], cfg, sts, live, ax, y, right);
                     ai = aj;
                     continue;
                 }
@@ -549,89 +713,156 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                             an = ag.displayName.empty() ? ag.id : ag.displayName;
                     names += (names.empty() ? "" : " / ") + an;
                 }
-                const std::string head = names + "   x" + std::to_string(n) + "   -> " +
-                                         st.actions[ai].tool + (open ? "   (open)" : "   (open ...)");
-                ImGui::Bullet();
-                ImGui::PushID(key.c_str());
-                if (ImGui::SmallButton(head.c_str())) app.toggleRowCollapsed(key);
-                ImGui::PopID();
-                if (!st.actions[ai].emit.empty()) {
-                    ImGui::SameLine();
-                    iconBadge(m, emitIcon(st.actions[ai].emit),
-                              "emit: " + st.actions[ai].emit + " (x" + std::to_string(n) + ")", p.textDim);
-                }
-                ImGui::NewLine();
+                const std::string head = names + "  x" + std::to_string(n) + "  -> " +
+                                         st.actions[ai].tool + (open ? "  (open)" : "  (open ...)");
+                const float hw = ui::measure(m, head, Type::Small, false);
+                bool hov = false;
+                const Rect hbox{ax, y, std::min(hw, std::max(1.0f, right - ax)), rh};
+                if (hitBoxP(&st.actions[ai], 200, hbox, &hov)) app.toggleRowCollapsed(key);
+                ui::textAt(m, hbox, ui::fitLine(m, head, hbox.w, Type::Small, false),
+                           hov ? p.text : p.textDim, Type::Small, false, 0.0f, 0.5f);
+                float ix = ax + hw + gap;
+                if (!st.actions[ai].emit.empty())
+                    ix += badgeAt(&st.actions[ai], 201, m, emitIcon(st.actions[ai].emit),
+                                  "emit: " + st.actions[ai].emit + " (x" + std::to_string(n) + ")",
+                                  p.textDim, ix, y, rh);
+                y += rh + small;
                 if (open)
-                    for (size_t k = ai; k < aj; ++k) drawActionRow(app, m, st.actions[k], cfg, sts, live);
+                    for (size_t k = ai; k < aj; ++k)
+                        y = drawActionRow(app, m, st.actions[k], cfg, sts, live, ax, y, right);
                 ai = aj;
             }
+            y += small;
         }
+        y += small;
+        // the loop container border, drawn on top of its content
+        ImGui::GetWindowDrawList()->AddRect(ImVec2(boxX, boxTop), ImVec2(right, y), p.border,
+                                            tokens::radiusPx(m, Radius::Md), 0, m.hairline);
+        y += gap;
     }
 
     // 4. the exit block: on_converge runs after the loop and carries the deliverable.
     if (!cfg.onConverge.empty()) {
-        ImGui::Separator();
-        ImGui::PushStyleColor(ImGuiCol_Text, hotExit ? studio_theme::field(&ThemeColors::statusRunning) : p.text);
-        ImGui::TextUnformatted(hotExit ? "on_converge   <- now" : "on_converge");
-        ImGui::PopStyleColor();
-        ImGui::SameLine();
-        iconBadge(m, SqIcon::Converge, "on_converge -- the closing step of the run", p.textDim);
-        ImGui::NewLine();
+        const std::string el = hotExit ? "on_converge  <- now" : "on_converge";
+        const float ew = ui::measure(m, el, Type::Small, false);
+        ui::textAt(m, Rect{x, y, ew, rh}, el,
+                   hotExit ? studio_theme::field(&ThemeColors::statusRunning) : p.text, Type::Small,
+                   false, 0.0f, 0.5f);
+        badgeAt(&cfg.onConverge, 300, m, SqIcon::Converge,
+                "on_converge -- the closing step of the run", p.textDim, x + ew + gap, y, rh);
+        y += rh + small;
+        const float ax = x + tokens::spacePx(m, Space::Md);
         for (const SquadStep& st : cfg.onConverge)
-            for (const SquadAction& a : st.actions) drawActionRow(app, m, a, cfg, sts, live);
+            for (const SquadAction& a : st.actions)
+                y = drawActionRow(app, m, a, cfg, sts, live, ax, y, right);
+        y += small;
     }
 
     // 5. the config fold: the fields that are not part of the diagram, verbatim.
-    if (ImGui::CollapsingHeader("config")) {
-        ImGui::TextWrapped("name: %s", cfg.name.c_str());
-        if (!cfg.description.empty()) ImGui::TextWrapped("description: %s", cfg.description.c_str());
-        ImGui::TextWrapped("max_rounds %d / max_tool_iters %d / max_parallel %d / max_fanout %d",
-                           cfg.maxRounds, cfg.maxToolIters, cfg.maxParallel, cfg.maxFanout);
-        ImGui::TextWrapped("converge %s / loop_detect %s / stop_when flag '%s' slot '%s' equals '%s'",
-                           cfg.converge.c_str(), cfg.loopDetect.c_str(), cfg.stopWhenFlag.c_str(),
-                           cfg.stopWhenSlot.c_str(), cfg.stopWhenValue.c_str());
-        ImGui::TextWrapped("tool_mode %s / thinking %s / submit_reserve %d / dynamic_dispatch %s / dispatch_tool %s",
-                           cfg.toolMode.c_str(), cfg.thinking.c_str(), cfg.submitReserve,
-                           cfg.dynamicDispatch ? "true" : "false", cfg.dispatchTool.c_str());
-        std::string tools;
-        for (const auto& t : cfg.tools) tools += (tools.empty() ? "" : ", ") + t;
-        ImGui::TextWrapped("tools: %s", tools.empty() ? "(all)" : tools.c_str());
+    {
+        static int foldKey = 0;
+        const bool open = foldHeader(app, m, &foldKey, std::string("sqcfg:") + cfg.name, "config", x,
+                                     y, width);
+        y += rh;
+        if (open) {
+            const float tx = x + tokens::spacePx(m, Space::Md);
+            const float tw = std::max(1.0f, width - tokens::spacePx(m, Space::Md));
+            auto line = [&](const std::string& s) {
+                if (s.empty()) return;
+                ui::textAt(m, Rect{tx, y, tw, rh}, ui::fitLine(m, s, tw, Type::Small, false),
+                           p.textDim, Type::Small, false, 0.0f, 0.5f);
+                y += rh;
+            };
+            line("name: " + cfg.name);
+            if (!cfg.description.empty()) line("description: " + cfg.description);
+            line("max_rounds " + std::to_string(cfg.maxRounds) + " / max_tool_iters " +
+                 std::to_string(cfg.maxToolIters) + " / max_parallel " +
+                 std::to_string(cfg.maxParallel) + " / max_fanout " + std::to_string(cfg.maxFanout));
+            line("converge " + cfg.converge + " / loop_detect " + cfg.loopDetect + " / stop_when flag '" +
+                 cfg.stopWhenFlag + "' slot '" + cfg.stopWhenSlot + "' equals '" + cfg.stopWhenValue +
+                 "'");
+            line("tool_mode " + cfg.toolMode + " / thinking " + cfg.thinking + " / submit_reserve " +
+                 std::to_string(cfg.submitReserve) + " / dynamic_dispatch " +
+                 (cfg.dynamicDispatch ? "true" : "false") + " / dispatch_tool " + cfg.dispatchTool);
+            std::string tools;
+            for (const auto& t : cfg.tools) tools += (tools.empty() ? "" : ", ") + t;
+            line("tools: " + (tools.empty() ? std::string("(all)") : tools));
+        }
+        y += small;
     }
 }
 
 // The context panel (design 05, P2-4): one agent's prompt, what it can see in this
 // run, what it is asked to do, what it produced. Read-only; nothing is persisted.
-void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool live) {
+void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool live, float x,
+                      float& y, float width) {
     SquadUiState& ui = app.squadUi();
+    const ui::Palette p = ui::palette();
+    const float rh = rowH(m);
     if (ui.contextAgent < 0 || ui.contextAgent >= static_cast<int>(cfg.agents.size())) {
         ui.contextAgent = -1;
         return;
     }
     const SquadAgent& a = cfg.agents[static_cast<size_t>(ui.contextAgent)];
     const std::string disp = a.displayName.empty() ? a.id : a.displayName;
-    ImGui::TextUnformatted((disp + "   (" + a.id + ")").c_str());
-    ImGui::SameLine();
-    if (ImGui::SmallButton("Back to diagram")) ui.contextAgent = -1;
-    ImGui::Separator();
+
+    // header: who, and the way back to the diagram
+    const std::string head = disp + "  (" + a.id + ")";
+    ui::textAt(m, Rect{x, y, std::min(ui::measure(m, head, Type::Body, false), width * 0.6f), rh}, head,
+               p.text, Type::Body, false, 0.0f, 0.5f);
+    {
+        const float bw = ui::buttonWidth(m, "Back to diagram", ui::Btn::Ghost);
+        if (ui::buttonAt(m, Rect{x + width - bw, y, bw, rh}, "Back to diagram", ui::Btn::Ghost))
+            ui.contextAgent = -1;
+    }
+    y += rh + tokens::spacePx(m, Space::Xs);
+    ImGui::GetWindowDrawList()->AddLine(ImVec2(x, y), ImVec2(x + width, y), p.divider, m.hairline);
+    y += tokens::spacePx(m, Space::Xs);
 
     // prompt: the role's markdown file, verbatim.
     const std::string dir =
         (std::filesystem::path(app.squadsDir()) / (live ? app.squadRun().name : ui.selected)).string();
+    std::string promptText;
     if (!a.promptFile.empty()) {
         std::ifstream in(std::filesystem::path(dir) / a.promptFile, std::ios::binary);
-        std::string text;
-        if (in) text.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        ImGui::TextUnformatted(("prompt   " + a.promptFile).c_str());
-        if (ImGui::CollapsingHeader("prompt text")) {
-            if (text.empty()) ImGui::TextUnformatted("(cannot read the file)");
-            else ImGui::TextWrapped("%s", text.c_str());
+        if (in) promptText.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        const std::string pl = "prompt   " + a.promptFile;
+        ui::textAt(m, Rect{x, y, std::min(ui::measure(m, pl, Type::Small, false), width), rh}, pl,
+                   p.textDim, Type::Small, false, 0.0f, 0.5f);
+        y += rh;
+        static int promptKey = 0;
+        if (foldHeader(app, m, &promptKey, "sqctx:prompt", "prompt text", x, y, width)) {
+            y += rh;
+            const float tw = std::max(1.0f, width - tokens::spacePx(m, Space::Md));
+            const std::string body = promptText.empty() ? std::string("(cannot read the file)") : promptText;
+            ImGui::PushStyleColor(ImGuiCol_Text, p.text);
+            ui::pushType(m, Type::Small, true);
+            ImGui::SetCursorScreenPos(ImVec2(x + tokens::spacePx(m, Space::Md), y));
+            ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + tw);
+            ImGui::TextWrapped("%s", body.c_str());
+            ImGui::PopTextWrapPos();
+            y = ImGui::GetItemRectMax().y + tokens::spacePx(m, Space::Xs);
+            ui::popType();
+            ImGui::PopStyleColor();
+        } else {
+            y += rh;
         }
-        if (a.thinking == "off") ImGui::TextUnformatted("thinking: off");
+        if (a.thinking == "off") {
+            ui::textAt(m, Rect{x, y, width, rh}, "thinking: off", p.textDim, Type::Small, false, 0.0f, 0.5f);
+            y += rh;
+        }
+    } else {
+        y += rh;
     }
 
     // what it can see: the run's topic and the shared record so far.
     const SquadRunView run = app.squadRun();
-    if (live && run.running) ImGui::TextWrapped("topic: %s", run.topic.c_str());
+    if (live && run.running && !run.topic.empty()) {
+        const std::string tl = "topic: " + run.topic;
+        ui::textAt(m, Rect{x, y, width, rh}, ui::fitLine(m, tl, width, Type::Small, false), p.textDim,
+                   Type::Small, false, 0.0f, 0.5f);
+        y += rh;
+    }
     int mine = 0, votes = 0;
     std::string produced;
     for (const SquadCardData& card : app.squadCards()) {
@@ -644,22 +875,41 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             produced += l.text.substr(0, 400);
         }
     }
-    ImGui::TextWrapped("this run so far: %d message(s), %d vote(s)", mine, votes);
+    {
+        const std::string sl = "this run so far: " + std::to_string(mine) + " message(s), " +
+                               std::to_string(votes) + " vote(s)";
+        ui::textAt(m, Rect{x, y, width, rh}, sl, p.textDim, Type::Small, false, 0.0f, 0.5f);
+        y += rh;
+    }
 
     // what it is asked to do: every action of the definition that names this agent.
-    ImGui::TextUnformatted("actions");
+    ui::textAt(m, Rect{x, y, width, rh}, "actions", p.textDim, Type::Small, false, 0.0f, 0.5f);
+    y += rh;
     std::vector<AgentStatus> none;
+    const float ax = x + tokens::spacePx(m, Space::Md);
     for (const SquadStep& st : cfg.roundSteps)
         for (const SquadAction& act : st.actions)
-            if (act.agent == a.id) drawActionRow(app, m, act, cfg, none, false);
+            if (act.agent == a.id) y = drawActionRow(app, m, act, cfg, none, false, ax, y, x + width);
     for (const SquadStep& st : cfg.onConverge)
         for (const SquadAction& act : st.actions)
-            if (act.agent == a.id) drawActionRow(app, m, act, cfg, none, false);
+            if (act.agent == a.id) y = drawActionRow(app, m, act, cfg, none, false, ax, y, x + width);
 
-    // what it produced in this run: the raw lines, verbatim.
-    if (ImGui::CollapsingHeader("produced in this run")) {
-        if (produced.empty()) ImGui::TextUnformatted("(nothing yet)");
-        else ImGui::TextWrapped("%s", produced.c_str());
+    // what it produced in this run: the raw lines, verbatim in a fold.
+    static int prodKey = 0;
+    if (foldHeader(app, m, &prodKey, "sqctx:produced", "produced in this run", x, y, width)) {
+        y += rh;
+        const float tw = std::max(1.0f, width - tokens::spacePx(m, Space::Md));
+        ImGui::PushStyleColor(ImGuiCol_Text, p.text);
+        ui::pushType(m, Type::Small, false);
+        ImGui::SetCursorScreenPos(ImVec2(x + tokens::spacePx(m, Space::Md), y));
+        ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + tw);
+        ImGui::TextWrapped("%s", produced.empty() ? "(nothing yet)" : produced.c_str());
+        ImGui::PopTextWrapPos();
+        y = ImGui::GetItemRectMax().y + tokens::spacePx(m, Space::Xs);
+        ui::popType();
+        ImGui::PopStyleColor();
+    } else {
+        y += rh;
     }
 }
 
@@ -672,108 +922,217 @@ void drawSquadWindow(App& app, const Frame& frame) {
     const ui::Palette p = ui::palette();
     const SquadRunView run = app.squadRun();
     const bool runMode = run.running;
+    const float pad = tokens::spacePx(m, Space::Md);
+    const float small = tokens::spacePx(m, Space::Xs);
+    const float gap = tokens::spacePx(m, Space::Sm);
 
-    // A window of its own, NOT a panel painted over the chat: with multi-viewport on
-    // (main_studio.cpp) a floating window never auto-merges into the main one, so this
-    // is its own OS window with an opaque background, a title bar and a close button.
-    // A --screenshot run turns viewports off; the same window then floats inside the
-    // main one, legible because it keeps its own background.
-    const float w = std::min(std::max(420.0f, frame.chat.w - 80.0f), 780.0f * m.factor);
-    const float h = std::min(std::max(300.0f, frame.chat.h - 60.0f), 640.0f * m.factor);
-    // First open: a spot that does not sit on the reading column (the right half of
-    // the main window). After that the user's own position and size are kept.
+    const float w = std::min(std::max(520.0f * m.factor, frame.chat.w - 80.0f), 780.0f * m.factor);
+    const float h = std::min(std::max(360.0f * m.factor, frame.chat.h - 60.0f), 640.0f * m.factor);
     ImGui::SetNextWindowPos(ImVec2(frame.window.x + frame.window.w - w - 24.0f, frame.window.y + 84.0f),
                             ImGuiCond_FirstUseEver);
     ImGui::SetNextWindowSize(ImVec2(w, h), ImGuiCond_FirstUseEver);
-    ImGui::SetNextWindowSizeConstraints(ImVec2(360.0f * m.factor, 240.0f * m.factor),
+    ImGui::SetNextWindowSizeConstraints(ImVec2(420.0f * m.factor, 320.0f * m.factor),
                                         ImVec2(1200.0f * m.factor, 1000.0f * m.factor));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding,
-                        ImVec2(tokens::spacePx(m, Space::Md), tokens::spacePx(m, Space::Sm)));
-    if (ImGui::Begin("Squad", &ui.open)) {
-        // --- title bar ---
-        const std::string name = runMode ? run.name : ui.selected;
-        ImGui::TextUnformatted((name.empty() ? std::string("(none)") : name).c_str());
-        ImGui::SameLine();
-        if (runMode) {
-            ImGui::PushStyleColor(ImGuiCol_Text, studio_theme::field(&ThemeColors::statusRunning));
-            ImGui::TextUnformatted("Running");
-            ImGui::PopStyleColor();
-        } else {
-            ImGui::PushStyleColor(ImGuiCol_Text, p.textDim);
-            ImGui::TextUnformatted("Edit");
-            ImGui::PopStyleColor();
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(pad, pad));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, tokens::radiusPx(m, Radius::Md));
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, p.window);
+    const ImGuiWindowFlags flags =
+        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
+        ImGuiWindowFlags_NoScrollWithMouse | ImGuiWindowFlags_NoSavedSettings |
+        ImGuiWindowFlags_NoDocking;
+    if (ImGui::Begin("Squad", nullptr, flags)) {
+        ImDrawList* dl = ImGui::GetWindowDrawList();
+        const ImVec2 wpos = ImGui::GetWindowPos();
+        const ImVec2 wsz = ImGui::GetWindowSize();
+        // the window's own frame: the OS window is borderless, so this is the border
+        dl->AddRect(wpos, ImVec2(wpos.x + wsz.x, wpos.y + wsz.y), p.border,
+                    tokens::radiusPx(m, Radius::Md), 0, m.hairline);
+
+        const ImVec2 origin = ImGui::GetCursorScreenPos();
+        const float availW = ImGui::GetContentRegionAvail().x;
+        const float headerH = m.controlH;
+
+        // ---- the header: "Squad - <name>", the mode chip, the selector (Edit),
+        // [Open config] and the close cross -------------------------------------
+        float rx = origin.x + availW;
+        {
+            const Rect closeBox{rx - headerH, origin.y, headerH, headerH};
+            bool hov = false;
+            if (hitBox("sq_close", closeBox, &hov)) ui.open = false;
+            if (hov) ui::fillRound(closeBox, p.hover, tokens::radiusPx(m, Radius::Sm));
+            const ImU32 col = hov ? p.text : p.textDim;
+            const float c = headerH * 0.18f;
+            const ImVec2 cc{closeBox.x + closeBox.w * 0.5f, closeBox.y + closeBox.h * 0.5f};
+            dl->AddLine(ImVec2(cc.x - c, cc.y - c), ImVec2(cc.x + c, cc.y + c), col,
+                        std::max(1.4f, m.hairline));
+            dl->AddLine(ImVec2(cc.x - c, cc.y + c), ImVec2(cc.x + c, cc.y - c), col,
+                        std::max(1.4f, m.hairline));
+            rx -= headerH + gap;
         }
-        ImGui::SameLine();
+        {
+            const float bw = ui::buttonWidth(m, "Open config", ui::Btn::Ghost);
+            const Rect bb{rx - bw, origin.y, bw, headerH};
+            if (ui::buttonAt(m, bb, "Open config", ui::Btn::Ghost,
+                             "open config.json in the default program")) {
+                const std::string dir = (std::filesystem::path(app.squadsDir()) /
+                                         (runMode ? run.name : ui.selected)).string();
+                std::string err;
+                if (!openLocalPath((std::filesystem::path(dir) / "config.json").string(), &err))
+                    app.setReceipt("cannot open config.json: " + (err.empty() ? "refused" : err));
+            }
+            rx -= bw + gap;
+        }
         if (!runMode) {
-            // Edit: the squad selector (the installed squads).
-            ImGui::SetNextItemWidth(110.0f * m.factor);
-            if (ImGui::BeginCombo("##sq_pick", ui.selected.empty() ? "(choose)" : ui.selected.c_str())) {
-                const std::vector<std::string> names = app.installedSquads();
-                for (const std::string& n : names) {
-                    const bool sel = n == ui.selected;
-                    if (ImGui::Selectable(n.c_str(), sel) && !sel) {
-                        ui.selected = n;
-                        ui.haveCfg = false;
-                        ui.lastPollMs = 0;
-                        ui.contextAgent = -1;
+            const float selW = std::min(160.0f * m.factor,
+                                        std::max(80.0f * m.factor, rx - (origin.x + 200.0f * m.factor)));
+            const Rect selBox{rx - selW, origin.y, selW, headerH};
+            bool hov = false;
+            if (hitBox("sq_sel", selBox, &hov)) ImGui::OpenPopup("##squad_pick");
+            const float radius = tokens::radiusPx(m, Radius::Sm);
+            ui::fillRound(selBox, hov ? p.hover : p.surfaceAlt, radius);
+            ui::stroke(selBox, p.border, m.hairline, radius);
+            const std::string shown = ui.selected.empty() ? std::string("(choose)") : ui.selected;
+            const float tw = std::max(1.0f, selBox.w - 3.0f * gap - 6.0f);
+            ui::textAt(m, Rect{selBox.x + gap, selBox.y, tw, selBox.h},
+                       ui::fitLine(m, shown, tw, Type::Small, false), p.text, Type::Small, false, 0.0f,
+                       0.5f);
+            {
+                const float cx = selBox.x + selBox.w - gap - 4.0f;
+                const float cy = selBox.y + selBox.h * 0.5f;
+                dl->AddTriangleFilled(ImVec2(cx - 4.0f, cy - 2.5f), ImVec2(cx + 4.0f, cy - 2.5f),
+                                      ImVec2(cx, cy + 3.0f), p.textDim);
+            }
+            // the list: studio rows in a popup of our own (no ImGui combo). The width
+            // is stated (an auto-sizing popup whose rows ask for the available width
+            // collapses to a sliver: the row measures the window that is measuring it).
+            ImGui::PushStyleColor(ImGuiCol_PopupBg, p.overlay);
+            ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(small, small));
+            ImGui::SetNextWindowSizeConstraints(ImVec2(selBox.w, 0.0f), ImVec2(selBox.w, FLT_MAX));
+            if (ImGui::BeginPopup("##squad_pick")) {
+                for (const std::string& n : app.installedSquads()) {
+                    if (ui::listRow(m, n, n == ui.selected)) {
+                        if (n != ui.selected) {
+                            ui.selected = n;
+                            ui.haveCfg = false;
+                            ui.lastPollMs = 0;
+                            ui.contextAgent = -1;
+                        }
+                        ImGui::CloseCurrentPopup();
                     }
                 }
-                ImGui::EndCombo();
+                ImGui::EndPopup();
             }
-            ImGui::SameLine();
-        }
-        if (ImGui::SmallButton("Open config")) {
-            const std::string dir = (std::filesystem::path(app.squadsDir()) /
-                                     (runMode ? run.name : ui.selected)).string();
-            std::string err;
-            if (!openLocalPath((std::filesystem::path(dir) / "config.json").string(), &err))
-                app.setReceipt("cannot open config.json: " + (err.empty() ? "refused" : err));
-        }
-        ImGui::SameLine();
-        if (ImGui::SmallButton("Close")) ui.open = false;
-        ImGui::Separator();
-
-        // --- body ---
-        const SquadConfig* cfg = nullptr;
-        bool live = false;
-        if (runMode) {
-            if (ui.snapRunId == run.runId && ui.snapValid) {
-                cfg = &ui.snapCfg;
-                live = true;
-            }
-            const std::string status = app.squadStatusText();
-            if (!status.empty()) ImGui::TextWrapped("%s", status.c_str());
-            // the definition's files changed since the run started: next run only
-            if (cfg) {
-                const std::string dir = (std::filesystem::path(app.squadsDir()) / run.name).string();
-                if (squadDefinitionSignature(dir) != ui.snapSignature)
-                    ImGui::TextUnformatted("definition changed - takes effect on the next run");
-            }
-        } else {
-            if (ui.haveCfg) cfg = &ui.cfg;
-        }
-        if (!ui.cfgError.empty() && !runMode) {
-            ImGui::PushStyleColor(ImGuiCol_Text, studio_theme::field(&ThemeColors::statusError));
-            ImGui::TextWrapped("%s", ui.cfgError.c_str());
+            ImGui::PopStyleVar();
             ImGui::PopStyleColor();
+            rx -= selW + gap;
         }
-        if (cfg) {
-            for (const std::string& wmsg : cfg->warnings) {
-                ImGui::PushStyleColor(ImGuiCol_Text, studio_theme::field(&ThemeColors::todoInProgress));
-                ImGui::TextWrapped("%s", wmsg.c_str());
-                ImGui::PopStyleColor();
+        {
+            const std::string name = runMode ? run.name : ui.selected;
+            const std::string title = "Squad - " + (name.empty() ? std::string("(none)") : name);
+            const float tw = std::min(ui::measure(m, title, Type::Body, false),
+                                      std::max(1.0f, rx - origin.x));
+            ui::textAt(m, Rect{origin.x, origin.y, tw, headerH},
+                       ui::fitLine(m, title, tw, Type::Body, false), p.text, Type::Body, false, 0.0f,
+                       0.5f);
+            float cx = origin.x + tw + gap;
+            const std::string chip = runMode ? "running" : "edit";
+            const ImU32 col = runMode ? studio_theme::field(&ThemeColors::statusRunning) : p.textDim;
+            const float cw = ui::measure(m, chip, Type::Caption, false) + 2.0f * gap;
+            const float ch = tokens::linePx(m, Type::Caption) + 2.0f * small;
+            if (cx + cw <= rx)
+                ui::badge(m, Rect{cx, origin.y + (headerH - ch) * 0.5f, cw, ch}, chip, col,
+                          p.surfaceAlt);
+        }
+        // The whole header is the drag handle: the window has no title bar of its own
+        // (NoDecoration viewport). Submitted last so the buttons above keep their own
+        // hover states.
+        ImGui::SetCursorScreenPos(origin);
+        ImGui::PushID("sq_drag");
+        ImGui::InvisibleButton("##drag", ImVec2(availW, headerH));
+        const bool dragging = ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left);
+        ImGui::PopID();
+        if (dragging) {
+            const ImVec2 d = ImGui::GetIO().MouseDelta;
+            ImGui::SetWindowPos(ImVec2(wpos.x + d.x, wpos.y + d.y));
+        }
+
+        // ---- the body, one scroll region -------------------------------------
+        const float bodyTop = origin.y + headerH + gap;
+        const Rect bodyBox{wpos.x + pad, bodyTop, std::max(1.0f, wsz.x - 2.0f * pad),
+                           std::max(1.0f, wsz.y - pad - bodyTop)};
+        const bool bodyOpen = ui::beginScroll("##sqbody", bodyBox, m, p.window);
+        if (bodyOpen) {
+            const ImVec2 c0 = ImGui::GetCursorScreenPos();
+            float y = c0.y;
+            const float x = c0.x;
+            const float width = std::max(1.0f, ImGui::GetContentRegionAvail().x);
+            const float rh = rowH(m);
+            if (runMode) {
+                const std::string status = app.squadStatusText();
+                if (!status.empty()) {
+                    ui::textAt(m, Rect{x, y, width, rh},
+                               ui::fitLine(m, status, width, Type::Small, false), p.text, Type::Small,
+                               false, 0.0f, 0.5f);
+                    y += rh + small;
+                }
+                if (ui.snapRunId == run.runId && ui.snapValid) {
+                    const std::string dir =
+                        (std::filesystem::path(app.squadsDir()) / run.name).string();
+                    if (squadDefinitionSignature(dir) != ui.snapSignature) {
+                        ui::textAt(m, Rect{x, y, width, rh},
+                                   "definition changed - takes effect on the next run", p.textDim,
+                                   Type::Small, false, 0.0f, 0.5f);
+                        y += rh + small;
+                    }
+                }
             }
-            if (ui.contextAgent >= 0) drawSquadContext(app, m, *cfg, live);
-            else drawSquadDiagram(app, m, *cfg, live);
-        } else if (runMode) {
-            ImGui::TextUnformatted("(the running squad's definition was not captured)");
-        } else {
-            ImGui::TextUnformatted(ui.selected.empty() ? "(no squad installed)"
-                                                       : "(no definition loaded yet)");
+            const SquadConfig* cfg = nullptr;
+            bool live = false;
+            if (runMode) {
+                if (ui.snapRunId == run.runId && ui.snapValid) {
+                    cfg = &ui.snapCfg;
+                    live = true;
+                }
+            } else if (ui.haveCfg) {
+                cfg = &ui.cfg;
+            }
+            if (!ui.cfgError.empty() && !runMode) {
+                ui::textAt(m, Rect{x, y, width, rh},
+                           ui::fitLine(m, ui.cfgError, width, Type::Small, false),
+                           studio_theme::field(&ThemeColors::statusError), Type::Small, false, 0.0f,
+                           0.5f);
+                y += rh + small;
+            }
+            if (cfg) {
+                for (const std::string& wmsg : cfg->warnings) {
+                    ui::textAt(m, Rect{x, y, width, rh},
+                               ui::fitLine(m, wmsg, width, Type::Small, false),
+                               studio_theme::field(&ThemeColors::todoInProgress), Type::Small, false,
+                               0.0f, 0.5f);
+                    y += rh + small;
+                }
+                if (ui.contextAgent >= 0)
+                    drawSquadContext(app, m, *cfg, live, x, y, width);
+                else
+                    drawSquadDiagram(app, m, *cfg, live, x, y, width);
+            } else {
+                const std::string msg =
+                    runMode ? std::string("(the running squad's definition was not captured)")
+                            : (ui.selected.empty() ? std::string("(no squad installed)")
+                                                   : std::string("(no definition loaded yet)"));
+                ui::textAt(m, Rect{x, y, width, rh}, msg, p.textDim, Type::Small, false, 0.0f, 0.5f);
+                y += rh;
+            }
+            ImGui::SetCursorScreenPos(ImVec2(x, y));
+            ImGui::Dummy(ImVec2(1.0f, 1.0f));
         }
+        ui::endScroll(false);
     }
     ImGui::End();
-    ImGui::PopStyleVar();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar(3);
 }
 
 } // namespace studio

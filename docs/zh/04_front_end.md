@@ -144,7 +144,7 @@ workspace 的行丢弃，最多保留文件顺序前 15 条，重复 / 缺失 / 
 
 ## 7. Squad 窗口、run 卡、wish 卡
 
-- **Squad 窗口**（设计 05，P2）：聊天栏第 5 个圆钮（`Icon::Squad`，不进 actions 表）打开窗口。它是一个独立窗口：主窗口开着 ImGui multi-viewport（`--screenshot` 运行关掉它，那时窗口浮在主窗口内），所以 Squad 窗口有自己的 OS 窗口和标题栏。当前
+- **Squad 窗口**（设计 05，P2）：聊天栏第 5 个圆钮（`Icon::Squad`，不进 actions 表）打开窗口。它是一个独立窗口：主窗口开着 ImGui multi-viewport（`--screenshot` 运行关掉它，那时窗口浮在主窗口内），所以 Squad 窗口有自己的 OS 窗口（无边框，头行可拖动）。窗口的界面是 studio 自己的，不是 ImGui 的：自绘头行（`Squad - <name>`、模式 chip、Edit 时的 squad 下拉、`Open config`、关闭叉）、studio 调色板与控件库、自绘下拉列表、自绘折叠行；没有 ImGui 标题栏、没有 docking、没有 ImGui 风格按钮。当前
   激活 pane 的 squad 在跑时是 **Run** 视图——第一次看到这次 run 时冻结的定义、实时
   `squadStatus()` 行、按 `progress` 模板匹配点亮当前 step；否则是 **Edit**——选中 squad 的
   `config.json` 经 `SquadConfig::loadFromJson` 解析，文件签名变了就重读（约 1 秒轮询）。方块图就是
