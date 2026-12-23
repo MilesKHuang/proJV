@@ -582,12 +582,10 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
         for (size_t si = 0; si < cfg.roundSteps.size(); ++si) {
             const SquadStep& st = cfg.roundSteps[si];
             const float sTop = y;
-            y += small;
             {
                 float hx = sx + gap;
-                ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(sx, y), ImVec2(sright, y + rh),
-                                                          p.surfaceAlt,
-                                                          tokens::radiusPx(m, Radius::Sm));
+                ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(sx, sTop), ImVec2(sright, sTop + rh),
+                                                          p.surfaceAlt, 0.0f);
                 const std::string sl = "step[" + std::to_string(si) + "]";
                 const float sw = ui::measure(m, sl, Type::Small, false);
                 ui::textAt(m, Rect{hx, y, sw, rh}, sl,
@@ -926,10 +924,10 @@ void drawSquadWindow(App& app, const Frame& frame) {
     ImGui::SetNextWindowSizeConstraints(ImVec2(420.0f * m.factor, 320.0f * m.factor),
                                         ImVec2(1200.0f * m.factor, 1000.0f * m.factor));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(m.pagePad, padY));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, 0.0f);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, tokens::radiusPx(m, Radius::Md));
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, m.hairline); // a real border: ImGui's edge resize grips need it
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f); // square outer: the OS window is a rectangle, rounded corners showed square corner outside
     ImGui::PushStyleColor(ImGuiCol_WindowBg, p.window);
-    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar |
                                    ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
                                    ImGuiWindowFlags_NoScrollbar |
                                    ImGuiWindowFlags_NoScrollWithMouse |
@@ -939,8 +937,7 @@ void drawSquadWindow(App& app, const Frame& frame) {
         const ImVec2 wpos = ImGui::GetWindowPos();
         const ImVec2 wsz = ImGui::GetWindowSize();
         // the window's own frame: the OS window is borderless, so this is the border
-        dl->AddRect(wpos, ImVec2(wpos.x + wsz.x, wpos.y + wsz.y), p.border,
-                    tokens::radiusPx(m, Radius::Md), 0, m.hairline);
+        dl->AddRect(wpos, ImVec2(wpos.x + wsz.x, wpos.y + wsz.y), p.border, 0.0f, 0, m.hairline);
 
         const ImVec2 origin = ImGui::GetCursorScreenPos();
         const float availW = ImGui::GetContentRegionAvail().x;
@@ -949,8 +946,7 @@ void drawSquadWindow(App& app, const Frame& frame) {
         // its content on the row, a hairline underneath that separates chrome from
         // content (drawHeader: bg surfaceAlt, hairline p.border).
         const float bandBottom = origin.y + headerH + padY;
-        dl->AddRectFilled(wpos, ImVec2(wpos.x + wsz.x, bandBottom), p.surfaceAlt,
-                          tokens::radiusPx(m, Radius::Md), ImDrawFlags_RoundCornersTop);
+        dl->AddRectFilled(wpos, ImVec2(wpos.x + wsz.x, bandBottom), p.surfaceAlt, 0.0f);
         dl->AddLine(ImVec2(wpos.x, bandBottom), ImVec2(wpos.x + wsz.x, bandBottom), p.border,
                     m.hairline);
 

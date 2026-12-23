@@ -538,8 +538,14 @@ void drawWishCard(App& app, const Metrics& m, const view_model::ChatRow& row) {
 
     // The colour bar down the left edge of the card.
     const ImVec2 end = ImGui::GetCursorScreenPos();
-    dl->AddRectFilled(ImVec2(o.x - padX + 2.0f, o.y), ImVec2(o.x - padX + 5.0f, end.y), accent,
-                      1.5f);
+    {
+        // the bar sits ON the card's left edge, between the two corner arcs: aligned with
+        // the edge instead of floating 2 px inside it
+        const float cr = tokens::radiusPx(m, Radius::Md);
+        const float bw = std::max(2.0f, m.hairline * 2.0f);
+        dl->AddRectFilled(ImVec2(o.x - padX, o.y + cr), ImVec2(o.x - padX + bw, end.y - cr), accent,
+                          bw * 0.5f);
+    }
 }
 
 // ---- the squad run card (design 05, P2-7) ----------------------------------
@@ -665,8 +671,12 @@ void drawSquadCard(App& app, const Metrics& m, const view_model::ChatRow& row, i
 
     // The colour bar down the left edge of the card (the state colour).
     const ImVec2 end = ImGui::GetCursorScreenPos();
-    dl->AddRectFilled(ImVec2(o.x - padX + 2.0f, o.y), ImVec2(o.x - padX + 5.0f, end.y), chipCol,
-                      1.5f);
+    {
+        const float cr = tokens::radiusPx(m, Radius::Md);
+        const float bw = std::max(2.0f, m.hairline * 2.0f);
+        dl->AddRectFilled(ImVec2(o.x - padX, o.y + cr), ImVec2(o.x - padX + bw, end.y - cr), chipCol,
+                          bw * 0.5f);
+    }
 }
 
 // Returns true when the row consumed the click this frame: the text-selection
