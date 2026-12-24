@@ -49,6 +49,9 @@ and adds voice input. It also lands the four leftover design-05 fixes.
 
 ## Fixes
 
+- **`/wish` idle stop waits for a clear checklist**: two passes without a successful
+  work tool now end the wish only when no TODO item is open (as the idle nudge always
+  told the model); a live checklist keeps the wish going up to the 50-pass ceiling.
 - **Design-05 leftovers**: a squad run card with no terminal line (or `stopped after`)
   is `stopped`, not `done`; the run id -> name map is remembered per session (older
   and background runs keep their names) with a transcript fallback (`/<squad>` line or
