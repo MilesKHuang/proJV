@@ -184,7 +184,11 @@ std::string Agent::wishStopReason(const Wish& w) const {
     if (!w.active) return std::string();
     if (w.blocked) return "blocked: " + w.blockReason;
     if (w.sawTodo && !hasUnfinishedTodo()) return std::string("todo:done");
-    if (w.idleRounds >= wish_mode::kMaxIdleRounds) return "idle: two passes without real progress";
+    // The idle stop waits for an empty checklist: while TODO items are open the wish
+    // is not stopped for idling (the model was never told a countdown -- see
+    // wish_mode::idleNudge), it runs on to the pass ceiling at worst.
+    if (!hasUnfinishedTodo() && w.idleRounds >= wish_mode::kMaxIdleRounds)
+        return "idle: two passes without real progress";
     if (w.passes >= wish_mode::kMaxPasses)
         return "passes: " + std::to_string(w.passes) + " (the ceiling)";
     return std::string();

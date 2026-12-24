@@ -87,7 +87,8 @@ inline bool countsAsProgress(const std::string& toolName, bool isError) {
 //
 // The ending rule ("a second pass ends the wish") is told ONLY when nothing is open.
 // A model with a live checklist must not be pressured by a countdown; a model whose
-// list is clear gets the one fact it needs to stop cleanly. `todoOpen` is the caller's
+// list is clear gets the one fact it needs to stop cleanly. wishStopReason agrees:
+// the idle stop only fires once nothing is open. `todoOpen` is the caller's
 // hasUnfinishedTodo(), `todo` the remaining list (may be empty).
 inline std::string idleNudge(bool todoOpen, const std::string& todo) {
     std::string nudge =
@@ -98,8 +99,10 @@ inline std::string idleNudge(bool todoOpen, const std::string& todo) {
     return nudge;
 }
 
-// Two passes in a row without real progress (no work tool succeeded): no amount of
-// further passes will advance the TODO. Reported with the remaining checklist.
+// Two passes in a row without real progress (no work tool succeeded) with the
+// checklist clear: no amount of further passes will advance anything. Reported with
+// the remaining checklist. An OPEN checklist keeps the wish alive (wishStopReason
+// fires idle only when nothing is open) -- the same rule the nudge tells the model.
 // The FIRST idle pass is not silent any more: the turn chain injects one state line
 // (idleNudge above), because a model that is only talking cannot tell from its own
 // transcript why the wish ended.

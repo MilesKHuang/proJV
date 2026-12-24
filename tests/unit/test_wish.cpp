@@ -148,6 +148,31 @@ TEST_CASE("wish: two passes without progress stop the wish with the idle reason"
     CHECK(agent.wishStopReason(w2).rfind("idle: two passes without real progress", 0) == 0);
 }
 
+TEST_CASE("wish: an open checklist keeps the wish alive past two idle passes") {
+    DeepSeekClient client;
+    ToolRegistry tools;
+    Agent agent(client, tools);
+    agent.installStateTools();
+    agent.startWish("finish the loader");
+    driveTodo(tools, R"({"action":"init","tasks":"1. [ ] parse numbers\n2. [ ] parse strings"})");
+    REQUIRE(agent.hasUnfinishedTodo());
+    // Three silent passes: the idle counter passes its ceiling, but the checklist is
+    // still open, so the idle stop does not fire (the nudge never told the model a
+    // countdown while its list was live).
+    for (int i = 0; i < 3; ++i) {
+        const Wish w = agent.endWishPass();
+        CHECK(agent.hasUnfinishedTodo());
+        CHECK(agent.wishStopReason(w).empty());
+    }
+    CHECK(agent.wishSnapshot().idleRounds >= wish_mode::kMaxIdleRounds);
+    // Clearing the list (a `done` with open items only asks; the second archives it)
+    // ends the wish as todo:done.
+    driveTodo(tools, R"({"action":"done"})");
+    driveTodo(tools, R"({"action":"done"})");
+    CHECK_FALSE(agent.hasUnfinishedTodo());
+    CHECK(agent.wishStopReason(agent.wishSnapshot()) == "todo:done");
+}
+
 TEST_CASE("wish: todo done is the definition of done") {
     DeepSeekClient client;
     ToolRegistry tools;

@@ -36,10 +36,11 @@ bool lastIsTool(const std::vector<projv::TestMessage>& msgs) {
 
 } // namespace
 
-TEST_CASE("wish (sdk): a pass that only edits the checklist is not progress") {
-    // Pass 1: update_todo(init) only. Pass 2: nothing at all. Neither is work, so the
-    // second pass ends the wish with the idle reason -- under the old rule the
-    // update_todo call was progress and the loop ran on to the 50-pass ceiling.
+TEST_CASE("wish (sdk): a pass that only calls bookkeeping tools is not progress") {
+    // Pass 1: wish_decide only (a bookkeeping tool, no work product). Pass 2: nothing
+    // at all. Neither is work, and there is no checklist open, so the second pass ends
+    // the wish with the idle reason -- under the old rule the wish_decide call was
+    // progress and the loop ran on to the 50-pass ceiling.
     const fs::path dir = freshDir("todo_only");
     int passes = 0;
     projv::HarnessConfig cfg;
@@ -52,7 +53,7 @@ TEST_CASE("wish (sdk): a pass that only edits the checklist is not progress") {
         }
         ++passes;
         if (passes == 1)
-            r.calls.push_back({"update_todo", R"({"action":"init","tasks":"1. [ ] a"})"});
+            r.calls.push_back({"wish_decide", R"({"decision":"pick A"})"});
         else
             r.text = "nothing to do";
         return r;

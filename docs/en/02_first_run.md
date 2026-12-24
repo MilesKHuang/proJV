@@ -47,8 +47,8 @@ of three things:
 - **`/wish <goal>`** is the mode that decides details itself and keeps working until its
   checklist is empty — the difference between "answer me" and "get this done". A pass counts
   as progress only when a work tool succeeds (editing the checklist or the memory file is
-  not work); two passes without real progress end the wish, and so do the 50-pass ceiling
-  and `/wish cancel`.
+  not work); once the checklist is clear, two passes without real progress end the wish,
+  and so do the 50-pass ceiling and `/wish cancel`.
 - **`/<squad> <topic>`** hands the job to a five-role workflow (see [customize](03_customize.md) to
   add your own).
 - **Everything it can be told to do differently is a file** under `projv_files/`, and the next

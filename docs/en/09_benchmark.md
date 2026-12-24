@@ -13,7 +13,8 @@ tasks could not be scored.
   `projv run -p <task> --approve always --jsonl` by the Harbor adapter in
   `tests/eval/projv_agent.py`.
 - **Two arms**: `plain` sends the task instruction as-is; `wish` prefixes it
-  with `/wish` (proJV's goal loop: TODO checklist, stop after two idle rounds).
+  with `/wish` (proJV's goal loop: TODO checklist, stop after two idle rounds once the list
+  is clear).
 - **Runner**: Harbor 0.28.0, Docker 29 inside WSL2 Ubuntu 22.04, one container
   per trial, verifier run in the same container after the agent exits.
 
