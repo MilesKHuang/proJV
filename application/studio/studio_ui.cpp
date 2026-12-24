@@ -55,6 +55,11 @@ using ui::Palette;
 
 // One text surface for the whole chat: it owns the selection and the layout cache.
 TextSurface g_surface;
+// The chat scroll region's visible band in screen coords (set by drawChat each
+// frame): drawChatRow only builds bubble extras for rows inside it (plus two
+// screens of slack above).
+float g_chatViewTop = 0.0f;
+float g_chatViewBottom = 0.0f;
 // The frame of the last drawFrame call: the composer, the slash menu and the
 // modals align to the grid the shell computed, not to their own idea of it.
 Frame g_frame;
@@ -754,6 +759,9 @@ bool drawBubbleExtras(const Metrics& m, const view_model::ChatRow& row, float te
             x += side + gap;
         }
         ImGui::SetCursorScreenPos(ImVec2(start.x, y + side + gap));
+        // A submitted item after the cursor move: without it ImGui reports the
+        // "SetCursorPos to extend boundaries" error at the end of the child.
+        ImGui::Dummy(ImVec2(1.0f, 0.0f));
     }
     // ---- file-reference capsules (design 06, 2.1) --------------------------
     // The cached vector is read in place (no copy per frame).
@@ -837,6 +845,7 @@ bool drawBubbleExtras(const Metrics& m, const view_model::ChatRow& row, float te
         ui::popWidgetId();
     }
     ImGui::SetCursorScreenPos(ImVec2(start.x, start.y + ch + gap));
+    ImGui::Dummy(ImVec2(1.0f, 0.0f));
     return clicked;
 }
 
@@ -860,6 +869,14 @@ bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, in
     // moment a block could hold children of its own.
     const int blockId = blockSeq++ * 10;
     bool clicked = false;
+    // Bubble extras (thumbnails, file references) are only built for rows near the
+    // visible band: with a 4000-row transcript every off-screen row would parse its
+    // paths and probe the disk every frame (the first frame after a load froze).
+    // The band test uses the scroll rect drawChat published, not a clip rect: an
+    // AutoResizeY child's own clip rect is empty for the whole frame.
+    const float rowTopY = ImGui::GetCursorScreenPos().y;
+    const float viewH = std::max(1.0f, g_chatViewBottom - g_chatViewTop);
+    const bool rowNearView = rowTopY < g_chatViewBottom && rowTopY > g_chatViewTop - 2.0f * viewH;
     ImGui::PushID(index);
     if (carded) {
         ImGui::PushStyleColor(ImGuiCol_ChildBg, bubbleBg(row));
@@ -918,14 +935,12 @@ bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, in
                 }
                 drawRowBody(m, row, blockId, false);
             }
-            if (!row.collapsed && (row.kind == "user" || row.kind == "assistant" ||
-                                   row.kind == "speaker" || row.kind == "text") &&
-                ImGui::IsRectVisible(ImVec2(1.0f, 1.0f))) {
-                // Only rows on screen build extras: with a 4000-row transcript every
-                // off-screen row would otherwise parse its paths and probe the disk
-                // every frame -- the first frame after a load froze for a long time.
-                const float exW = std::max(
-                    40.0f, ImGui::GetContentRegionAvail().x - 2.0f * tokens::spacePx(m, Space::Lg));
+            if (rowNearView && !row.collapsed &&
+                (row.kind == "user" || row.kind == "assistant" || row.kind == "speaker" ||
+                 row.kind == "text")) {
+                const float exW =
+                    std::max(40.0f, ImGui::GetContentRegionAvail().x -
+                                        2.0f * tokens::spacePx(m, Space::Lg));
                 clicked |= drawBubbleExtras(m, row, exW, app);
             }
         }
@@ -1021,6 +1036,11 @@ void drawChat(App& app, const Frame& f) {
     };
     const bool overOverlay = over(f.chatRail) || over(f.agentStrip);
     const bool open = ui::beginScroll("##chat", inner, m, p.surface);
+    // The scroll region's visible band, for the per-row "is it on screen?" test in
+    // drawChatRow (bubble extras are only built for rows near the view: an
+    // AutoResizeY child's own clip rect cannot be used for that test).
+    g_chatViewTop = inner.y;
+    g_chatViewBottom = inner.y + inner.h;
     const int req = app.takeScrollRequest();
     // How far the reader is from the end of the transcript AS THEY LAST SAW IT.
     // Measured before this frame's rows are laid out, while ImGui still reports the

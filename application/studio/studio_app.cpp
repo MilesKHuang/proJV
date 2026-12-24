@@ -2818,6 +2818,33 @@ void App::loadDemoChat() {
 
     user("把 studio 聊天区的工具调用折叠成一行，点开再看完整结果。");
     say("先看合并循环和卡片的绘制位置，确认改动落在哪一层。");
+    {
+        // A user message with an attached image: the bubble shows the thumbnail and
+        // drops the trailing "[Image] name" line (design 06, 2.2). Written under the
+        // temp dir like --demo-attachments.
+        std::error_code iec;
+        std::filesystem::path idir = std::filesystem::temp_directory_path(iec);
+        if (iec) idir = std::filesystem::current_path(iec);
+        idir /= "projv_studio_demo";
+        std::filesystem::create_directories(idir, iec);
+        std::vector<unsigned char> rgb(96u * 64u * 3u);
+        for (int yy = 0; yy < 64; ++yy)
+            for (int xx = 0; xx < 96; ++xx) {
+                unsigned char* p =
+                    &rgb[(static_cast<size_t>(yy) * 96u + static_cast<size_t>(xx)) * 3u];
+                p[0] = static_cast<unsigned char>(30 + xx * 2);
+                p[1] = static_cast<unsigned char>(60 + yy * 3);
+                p[2] = static_cast<unsigned char>(140 + xx + yy);
+            }
+        const std::string imgPath = (idir / "demo_bubble.png").generic_string();
+        writePng(imgPath, 96, 64, rgb.data());
+        Message m = Message::User("这张图里是什么？");
+        ImageAttachment att;
+        att.path = imgPath;
+        m.images.push_back(std::move(att));
+        push(std::move(m));
+        say("一张由渐变色块拼出的小图：左上是偏红的暖色，右下偏蓝。");
+    }
     call(1, "read_file", "path", "src/core/view_model.cpp");
     {
         std::string body;
