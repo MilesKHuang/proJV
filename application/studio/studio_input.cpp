@@ -154,7 +154,12 @@ void drawPrompt(App& app, const Frame& f) {
     auto overRect = [&mp](const layout::Rect& r) {
         return !r.empty() && mp.x >= r.x && mp.x <= r.right() && mp.y >= r.y && mp.y <= r.bottom();
     };
-    const bool overOverlay = overRect(f.chatRail) || overRect(f.agentStrip);
+    // The composer's own controls -- the strip, the attachment row, the mic -- are
+    // not an "unclaimed" click: the keyboard request that follows would submit a nav
+    // activation of the field and take the press away from the button, which made
+    // every one of them need two clicks.
+    const bool overOverlay = overRect(f.chatRail) || overRect(f.agentStrip) || overRect(bar) ||
+                             overRect(f.composerAttach) || overRect(micBox);
     const bool clickUnclaimed = !modalOpen && ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
                                 !ImGui::IsAnyItemActive() &&
                                 ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
