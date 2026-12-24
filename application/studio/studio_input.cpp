@@ -397,7 +397,10 @@ void drawPrompt(App& app, const Frame& f) {
                 dl->AddLine(ImVec2(c.x - r, c.y - r), ImVec2(c.x + r, c.y + r), cc, th);
                 dl->AddLine(ImVec2(c.x - r, c.y + r), ImVec2(c.x + r, c.y - r), cc, th);
             }
-            if (xHit) app.removeAttachment(static_cast<int>(i));
+            if (xHit) {
+                app.removeAttachment(static_cast<int>(i));
+                break; // the vector shifted: the rest of the row is redrawn next frame
+            }
             ax += cw + gapA;
             ++shown;
         }
