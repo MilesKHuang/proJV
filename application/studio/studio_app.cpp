@@ -1865,10 +1865,17 @@ void App::voiceJoin() {
 
 void App::voiceAppendText(const std::string& text) {
     // Append + reload the field, WITHOUT injectPromptText's fixed "sent ... -> prompt"
-    // receipt: the voice flow reports its own result.
+    // receipt. There is no voice lock any more, so the user may have switched panes
+    // while the request was in flight: the text goes to the pane the recording
+    // started in (falling back to the active one when that pane is gone).
     if (text.empty()) return;
-    active().input = voice::joinInput(active().input, text);
-    promptReload_ = true;
+    Pane* target = nullptr;
+    if (voicePane_ >= 0 && voicePane_ < kMaxPanes && panes_[static_cast<size_t>(voicePane_)] &&
+        panes_[static_cast<size_t>(voicePane_)]->slot == SlotState::Awake)
+        target = panes_[static_cast<size_t>(voicePane_)].get();
+    if (!target) target = &active();
+    target->input = voice::joinInput(target->input, text);
+    if (target == &active()) promptReload_ = true;
 }
 
 void App::voiceCancel() {
@@ -1887,7 +1894,12 @@ void App::voiceCancel() {
 }
 
 void App::voiceToggle() {
-    if (voice_ == VoiceState::Transcribing) return; // one request at a time
+    // The same mic button is the whole control (no overlay): a second press while
+    // recording stops and transcribes; a press while transcribing cancels.
+    if (voice_ == VoiceState::Transcribing) {
+        voiceCancel();
+        return;
+    }
     if (voice_ == VoiceState::Recording) {
         std::string wav, err;
         const bool haveWav = voiceStartMs_ < 0 ? false : audio::stop(&wav, &err);
@@ -1960,8 +1972,9 @@ void App::voiceToggle() {
         return;
     }
     voice_ = VoiceState::Recording;
+    voicePane_ = focusedSlot(); // the transcription goes back to THIS pane
     voiceStartMs_ = monotonicMs();
-    setReceipt("recording -- press the mic again to stop, or x to cancel");
+    setReceipt("recording -- press the mic again to stop, or Esc to cancel");
 }
 
 void App::voicePoll() {
@@ -2541,9 +2554,6 @@ void App::refuseIfBusy(std::string* why) const {
 
 bool App::handleKey(GKey key) {
     if (key != GKey::None) ++debugKeys_;
-    // Voice input locks the whole window (design 06, part 3): no pane switch, no
-    // dialog, no global key -- only the overlay's own stop / cancel buttons work.
-    if (voiceLocked()) return false;
     const bool anyModal = modal_ != "none";
     if (anyModal) {
         // The TUI's dialogs catch only their own close keys; everything else stays
@@ -2638,6 +2648,11 @@ bool App::handleKey(GKey key) {
         switchPromptNext();
         return true;
     case GKey::Escape:
+        // A live voice flow cancels first (there is no overlay to click any more).
+        if (voice_ != VoiceState::Idle) {
+            voiceCancel();
+            return true;
+        }
         // Three meanings, decided by state rather than by a modifier key: a
         // running turn is cancelled, a typed line is cleared, and an idle empty
         // prompt asks before closing the app.

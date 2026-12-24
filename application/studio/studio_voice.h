@@ -13,10 +13,6 @@ namespace voice {
 
 enum class State { Idle, Recording, Transcribing };
 
-// Recording / transcribing locks the window: clicks are eaten by the overlay, keys
-// by App::handleKey, text selection by the same flag.
-inline bool locked(State s) { return s != State::Idle; }
-
 struct Preconditions {
     bool haveRuntime = false;
     bool busy = false;

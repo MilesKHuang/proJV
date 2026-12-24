@@ -139,11 +139,8 @@ TEST_CASE("transcribeErrorMessage: every documented status has a readable line")
           std::string::npos);
 }
 
-TEST_CASE("voice rules: the lock, the start preconditions and the 120 s ceiling") {
+TEST_CASE("voice rules: the start preconditions and the 120 s ceiling") {
     using namespace studio::voice;
-    CHECK_FALSE(locked(State::Idle));
-    CHECK(locked(State::Recording));
-    CHECK(locked(State::Transcribing));
     Preconditions p;
     CHECK(startRefusal(p).find("no pane") != std::string::npos);
     p.haveRuntime = true;

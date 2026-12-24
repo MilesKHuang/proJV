@@ -212,11 +212,13 @@ screenshot can show that state.
   text-selection surface stays out of it.
 - **Voice**: the mic button at the end of the field row records 16 kHz mono 16-bit PCM
   (miniaudio, `studio_audio.*`; Windows WASAPI, Linux best effort, macOS not available),
-  shows a full-window lock overlay (`0:07 recording` / `transcribing ...`) that eats
-  every click and key while the wheel still scrolls the chat, uploads the WAV to
-  `POST {baseUrl}v1/tools/asr` (`DeepSeekClient::transcribeAudio`, multipart `file`) and
-  appends the returned text to the prompt. Only an idle pane with an API key can start;
-  errors (400/408/413/429/503/504, no mic, no key, silence) come back as receipts.
+  uploads the WAV to `POST {baseUrl}v1/tools/asr` (`DeepSeekClient::transcribeAudio`,
+  multipart `file`) and appends the returned text to the prompt. There is no overlay and
+  no lock: the same mic button is the whole control (while recording it is a stop square
+  with the elapsed time `0:07` beside it -- press it again to stop and transcribe; while
+  transcribing it shows `transcribing` and a press cancels; Esc cancels too). The text
+  goes to the pane the recording started in. Only an idle pane with an API key can
+  start; errors (400/408/413/429/503/504, no mic, no key, silence) come back as receipts.
 - **Design-05 leftovers fixed**: a run card with no terminal line (or `stopped after`) is
   `stopped`, not `done`; runId -> name is remembered per session with a transcript
   fallback (`/<squad>` line or `[squad] '<name>' started`); the wish glow keeps its own

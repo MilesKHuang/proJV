@@ -178,11 +178,12 @@ workspace 的行丢弃，最多保留文件顺序前 15 条，重复 / 缺失 / 
   引用胶囊（`studio_paths.*` `findFileRefs`：绝对/相对/引号/带空格贪心，只留存在的文件，跳过
   code 与链接），点击用 `openLocalPath` 打开；两者都消耗点击，不触发选字。
 - **语音**：输入框右端的麦克风按钮录 16 kHz 单声道 16 位 PCM（miniaudio，`studio_audio.*`；
-  Windows WASAPI、Linux best effort、macOS 不可用），显示全窗锁覆盖层（`0:07 recording` /
-  `transcribing ...`），吞掉所有点击与按键、滚轮仍可滚聊天；停止后把 WAV 上传到
+  Windows WASAPI、Linux best effort、macOS 不可用），停止后把 WAV 上传到
   `POST {baseUrl}v1/tools/asr`（`DeepSeekClient::transcribeAudio`，multipart `file`），结果追加
-  到输入框。只有空闲 pane 且有 API key 才能开始；错误（400/408/413/429/503/504、无麦克风、无 key、
-  静音）都给 receipt。
+  到输入框。**没有覆盖层、不锁界面**：同一个麦克风按钮就是全部控制——录音中变成停止方块并在旁边
+  显示计时 `0:07`（再点一次停止并识别），识别中显示 `transcribing`（再点一次取消），Esc 也能取消；
+  文字回到开始录音时所在的那个 pane。只有空闲 pane 且有 API key 才能开始；错误（400/408/413/429/503/504、
+  无麦克风、无 key、静音）都给 receipt。
 - **design 05 收尾**：无终态行（或 `stopped after`）的 run 卡为 `stopped`；runId → 名字按会话记录并
   带历史兜底（`/<squad>` 行或 `[squad] '<name>' started` 工具结果）；wish 背景用自己的时钟
   （变暗只减速、无相位跳变），着色器 3 层、频率 2.8、拉伸 1.5、法线步长 2 texel。

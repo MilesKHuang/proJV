@@ -1096,7 +1096,7 @@ void drawChat(App& app, const Frame& f) {
         // modal is up the surface takes no input either: the dialog owns the keys and
         // the pointer, and the foreground highlight would otherwise be drawn on top of
         // it.
-        g_surface.handleInput(s.modal == "none" && !app.voiceLocked() && !overOverlay, !rowClick);
+        g_surface.handleInput(s.modal == "none" && !overOverlay, !rowClick);
         if (inset > 0.0f) ImGui::Unindent(inset);
     }
     // Sticky bottom, but only for a reader who is already near it. The old rule
@@ -1995,92 +1995,6 @@ void drawOverlayLayers(App& app, const Frame& f) {
     (void)m;
 }
 
-// design 06, part 3: the voice lock. A full-viewport blocker (the modal blocker's
-// shape, so it eats every click and survives multi-viewport); the wheel still
-// scrolls the chat ("can scroll, cannot click"). Only the stop / cancel buttons on
-// the panel do anything.
-void drawVoiceOverlay(App& app) {
-    const Metrics m = ui::metricsFor(app.dpiScale());
-    const Palette p = ui::palette();
-    const ImGuiViewport* vp = ImGui::GetMainViewport();
-    ImGui::SetNextWindowPos(vp->WorkPos);
-    ImGui::SetNextWindowSize(vp->WorkSize);
-    ImGui::SetNextWindowViewport(vp->ID);
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
-    const ImU32 mask = (p.window & ~IM_COL32_A_MASK) | (static_cast<ImU32>(0.55f * 255.0f) << IM_COL32_A_SHIFT);
-    ImGui::PushStyleColor(ImGuiCol_WindowBg, mask);
-    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
-                                   ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
-                                   ImGuiWindowFlags_NoScrollWithMouse |
-                                   ImGuiWindowFlags_NoSavedSettings;
-    if (ImGui::Begin("##voicelock", nullptr, flags)) {
-        const ImVec2 wpos = ImGui::GetWindowPos();
-        const ImVec2 wsz = ImGui::GetWindowSize();
-        ImGui::SetCursorScreenPos(wpos);
-        ImGui::PushID("voicemask");
-        // The mask is submitted first, so it has to let the buttons submitted after
-        // it take the hover: without AllowOverlap ImGui gives the click to the mask
-        // and Stop / cancel never fire (the recording could not be stopped).
-        ImGui::SetNextItemAllowOverlap();
-        ImGui::InvisibleButton("##mask", ImVec2(wsz.x, wsz.y));
-        ImGui::PopID();
-        // The wheel still scrolls the chat; accumulate the fractional notches.
-        static float wheelAcc = 0.0f;
-        wheelAcc += ImGui::GetIO().MouseWheel;
-        const int steps = static_cast<int>(wheelAcc);
-        if (steps != 0) {
-            wheelAcc -= static_cast<float>(steps);
-            app.scrollChat(steps);
-        }
-        const bool rec = app.voiceState() == App::VoiceState::Recording;
-        const float pad = tokens::spacePx(m, Space::Lg);
-        const float w = 360.0f * m.factor;
-        const float h = 140.0f * m.factor;
-        const layout::Rect box{wpos.x + (wsz.x - w) * 0.5f, wpos.y + (wsz.y - h) * 0.5f, w, h};
-        const float radius = tokens::radiusPx(m, Radius::Lg);
-        ui::fillRound(box, p.overlay, radius);
-        ui::stroke(box, p.border, m.hairline, radius);
-        const float rowH = m.controlH;
-        const layout::Rect iconBox{box.x + pad, box.y + pad, rowH, rowH};
-        if (rec)
-            ui::icon(m, iconBox, actions::Icon::Mic, p.accent);
-        else
-            ui::spinner(m, iconBox, p.accent);
-        std::string head = rec ? "recording" : "transcribing ...";
-        if (rec) {
-            const int secs = static_cast<int>(app.voiceSeconds());
-            char buf[16];
-            std::snprintf(buf, sizeof(buf), "%d:%02d", secs / 60, secs % 60);
-            head = std::string(buf) + "   " + head;
-        }
-        ui::textAt(m,
-                   layout::Rect{iconBox.right() + tokens::spacePx(m, Space::Sm), box.y + pad,
-                                box.w - 3.0f * pad - rowH, rowH},
-                   head, p.text, Type::Heading, false, 0.0f, 0.5f);
-        // the two actions: Stop (recording only, right side) and the cancel cross
-        const float by = box.bottom() - pad - rowH;
-        const layout::Rect closeBox{box.x + pad, by, rowH, rowH};
-        if (ui::iconButton(m, closeBox, "x")) app.voiceCancel();
-        if (rec) {
-            const float bw = ui::buttonWidth(m, "Stop", ui::Btn::Primary);
-            const layout::Rect stopBox{box.right() - pad - bw, by, bw, rowH};
-            if (ui::buttonAt(m, stopBox, "Stop", ui::Btn::Primary,
-                             "stop recording and transcribe it"))
-                app.voiceToggle();
-        }
-        const std::string hint = rec ? "clicks are locked; the wheel still scrolls the chat"
-                                     : "clicks are locked; the wheel still scrolls the chat";
-        ui::textAt(m,
-                   layout::Rect{closeBox.right() + tokens::spacePx(m, Space::Sm), by,
-                                box.w - 3.0f * pad - rowH, rowH},
-                   ui::fitLine(m, hint, box.w - 3.0f * pad - rowH, Type::Small, false), p.textDim,
-                   Type::Small, false, 0.0f, 0.5f);
-    }
-    ImGui::End();
-    ImGui::PopStyleColor();
-    ImGui::PopStyleVar();
-}
-
 void drawFrame(App& app) {
     // Re-applied every frame: a runtime theme switch recolours the text but would
     // leave every frame, button, header and scrollbar on the startup palette
@@ -2140,7 +2054,6 @@ void drawFrame(App& app) {
     ImGui::End();
     ImGui::PopStyleVar();
     drawModals(app);
-    if (app.voiceLocked()) drawVoiceOverlay(app);
 }
 
 void drawChatMarkdown(int blockId, const std::string& text, float width) {

@@ -109,12 +109,28 @@ void drawPrompt(App& app, const Frame& f) {
     const layout::Rect micBox{f.composerText.right() - micSide,
                               f.composerText.y + std::max(0.0f, (f.composerText.h - micSide) * 0.5f),
                               micSide, micSide};
+    // The mic button is the whole control (no overlay): while recording it shows a
+    // stop square with the elapsed time beside it, while transcribing a spinner.
+    const App::VoiceState vsNow = app.voiceState();
+    std::string voiceTag;
+    if (vsNow == App::VoiceState::Recording) {
+        const int secs = static_cast<int>(app.voiceSeconds());
+        char tb[16];
+        std::snprintf(tb, sizeof tb, "%d:%02d", secs / 60, secs % 60);
+        voiceTag = tb;
+    } else if (vsNow == App::VoiceState::Transcribing) {
+        voiceTag = "transcribing";
+    }
+    const float voiceTagW = voiceTag.empty()
+                                ? 0.0f
+                                : ui::measure(m, voiceTag, Type::Small, false) +
+                                      tokens::spacePx(m, Space::Xs);
     layout::Rect fieldBox = f.composerText;
-    fieldBox.w = std::max(1.0f, fieldBox.w - micSide - tokens::spacePx(m, Space::Xs));
+    fieldBox.w = std::max(1.0f, fieldBox.w - micSide - tokens::spacePx(m, Space::Xs) - voiceTagW);
     const float radius = tokens::radiusPx(m, Radius::Md);
     const float padX = tokens::spacePx(m, Space::Md);
     const float padY = tokens::spacePx(m, Space::Sm);
-    const bool modalOpen = app.modal() != "none" || app.voiceLocked();
+    const bool modalOpen = app.modal() != "none";
 
     // One surface for the whole band: the strip and the field sit on it, and the
     // field's own frame is what marks the typing area.
@@ -407,14 +423,20 @@ void drawPrompt(App& app, const Frame& f) {
     if (!f.composerText.empty()) {
         const App::VoiceState vs = app.voiceState();
         const bool rec = vs == App::VoiceState::Recording;
+        const bool trans = vs == App::VoiceState::Transcribing;
         const char* tip =
-            rec ? "recording -- click to stop"
-                : vs == App::VoiceState::Transcribing
-                      ? "transcribing ..."
-                      : "voice input: click, speak, click again -- the recording is uploaded to "
-                        "DeepSeek and billed by audio length";
-        if (ui::fabButton(m, micBox, rec ? actions::Icon::Stop : actions::Icon::Mic, rec, tip) &&
-            !app.voiceLocked() && !modalOpen)
+            rec ? "recording -- click to stop (Esc cancels)"
+                : trans ? "transcribing -- click to cancel"
+                        : "voice input: click, speak, click again -- the recording is uploaded to "
+                          "DeepSeek and billed by audio length";
+        if (!voiceTag.empty()) {
+            const float tagW = voiceTagW - tokens::spacePx(m, Space::Xs);
+            ui::textAt(m, layout::Rect{micBox.x - voiceTagW, micBox.y, tagW, micBox.h}, voiceTag,
+                       p.accent, Type::Small, false, 1.0f, 0.5f);
+        }
+        if (ui::fabButton(m, micBox, rec ? actions::Icon::Stop : actions::Icon::Mic, rec || trans,
+                          tip) &&
+            !modalOpen)
             app.voiceToggle();
     }
 

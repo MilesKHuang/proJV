@@ -346,12 +346,11 @@ class App {
     const std::string& previewPath() const { return previewPath_; }
 
     // --- voice input (design 06, part 3) -----------------------------------
+    // No overlay and no lock: the mic button in the composer is the whole control
+    // (press again to stop, or to cancel a recognition); Esc cancels too.
     using VoiceState = voice::State;
     VoiceState voiceState() const { return voice_; }
-    // Recording or transcribing: the overlay swallows clicks, handleKey() and the
-    // text-selection surface are off, only the overlay's stop / cancel work.
-    bool voiceLocked() const { return voice::locked(voice_); }
-    float voiceSeconds() const; // recording time for the overlay timer
+    float voiceSeconds() const; // recording time for the timer beside the mic
     // The mic button: Idle -> start recording (idle pane, api key, no modal, a mic);
     // Recording -> stop and send the WAV to the ASR endpoint; ignored otherwise.
     void voiceToggle();
@@ -716,6 +715,7 @@ class App {
     std::atomic<bool> voiceWorkerBusy_{false};
     long long voiceStartMs_ = 0;  // <0: demo Recording (frozen timer)
     long long voiceElapsedMs_ = 0; // the frozen timer of a demo overlay
+    int voicePane_ = -1;           // the pane the recording started in (result target)
     void voicePoll();
     void voiceJoin();
     void voiceAppendText(const std::string& text);
