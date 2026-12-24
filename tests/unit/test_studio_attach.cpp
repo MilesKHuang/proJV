@@ -84,6 +84,9 @@ TEST_CASE("findFileRefs: absolute, relative, quoted, code and URL") {
     // Quoted and bare paths with spaces; a directory is not a reference.
     CHECK(studio::findFileRefs("\"" + spaced + "\"", ws).size() == 1);
     CHECK(studio::findFileRefs("open " + spaced + " now", ws).size() == 1);
+    // A path glued to CJK / ASCII punctuation with no space still hits.
+    CHECK(studio::findFileRefs("构建脚本在 " + a + "（说明）。", ws).size() == 1);
+    CHECK(studio::findFileRefs("see " + a + ".", ws).size() == 1);
     CHECK(studio::findFileRefs("\"" + (root / "adir").generic_string() + "\"", ws).empty());
 
     // Code spans, code blocks and URLs do not count.

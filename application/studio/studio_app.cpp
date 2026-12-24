@@ -2859,7 +2859,8 @@ void App::loadDemoChat() {
            "D:\\ws\\proJV\\src\\tui\\chat_view.cpp:224: while (i + 1 < total && ...)\n",
            "", false);
     say("合并循环只有一个落点：`view_model.cpp:318`。diff "
-        "会让这个循环提前退出，所以同一次回合里第二个结果会掉出来变成独立卡片。");
+        "会让这个循环提前退出，所以同一次回合里第二个结果会掉出来变成独立卡片。"
+        "构建脚本在 D:\\ws\\proJV\\CMakeLists.txt（裸路径应出现引用胶囊，反引号里的不出现）。");
 
     user("把它做出来，然后发我看效果。");
     say("先加结构字段，再把 diff 吸进工具行，最后加点击。");

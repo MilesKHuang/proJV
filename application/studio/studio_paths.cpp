@@ -70,6 +70,23 @@ void addRef(std::vector<std::string>& out, const std::string& abs) {
     if (std::find(out.begin(), out.end(), abs) == out.end()) out.push_back(abs);
 }
 
+// Can a candidate path end right before s[e]? Space/tab and the terminators a path
+// is usually followed by: ASCII punctuation outside a path, and the UTF-8 CJK
+// punctuation (，。；：！？（） etc.) that directly follows a path in Chinese text --
+// without this a path glued to a full-width paren ("...txt（说明") never matched.
+bool pathTerminatorAt(const std::string& s, size_t e) {
+    if (e >= s.size()) return true;
+    const unsigned char c = static_cast<unsigned char>(s[e]);
+    if (c == ' ' || c == '\t') return true;
+    if (c < 0x80) return std::strchr(",;:!?)]}\"'", c) != nullptr;
+    // U+3000 block (、。〈〉《》「」) and U+FF00 block (！？：；，（） fullwidth forms).
+    if (e + 2 < s.size() && (c == 0xE3 || c == 0xEF)) {
+        const unsigned char c1 = static_cast<unsigned char>(s[e + 1]);
+        return (c == 0xE3 && c1 == 0x80) || (c == 0xEF && c1 == 0xBC);
+    }
+    return false;
+}
+
 // The image headers the engine accepts (sniffImageMime): JPEG, PNG, GIF, WebP.
 bool sniffImageHead(const std::vector<unsigned char>& h) {
     if (h.size() >= 3 && h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF) return true; // JPEG
@@ -130,7 +147,7 @@ std::vector<std::string> findFileRefs(const std::string& text, const std::string
                     std::vector<size_t> ends;
                     const size_t limit = std::min(s.size(), i + 400);
                     for (size_t e = i + 1; e < limit; ++e)
-                        if (s[e] == ' ' || s[e] == '\t') ends.push_back(e);
+                        if (pathTerminatorAt(s, e)) ends.push_back(e);
                     ends.push_back(limit);
                     bool hit = false;
                     for (size_t k = ends.size(); k-- > 0;) {
