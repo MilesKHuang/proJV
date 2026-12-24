@@ -40,5 +40,22 @@ inline bool autoStop(float seconds) {
     return seconds >= static_cast<float>(audio::kMaxSeconds);
 }
 
+// The transcription is appended to the prompt text with one space between (no
+// overwrite, no auto-send).
+inline std::string joinInput(const std::string& existing, const std::string& text) {
+    if (text.empty()) return existing;
+    std::string out = existing;
+    if (!out.empty() && out.back() != ' ' && out.back() != '\n') out += ' ';
+    out += text;
+    return out;
+}
+
+// A result tagged `resultGen` is applied only while the flow is still Transcribing
+// and the generation did not move on (Cancel bumps it: the in-flight answer is
+// dropped).
+inline bool acceptsResult(State s, unsigned resultGen, unsigned currentGen) {
+    return s == State::Transcribing && resultGen == currentGen;
+}
+
 } // namespace voice
 } // namespace studio

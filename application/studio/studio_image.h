@@ -24,6 +24,8 @@ struct ImageInfo {
     bool ok = false;
     int w = 0; // display size (after the kMaxEdge cap)
     int h = 0;
+    int origW = 0; // the file's own pixel size (the preview's "W x H")
+    int origH = 0;
 };
 
 // Decode + upload on first call, then answer from the cache.

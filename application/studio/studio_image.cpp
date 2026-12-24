@@ -92,6 +92,7 @@ ImageInfo info(const std::string& path) {
     if (px && w > 0 && h > 0) {
         std::vector<unsigned char> buf(px, px + static_cast<size_t>(w) * static_cast<size_t>(h) * 4u);
         stbi_image_free(px);
+        const int ow = w, oh = h;
         if (w > kMaxEdge || h > kMaxEdge) buf = downscale(std::move(buf), w, h);
         GLuint tex = 0;
         glGenTextures(1, &tex);
@@ -107,6 +108,8 @@ ImageInfo info(const std::string& path) {
             e.info.ok = true;
             e.info.w = w;
             e.info.h = h;
+            e.info.origW = ow;
+            e.info.origH = oh;
         }
     }
     cache().emplace(path, e);

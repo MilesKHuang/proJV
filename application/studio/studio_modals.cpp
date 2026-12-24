@@ -648,7 +648,9 @@ void drawModals(App& app) {
             const float pad = tokens::spacePx(m, Space::Lg);
             const float headH = m.controlH;
             std::string label = name;
-            if (im.ok) label += "   " + std::to_string(im.w) + " x " + std::to_string(im.h);
+            if (im.ok)
+                label += "   " + std::to_string(im.origW > 0 ? im.origW : im.w) + " x " +
+                         std::to_string(im.origH > 0 ? im.origH : im.h);
             const float lw = std::min(ui::measure(m, label, Type::Body, false), wsz.x - 3.0f * pad);
             ui::textAt(m, Rect{wpos.x + pad, wpos.y + pad, lw, headH},
                        ui::fitLine(m, label, lw, Type::Body, false), p.text, Type::Body, false, 0.0f,

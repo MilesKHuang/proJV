@@ -348,6 +348,10 @@ bool createWindow(const wchar_t* title) {
     // WM_DROPFILES into UTF-8 paths, the frame loop hands them to addDroppedPaths.
     // Split windows (the Squad OS window) do not accept drops -- drag to the main one.
     DragAcceptFiles(g_hwnd, TRUE);
+    // Dropping from a non-elevated Explorer into an elevated window is filtered by
+    // UIPI unless those two messages are let through explicitly.
+    ChangeWindowMessageFilterEx(g_hwnd, WM_DROPFILES, MSGFLT_ALLOW, nullptr);
+    ChangeWindowMessageFilterEx(g_hwnd, 0x0049 /* WM_COPYGLOBALDATA */, MSGFLT_ALLOW, nullptr);
 
     g_hdc = GetDC(g_hwnd);
 

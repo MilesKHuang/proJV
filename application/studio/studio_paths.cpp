@@ -1,11 +1,14 @@
 #include "studio/studio_paths.h"
 
+#include "core/context/image_input.h"
 #include "view/markdown_text.h"
 
 #include <algorithm>
 #include <cctype>
+#include <cstdint>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 
 namespace studio {
 namespace {
@@ -67,6 +70,32 @@ void addRef(std::vector<std::string>& out, const std::string& abs) {
     if (std::find(out.begin(), out.end(), abs) == out.end()) out.push_back(abs);
 }
 
+// The image headers the engine accepts (sniffImageMime): JPEG, PNG, GIF, WebP.
+bool sniffImageHead(const std::vector<unsigned char>& h) {
+    if (h.size() >= 3 && h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF) return true; // JPEG
+    if (h.size() >= 8 && h[0] == 0x89 && h[1] == 'P' && h[2] == 'N' && h[3] == 'G' && h[4] == 0x0D &&
+        h[5] == 0x0A && h[6] == 0x1A && h[7] == 0x0A)
+        return true; // PNG
+    if (h.size() >= 6 && h[0] == 'G' && h[1] == 'I' && h[2] == 'F' && h[3] == '8' &&
+        (h[4] == '7' || h[4] == '9') && h[5] == 'a')
+        return true; // GIF
+    if (h.size() >= 12 && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F' && h[8] == 'W' &&
+        h[9] == 'E' && h[10] == 'B' && h[11] == 'P')
+        return true; // WebP
+    return false;
+}
+
+// Windows paths compare case-insensitively; POSIX ones do not.
+std::string dropKey(const std::string& p) {
+#ifdef _WIN32
+    std::string k = p;
+    for (char& c : k) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return k;
+#else
+    return p;
+#endif
+}
+
 } // namespace
 
 std::vector<std::string> findFileRefs(const std::string& text, const std::string& workspace) {
@@ -124,6 +153,78 @@ std::vector<std::string> findFileRefs(const std::string& text, const std::string
         }
     }
     return out;
+}
+
+DropDecision classifyDrop(const std::string& raw, const DropContext& ctx) {
+    DropDecision d;
+    if (ctx.hasPill) {
+        d.error = "remove the /wish, squad or skill chip before adding attachments";
+        return d;
+    }
+    if (raw.empty()) return d;
+    std::error_code ec;
+    const std::filesystem::path given = std::filesystem::u8path(raw);
+    if (!std::filesystem::exists(given, ec) || ec) {
+        d.error = "not found: " + raw;
+        return d;
+    }
+    std::filesystem::path abs = std::filesystem::absolute(given, ec);
+    if (ec) abs = given;
+    abs = abs.lexically_normal();
+    const std::string target = abs.u8string();
+    for (const std::string& t : ctx.targets)
+        if (dropKey(t) == dropKey(target)) return d; // a duplicate: silently ignored
+    const bool isDir = std::filesystem::is_directory(abs, ec);
+    bool image = false;
+    std::uintmax_t size = 0;
+    if (!isDir) {
+        size = std::filesystem::file_size(abs, ec);
+        if (ec) {
+            d.error = "cannot read: " + raw;
+            return d;
+        }
+        std::ifstream f(abs, std::ios::binary);
+        unsigned char head[12] = {0};
+        f.read(reinterpret_cast<char*>(head), 12);
+        const size_t got = static_cast<size_t>(f.gcount());
+        image = sniffImageHead(std::vector<unsigned char>(head, head + got));
+    }
+    if (image) {
+        if (target.find('"') != std::string::npos || target.find('\n') != std::string::npos ||
+            target.find('\r') != std::string::npos) {
+            d.error = "cannot quote the image path safely: " + raw;
+            return d;
+        }
+        size_t count = 0;
+        unsigned long long total = 0;
+        for (size_t i = 0; i < ctx.targets.size() && i < ctx.isImage.size(); ++i) {
+            if (!ctx.isImage[i]) continue;
+            ++count;
+            std::error_code e2;
+            const auto sz = std::filesystem::file_size(std::filesystem::u8path(ctx.targets[i]), e2);
+            if (!e2) total += static_cast<unsigned long long>(sz);
+        }
+        if (count + 1 > image_input::kMaxImagesPerMessage) {
+            d.error = "at most " + std::to_string(image_input::kMaxImagesPerMessage) +
+                      " images per message";
+            return d;
+        }
+        if (static_cast<unsigned long long>(size) > image_input::kMaxImageBytes) {
+            d.error = "image larger than 30 MiB: " + raw;
+            return d;
+        }
+        // Conservative encoded size: 4/3 of the file bytes (design 06, section 4).
+        const unsigned long long est = (total + static_cast<unsigned long long>(size)) * 4ull / 3ull;
+        if (est > image_input::kMaxTotalEncodedBytes) {
+            d.error = "images exceed the 32 MiB encoded budget: " + raw;
+            return d;
+        }
+    }
+    d.kind = image ? DropKind::Image : DropKind::File;
+    d.target = target;
+    d.label = abs.filename().u8string();
+    if (d.label.empty()) d.label = target;
+    return d;
 }
 
 } // namespace studio

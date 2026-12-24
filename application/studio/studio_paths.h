@@ -20,4 +20,26 @@ namespace studio {
 // are resolved (absolute), in text order.
 std::vector<std::string> findFileRefs(const std::string& text, const std::string& workspace);
 
+// ---- dropped paths (design 06, part 2, section 4) -------------------------
+//
+// One dropped path, classified for the composer: an image (sniffed header, not
+// the extension) or a plain file (directories included), skipped with a reason
+// when missing/unreadable/over the image limits, or a silent duplicate.
+enum class DropKind { Skip, Image, File };
+
+struct DropContext {
+    bool hasPill = false;              // a command pill is live: nothing may be added
+    std::vector<std::string> targets;  // the attachments already in the composer
+    std::vector<bool> isImage;         // parallel to targets
+};
+
+struct DropDecision {
+    DropKind kind = DropKind::Skip;
+    std::string target; // absolute, normalised path (empty when skipped)
+    std::string label;  // the file name (empty when skipped)
+    std::string error;  // why it was skipped ("" for a duplicate: silently ignored)
+};
+
+DropDecision classifyDrop(const std::string& rawPath, const DropContext& ctx);
+
 } // namespace studio

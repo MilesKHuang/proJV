@@ -10,6 +10,8 @@
 #include "studio/design/agents.h"
 #include "studio/png_writer.h"
 #include "studio/studio_audio.h"
+#include "studio/studio_image.h"
+#include "studio/studio_paths.h"
 #include "client/deepseek.h"
 #include "studio/design/path_text.h"
 #include "studio/wish_glow.h"
@@ -839,6 +841,9 @@ void App::adoptFinishedPanes() {
 void App::activatePane(int index) {
     if (!slotFilled(index)) return;
     const int before = focusedSlot();
+    // The image textures belong to the viewed session (design 06, section 5): a
+    // pane switch releases them; the next frame decodes what it needs again.
+    studio::images::clear();
     showingDaily_ = false; // a session card is the way back from the daily view
     active_ = index;
     // Focusing a sleeping slot IS the one wake trigger: the slot gets its instance
@@ -872,6 +877,7 @@ void App::shutdown() {
     stopSampling();
     voiceCancel();
     voiceJoin(); // the worker touches App members: join before anything is torn down
+    studio::images::clear(); // the GL context is still current here
     wish_glow::shutdown(); // the GL context is still current here
     for (auto& pane : panes_) {
         if (pane && pane->rt && pane->slot == SlotState::Awake && pane->state == Pane::State::Ready)
@@ -1788,119 +1794,39 @@ void App::setPill(const std::string& kind, const std::string& target, const std:
     }
 }
 
-namespace {
-
-// The image headers the engine accepts (sniffImageMime): JPEG, PNG, GIF, WebP.
-// Matched on the bytes, not on the extension, and kept in step with the engine.
-bool sniffImageHead(const std::vector<unsigned char>& h) {
-    if (h.size() >= 3 && h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF) return true; // JPEG
-    if (h.size() >= 8 && h[0] == 0x89 && h[1] == 'P' && h[2] == 'N' && h[3] == 'G' && h[4] == 0x0D &&
-        h[5] == 0x0A && h[6] == 0x1A && h[7] == 0x0A)
-        return true; // PNG
-    if (h.size() >= 6 && h[0] == 'G' && h[1] == 'I' && h[2] == 'F' && h[3] == '8' &&
-        (h[4] == '7' || h[4] == '9') && h[5] == 'a')
-        return true; // GIF
-    if (h.size() >= 12 && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F' && h[8] == 'W' &&
-        h[9] == 'E' && h[10] == 'B' && h[11] == 'P')
-        return true; // WebP
-    return false;
-}
-
-// Windows paths compare case-insensitively; POSIX ones do not.
-std::string dropKey(const std::string& p) {
-#ifdef _WIN32
-    std::string k = p;
-    for (char& c : k) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return k;
-#else
-    return p;
-#endif
-}
-
-} // namespace
-
 void App::addDroppedPaths(const std::vector<std::string>& paths) {
     if (paths.empty()) return;
-    if (!pills_.empty()) {
-        setReceipt("remove the /wish, squad or skill chip before adding attachments");
-        return;
-    }
     int added = 0;
     bool visionNote = false;
     std::string problem;
     for (const std::string& raw : paths) {
-        if (raw.empty()) continue;
-        std::error_code ec;
-        const std::filesystem::path given = std::filesystem::u8path(raw);
-        if (!std::filesystem::exists(given, ec) || ec) {
-            problem = "not found: " + raw;
+        // The classification/limits live in studio_paths.* (classifyDrop) so the
+        // unit tests pin the same rules the drops obey.
+        DropContext ctx;
+        ctx.hasPill = !pills_.empty();
+        ctx.targets.reserve(attachments_.size());
+        ctx.isImage.reserve(attachments_.size());
+        for (const auto& a : attachments_) {
+            ctx.targets.push_back(a.target);
+            ctx.isImage.push_back(a.kind == "image");
+        }
+        const DropDecision d = classifyDrop(raw, ctx);
+        if (d.kind == DropKind::Skip) {
+            if (!d.error.empty()) problem = d.error;
+            if (ctx.hasPill) break; // the same refusal for every path of the drop
             continue;
         }
-        std::filesystem::path abs = std::filesystem::absolute(given, ec);
-        if (ec) abs = given;
-        abs = abs.lexically_normal();
-        const std::string target = abs.u8string();
-        bool dup = false;
-        for (const auto& a : attachments_)
-            if (dropKey(a.target) == dropKey(target)) dup = true;
-        if (dup) continue;
-        const bool isDir = std::filesystem::is_directory(abs, ec);
-        bool image = false;
-        std::uintmax_t size = 0;
-        if (!isDir) {
-            size = std::filesystem::file_size(abs, ec);
-            if (ec) {
-                problem = "cannot read: " + raw;
-                continue;
-            }
-            std::ifstream f(abs, std::ios::binary);
-            unsigned char head[12] = {0};
-            f.read(reinterpret_cast<char*>(head), 12);
-            const size_t got = static_cast<size_t>(f.gcount());
-            image = sniffImageHead(std::vector<unsigned char>(head, head + got));
-        }
-        if (image) {
-            if (target.find('"') != std::string::npos || target.find('\n') != std::string::npos ||
-                target.find('\r') != std::string::npos) {
-                problem = "cannot quote the image path safely: " + raw;
-                continue;
-            }
-            size_t count = 0;
-            unsigned long long total = 0;
-            for (const auto& a : attachments_) {
-                if (a.kind != "image") continue;
-                ++count;
-                std::error_code e2;
-                const auto sz = std::filesystem::file_size(std::filesystem::u8path(a.target), e2);
-                if (!e2) total += static_cast<unsigned long long>(sz);
-            }
-            if (count + 1 > image_input::kMaxImagesPerMessage) {
-                problem = "at most " + std::to_string(image_input::kMaxImagesPerMessage) +
-                          " images per message";
-                continue;
-            }
-            if (static_cast<unsigned long long>(size) > image_input::kMaxImageBytes) {
-                problem = "image larger than 30 MiB: " + raw;
-                continue;
-            }
-            // Conservative encoded size: 4/3 of the file bytes (design 06, section 4).
-            const unsigned long long est =
-                (total + static_cast<unsigned long long>(size)) * 4ull / 3ull;
-            if (est > image_input::kMaxTotalEncodedBytes) {
-                problem = "images exceed the 32 MiB encoded budget: " + raw;
-                continue;
-            }
-        }
         view_model::Pill pill;
-        pill.kind = image ? "image" : "file";
-        pill.target = target;
-        pill.label = abs.filename().u8string();
-        if (pill.label.empty()) pill.label = target;
+        pill.kind = d.kind == DropKind::Image ? "image" : "file";
+        pill.target = d.target;
+        pill.label = d.label;
         attachments_.push_back(std::move(pill));
         ++added;
         // design 06, section 4: a model without vision still takes the capsule --
         // the send is what the engine refuses, and the receipt says so.
-        if (image && runtime_ && !modelSupportsVision(runtime_->config().model)) visionNote = true;
+        if (d.kind == DropKind::Image && runtime_ &&
+            !modelSupportsVision(runtime_->config().model))
+            visionNote = true;
     }
     if (!problem.empty())
         setReceipt(problem + (added > 0 ? " (others added)" : ""));
@@ -1941,9 +1867,7 @@ void App::voiceAppendText(const std::string& text) {
     // Append + reload the field, WITHOUT injectPromptText's fixed "sent ... -> prompt"
     // receipt: the voice flow reports its own result.
     if (text.empty()) return;
-    std::string& line = active().input;
-    if (!line.empty() && line.back() != ' ' && line.back() != '\n') line += ' ';
-    line += text;
+    active().input = voice::joinInput(active().input, text);
     promptReload_ = true;
 }
 
@@ -2057,7 +1981,7 @@ void App::voicePoll() {
         error = voiceResultError_;
         if (done) voiceResultDone_ = false;
     }
-    if (!done || gen != voiceGen_.load()) return;
+    if (!done || !voice::acceptsResult(voice_, gen, voiceGen_.load())) return;
     voice_ = VoiceState::Idle;
     if (voiceWorker_.joinable() && !voiceWorkerBusy_.load()) voiceWorker_.join();
     if (!ok) {

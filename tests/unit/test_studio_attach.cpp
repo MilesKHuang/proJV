@@ -182,3 +182,91 @@ TEST_CASE("transcribeAudio against the real endpoint (opt-in: PROJV_ASR_KEY)") {
     CHECK(ok);
     CHECK(tr.durationMs >= 0);
 }
+
+TEST_CASE("classifyDrop: image by header, file, directory, duplicates, limits, pill lock") {
+    std::error_code ec;
+    const fs::path root = fs::temp_directory_path(ec) / "projv_test_drop";
+    fs::remove_all(root, ec);
+    fs::create_directories(root / "dir", ec);
+    const fs::path png = root / "pic.dat"; // a PNG by its bytes, with a non-image name
+    {
+        std::ofstream f(png, std::ios::binary);
+        const unsigned char sig[8] = {0x89, 'P', 'N', 'G', 0x0D, 0x0A, 0x1A, 0x0A};
+        f.write(reinterpret_cast<const char*>(sig), 8);
+        f << "junkjunk";
+    }
+    writeTemp(root / "note.txt", "hello");
+    writeTemp(root / "fake.png", "not really an image"); // .png name, text bytes
+    studio::DropContext ctx;
+    const auto d = studio::classifyDrop(png.string(), ctx);
+    CHECK(d.kind == studio::DropKind::Image);
+    CHECK(d.label == "pic.dat");
+    CHECK(studio::classifyDrop((root / "note.txt").string(), ctx).kind == studio::DropKind::File);
+    CHECK(studio::classifyDrop((root / "fake.png").string(), ctx).kind == studio::DropKind::File);
+    CHECK(studio::classifyDrop((root / "dir").string(), ctx).kind == studio::DropKind::File);
+    const auto miss = studio::classifyDrop((root / "nope.txt").string(), ctx);
+    CHECK(miss.kind == studio::DropKind::Skip);
+    CHECK(miss.error.find("not found") != std::string::npos);
+    // a duplicate is ignored silently
+    ctx.targets.push_back(d.target);
+    ctx.isImage.push_back(true);
+    const auto dup = studio::classifyDrop(png.string(), ctx);
+    CHECK(dup.kind == studio::DropKind::Skip);
+    CHECK(dup.error.empty());
+    // a live command pill locks attachments out
+    studio::DropContext locked;
+    locked.hasPill = true;
+    const auto lk = studio::classifyDrop(png.string(), locked);
+    CHECK(lk.kind == studio::DropKind::Skip);
+    CHECK(lk.error.find("chip") != std::string::npos);
+    // eight images already: the ninth is refused, a plain file still goes in
+    studio::DropContext full;
+    for (int i = 0; i < 8; ++i) {
+        full.targets.push_back((root / ("nope" + std::to_string(i) + ".png")).string());
+        full.isImage.push_back(true);
+    }
+    const auto ninth = studio::classifyDrop(png.string(), full);
+    CHECK(ninth.kind == studio::DropKind::Skip);
+    CHECK(ninth.error.find("at most 8") != std::string::npos);
+    CHECK(studio::classifyDrop((root / "note.txt").string(), full).kind == studio::DropKind::File);
+    // one image over 30 MiB is refused
+    const fs::path big = root / "big.img";
+    {
+        std::ofstream f(big, std::ios::binary);
+        const unsigned char sig[3] = {0xFF, 0xD8, 0xFF};
+        f.write(reinterpret_cast<const char*>(sig), 3);
+    }
+    fs::resize_file(big, 30u * 1024u * 1024u + 1u, ec);
+    const auto tooBig = studio::classifyDrop(big.string(), studio::DropContext{});
+    CHECK(tooBig.kind == studio::DropKind::Skip);
+    CHECK(tooBig.error.find("30 MiB") != std::string::npos);
+    // two 13 MiB images exceed the 32 MiB encoded budget (4/3 of 26 MiB)
+    const fs::path a13 = root / "a13.img", b13 = root / "b13.img";
+    for (const fs::path& p : {a13, b13}) {
+        std::ofstream f(p, std::ios::binary);
+        const unsigned char sig[3] = {0xFF, 0xD8, 0xFF};
+        f.write(reinterpret_cast<const char*>(sig), 3);
+    }
+    fs::resize_file(a13, 13u * 1024u * 1024u, ec);
+    fs::resize_file(b13, 13u * 1024u * 1024u, ec);
+    studio::DropContext one;
+    one.targets.push_back(a13.string());
+    one.isImage.push_back(true);
+    const auto second = studio::classifyDrop(b13.string(), one);
+    CHECK(second.kind == studio::DropKind::Skip);
+    CHECK(second.error.find("32 MiB") != std::string::npos);
+    fs::remove_all(root, ec);
+}
+
+TEST_CASE("voice helpers: joined prompt text and the result generation gate") {
+    using namespace studio::voice;
+    CHECK(joinInput("", "hello") == "hello");
+    CHECK(joinInput("type this", "hello") == "type this hello");
+    CHECK(joinInput("type this ", "hello") == "type this hello");
+    CHECK(joinInput("line\n", "hello") == "line\nhello");
+    CHECK(joinInput("abc", "") == "abc");
+    CHECK(acceptsResult(State::Transcribing, 3, 3));
+    CHECK_FALSE(acceptsResult(State::Transcribing, 2, 3)); // cancelled: generation moved on
+    CHECK_FALSE(acceptsResult(State::Idle, 3, 3));          // already left the flow
+    CHECK_FALSE(acceptsResult(State::Recording, 3, 3));
+}
