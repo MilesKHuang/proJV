@@ -88,8 +88,8 @@ struct ShotArgs {
     bool squadLive = false;     // --demo-squad-live: the Run view without a run (working/idle shot)
     bool composer = false;      // a chip and text in the composer: the strip and the field
     bool insert = false;        // the insert selector, open, for a layout shot
-    bool attachments = false;   // --demo-attachments: image + file capsules in the composer
-    bool preview = false;       // --demo-preview: the image preview modal over the attachments
+    bool attachments = false;   // --demo-attachments [preview]: image + file capsules
+    bool preview = false;       //   (the second word opens the image preview modal)
     std::string voice;          // --demo-voice recording|transcribing: the voice overlay
     bool palette = false;       // the visual system panel: theme cards over the editor
     bool paletteEditor = false; // the same panel, on its colour-editing layer
@@ -143,8 +143,8 @@ ShotArgs shotWanted(int argc, char** argv) {
             a.insert = true;
         } else if (std::strcmp(argv[i], "--demo-attachments") == 0) {
             a.attachments = true;
-        } else if (std::strcmp(argv[i], "--demo-preview") == 0) {
-            a.preview = true;
+            // `--demo-attachments preview` also opens the image preview modal.
+            if (i + 1 < argc && std::strcmp(argv[i + 1], "preview") == 0) a.preview = true;
         } else if (std::strcmp(argv[i], "--demo-voice") == 0) {
             a.voice = "recording";
             if (i + 1 < argc && argv[i + 1][0] != '-') a.voice = argv[i + 1];

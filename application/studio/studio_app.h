@@ -34,6 +34,7 @@
 #include "studio/design/work_clock.h"
 #include "studio/squad_ui.h"
 #include "studio/studio_state.h"
+#include "studio/studio_voice.h"
 #include "client/models.h"
 #include "platform/process/iprocess_runner.h"
 #include "view/slash_menu.h"
@@ -345,11 +346,11 @@ class App {
     const std::string& previewPath() const { return previewPath_; }
 
     // --- voice input (design 06, part 3) -----------------------------------
-    enum class VoiceState { Idle, Recording, Transcribing };
+    using VoiceState = voice::State;
     VoiceState voiceState() const { return voice_; }
     // Recording or transcribing: the overlay swallows clicks, handleKey() and the
     // text-selection surface are off, only the overlay's stop / cancel work.
-    bool voiceLocked() const { return voice_ != VoiceState::Idle; }
+    bool voiceLocked() const { return voice::locked(voice_); }
     float voiceSeconds() const; // recording time for the overlay timer
     // The mic button: Idle -> start recording (idle pane, api key, no modal, a mic);
     // Recording -> stop and send the WAV to the ASR endpoint; ignored otherwise.

@@ -1826,6 +1826,7 @@ void App::addDroppedPaths(const std::vector<std::string>& paths) {
         return;
     }
     int added = 0;
+    bool visionNote = false;
     std::string problem;
     for (const std::string& raw : paths) {
         if (raw.empty()) continue;
@@ -1897,9 +1898,15 @@ void App::addDroppedPaths(const std::vector<std::string>& paths) {
         if (pill.label.empty()) pill.label = target;
         attachments_.push_back(std::move(pill));
         ++added;
+        // design 06, section 4: a model without vision still takes the capsule --
+        // the send is what the engine refuses, and the receipt says so.
+        if (image && runtime_ && !modelSupportsVision(runtime_->config().model)) visionNote = true;
     }
     if (!problem.empty())
         setReceipt(problem + (added > 0 ? " (others added)" : ""));
+    else if (visionNote)
+        setReceipt("note: " + runtime_->config().model +
+                   " does not support images -- the engine will reject the send");
     else if (added == 1)
         setReceipt("1 attachment added");
     else if (added > 1)
@@ -2011,21 +2018,16 @@ void App::voiceToggle() {
         return;
     }
     // Idle -> Recording: only on an idle pane, with a key, no modal, and a mic.
-    if (!runtime_) {
-        setReceipt("voice: no pane to record into");
-        return;
-    }
-    if (runtime_->isBusy()) {
-        setReceipt(std::string("voice: ") + view_model::busyRefusal());
-        return;
-    }
-    if (modal_ != "none") return;
-    if (runtime_->config().apiKey.empty()) {
-        setReceipt("voice: set the API key first (config)");
-        return;
-    }
-    if (!audio::available()) {
-        setReceipt("voice: voice input is not available on this platform");
+    // The rule lives in studio_voice.h so the unit test pins the same table.
+    voice::Preconditions pre;
+    pre.haveRuntime = runtime_ != nullptr;
+    pre.busy = runtime_ && runtime_->isBusy();
+    pre.modalOpen = modal_ != "none";
+    pre.hasKey = runtime_ && !runtime_->config().apiKey.empty();
+    pre.available = audio::available();
+    const std::string why = voice::startRefusal(pre);
+    if (!why.empty()) {
+        setReceipt(why);
         return;
     }
     std::string err;
@@ -2040,8 +2042,7 @@ void App::voiceToggle() {
 
 void App::voicePoll() {
     if (voiceWorker_.joinable() && !voiceWorkerBusy_.load()) voiceWorker_.join();
-    if (voice_ == VoiceState::Recording && voiceStartMs_ >= 0 &&
-        audio::seconds() >= static_cast<float>(audio::kMaxSeconds))
+    if (voice_ == VoiceState::Recording && voiceStartMs_ >= 0 && voice::autoStop(audio::seconds()))
         voiceToggle(); // 120 s ceiling: stop and transcribe
     if (voice_ != VoiceState::Transcribing) return;
     bool done = false, ok = false;

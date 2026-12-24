@@ -6,9 +6,11 @@
 #include "client/deepseek.h"
 #include "studio/studio_audio.h"
 #include "studio/studio_paths.h"
+#include "studio/studio_voice.h"
 #include "view/bubble_model.h"
 #include "view/view_model.h"
 
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -135,4 +137,48 @@ TEST_CASE("transcribeErrorMessage: every documented status has a readable line")
     CHECK(C::transcribeErrorMessage(418, "").find("418") != std::string::npos);
     CHECK(C::transcribeErrorMessage(400, "{\"error\":{\"message\":\"bad file\"}}").find("bad file") !=
           std::string::npos);
+}
+
+TEST_CASE("voice rules: the lock, the start preconditions and the 120 s ceiling") {
+    using namespace studio::voice;
+    CHECK_FALSE(locked(State::Idle));
+    CHECK(locked(State::Recording));
+    CHECK(locked(State::Transcribing));
+    Preconditions p;
+    CHECK(startRefusal(p).find("no pane") != std::string::npos);
+    p.haveRuntime = true;
+    CHECK(startRefusal(p).find("API key") != std::string::npos);
+    p.hasKey = true;
+    CHECK(startRefusal(p).empty());
+    p.busy = true;
+    CHECK(startRefusal(p).find("busy -- finish the current turn first") != std::string::npos);
+    p.busy = false;
+    p.modalOpen = true;
+    CHECK(startRefusal(p).find("dialog") != std::string::npos);
+    p.modalOpen = false;
+    p.available = false;
+    CHECK(startRefusal(p).find("not available") != std::string::npos);
+    CHECK_FALSE(autoStop(119.9f));
+    CHECK(autoStop(120.0f));
+    CHECK(autoStop(180.0f));
+}
+
+TEST_CASE("transcribeAudio against the real endpoint (opt-in: PROJV_ASR_KEY)") {
+    const char* key = std::getenv("PROJV_ASR_KEY");
+    if (!key || !*key) return; // no key in the environment: the live check is skipped
+    DeepSeekClient client;
+    AppConfig cfg;
+    cfg.apiKey = key;
+    if (const char* base = std::getenv("PROJV_ASR_BASE"); base && *base) cfg.baseUrl = base;
+    client.setConfig(cfg);
+    std::vector<int16_t> pcm(static_cast<size_t>(studio::audio::kSampleRate), 0); // 1 s silence
+    const std::string wav = studio::audio::buildWav(pcm.data(), pcm.size());
+    DeepSeekClient::Transcript tr;
+    std::string err;
+    long status = 0;
+    const bool ok = client.transcribeAudio(wav, tr, err, &status);
+    MESSAGE("status=", status, " err=", err);
+    CHECK(status == 200);
+    CHECK(ok);
+    CHECK(tr.durationMs >= 0);
 }

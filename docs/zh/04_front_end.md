@@ -186,4 +186,4 @@ workspace 的行丢弃，最多保留文件顺序前 15 条，重复 / 缺失 / 
 - **design 05 收尾**：无终态行（或 `stopped after`）的 run 卡为 `stopped`；runId → 名字按会话记录并
   带历史兜底（`/<squad>` 行或 `[squad] '<name>' started` 工具结果）；wish 背景用自己的时钟
   （变暗只减速、无相位跳变），着色器 3 层、频率 2.8、拉伸 1.5、法线步长 2 texel。
-- 验收开关：`--demo-attachments`、`--demo-preview`、`--demo-voice recording|transcribing`。
+- 验收开关：`--demo-attachments [preview]`、`--demo-voice recording|transcribing`。

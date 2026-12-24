@@ -222,5 +222,5 @@ screenshot can show that state.
   fallback (`/<squad>` line or `[squad] '<name>' started`); the wish glow keeps its own
   clock (dimming halves the speed, no phase jump) and its shader is 3 octaves, frequency
   2.8, 1.5 stretch, 2-texel normal stencil.
-- Acceptance switches: `--demo-attachments`, `--demo-preview`,
+- Acceptance switches: `--demo-attachments [preview]`,
   `--demo-voice recording|transcribing`.
