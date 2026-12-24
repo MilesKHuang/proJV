@@ -18,6 +18,7 @@
 
 #include <array>
 #include <atomic>
+#include <map>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -328,6 +329,34 @@ class App {
     const std::vector<view_model::Pill>& pills() const { return pills_; }
     void setPill(const std::string& kind, const std::string& target, const std::string& label);
     void clearPill() { pills_.clear(); }
+    // --- composer attachments (design 06, part 2) --------------------------
+    // Paths dropped onto the main window. addDroppedPaths classifies each one (kind
+    // "image" for a sniffed JPEG/PNG/GIF/WebP header, "file" otherwise -- directories
+    // too), target = absolute path, label = file name; refuses while a command pill
+    // is up, de-duplicates, enforces the image limits. Temporary input state like
+    // pills_: never in the manifest and never in InputView.pills.
+    void addDroppedPaths(const std::vector<std::string>& paths);
+    const std::vector<view_model::Pill>& attachments() const { return attachments_; }
+    void removeAttachment(int index);
+    void clearAttachments() { attachments_.clear(); }
+    // The full-window image preview: modal_ == "preview" while previewPath_ is set
+    // (studio_modals.cpp draws it); closeModal() clears the path.
+    void openPreview(const std::string& path);
+    const std::string& previewPath() const { return previewPath_; }
+
+    // --- voice input (design 06, part 3) -----------------------------------
+    enum class VoiceState { Idle, Recording, Transcribing };
+    VoiceState voiceState() const { return voice_; }
+    // Recording or transcribing: the overlay swallows clicks, handleKey() and the
+    // text-selection surface are off, only the overlay's stop / cancel work.
+    bool voiceLocked() const { return voice_ != VoiceState::Idle; }
+    float voiceSeconds() const; // recording time for the overlay timer
+    // The mic button: Idle -> start recording (idle pane, api key, no modal, a mic);
+    // Recording -> stop and send the WAV to the ASR endpoint; ignored otherwise.
+    void voiceToggle();
+    void voiceCancel();
+    // --demo-voice recording|transcribing: the overlay without a microphone.
+    void demoVoice(const std::string& mode);
     bool insertOpen() const { return insertOpen_; }
     // --demo-insert: open the selector without a pointer, so its layout can be
     // photographed. Never set outside a --screenshot run.
@@ -447,7 +476,7 @@ class App {
     const std::string& modal() const { return modal_; }
     int debugKeys() const { return debugKeys_; }
     void openModal(const std::string& name);
-    void closeModal() { modal_ = "none"; }
+    void closeModal() { modal_ = "none"; previewPath_.clear(); }
     ConfigForm& configForm() { return form_; }
     // The form buffer behind a config row, keyed by the row's LABEL. Numbers shift
     // the day a row is inserted above one of them -- which is exactly how the
@@ -513,6 +542,9 @@ class App {
     // 3 stopped, 4 cancelled), so the wish cards and the glow can be photographed
     // without a model. Display only.
     void demoWish(int variant);
+    // --demo-attachments [preview]: two generated PNGs + a text file as composer
+    // attachments (written under the temp dir), optionally the preview modal open.
+    void demoAttachments(bool preview);
 
     void requestExit() { wantExit_ = true; }
     bool wantExit() const { return wantExit_; }
@@ -654,6 +686,10 @@ class App {
     // The Squad window's state and the run cards of this frame (design 05, P2).
     SquadUiState squadUi_;
     std::vector<SquadCardData> squadCards_;
+    // Every squad run this session saw, runId -> name (design 06, fix 2). A run id is
+    // recorded once and never overwritten: an old card of the same pane and a run
+    // that finished in a background pane keep their own name after the pane moved on.
+    std::map<std::string, std::string> squadRunNames_;
     // Shared chrome state.
     std::string modal_ = "none";
     bool slashOpen_ = false;
@@ -663,6 +699,25 @@ class App {
     // The composer's chip and the insert selector's rows. Front-end state only: the
     // pills reach the runtime as text through view_model::composeInput.
     std::vector<view_model::Pill> pills_;
+    std::vector<view_model::Pill> attachments_; // composer attachments (design 06, part 2)
+    std::string previewPath_;                   // the image the "preview" modal shows
+    // Voice (design 06, part 3): one one-shot request at a time; a cancelled job's
+    // result is dropped by generation. The worker touches only these members.
+    VoiceState voice_ = VoiceState::Idle;
+    std::atomic<unsigned> voiceGen_{0};
+    std::thread voiceWorker_;
+    std::mutex voiceMutex_;
+    bool voiceResultDone_ = false;
+    bool voiceResultOk_ = false;
+    unsigned voiceResultGen_ = 0;
+    std::string voiceResultText_;
+    std::string voiceResultError_;
+    std::atomic<bool> voiceWorkerBusy_{false};
+    long long voiceStartMs_ = 0;  // <0: demo Recording (frozen timer)
+    long long voiceElapsedMs_ = 0; // the frozen timer of a demo overlay
+    void voicePoll();
+    void voiceJoin();
+    void voiceAppendText(const std::string& text);
     std::vector<InsertRow> insertRows_;
     bool insertOpen_ = false;
     bool demoInsert_ = false;

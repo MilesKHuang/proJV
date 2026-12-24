@@ -160,3 +160,30 @@ workspace 的行丢弃，最多保留文件顺序前 15 条，重复 / 缺失 / 
   气泡后面画一层低分辨率渐变（`#version 150`，离屏靶，一个 ImGui 贴图铺到聊天卡上）；0.4 秒淡入、
   0.6 秒淡出，空转一个 pass 后变暗变慢。没有 GL program 就不画，卡片照常。
 - 验收开关：`--demo-sleep`、`--demo-wish N`、`--demo-squad NAME`、`--tab files`。
+
+## 8. 附件、文件引用与语音输入（design 06）
+
+- **拖入文件**到主窗口（Win32 `WM_DROPFILES`、SDL `SDL_DROPFILE`）交给 `App::addDroppedPaths`：
+  按文件头（JPEG/PNG/GIF/WebP，不看扩展名）判为 `"image"` 胶囊，其它文件与目录为 `"file"` 胶囊。
+  重复路径忽略；8 张 / 单文件 30 MiB / 编码后 32 MiB 上限取自 `image_input.h`；有命令胶囊
+  （`/wish`、squad、skill）时拒绝添加附件，有附件时选命令胶囊会清空并提示（都有 receipt）。
+- **输入区附件行**在命令栏与输入框之间单独一行（`Frame::composerAttach`；无附件不增高）：缩略图
+  或文件图标 + 文件名 + ×，放不下尾部 `+N`。点图片打开预览模态（`modal == "preview"`，
+  `studio_modals.cpp`；× / 点遮罩 / Esc 关闭）。删胶囊只从 `App::attachments_` 移除——纹理缓存
+  `studio_image.*` 与已发送气泡共用。
+- **发送**仍是纯文本：`view_model::composeInput` 在命令胶囊之后、文字之前序列化
+  `InputView.attachments`——图片 `@"<绝对路径>"`，文件为裸路径。引擎解析不变，TUI 不设置该字段。
+- **已发送气泡**：`Bubble.imagePaths` / `ChatRow.imagePaths` 透传图片路径；Studio 显示时去掉尾部
+  `[Image] <name>` 行并在文字下方画缩略图（点击预览）。用户/助手正文里的文件路径在文字下方画一行
+  引用胶囊（`studio_paths.*` `findFileRefs`：绝对/相对/引号/带空格贪心，只留存在的文件，跳过
+  code 与链接），点击用 `openLocalPath` 打开；两者都消耗点击，不触发选字。
+- **语音**：输入框右端的麦克风按钮录 16 kHz 单声道 16 位 PCM（miniaudio，`studio_audio.*`；
+  Windows WASAPI、Linux best effort、macOS 不可用），显示全窗锁覆盖层（`0:07 recording` /
+  `transcribing ...`），吞掉所有点击与按键、滚轮仍可滚聊天；停止后把 WAV 上传到
+  `POST {baseUrl}v1/tools/asr`（`DeepSeekClient::transcribeAudio`，multipart `file`），结果追加
+  到输入框。只有空闲 pane 且有 API key 才能开始；错误（400/408/413/429/503/504、无麦克风、无 key、
+  静音）都给 receipt。
+- **design 05 收尾**：无终态行（或 `stopped after`）的 run 卡为 `stopped`；runId → 名字按会话记录并
+  带历史兜底（`/<squad>` 行或 `[squad] '<name>' started` 工具结果）；wish 背景用自己的时钟
+  （变暗只减速、无相位跳变），着色器 3 层、频率 2.8、拉伸 1.5、法线步长 2 texel。
+- 验收开关：`--demo-attachments`、`--demo-preview`、`--demo-voice recording|transcribing`。

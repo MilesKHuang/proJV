@@ -167,6 +167,7 @@ std::vector<Bubble> deriveBubbles(const Message& msg, const std::set<std::string
     //   "what is this?\n[Image] a.png\n[Image] b.png"
     if (msg.role == "user" && !msg.images.empty()) {
         for (const auto& img : msg.images) {
+            cb.imagePaths.push_back(img.path); // the Studio's thumbnail source
             std::string name = img.path;
             const size_t sep = name.find_last_of("/\\");
             if (sep != std::string::npos) name = name.substr(sep + 1);

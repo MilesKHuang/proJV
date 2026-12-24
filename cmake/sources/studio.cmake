@@ -22,10 +22,13 @@ set(PROJV_STUDIO_SOURCES
     ${STUDIO_DIR}/design/work_clock.cpp
     ${STUDIO_DIR}/png_writer.cpp
     ${STUDIO_DIR}/studio_app.cpp
+    ${STUDIO_DIR}/studio_audio.cpp
+    ${STUDIO_DIR}/studio_image.cpp
     ${STUDIO_DIR}/studio_input.cpp
     ${STUDIO_DIR}/studio_leftbar.cpp
     ${STUDIO_DIR}/studio_markdown.cpp
     ${STUDIO_DIR}/studio_modals.cpp
+    ${STUDIO_DIR}/studio_paths.cpp
     ${STUDIO_DIR}/squad_ui.cpp
     # The pane manifest (projv_files/studio_state.json) and the sleep rule: plain data
     # and arithmetic, no ImGui, so the unit tests compile it on its own.

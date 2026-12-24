@@ -88,6 +88,9 @@ struct ShotArgs {
     bool squadLive = false;     // --demo-squad-live: the Run view without a run (working/idle shot)
     bool composer = false;      // a chip and text in the composer: the strip and the field
     bool insert = false;        // the insert selector, open, for a layout shot
+    bool attachments = false;   // --demo-attachments: image + file capsules in the composer
+    bool preview = false;       // --demo-preview: the image preview modal over the attachments
+    std::string voice;          // --demo-voice recording|transcribing: the voice overlay
     bool palette = false;       // the visual system panel: theme cards over the editor
     bool paletteEditor = false; // the same panel, on its colour-editing layer
     bool frameStats = false;    // --frame-stats: write ms/frame beside the screenshot, and nowhere else
@@ -138,6 +141,13 @@ ShotArgs shotWanted(int argc, char** argv) {
             a.composer = true;
         } else if (std::strcmp(argv[i], "--demo-insert") == 0) {
             a.insert = true;
+        } else if (std::strcmp(argv[i], "--demo-attachments") == 0) {
+            a.attachments = true;
+        } else if (std::strcmp(argv[i], "--demo-preview") == 0) {
+            a.preview = true;
+        } else if (std::strcmp(argv[i], "--demo-voice") == 0) {
+            a.voice = "recording";
+            if (i + 1 < argc && argv[i + 1][0] != '-') a.voice = argv[i + 1];
         } else if (std::strcmp(argv[i], "--demo-palette") == 0) {
             a.palette = true;
         } else if (std::strcmp(argv[i], "--demo-palette-editor") == 0) {
@@ -149,6 +159,12 @@ ShotArgs shotWanted(int argc, char** argv) {
 
 } // namespace
 
+// Paths dropped on the main window (WM_DROPFILES), handed to the app on the next
+// frame. The platform layer carries the paths only -- classification is the app's.
+#ifdef _WIN32
+static std::vector<std::string> g_droppedPaths;
+#endif
+
 #ifdef _WIN32
 // ---------------------------------------------------------------------------
 // Windows: a hand-written WGL context. ImGui's examples use GLFW for this, but
@@ -156,10 +172,10 @@ ShotArgs shotWanted(int argc, char** argv) {
 // written out here instead.
 // ---------------------------------------------------------------------------
 #include <windows.h>
+#include <shellapi.h>
 
 #include <GL/gl.h>
 #include <imm.h>
-#include <shellapi.h>
 
 #include "imgui_impl_opengl3.h"
 #include "imgui_impl_win32.h"
@@ -269,6 +285,24 @@ LRESULT WINAPI wndProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
     }
     if (handled) return true;
     switch (msg) {
+    case WM_DROPFILES: {
+        HDROP drop = reinterpret_cast<HDROP>(w);
+        const UINT count = DragQueryFileW(drop, 0xFFFFFFFFu, nullptr, 0);
+        for (UINT i = 0; i < count; ++i) {
+            const UINT len = DragQueryFileW(drop, i, nullptr, 0);
+            if (len == 0) continue;
+            std::wstring wpath(len + 1, L'\0');
+            DragQueryFileW(drop, i, &wpath[0], len + 1);
+            const int bytes = WideCharToMultiByte(CP_UTF8, 0, wpath.c_str(), -1, nullptr, 0,
+                                                  nullptr, nullptr);
+            if (bytes <= 1) continue;
+            std::string utf8(static_cast<size_t>(bytes - 1), '\0');
+            WideCharToMultiByte(CP_UTF8, 0, wpath.c_str(), -1, &utf8[0], bytes, nullptr, nullptr);
+            g_droppedPaths.push_back(std::move(utf8));
+        }
+        DragFinish(drop);
+        return 0;
+    }
     case WM_SIZE:
         if (w != SIZE_MINIMIZED) {
             g_width = LOWORD(l);
@@ -310,6 +344,10 @@ bool createWindow(const wchar_t* title) {
     g_hwnd = CreateWindowExW(0, wc.lpszClassName, title, WS_OVERLAPPEDWINDOW, CW_USEDEFAULT,
                              CW_USEDEFAULT, 1200, 800, nullptr, nullptr, wc.hInstance, nullptr);
     if (!g_hwnd) return false;
+    // File drop onto the main window (design 06, section 6): the WndProc turns
+    // WM_DROPFILES into UTF-8 paths, the frame loop hands them to addDroppedPaths.
+    // Split windows (the Squad OS window) do not accept drops -- drag to the main one.
+    DragAcceptFiles(g_hwnd, TRUE);
 
     g_hdc = GetDC(g_hwnd);
 
@@ -443,7 +481,8 @@ int runStudio(int argc, char** argv) {
                          shot.agents || shot.todo || shot.task || shot.composer ||
                          shot.insert || shot.palette || shot.paletteEditor ||
                          shot.streamEvery > 0 || !shot.tab.empty() || shot.wish >= 0 ||
-                         !shot.squad.empty();
+                         !shot.squad.empty() || shot.attachments || shot.preview ||
+                         !shot.voice.empty();
     if (oneShot) {
         app.setDailyScheduleEnabled(false);
         app.setStatePersistenceEnabled(false);
@@ -479,6 +518,8 @@ int runStudio(int argc, char** argv) {
     if (shot.tab == "files") app.setLeftTab(studio::LeftTab::Files);
     else if (shot.tab == "sessions") app.setLeftTab(studio::LeftTab::Sessions);
     if (shot.insert) app.setDemoInsert(true);
+    if (shot.attachments) app.demoAttachments(shot.preview);
+    if (!shot.voice.empty()) app.demoVoice(shot.voice);
     if (shot.composer) {
         app.commitInput("look at the failing test in agent_loop.cpp");
         app.setPill("squad", "monica", "[monica]");
@@ -650,6 +691,12 @@ int runStudio(int argc, char** argv) {
         const studio::GKey key = translateKey();
         if (key != studio::GKey::None) app.handleKey(key);
 
+#ifdef _WIN32
+        if (!g_droppedPaths.empty()) {
+            app.addDroppedPaths(g_droppedPaths);
+            g_droppedPaths.clear();
+        }
+#endif
         app.tick();
         if (shot.streamEvery > 0 && (frames % shot.streamEvery) == 0) app.demoAppendOne();
         // The TUI's own cue, on the same edge it uses (a turn ending), and the

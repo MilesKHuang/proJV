@@ -331,7 +331,7 @@ target_include_directories(proJV_studio PRIVATE
 target_link_libraries(proJV_studio PRIVATE proJV_lib projv_imgui)
 
 if(WIN32)
-    target_link_libraries(proJV_studio PRIVATE OpenGL::GL imm32 dwmapi gdi32 shell32)
+    target_link_libraries(proJV_studio PRIVATE OpenGL::GL imm32 dwmapi gdi32 shell32 ole32)
     target_compile_definitions(proJV_studio PRIVATE
         UNICODE _UNICODE WIN32_LEAN_AND_MEAN NOMINMAX
     )
@@ -342,6 +342,8 @@ if(WIN32)
     endif()
 else()
     target_link_libraries(proJV_studio PRIVATE OpenGL::GL)
+    # miniaudio capture (design 06, part 3): ALSA/PulseAudio are opened at run time.
+    target_link_libraries(proJV_studio PRIVATE dl pthread m)
     if(TARGET SDL2::SDL2)
         target_link_libraries(proJV_studio PRIVATE SDL2::SDL2)
     else()

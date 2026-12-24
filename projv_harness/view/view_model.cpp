@@ -178,6 +178,19 @@ std::string composeInput(const InputView& in) {
         if (!out.empty()) out += ' ';
         out += head;
     }
+    // Attachments after the command pills, before the text: an image is the quoted
+    // @path the engine's parseMarkers reads; any other file is its bare path (the
+    // engine's @path is image-only and rejects anything else).
+    for (const Pill& p : in.attachments) {
+        std::string piece;
+        if (p.kind == "image")
+            piece = "@\"" + p.target + "\"";
+        else if (p.kind == "file")
+            piece = p.target;
+        if (piece.empty()) continue;
+        if (!out.empty()) out += ' ';
+        out += piece;
+    }
     size_t begin = 0;
     while (begin < in.text.size() && (in.text[begin] == ' ' || in.text[begin] == '\t'))
         ++begin;
@@ -413,6 +426,7 @@ std::vector<ChatRow> deriveChat(const Source& src) {
         row.labelColor = cText;
         row.extraColor = cToolResult;
         row.synthetic = b.synthetic;
+        row.imagePaths = b.imagePaths;
         // The key travels beside `bubbles`: a front-end that folds rows needs an
         // identity that survives streaming appends and the oldest-200 trim, and a
         // row index is neither.

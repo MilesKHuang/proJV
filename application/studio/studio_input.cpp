@@ -36,6 +36,7 @@
 #include "studio/design/focus.h"
 #include "studio/design/tokens.h"
 #include "studio/studio_app.h"
+#include "studio/studio_image.h"
 #include "studio/studio_theme.h"
 #include "studio/studio_ui.h"
 #include "view/speaker_slots.h"
@@ -102,11 +103,18 @@ void drawPrompt(App& app, const Frame& f) {
 
     const layout::Rect box = f.composer;
     const layout::Rect bar = f.composerBar;
-    const layout::Rect fieldBox = f.composerText;
+    // The mic sits at the right end of the field row (design 06, part 3): the text
+    // field gives up exactly that much width so the two never overlap.
+    const float micSide = m.controlH;
+    const layout::Rect micBox{f.composerText.right() - micSide,
+                              f.composerText.y + std::max(0.0f, (f.composerText.h - micSide) * 0.5f),
+                              micSide, micSide};
+    layout::Rect fieldBox = f.composerText;
+    fieldBox.w = std::max(1.0f, fieldBox.w - micSide - tokens::spacePx(m, Space::Xs));
     const float radius = tokens::radiusPx(m, Radius::Md);
     const float padX = tokens::spacePx(m, Space::Md);
     const float padY = tokens::spacePx(m, Space::Sm);
-    const bool modalOpen = app.modal() != "none";
+    const bool modalOpen = app.modal() != "none" || app.voiceLocked();
 
     // One surface for the whole band: the strip and the field sit on it, and the
     // field's own frame is what marks the typing area.
@@ -291,6 +299,123 @@ void drawPrompt(App& app, const Frame& f) {
         ui::textAt(m, wordBox, ui::fitLine(m, word, textW, Type::Body, false),
                    studio_theme::fieldNamed(s.statusColor), Type::Body, false, 1.0f, 0.5f);
         (void)leftX;
+    }
+
+    // ---- the attachment capsules row (design 06, part 2) --------------------
+    // Between the control strip and the field: images show a thumbnail, other files
+    // the file icon; x removes (the texture stays cached -- a sent bubble may still
+    // draw it); clicking an image opens the preview. Command chips stay in the strip.
+    if (!f.composerAttach.empty()) {
+        const layout::Rect att = f.composerAttach;
+        const float ah = att.h;
+        const float padA = tokens::spacePx(m, Space::Xs);
+        const float gapA = tokens::spacePx(m, Space::Xs);
+        const float thumb = std::max(8.0f, ah - 2.0f * padA);
+        const float closeW = tokens::linePx(m, Type::Small);
+        float ax = att.x;
+        int shown = 0;
+        const std::vector<view_model::Pill>& items = app.attachments();
+        auto tip = [](const view_model::Pill& a) {
+            return "full path: " + a.target;
+        };
+        for (size_t i = 0; i < items.size(); ++i) {
+            const view_model::Pill& a = items[i];
+            const bool image = a.kind == "image";
+            const float labelW =
+                std::min(ui::measure(m, a.label, Type::Small, false), 140.0f * m.factor);
+            const float artW = image ? thumb : ah * 0.7f;
+            const float cw = padA + artW + padA + labelW + padA + closeW + padA;
+            if (ax + cw > att.right() && shown > 0) break;
+            const layout::Rect box{ax, att.y, cw, ah};
+            const float radius = tokens::radiusPx(m, Radius::Md);
+            ui::fillRound(box, p.inputBg, radius);
+            ui::stroke(box, p.border, m.hairline, radius);
+            const layout::Rect art{box.x + padA, box.y + padA, artW, thumb};
+            if (image) {
+                if (!images::drawFit(a.target, art, IM_COL32_WHITE))
+                    ui::icon(m, art, actions::Icon::Image, p.textDim);
+            } else {
+                ui::icon(m, art, actions::Icon::File, p.textDim);
+            }
+            const layout::Rect lab{art.right() + padA, box.y, labelW, box.h};
+            ui::textAt(m, lab, ui::fitLine(m, a.label, labelW, Type::Small, false), p.text, Type::Small,
+                       false, 0.0f, 0.5f);
+            // The open-preview hit area covers thumbnail + name; only an image opens.
+            const layout::Rect openBox{box.x, box.y, lab.right() - box.x, box.h};
+            if (image) {
+                ImGui::SetCursorScreenPos(ImVec2(openBox.x, openBox.y));
+                ui::pushWidgetId("att_" + a.target, openBox);
+                if (ImGui::InvisibleButton("##open", ImVec2(openBox.w, openBox.h)))
+                    app.openPreview(a.target);
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+                    ImGui::SetTooltip("click to preview\n%s", a.target.c_str());
+                ui::popWidgetId();
+            } else {
+                ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
+                ui::pushWidgetId("att_" + a.target, box);
+                ImGui::InvisibleButton("##hold", ImVec2(openBox.w, openBox.h));
+                if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+                    ImGui::SetTooltip("%s", tip(a).c_str());
+                ui::popWidgetId();
+            }
+            const layout::Rect xb{box.right() - closeW - padA, box.y + (ah - closeW) * 0.5f, closeW,
+                                  closeW};
+            ImGui::SetCursorScreenPos(ImVec2(xb.x, xb.y));
+            ui::pushWidgetId("attx_" + a.target, xb);
+            const bool xHit = ImGui::InvisibleButton("##x", ImVec2(xb.w, xb.h));
+            const bool xHov = ImGui::IsItemHovered();
+            if (xHov) ImGui::SetTooltip("remove");
+            ui::popWidgetId();
+            if (xHov) ui::fillRound(xb, p.hover, tokens::radiusPx(m, Radius::Sm));
+            {
+                const float r = closeW * 0.22f;
+                const ImVec2 c{xb.x + xb.w * 0.5f, xb.y + xb.h * 0.5f};
+                ImDrawList* dl = ImGui::GetWindowDrawList();
+                const float th = std::max(1.0f, m.hairline);
+                const ImU32 cc = xHov ? p.text : p.textDim;
+                dl->AddLine(ImVec2(c.x - r, c.y - r), ImVec2(c.x + r, c.y + r), cc, th);
+                dl->AddLine(ImVec2(c.x - r, c.y + r), ImVec2(c.x + r, c.y - r), cc, th);
+            }
+            if (xHit) app.removeAttachment(static_cast<int>(i));
+            ax += cw + gapA;
+            ++shown;
+        }
+        const int hidden = static_cast<int>(items.size()) - shown;
+        if (hidden > 0) {
+            const std::string more = "+" + std::to_string(hidden);
+            const float mw = ui::measure(m, more, Type::Small, false) + 2.0f * padA;
+            const layout::Rect mb{ax, att.y, mw, ah};
+            const float radius = tokens::radiusPx(m, Radius::Md);
+            ui::fillRound(mb, p.inputBg, radius);
+            ui::stroke(mb, p.border, m.hairline, radius);
+            ui::textAt(m, mb, more, p.textDim, Type::Small, false, 0.5f, 0.5f);
+            ImGui::SetCursorScreenPos(ImVec2(mb.x, mb.y));
+            ui::pushWidgetId("attmore", mb);
+            ImGui::InvisibleButton("##more", ImVec2(mb.w, mb.h));
+            if (ImGui::IsItemHovered()) {
+                std::string all;
+                for (const auto& a : items) all += (all.empty() ? "" : "\n") + a.target;
+                ImGui::SetTooltip("%s", all.c_str());
+            }
+            ui::popWidgetId();
+        }
+    }
+
+    // ---- the microphone button (design 06, part 3) --------------------------
+    // Idle: a mic. Recording: a stop square. Disabled-looking while a modal is up;
+    // the click itself answers with a receipt when a precondition is missing.
+    if (!f.composerText.empty()) {
+        const App::VoiceState vs = app.voiceState();
+        const bool rec = vs == App::VoiceState::Recording;
+        const char* tip =
+            rec ? "recording -- click to stop"
+                : vs == App::VoiceState::Transcribing
+                      ? "transcribing ..."
+                      : "voice input: click, speak, click again -- the recording is uploaded to "
+                        "DeepSeek and billed by audio length";
+        if (ui::fabButton(m, micBox, rec ? actions::Icon::Stop : actions::Icon::Mic, rec, tip) &&
+            !app.voiceLocked() && !modalOpen)
+            app.voiceToggle();
     }
 
     // ---- the text field ---------------------------------------------------

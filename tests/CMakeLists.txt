@@ -125,6 +125,7 @@ set(VIEW_TESTS
 # The studio's design system is plain C++ with no ImGui include, so the geometry the
 # window is built from is pinned without a GPU, a window or a frame.
 set(STUDIO_TESTS
+    unit/test_studio_attach.cpp
     unit/test_modal_focus.cpp
     unit/test_png_writer.cpp
     unit/test_studio_chrome.cpp
@@ -134,6 +135,7 @@ set(STUDIO_TESTS
     unit/test_studio_state.cpp
     ${APP_DIR}/studio/png_writer.cpp
     ${APP_DIR}/studio/studio_state.cpp
+    ${APP_DIR}/studio/studio_paths.cpp
     ${APP_DIR}/studio/design/actions.cpp
     ${APP_DIR}/studio/design/agents.cpp
     ${APP_DIR}/studio/design/chrome.cpp

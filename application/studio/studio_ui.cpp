@@ -16,6 +16,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "imgui.h"
@@ -27,11 +28,14 @@
 #include "studio/design/chrome.h"
 #include "studio/design/fit.h"
 #include "studio/design/layout.h"
+#include "studio/design/open_path.h"
 #include "studio/design/tokens.h"
 #include "studio/studio_app.h"
 #include "studio/studio_input.h"
 #include "studio/studio_leftbar.h"
 #include "studio/studio_markdown.h"
+#include "studio/studio_image.h"
+#include "studio/studio_paths.h"
 #include "studio/studio_text.h"
 #include "studio/studio_theme.h"
 #include "studio/squad_ui.h"
@@ -248,6 +252,33 @@ namespace {
 // The body of one row, drawn inside the current window at the current cursor.
 // `blockId` keys the cached text layout (see studio_text.h); it is stable per row
 // and per part, so a settled row and the streaming block never share a cache slot.
+// design 06, part 2.2: the engine keeps "[Image] <name>" lines at the end of a user
+// bubble's text (the TUI prints them); the Studio shows thumbnails instead, so those
+// lines are dropped from what the Studio displays -- only the trailing ones whose
+// names match the bubble's own image paths.
+std::string stripTrailingImageLines(std::string text, const std::vector<std::string>& paths) {
+    std::vector<std::string> names;
+    for (const auto& p : paths) {
+        const size_t sep = p.find_last_of("/\\");
+        names.push_back(sep == std::string::npos ? p : p.substr(sep + 1));
+    }
+    while (!text.empty()) {
+        while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) text.pop_back();
+        bool cut = false;
+        for (const std::string& n : names) {
+            const std::string line = "[Image] " + n;
+            if (text.size() >= line.size() &&
+                text.compare(text.size() - line.size(), line.size(), line) == 0) {
+                text.erase(text.size() - line.size());
+                cut = true;
+                break;
+            }
+        }
+        if (!cut) break;
+    }
+    return text;
+}
+
 void drawRowBody(const Metrics& m, const view_model::ChatRow& row, int blockId, bool streaming) {
     (void)streaming;
     // A right margin inside the card, not just the child's padding. Two steps: the
@@ -263,14 +294,16 @@ void drawRowBody(const Metrics& m, const view_model::ChatRow& row, int blockId, 
     if (row.earlierOmitted) ui::hint(m, "... (earlier thinking omitted)");
     if (!row.reasoningBody.empty())
         g_surface.drawBlock(blockId + 1, row.reasoningBody, false, textW, fld(row.textColor));
-    if (!row.text.empty()) {
+    std::string bodyText = row.text;
+    if (!row.imagePaths.empty()) bodyText = stripTrailingImageLines(bodyText, row.imagePaths);
+    if (!bodyText.empty()) {
         if (row.kind == "diff") {
-            drawDiff(row.text, textW);
+            drawDiff(bodyText, textW);
         } else {
             // A markdown body must NOT get a plain-colour override: the override
             // applies to every run, which flattens headings, code, links and
             // tables into one colour. Only genuinely plain text passes a colour.
-            g_surface.drawBlock(blockId + 2, row.text, row.markdown, textW,
+            g_surface.drawBlock(blockId + 2, bodyText, row.markdown, textW,
                                 row.markdown ? 0 : fld(row.textColor));
         }
     }
@@ -679,6 +712,130 @@ void drawSquadCard(App& app, const Metrics& m, const view_model::ChatRow& row, i
     }
 }
 
+// design 06, part 2: under a user / assistant text bubble -- the bubble's images as
+// thumbnails (click opens the preview modal) and the file paths its text mentions as
+// one row of reference capsules (click opens the file with the default program).
+// Both consume their click (true) so the text-selection surface stays out of it.
+bool drawBubbleExtras(const Metrics& m, const view_model::ChatRow& row, float textW, App& app) {
+    if (row.kind != "user" && row.kind != "assistant" && row.kind != "speaker" &&
+        row.kind != "text")
+        return false;
+    bool clicked = false;
+    const ui::Palette p = ui::palette();
+    const float gap = tokens::spacePx(m, Space::Xs);
+    // ---- image thumbnails (design 06, 2.2) ---------------------------------
+    if (!row.imagePaths.empty()) {
+        ImGui::Dummy(ImVec2(1.0f, gap));
+        const float side = tokens::linePx(m, Type::Body) * 5.0f;
+        const ImVec2 start = ImGui::GetCursorScreenPos();
+        const float maxX = start.x + std::max(side, textW);
+        float x = start.x, y = start.y;
+        for (size_t k = 0; k < row.imagePaths.size(); ++k) {
+            const std::string& path = row.imagePaths[k];
+            if (x + side > maxX && x > start.x) {
+                x = start.x;
+                y += side + gap;
+            }
+            const layout::Rect box{x, y, side, side};
+            if (!images::drawFit(path, box, IM_COL32_WHITE)) {
+                ui::fillRound(box, p.surface, tokens::radiusPx(m, Radius::Sm));
+                ui::icon(m, layout::Rect{x + side * 0.25f, y + side * 0.25f, side * 0.5f, side * 0.5f},
+                         actions::Icon::Image, p.textDim);
+            }
+            ui::stroke(box, p.border, m.hairline, tokens::radiusPx(m, Radius::Sm));
+            ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
+            ui::pushWidgetId("imgthumb_" + row.key + "_" + std::to_string(k), box);
+            if (ImGui::InvisibleButton("##t", ImVec2(box.w, box.h))) {
+                app.openPreview(path);
+                clicked = true;
+            }
+            if (ImGui::IsItemHovered()) ImGui::SetTooltip("click to preview\n%s", path.c_str());
+            ui::popWidgetId();
+            x += side + gap;
+        }
+        ImGui::SetCursorScreenPos(ImVec2(start.x, y + side + gap));
+    }
+    // ---- file-reference capsules (design 06, 2.1) --------------------------
+    std::vector<std::string> refs;
+    const std::string ws = app.screen().workspace;
+    if (!row.key.empty()) {
+        // Cached by row key + workspace (+ the text it was computed from): stat()
+        // must not run for every candidate of every visible bubble every frame.
+        struct Cached {
+            std::string text;
+            std::string workspace;
+            std::vector<std::string> refs;
+        };
+        static std::unordered_map<std::string, Cached> cache;
+        Cached& c = cache[row.key];
+        if (c.text != row.text || c.workspace != ws) {
+            c.text = row.text;
+            c.workspace = ws;
+            c.refs = findFileRefs(row.text, ws);
+        }
+        refs = c.refs;
+    } else {
+        refs = findFileRefs(row.text, ws);
+    }
+    if (refs.empty()) return clicked;
+    const float ch = tokens::linePx(m, Type::Small) + 2.0f * gap;
+    const float iconW = tokens::linePx(m, Type::Small);
+    ImGui::Dummy(ImVec2(1.0f, gap));
+    const ImVec2 start = ImGui::GetCursorScreenPos();
+    const float maxX = start.x + std::max(60.0f, ImGui::GetContentRegionAvail().x);
+    float x = start.x;
+    size_t k = 0;
+    for (; k < refs.size(); ++k) {
+        const std::string& path = refs[k];
+        const size_t sep = path.find_last_of("/\\");
+        const std::string name = sep == std::string::npos ? path : path.substr(sep + 1);
+        const float lw =
+            std::min(ui::measure(m, name, Type::Small, false), 180.0f * m.factor);
+        const float cw = gap + iconW + gap * 0.5f + lw + gap;
+        if (x + cw > maxX && k > 0) break;
+        const layout::Rect box{x, start.y, cw, ch};
+        const float radius = tokens::radiusPx(m, Radius::Md);
+        ui::fillRound(box, p.surface, radius);
+        ui::stroke(box, p.border, m.hairline, radius);
+        ui::icon(m, layout::Rect{box.x + gap, box.y, iconW, ch}, actions::Icon::File, p.textDim);
+        ui::textAt(m, layout::Rect{box.x + gap + iconW + gap * 0.5f, box.y, lw, ch},
+                   ui::fitLine(m, name, lw, Type::Small, false), p.text, Type::Small, false, 0.0f,
+                   0.5f);
+        ImGui::SetCursorScreenPos(ImVec2(box.x, box.y));
+        ui::pushWidgetId("fileref_" + row.key + "_" + std::to_string(k), box);
+        if (ImGui::InvisibleButton("##ref", ImVec2(box.w, box.h))) {
+            std::string why;
+            if (!openLocalPath(path, &why))
+                app.setReceipt("cannot open " + name + ": " + (why.empty() ? "refused" : why));
+            clicked = true;
+        }
+        if (ImGui::IsItemHovered(ImGuiHoveredFlags_DelayNormal))
+            ImGui::SetTooltip("%s", path.c_str());
+        ui::popWidgetId();
+        x += cw + gap;
+    }
+    if (k < refs.size()) {
+        const std::string more = "+" + std::to_string(refs.size() - k);
+        const float mw = ui::measure(m, more, Type::Small, false) + 2.0f * gap;
+        const layout::Rect mb{x, start.y, mw, ch};
+        const float radius = tokens::radiusPx(m, Radius::Md);
+        ui::fillRound(mb, p.surface, radius);
+        ui::stroke(mb, p.border, m.hairline, radius);
+        ui::textAt(m, mb, more, p.textDim, Type::Small, false, 0.5f, 0.5f);
+        ImGui::SetCursorScreenPos(ImVec2(mb.x, mb.y));
+        ui::pushWidgetId("filerefmore_" + row.key, mb);
+        ImGui::InvisibleButton("##more", ImVec2(mb.w, mb.h));
+        if (ImGui::IsItemHovered()) {
+            std::string all;
+            for (const auto& r : refs) all += (all.empty() ? "" : "\n") + r;
+            ImGui::SetTooltip("%s", all.c_str());
+        }
+        ui::popWidgetId();
+    }
+    ImGui::SetCursorScreenPos(ImVec2(start.x, start.y + ch + gap));
+    return clicked;
+}
+
 // Returns true when the row consumed the click this frame: the text-selection
 // surface listens to the same press and must stay out of it.
 bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, int index, App& app,
@@ -756,6 +913,12 @@ bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, in
                     ImGui::Dummy(ImVec2(1.0f, tokens::spacePx(m, Space::Xs)));
                 }
                 drawRowBody(m, row, blockId, false);
+            }
+            if (!row.collapsed && (row.kind == "user" || row.kind == "assistant" ||
+                                   row.kind == "speaker" || row.kind == "text")) {
+                const float exW = std::max(
+                    40.0f, ImGui::GetContentRegionAvail().x - 2.0f * tokens::spacePx(m, Space::Lg));
+                clicked |= drawBubbleExtras(m, row, exW, app);
             }
         }
         ImGui::EndChild();
@@ -925,7 +1088,7 @@ void drawChat(App& app, const Frame& f) {
         // modal is up the surface takes no input either: the dialog owns the keys and
         // the pointer, and the foreground highlight would otherwise be drawn on top of
         // it.
-        g_surface.handleInput(s.modal == "none" && !overOverlay, !rowClick);
+        g_surface.handleInput(s.modal == "none" && !app.voiceLocked() && !overOverlay, !rowClick);
         if (inset > 0.0f) ImGui::Unindent(inset);
     }
     // Sticky bottom, but only for a reader who is already near it. The old rule
@@ -1572,7 +1735,14 @@ Frame computeFrame(App& app, const Metrics& m) {
     // the caret can never land on a chip.
     const float composePad = tokens::spacePx(m, Space::Sm);
     const float textH = static_cast<float>(f.composerRows) * promptRowH + 2.0f * composePad;
-    const float composerH = m.controlH + composePad * 0.5f + textH + 2.0f * composePad;
+    // The attachment capsules row only exists while there are attachments: no
+    // attachments, no extra height, the composer is exactly what it was.
+    const float attachRowH =
+        app.attachments().empty()
+            ? 0.0f
+            : tokens::linePx(m, Type::Small) + 3.0f * tokens::spacePx(m, Space::Xs);
+    const float composerH =
+        m.controlH + composePad * 0.5f + attachRowH + textH + 2.0f * composePad;
     // The footer is read at arm's length: the status line and the service bar both
     // sit on the Body tier. They were Small (13.5 px), which reads as a caption.
     const float statusBarH = tokens::linePx(m, Type::Body) + 2.0f * tokens::spacePx(m, Space::Xs);
@@ -1732,6 +1902,11 @@ Frame computeFrame(App& app, const Metrics& m) {
         const chrome::Split parts = chrome::composerSplit(f.composer, m.controlH, padS);
         f.composerBar = parts.bar;
         f.composerText = parts.text;
+        if (attachRowH > 0.0f) {
+            f.composerAttach = layout::Rect{parts.text.x, parts.text.y, parts.text.w, attachRowH};
+            f.composerText.y += attachRowH;
+            f.composerText.h = std::max(1.0f, f.composerText.h - attachRowH);
+        }
     }
     return f;
 }
@@ -1812,6 +1987,88 @@ void drawOverlayLayers(App& app, const Frame& f) {
     (void)m;
 }
 
+// design 06, part 3: the voice lock. A full-viewport blocker (the modal blocker's
+// shape, so it eats every click and survives multi-viewport); the wheel still
+// scrolls the chat ("can scroll, cannot click"). Only the stop / cancel buttons on
+// the panel do anything.
+void drawVoiceOverlay(App& app) {
+    const Metrics m = ui::metricsFor(app.dpiScale());
+    const Palette p = ui::palette();
+    const ImGuiViewport* vp = ImGui::GetMainViewport();
+    ImGui::SetNextWindowPos(vp->WorkPos);
+    ImGui::SetNextWindowSize(vp->WorkSize);
+    ImGui::SetNextWindowViewport(vp->ID);
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(0.0f, 0.0f));
+    const ImU32 mask = (p.window & ~IM_COL32_A_MASK) | (static_cast<ImU32>(0.55f * 255.0f) << IM_COL32_A_SHIFT);
+    ImGui::PushStyleColor(ImGuiCol_WindowBg, mask);
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize |
+                                   ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoScrollbar |
+                                   ImGuiWindowFlags_NoScrollWithMouse |
+                                   ImGuiWindowFlags_NoSavedSettings;
+    if (ImGui::Begin("##voicelock", nullptr, flags)) {
+        const ImVec2 wpos = ImGui::GetWindowPos();
+        const ImVec2 wsz = ImGui::GetWindowSize();
+        ImGui::SetCursorScreenPos(wpos);
+        ImGui::PushID("voicemask");
+        ImGui::InvisibleButton("##mask", ImVec2(wsz.x, wsz.y));
+        ImGui::PopID();
+        // The wheel still scrolls the chat; accumulate the fractional notches.
+        static float wheelAcc = 0.0f;
+        wheelAcc += ImGui::GetIO().MouseWheel;
+        const int steps = static_cast<int>(wheelAcc);
+        if (steps != 0) {
+            wheelAcc -= static_cast<float>(steps);
+            app.scrollChat(steps);
+        }
+        const bool rec = app.voiceState() == App::VoiceState::Recording;
+        const float pad = tokens::spacePx(m, Space::Lg);
+        const float w = 360.0f * m.factor;
+        const float h = 140.0f * m.factor;
+        const layout::Rect box{wpos.x + (wsz.x - w) * 0.5f, wpos.y + (wsz.y - h) * 0.5f, w, h};
+        const float radius = tokens::radiusPx(m, Radius::Lg);
+        ui::fillRound(box, p.overlay, radius);
+        ui::stroke(box, p.border, m.hairline, radius);
+        const float rowH = m.controlH;
+        const layout::Rect iconBox{box.x + pad, box.y + pad, rowH, rowH};
+        if (rec)
+            ui::icon(m, iconBox, actions::Icon::Mic, p.accent);
+        else
+            ui::spinner(m, iconBox, p.accent);
+        std::string head = rec ? "recording" : "transcribing ...";
+        if (rec) {
+            const int secs = static_cast<int>(app.voiceSeconds());
+            char buf[16];
+            std::snprintf(buf, sizeof(buf), "%d:%02d", secs / 60, secs % 60);
+            head = std::string(buf) + "   " + head;
+        }
+        ui::textAt(m,
+                   layout::Rect{iconBox.right() + tokens::spacePx(m, Space::Sm), box.y + pad,
+                                box.w - 3.0f * pad - rowH, rowH},
+                   head, p.text, Type::Heading, false, 0.0f, 0.5f);
+        // the two actions: Stop (recording only, right side) and the cancel cross
+        const float by = box.bottom() - pad - rowH;
+        const layout::Rect closeBox{box.x + pad, by, rowH, rowH};
+        if (ui::iconButton(m, closeBox, "x")) app.voiceCancel();
+        if (rec) {
+            const float bw = ui::buttonWidth(m, "Stop", ui::Btn::Primary);
+            const layout::Rect stopBox{box.right() - pad - bw, by, bw, rowH};
+            if (ui::buttonAt(m, stopBox, "Stop", ui::Btn::Primary,
+                             "stop recording and transcribe it"))
+                app.voiceToggle();
+        }
+        const std::string hint = rec ? "clicks are locked; the wheel still scrolls the chat"
+                                     : "clicks are locked; the wheel still scrolls the chat";
+        ui::textAt(m,
+                   layout::Rect{closeBox.right() + tokens::spacePx(m, Space::Sm), by,
+                                box.w - 3.0f * pad - rowH, rowH},
+                   ui::fitLine(m, hint, box.w - 3.0f * pad - rowH, Type::Small, false), p.textDim,
+                   Type::Small, false, 0.0f, 0.5f);
+    }
+    ImGui::End();
+    ImGui::PopStyleColor();
+    ImGui::PopStyleVar();
+}
+
 void drawFrame(App& app) {
     // Re-applied every frame: a runtime theme switch recolours the text but would
     // leave every frame, button, header and scrollbar on the startup palette
@@ -1871,6 +2128,7 @@ void drawFrame(App& app) {
     ImGui::End();
     ImGui::PopStyleVar();
     drawModals(app);
+    if (app.voiceLocked()) drawVoiceOverlay(app);
 }
 
 void drawChatMarkdown(int blockId, const std::string& text, float width) {

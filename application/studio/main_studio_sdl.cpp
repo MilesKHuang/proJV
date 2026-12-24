@@ -254,6 +254,13 @@ int main(int argc, char** argv) {
             if (e.type == SDL_WINDOWEVENT && e.window.event == SDL_WINDOWEVENT_CLOSE &&
                 e.window.windowID == SDL_GetWindowID(window))
                 done = true;
+            // File drop (design 06, section 6): the paths go straight to the app --
+            // the platform layer classifies nothing.
+            if (e.type == SDL_DROPFILE && e.drop.file != nullptr) {
+                std::vector<std::string> paths{std::string(e.drop.file)};
+                app.addDroppedPaths(paths);
+                SDL_free(e.drop.file);
+            }
         }
         if (done) break;
 

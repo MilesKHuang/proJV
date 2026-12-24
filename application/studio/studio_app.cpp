@@ -5,8 +5,12 @@
 #include "core/store/snapshot.h"
 #include "core/store/storage.h"
 #include "core/context/token_estimate.h"
+#include "core/context/image_input.h"
 #include "common/debug_log.h"
 #include "studio/design/agents.h"
+#include "studio/png_writer.h"
+#include "studio/studio_audio.h"
+#include "client/deepseek.h"
 #include "studio/design/path_text.h"
 #include "studio/wish_glow.h"
 #include "platform/process/iprocess_runner.h"
@@ -85,6 +89,8 @@ App::App() = default;
 
 App::~App() {
     stopSampling();
+    voiceCancel();
+    voiceJoin();
     pendingInit_.clear(); // raw pointers: drop them before their owners
     for (auto& slot : panes_)
         slot.reset();
@@ -355,6 +361,9 @@ void App::tickSquadUi(long long nowMs) {
             ui.lastRunName = run.name;
             ui.selected = run.name; // when it ends, Edit shows the squad that just ran
         }
+        // runId -> name for every run this session sees (design 06, fix 2): emplace,
+        // so a name recorded once is never overwritten by a later run.
+        if (!run.runId.empty() && !run.name.empty()) squadRunNames_.emplace(run.runId, run.name);
         // The pane's own record of its last run: the fallback card and the card's
         // name lookup read this, so the card never shows up in another pane.
         if (active_ >= 0 && active_ < kMaxPanes && panes_[static_cast<size_t>(active_)]) {
@@ -436,6 +445,36 @@ void App::tickSquadUi(long long nowMs) {
     ui.cfgError.clear();
 }
 
+namespace {
+
+// The squad a finished run card can still be named by from the transcript before it
+// (design 06, fix 2): the nearest preceding user line "/<installed squad> ..." or the
+// "[squad] '<folder>' started" result of a run_squad tool call. "" when neither exists
+// (then the card stays "Squad run").
+std::string squadNameFromHistory(const std::vector<bubble_model::Bubble>& bubbles, size_t before,
+                                 const std::vector<std::string>& installed) {
+    for (size_t k = before; k-- > 0;) {
+        const bubble_model::Bubble& b = bubbles[k];
+        if (b.role == "user" && b.content.size() > 1 && b.content[0] == '/') {
+            const size_t sp = b.content.find_first_of(" \t\r\n");
+            const std::string word =
+                b.content.substr(1, sp == std::string::npos ? std::string::npos : sp - 1);
+            if (std::find(installed.begin(), installed.end(), word) != installed.end()) return word;
+        }
+        const std::string& text = b.body.empty() ? b.content : b.body;
+        const std::string mark = "[squad] '";
+        const size_t at = text.find(mark);
+        if (at != std::string::npos) {
+            const size_t from = at + mark.size();
+            const size_t end = text.find('\'', from);
+            if (end != std::string::npos && end > from) return text.substr(from, end - from);
+        }
+    }
+    return std::string();
+}
+
+} // namespace
+
 void App::buildSquadCards(view_model::Source& s) {
     squadCards_.clear();
     Pane& pane = active();
@@ -455,6 +494,7 @@ void App::buildSquadCards(view_model::Source& s) {
         }
         SquadCardData card;
         card.runId = b.squadRunId;
+        const size_t groupStart = i;
         std::string sysAll;
         while (i < bubbles.size() && bubbles[i].squadRunId == card.runId) {
             const bubble_model::Bubble& m = bubbles[i];
@@ -469,18 +509,24 @@ void App::buildSquadCards(view_model::Source& s) {
             card.status = "running";
             card.progress = runtime_ ? runtime_->squadStatus() : std::string();
             card.name = run.name;
+            if (!run.runId.empty() && !run.name.empty()) squadRunNames_.emplace(run.runId, run.name);
         } else {
             if (sysAll.find("finished after") != std::string::npos)
                 card.status = "done";
             else if (sysAll.find("cancelled") != std::string::npos ||
                      sysAll.find("Cancelled") != std::string::npos)
                 card.status = "cancelled";
-            else if (sysAll.find("crashed") != std::string::npos ||
-                     sysAll.find("without producing") != std::string::npos)
-                card.status = "stopped";
             else
-                card.status = "done";
-            if (pane.lastSquadRunId == card.runId) card.name = pane.lastSquadRunName;
+                card.status = "stopped"; // stopped after …, crashed …, or no terminal line at all
+            // The name: the session's runId -> name map first, then this pane's last
+            // run, then the transcript just before the card (design 06, fix 2).
+            auto named = squadRunNames_.find(card.runId);
+            if (named != squadRunNames_.end())
+                card.name = named->second;
+            else if (pane.lastSquadRunId == card.runId)
+                card.name = pane.lastSquadRunName;
+            else
+                card.name = squadNameFromHistory(bubbles, groupStart, installedSquads());
         }
         // The deliverable: live, the on_converge output from the frozen definition
         // (and a document when there is none); from the database, the last document.
@@ -525,7 +571,8 @@ void App::buildSquadCards(view_model::Source& s) {
         if (!seen) {
             SquadCardData card;
             card.runId = pane.lastSquadRunId;
-            card.name = pane.lastSquadRunName;
+            auto named = squadRunNames_.find(card.runId);
+            card.name = named != squadRunNames_.end() ? named->second : pane.lastSquadRunName;
             const SquadRunView live = squadRun();
             if (live.running && live.runId == card.runId) {
                 card.running = true;
@@ -823,6 +870,8 @@ void App::activatePane(int index) {
 
 void App::shutdown() {
     stopSampling();
+    voiceCancel();
+    voiceJoin(); // the worker touches App members: join before anything is torn down
     wish_glow::shutdown(); // the GL context is still current here
     for (auto& pane : panes_) {
         if (pane && pane->rt && pane->slot == SlotState::Awake && pane->state == Pane::State::Ready)
@@ -1444,6 +1493,7 @@ void App::fillSource() {
     // The chip travels in the snapshot so the JSON "composed" line is the string a
     // click would send: the picture and the action cannot disagree.
     s.input.pills = pills_;
+    s.input.attachments = attachments_;
     s.input.placeholder =
         showingDaily_ ? "message the daily assistant - Enter sends; its scheduled runs keep going"
                       : "type a message - Enter sends, Shift+Enter starts a new line";
@@ -1722,12 +1772,312 @@ void App::slashClose() {
 void App::setPill(const std::string& kind, const std::string& target, const std::string& label) {
     pills_.clear();
     if (!label.empty()) {
+        // A command chip and attachments are exclusive (design 06, section 4): picking
+        // a command empties the attachments and says so instead of dropping them mute.
+        if (!attachments_.empty()) {
+            attachments_.clear();
+            setReceipt(label + "  -  attachments cleared; type the arguments, Enter sends");
+        } else {
+            setReceipt(label + "  -  type the arguments, Enter sends");
+        }
         view_model::Pill p;
         p.kind = kind;
         p.target = target;
         p.label = label;
         pills_.push_back(std::move(p));
-        setReceipt(label + "  -  type the arguments, Enter sends");
+    }
+}
+
+namespace {
+
+// The image headers the engine accepts (sniffImageMime): JPEG, PNG, GIF, WebP.
+// Matched on the bytes, not on the extension, and kept in step with the engine.
+bool sniffImageHead(const std::vector<unsigned char>& h) {
+    if (h.size() >= 3 && h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF) return true; // JPEG
+    if (h.size() >= 8 && h[0] == 0x89 && h[1] == 'P' && h[2] == 'N' && h[3] == 'G' && h[4] == 0x0D &&
+        h[5] == 0x0A && h[6] == 0x1A && h[7] == 0x0A)
+        return true; // PNG
+    if (h.size() >= 6 && h[0] == 'G' && h[1] == 'I' && h[2] == 'F' && h[3] == '8' &&
+        (h[4] == '7' || h[4] == '9') && h[5] == 'a')
+        return true; // GIF
+    if (h.size() >= 12 && h[0] == 'R' && h[1] == 'I' && h[2] == 'F' && h[3] == 'F' && h[8] == 'W' &&
+        h[9] == 'E' && h[10] == 'B' && h[11] == 'P')
+        return true; // WebP
+    return false;
+}
+
+// Windows paths compare case-insensitively; POSIX ones do not.
+std::string dropKey(const std::string& p) {
+#ifdef _WIN32
+    std::string k = p;
+    for (char& c : k) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    return k;
+#else
+    return p;
+#endif
+}
+
+} // namespace
+
+void App::addDroppedPaths(const std::vector<std::string>& paths) {
+    if (paths.empty()) return;
+    if (!pills_.empty()) {
+        setReceipt("remove the /wish, squad or skill chip before adding attachments");
+        return;
+    }
+    int added = 0;
+    std::string problem;
+    for (const std::string& raw : paths) {
+        if (raw.empty()) continue;
+        std::error_code ec;
+        const std::filesystem::path given = std::filesystem::u8path(raw);
+        if (!std::filesystem::exists(given, ec) || ec) {
+            problem = "not found: " + raw;
+            continue;
+        }
+        std::filesystem::path abs = std::filesystem::absolute(given, ec);
+        if (ec) abs = given;
+        abs = abs.lexically_normal();
+        const std::string target = abs.u8string();
+        bool dup = false;
+        for (const auto& a : attachments_)
+            if (dropKey(a.target) == dropKey(target)) dup = true;
+        if (dup) continue;
+        const bool isDir = std::filesystem::is_directory(abs, ec);
+        bool image = false;
+        std::uintmax_t size = 0;
+        if (!isDir) {
+            size = std::filesystem::file_size(abs, ec);
+            if (ec) {
+                problem = "cannot read: " + raw;
+                continue;
+            }
+            std::ifstream f(abs, std::ios::binary);
+            unsigned char head[12] = {0};
+            f.read(reinterpret_cast<char*>(head), 12);
+            const size_t got = static_cast<size_t>(f.gcount());
+            image = sniffImageHead(std::vector<unsigned char>(head, head + got));
+        }
+        if (image) {
+            if (target.find('"') != std::string::npos || target.find('\n') != std::string::npos ||
+                target.find('\r') != std::string::npos) {
+                problem = "cannot quote the image path safely: " + raw;
+                continue;
+            }
+            size_t count = 0;
+            unsigned long long total = 0;
+            for (const auto& a : attachments_) {
+                if (a.kind != "image") continue;
+                ++count;
+                std::error_code e2;
+                const auto sz = std::filesystem::file_size(std::filesystem::u8path(a.target), e2);
+                if (!e2) total += static_cast<unsigned long long>(sz);
+            }
+            if (count + 1 > image_input::kMaxImagesPerMessage) {
+                problem = "at most " + std::to_string(image_input::kMaxImagesPerMessage) +
+                          " images per message";
+                continue;
+            }
+            if (static_cast<unsigned long long>(size) > image_input::kMaxImageBytes) {
+                problem = "image larger than 30 MiB: " + raw;
+                continue;
+            }
+            // Conservative encoded size: 4/3 of the file bytes (design 06, section 4).
+            const unsigned long long est =
+                (total + static_cast<unsigned long long>(size)) * 4ull / 3ull;
+            if (est > image_input::kMaxTotalEncodedBytes) {
+                problem = "images exceed the 32 MiB encoded budget: " + raw;
+                continue;
+            }
+        }
+        view_model::Pill pill;
+        pill.kind = image ? "image" : "file";
+        pill.target = target;
+        pill.label = abs.filename().u8string();
+        if (pill.label.empty()) pill.label = target;
+        attachments_.push_back(std::move(pill));
+        ++added;
+    }
+    if (!problem.empty())
+        setReceipt(problem + (added > 0 ? " (others added)" : ""));
+    else if (added == 1)
+        setReceipt("1 attachment added");
+    else if (added > 1)
+        setReceipt(std::to_string(added) + " attachments added");
+}
+
+void App::removeAttachment(int index) {
+    if (index < 0 || index >= static_cast<int>(attachments_.size())) return;
+    attachments_.erase(attachments_.begin() + index);
+}
+
+void App::openPreview(const std::string& path) {
+    if (path.empty()) return;
+    previewPath_ = path;
+    modal_ = "preview";
+}
+
+// ---- voice input (design 06, part 3) -------------------------------------
+
+float App::voiceSeconds() const {
+    if (voice_ != VoiceState::Recording) return 0.0f;
+    if (voiceStartMs_ < 0) return static_cast<float>(voiceElapsedMs_) / 1000.0f; // demo overlay
+    return audio::seconds();
+}
+
+void App::voiceJoin() {
+    if (voiceWorker_.joinable()) voiceWorker_.join();
+    voiceWorkerBusy_.store(false);
+}
+
+void App::voiceAppendText(const std::string& text) {
+    // Append + reload the field, WITHOUT injectPromptText's fixed "sent ... -> prompt"
+    // receipt: the voice flow reports its own result.
+    if (text.empty()) return;
+    std::string& line = active().input;
+    if (!line.empty() && line.back() != ' ' && line.back() != '\n') line += ' ';
+    line += text;
+    promptReload_ = true;
+}
+
+void App::voiceCancel() {
+    if (voice_ == VoiceState::Idle) return;
+    if (voice_ == VoiceState::Recording) {
+        if (voiceStartMs_ >= 0) audio::cancel();
+        voice_ = VoiceState::Idle;
+        voiceStartMs_ = 0;
+        return;
+    }
+    // Transcribing: the generation moves on so the worker's result is dropped when
+    // it arrives; the thread is joined in voicePoll / voiceJoin.
+    voiceGen_.fetch_add(1);
+    voice_ = VoiceState::Idle;
+    setReceipt("voice: cancelled");
+}
+
+void App::voiceToggle() {
+    if (voice_ == VoiceState::Transcribing) return; // one request at a time
+    if (voice_ == VoiceState::Recording) {
+        std::string wav, err;
+        const bool haveWav = voiceStartMs_ < 0 ? false : audio::stop(&wav, &err);
+        if (voiceStartMs_ < 0) { // demo recording: go straight to Transcribing
+            voice_ = VoiceState::Transcribing;
+            return;
+        }
+        if (!haveWav) {
+            voice_ = VoiceState::Idle;
+            setReceipt("voice: " + (err.empty() ? std::string("no audio captured") : err));
+            return;
+        }
+        if (wav.size() > audio::kMaxWavBytes) {
+            voice_ = VoiceState::Idle;
+            setReceipt("voice: the recording is too large (over 8 MiB) -- try a shorter one");
+            return;
+        }
+        const AppConfig cfg = runtime_ ? runtime_->config() : AppConfig{};
+        if (cfg.apiKey.empty()) {
+            voice_ = VoiceState::Idle;
+            setReceipt("voice: set the API key first (config)");
+            return;
+        }
+        voiceJoin();
+        {
+            std::lock_guard<std::mutex> lk(voiceMutex_);
+            voiceResultDone_ = false;
+            voiceResultOk_ = false;
+            voiceResultText_.clear();
+            voiceResultError_.clear();
+        }
+        const unsigned gen = voiceGen_.fetch_add(1) + 1;
+        auto payload = std::make_shared<std::string>(std::move(wav));
+        voiceWorkerBusy_.store(true);
+        voice_ = VoiceState::Transcribing;
+        voiceWorker_ = std::thread([this, cfg, payload, gen]() {
+            std::unique_ptr<DeepSeekClient> client(new DeepSeekClient());
+            client->setConfig(cfg);
+            DeepSeekClient::Transcript tr;
+            std::string err;
+            const bool ok = client->transcribeAudio(*payload, tr, err);
+            {
+                std::lock_guard<std::mutex> lk(voiceMutex_);
+                voiceResultDone_ = true;
+                voiceResultOk_ = ok;
+                voiceResultGen_ = gen;
+                voiceResultText_ = tr.text;
+                voiceResultError_ = err;
+            }
+            voiceWorkerBusy_.store(false);
+        });
+        return;
+    }
+    // Idle -> Recording: only on an idle pane, with a key, no modal, and a mic.
+    if (!runtime_) {
+        setReceipt("voice: no pane to record into");
+        return;
+    }
+    if (runtime_->isBusy()) {
+        setReceipt(std::string("voice: ") + view_model::busyRefusal());
+        return;
+    }
+    if (modal_ != "none") return;
+    if (runtime_->config().apiKey.empty()) {
+        setReceipt("voice: set the API key first (config)");
+        return;
+    }
+    if (!audio::available()) {
+        setReceipt("voice: voice input is not available on this platform");
+        return;
+    }
+    std::string err;
+    if (!audio::start(&err)) {
+        setReceipt("voice: " + (err.empty() ? std::string("no microphone available") : err));
+        return;
+    }
+    voice_ = VoiceState::Recording;
+    voiceStartMs_ = monotonicMs();
+    setReceipt("recording -- press the mic again to stop, or x to cancel");
+}
+
+void App::voicePoll() {
+    if (voiceWorker_.joinable() && !voiceWorkerBusy_.load()) voiceWorker_.join();
+    if (voice_ == VoiceState::Recording && voiceStartMs_ >= 0 &&
+        audio::seconds() >= static_cast<float>(audio::kMaxSeconds))
+        voiceToggle(); // 120 s ceiling: stop and transcribe
+    if (voice_ != VoiceState::Transcribing) return;
+    bool done = false, ok = false;
+    unsigned gen = 0;
+    std::string text, error;
+    {
+        std::lock_guard<std::mutex> lk(voiceMutex_);
+        done = voiceResultDone_;
+        ok = voiceResultOk_;
+        gen = voiceResultGen_;
+        text = voiceResultText_;
+        error = voiceResultError_;
+        if (done) voiceResultDone_ = false;
+    }
+    if (!done || gen != voiceGen_.load()) return;
+    voice_ = VoiceState::Idle;
+    if (voiceWorker_.joinable() && !voiceWorkerBusy_.load()) voiceWorker_.join();
+    if (!ok) {
+        setReceipt("voice: " + (error.empty() ? std::string("recognition failed") : error));
+    } else if (text.empty()) {
+        setReceipt("voice: no speech recognized");
+    } else {
+        voiceAppendText(text);
+        setReceipt("voice: " + std::to_string(text.size()) + " chars added to the prompt");
+    }
+}
+
+void App::demoVoice(const std::string& mode) {
+    voiceGen_.fetch_add(1);
+    if (mode == "transcribing") {
+        voice_ = VoiceState::Transcribing;
+        voiceStartMs_ = 0;
+    } else {
+        voice_ = VoiceState::Recording;
+        voiceStartMs_ = -1; // demo: frozen timer, no device
+        voiceElapsedMs_ = 7000;
     }
 }
 
@@ -2133,10 +2483,12 @@ void App::send() {
     view_model::InputView in;
     in.text = active().input;
     in.pills = pills_;
+    in.attachments = attachments_;
     const std::string text = view_model::composeInput(in);
     if (text.empty()) return;
     active().input.clear();
     pills_.clear();
+    attachments_.clear();
     insertOpen_ = false;
     slashOpen_ = false;
     // (the follow latch is the reader's: send/newChat no longer move the view)
@@ -2264,6 +2616,9 @@ void App::refuseIfBusy(std::string* why) const {
 
 bool App::handleKey(GKey key) {
     if (key != GKey::None) ++debugKeys_;
+    // Voice input locks the whole window (design 06, part 3): no pane switch, no
+    // dialog, no global key -- only the overlay's own stop / cancel buttons work.
+    if (voiceLocked()) return false;
     const bool anyModal = modal_ != "none";
     if (anyModal) {
         // The TUI's dialogs catch only their own close keys; everything else stays
@@ -2698,6 +3053,38 @@ void App::demoWish(int variant) {
     pane.chat.push_back(std::move(cb));
 }
 
+void App::demoAttachments(bool preview) {
+    // --demo-attachments: two generated PNGs and a text file as composer
+    // attachments, written under the temp dir (acceptance only).
+    std::error_code ec;
+    std::filesystem::path dir = std::filesystem::temp_directory_path(ec);
+    if (ec) dir = std::filesystem::current_path(ec);
+    dir /= "projv_studio_demo";
+    std::filesystem::create_directories(dir, ec);
+    auto mkPng = [&dir](const std::string& name, int w, int h, int phase) {
+        std::vector<unsigned char> rgb(static_cast<size_t>(w) * static_cast<size_t>(h) * 3u);
+        for (int y = 0; y < h; ++y)
+            for (int x = 0; x < w; ++x) {
+                unsigned char* p = &rgb[(static_cast<size_t>(y) * static_cast<size_t>(w) +
+                                         static_cast<size_t>(x)) * 3u];
+                p[0] = static_cast<unsigned char>(40 + (x * 180) / w + phase);
+                p[1] = static_cast<unsigned char>(70 + (y * 150) / h);
+                p[2] = static_cast<unsigned char>(150 + ((x + y) * 80) / (w + h));
+            }
+        const std::string path = (dir / name).generic_string();
+        writePng(path, w, h, rgb.data());
+        return path;
+    };
+    const std::string p1 = mkPng("demo_wide.png", 160, 90, 0);
+    const std::string p2 = mkPng("demo_tall.png", 72, 96, 30);
+    {
+        std::ofstream f(dir / "notes.md");
+        f << "# demo notes\n";
+    }
+    addDroppedPaths({p1, p2, (dir / "notes.md").generic_string()});
+    if (preview && !attachments_.empty()) openPreview(attachments_.front().target);
+}
+
 void App::demoAgents(int count) {
     const struct {
         const char* name;
@@ -2779,6 +3166,9 @@ void App::drainNotices(Pane& pane) {
 }
 
 void App::tick() {
+    // The voice flow first: a finished transcription or the 120 s ceiling must be
+    // handled even while a modal-less screen is up.
+    voicePoll();
     // The window is usable with zero sessions: the daily view is on screen instead.
     if (paneCount() == 0 && !showingDaily_) return;
     bindActive();
@@ -2846,6 +3236,14 @@ void App::tick() {
         Pane& pane = *owned;
         if (pane.slot != SlotState::Awake || pane.state.load() != Pane::State::Ready) continue;
         absorbFacts(pane);
+        // A squad running in ANY awake pane records its name (design 06, fix 2): a
+        // background pane's card must keep its name after it finishes, when the
+        // active pane's squadRun() has long moved on.
+        if (pane.rt) {
+            const SquadRunView pr = pane.rt->squadRun();
+            if (pr.running && !pr.runId.empty() && !pr.name.empty())
+                squadRunNames_.emplace(pr.runId, pr.name);
+        }
         drainNotices(pane);
         harvestSpeakers(pane);
         for (const Message& msg : pane.rt->messagesSince(pane.lastMessageId))

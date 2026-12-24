@@ -90,6 +90,10 @@ struct ChatRow {
     bool vote = false;
     bool dissent = false;
     bool synthetic = false; // "[auto]" user round
+    // The user message's attached image paths (design 06, part 2), copied from the
+    // bubble. The TUI never reads it; the Studio draws the thumbnails from here and
+    // drops the "[Image] name" lines from what it shows. Not in toJson.
+    std::vector<std::string> imagePaths;
 
     // -- folding (design 08.6, batch 1) --------------------------------------
     // A tool block is one assistant message, and its results are the bulk of the
@@ -295,6 +299,10 @@ struct InputView {
     // stays bare text on purpose, because a pill for it would add a click and
     // remove nothing.
     std::vector<Pill> pills;
+    // The composer's attachments (design 06, part 2), apart from the command pills
+    // on purpose: kind "image" serializes as @"<target>", kind "file" as the bare
+    // path. The TUI sets none of these.
+    std::vector<Pill> attachments;
 };
 
 // ---- the snapshot input --------------------------------------------------

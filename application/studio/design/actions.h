@@ -84,6 +84,12 @@ enum class Icon {
     // The file row's two send actions: the plain path, and the "@" context form.
     Send,
     At,
+    // The composer's attachment capsules (design 06, part 2) and the microphone
+    // (design 06, part 3). Not entries of the key table either.
+    Image,
+    File,
+    Mic,
+    Stop,
 };
 
 // Where an action is drawn. One enum, one owner per action, so no action can end

@@ -21,6 +21,7 @@
 #include "imgui_stdlib.h"
 
 #include "studio/design/fit.h"
+#include "studio/studio_image.h"
 #include "studio/design/layout.h"
 #include "studio/design/tokens.h"
 #include "studio/studio_app.h"
@@ -629,6 +630,45 @@ void drawModals(App& app) {
                                    ImGuiWindowFlags_NoScrollWithMouse |
                                    ImGuiWindowFlags_NoSavedSettings;
     if (ImGui::Begin("##modalblocker", nullptr, flags)) {
+        if (modal == "preview") {
+            // design 06, section 5: the image preview IS the blocker -- no dialog
+            // box. Clicking the mask, the cross or Esc closes it (closeModal clears
+            // previewPath_).
+            const std::string& path = app.previewPath();
+            const images::ImageInfo im = images::info(path);
+            std::string name = path;
+            const size_t sep = name.find_last_of("/\\");
+            if (sep != std::string::npos) name = name.substr(sep + 1);
+            const ImVec2 wpos = ImGui::GetWindowPos();
+            const ImVec2 wsz = ImGui::GetWindowSize();
+            ImGui::SetCursorScreenPos(wpos);
+            ImGui::PushID("preview");
+            if (ImGui::InvisibleButton("##mask", ImVec2(wsz.x, wsz.y))) app.closeModal();
+            ImGui::PopID();
+            const float pad = tokens::spacePx(m, Space::Lg);
+            const float headH = m.controlH;
+            std::string label = name;
+            if (im.ok) label += "   " + std::to_string(im.w) + " x " + std::to_string(im.h);
+            const float lw = std::min(ui::measure(m, label, Type::Body, false), wsz.x - 3.0f * pad);
+            ui::textAt(m, Rect{wpos.x + pad, wpos.y + pad, lw, headH},
+                       ui::fitLine(m, label, lw, Type::Body, false), p.text, Type::Body, false, 0.0f,
+                       0.5f);
+            const Rect closeBox{wpos.x + wsz.x - pad - headH, wpos.y + pad, headH, headH};
+            if (ui::iconButton(m, closeBox, "x")) app.closeModal();
+            const Rect imgBox{wpos.x + pad, wpos.y + 2.0f * pad + headH, wsz.x - 2.0f * pad,
+                              wsz.y - 3.0f * pad - headH};
+            if (im.ok) {
+                images::drawFit(path, imgBox, IM_COL32_WHITE);
+            } else {
+                ui::textAt(m, imgBox,
+                           ui::fitLine(m, "cannot preview: " + name, imgBox.w, Type::Body, false),
+                           p.textDim, Type::Body, false, 0.5f, 0.5f);
+            }
+            ImGui::End();
+            ImGui::PopStyleColor();
+            ImGui::PopStyleVar();
+            return;
+        }
         const DialogBox d = computeDialog(m, bodyRows(modal, s));
         const float radius = tokens::radiusPx(m, Radius::Lg);
         ui::fillRound(d.box, p.overlay, radius);

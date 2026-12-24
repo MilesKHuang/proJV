@@ -56,6 +56,18 @@ class DeepSeekClient {
     // OpenAI-compatible error body -> "Error: HTTP <code> ...: <message>".
     static std::string formatApiError(long httpStatus, const std::string& body);
 
+    // -- Speech recognition (design 06, part 3) -----------------------------
+    // POST {baseUrl}v1/tools/asr: multipart/form-data, one "file" field carrying a
+    // 16 kHz mono 16-bit WAV. Full audio in, full text out (no streaming).
+    struct Transcript {
+        std::string text;
+        int durationMs = 0;
+    };
+    bool transcribeAudio(const std::string& wavBytes, Transcript& out, std::string& error,
+                         long* httpStatus = nullptr);
+    // HTTP status -> the readable one-line reason (400/408/413/429/503/504 mapped).
+    static std::string transcribeErrorMessage(long httpStatus, const std::string& body);
+
     // Exposed for SSE write callback
     size_t parseSSEChunk(const std::string& buffer, size_t startOffset, StreamCallbacks& callbacks);
 

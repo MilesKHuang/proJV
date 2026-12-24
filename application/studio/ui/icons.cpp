@@ -133,6 +133,14 @@ Ink inkOf(actions::Icon id) {
         return {0.10f, 0.22f, 0.90f, 0.78f};
     case actions::Icon::At:
         return {0.12f, 0.18f, 0.88f, 0.82f};
+    case actions::Icon::Image:
+        return {0.08f, 0.16f, 0.92f, 0.84f};
+    case actions::Icon::File:
+        return {0.18f, 0.06f, 0.82f, 0.94f};
+    case actions::Icon::Mic:
+        return {0.22f, 0.06f, 0.78f, 0.94f};
+    case actions::Icon::Stop:
+        return {0.24f, 0.24f, 0.76f, 0.76f};
     case actions::Icon::None:
         break;
     }
@@ -345,6 +353,41 @@ void icon(const Metrics& m, const Rect& box, actions::Icon id, ImU32 color) {
         g.circle(0.46f, 0.52f, 0.28f, c);
         g.dot(0.46f, 0.52f, 0.09f, c);
         g.curve(0.74f, 0.52f, 0.74f, 0.30f, 0.86f, 0.24f, 0.86f, 0.44f, c);
+        break;
+    }
+    case actions::Icon::Image: {
+        // A picture frame: a mountain and a sun inside a rounded square (the
+        // composer's image capsule and the preview's placeholder).
+        g.roundRect(0.10f, 0.18f, 0.90f, 0.82f, 0.10f, c);
+        g.dl->AddTriangleFilled(g.at(0.18f, 0.76f), g.at(0.42f, 0.44f), g.at(0.62f, 0.76f), c);
+        g.dl->AddTriangleFilled(g.at(0.54f, 0.76f), g.at(0.68f, 0.54f), g.at(0.82f, 0.76f), c);
+        g.dot(0.72f, 0.34f, 0.07f, c);
+        break;
+    }
+    case actions::Icon::File: {
+        // A page with a folded corner and two lines (a file attachment capsule).
+        g.line(0.24f, 0.08f, 0.62f, 0.08f, c);
+        g.line(0.62f, 0.08f, 0.80f, 0.28f, c);
+        g.line(0.80f, 0.28f, 0.80f, 0.92f, c);
+        g.line(0.80f, 0.92f, 0.24f, 0.92f, c);
+        g.line(0.24f, 0.92f, 0.24f, 0.08f, c);
+        g.line(0.62f, 0.08f, 0.62f, 0.28f, c);
+        g.line(0.62f, 0.28f, 0.80f, 0.28f, c);
+        g.line(0.36f, 0.54f, 0.68f, 0.54f, c);
+        g.line(0.36f, 0.70f, 0.68f, 0.70f, c);
+        break;
+    }
+    case actions::Icon::Mic: {
+        // A microphone: capsule, cradle arc, stem and foot.
+        g.roundRect(0.40f, 0.08f, 0.60f, 0.56f, 0.28f, c);
+        g.arc(0.50f, 0.52f, 0.24f, 0.0f, kPi, c);
+        g.line(0.50f, 0.76f, 0.50f, 0.90f, c);
+        g.line(0.36f, 0.90f, 0.64f, 0.90f, c);
+        break;
+    }
+    case actions::Icon::Stop: {
+        // A filled square: stop (recording).
+        g.dl->AddRectFilled(g.at(0.26f, 0.26f), g.at(0.74f, 0.74f), c, 0.0f);
         break;
     }
     case actions::Icon::None:

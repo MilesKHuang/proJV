@@ -233,20 +233,20 @@ uniform vec3 u_c0;
 uniform vec3 u_c1;
 uniform vec3 u_c2;
 
-const float kFalloff = 0.525;
-const float kFreq = 3.5;
+const float kFalloff = 0.62;
+const float kFreq = 2.8;
 const float kTemporal = 0.125;
 const float kDetail = 2.5;
 
 vec3 twisted(vec3 p) {
     vec3 q = p;
-    q.xy *= vec2(1.8, 1.0);
+    q.xy *= vec2(1.5, 1.0);
     float a = 1.0;
     vec3 sum = vec3(0.0);
     const mat3 M = mat3(-0.737, 0.456, 0.498,
                          0.0, -0.737, 0.675,
                          0.675, 0.498, 0.544);
-    for (int i = 0; i < 4; ++i) {
+    for (int i = 0; i < 3; ++i) {
         q = M * q;
         vec3 s = sin(q.zxy / a) * a;
         q += s;
@@ -270,10 +270,13 @@ float height(vec2 uv, float t) {
 void main() {
     vec2 uv = vScreen;
     float t = u_time;
-    vec2 du = vec2(1.0 / u_res.x, 0.0);
-    vec2 dv = vec2(0.0, 1.0 / u_res.y);
-    float gx = (height(uv + du, t) - height(uv - du, t)) * u_res.x * 0.5;
-    float gy = (height(uv + dv, t) - height(uv - dv, t)) * u_res.y * 0.5;
+    // 2 texels for the normal's central difference: a wider stencil low-passes the
+    // normal, so the bright ridge edges stop crawling / dotting under the linear
+    // upscale. The gradient divides by 2*e=4, the offset is e=2 texels.
+    vec2 du = vec2(2.0 / u_res.x, 0.0);
+    vec2 dv = vec2(0.0, 2.0 / u_res.y);
+    float gx = (height(uv + du, t) - height(uv - du, t)) * u_res.x * 0.25;
+    float gy = (height(uv + dv, t) - height(uv - dv, t)) * u_res.y * 0.25;
     vec3 n = normalize(vec3(gx, gy, 0.75));
     vec3 rd = normalize(vec3(uv, 3.0));
     vec3 rf = reflect(-rd, n);
@@ -308,6 +311,7 @@ struct Glow {
     int h = 0;
 };
 Glow g;
+float gGlowTime = 0.0f; // see draw(): accumulated at 0.5x while the idle pass dims
 
 GLuint compile(GLenum type, const char* src) {
     const GLuint s = GlApi::CreateShader(type);
@@ -431,8 +435,12 @@ void draw(App& app, const layout::Rect& chat) {
     toRgb(c1, k1);
     toRgb(c2, k2);
 
-    const float t = static_cast<float>(ImGui::GetTime()) *
-                    (app.wishGlowDim() ? 0.5f : 1.0f); // idle pass: slower
+    // The shader clock is the studio's own accumulation: multiplying ImGui::GetTime()
+    // by 0.5 while the idle pass dims the field would halve the timestamp and jump the
+    // pattern's phase on every 0<->1 switch of wishGlowDim(). Accumulate so the motion
+    // only slows down / speeds up, continuously.
+    gGlowTime += ImGui::GetIO().DeltaTime * (app.wishGlowDim() ? 0.5f : 1.0f);
+    const float t = gGlowTime;
 
     GLint fboPrev = 0;
     GLint vp[4] = {0, 0, 0, 0};
@@ -476,6 +484,7 @@ void shutdown() {
     if (GlApi::DeleteVertexArrays && g.vao) GlApi::DeleteVertexArrays(1, &g.vao);
     if (g.tex && glIsTexture(g.tex)) glDeleteTextures(1, &g.tex);
     g = Glow{};
+    gGlowTime = 0.0f;
 }
 
 } // namespace wish_glow

@@ -35,6 +35,10 @@ struct Bubble {
     std::string squadRunId;
     // The framework injected this user message (view_image round), not the user.
     bool synthetic = false;
+    // The attached images' paths (design 06, part 2): the "[Image] name" lines in
+    // `content` are what the TUI prints; the Studio draws thumbnails from these.
+    // Empty for every bubble without attachments.
+    std::vector<std::string> imagePaths;
 };
 
 // Format a tool message into (bubbleRole, displayText). Pure function.

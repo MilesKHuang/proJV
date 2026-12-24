@@ -184,3 +184,43 @@ screenshot can show that state.
   behind the bubbles; it fades in over 0.4 s, out over 0.6 s, dims and slows after an idle pass.
   No GL program, no glow: the card simply stays plain.
 - Acceptance switches: `--demo-sleep`, `--demo-wish N`, `--demo-squad NAME`, `--tab files`.
+
+## 8. Attachments, file references and voice input (design 06)
+
+- **Dropping files** onto the main window (Win32 `WM_DROPFILES`, SDL `SDL_DROPFILE`) goes
+  to `App::addDroppedPaths`: an image (sniffed JPEG/PNG/GIF/WebP header, not the
+  extension) becomes an `"image"` pill, anything else (directories too) a `"file"` pill.
+  Duplicates are ignored; the 8 images / 30 MiB per file / 32 MiB encoded limits come
+  from `image_input.h`; a command pill (`/wish`, squad, skill) refuses attachments, and
+  picking a command clears them (a receipt either way).
+- **Composer capsules** sit on their own row between the control strip and the text
+  field (`Frame::composerAttach`; no attachments, no extra height): thumbnail or file
+  icon, name, remove cross, `+N` when the row overflows. Clicking an image opens the
+  preview modal (`modal == "preview"`, `studio_modals.cpp`; closed by the cross, a click
+  on the mask or Esc). Deleting a capsule only removes it from `App::attachments_` --
+  the texture cache in `studio_image.*` is shared with the bubbles.
+- **Sending** stays plain text: `view_model::composeInput` serializes
+  `InputView.attachments` after the pills and before the typed text -- images as
+  `@"<abs>"`, files as the bare path. The engine parses the markers as before; the TUI
+  never sets `attachments` and is unchanged.
+- **Sent bubbles**: `Bubble.imagePaths` / `ChatRow.imagePaths` carry the attached paths;
+  the Studio drops the trailing `[Image] <name>` lines from what it draws and shows
+  thumbnails under the text (click -> preview). File paths in a user/assistant text get
+  one row of reference capsules below the text (`studio_paths.*` `findFileRefs`:
+  absolute/relative/quoted/greedy-with-spaces, existing files only, code and links
+  skipped); a click opens the file with `openLocalPath`. Both consume the click, so the
+  text-selection surface stays out of it.
+- **Voice**: the mic button at the end of the field row records 16 kHz mono 16-bit PCM
+  (miniaudio, `studio_audio.*`; Windows WASAPI, Linux best effort, macOS not available),
+  shows a full-window lock overlay (`0:07 recording` / `transcribing ...`) that eats
+  every click and key while the wheel still scrolls the chat, uploads the WAV to
+  `POST {baseUrl}v1/tools/asr` (`DeepSeekClient::transcribeAudio`, multipart `file`) and
+  appends the returned text to the prompt. Only an idle pane with an API key can start;
+  errors (400/408/413/429/503/504, no mic, no key, silence) come back as receipts.
+- **Design-05 leftovers fixed**: a run card with no terminal line (or `stopped after`) is
+  `stopped`, not `done`; runId -> name is remembered per session with a transcript
+  fallback (`/<squad>` line or `[squad] '<name>' started`); the wish glow keeps its own
+  clock (dimming halves the speed, no phase jump) and its shader is 3 octaves, frequency
+  2.8, 1.5 stretch, 2-texel normal stencil.
+- Acceptance switches: `--demo-attachments`, `--demo-preview`,
+  `--demo-voice recording|transcribing`.

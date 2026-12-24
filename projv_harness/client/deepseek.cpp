@@ -762,6 +762,105 @@ int DeepSeekClient::postJson(const std::string& path, const std::string& body, s
     return rc;
 }
 
+std::string DeepSeekClient::transcribeErrorMessage(long status, const std::string& body) {
+    std::string detail;
+    const nlohmann::json j = nlohmann::json::parse(body, nullptr, false);
+    if (!j.is_discarded() && j.is_object()) {
+        if (j.contains("error") && j["error"].is_object())
+            detail = j["error"].value("message", std::string());
+        else if (j.contains("message") && j["message"].is_string())
+            detail = j["message"].get<std::string>();
+    }
+    auto with = [&detail](const std::string& what) {
+        return detail.empty() ? what : what + ": " + detail;
+    };
+    switch (status) {
+    case 400:
+        return with("the audio was rejected (400)");
+    case 408:
+        return with("upload timed out (408)");
+    case 413:
+        return with("the recording is too large (413) -- try a shorter one");
+    case 429:
+        return with("too many speech requests (429) -- try again later");
+    case 503:
+        return with("the speech service is busy (503)");
+    case 504:
+        return with("recognition timed out (504)");
+    default:
+        return detail.empty() ? ("HTTP " + std::to_string(status)) : detail;
+    }
+}
+
+bool DeepSeekClient::transcribeAudio(const std::string& wavBytes, Transcript& out,
+                                     std::string& error, long* httpStatus) {
+    out = Transcript{};
+    error.clear();
+    CURL* curl = (CURL*)createEasyHandle();
+    if (!curl) {
+        error = "curl init failed";
+        return false;
+    }
+    struct CurlGuard {
+        CURL* h;
+        ~CurlGuard() {
+            if (h) curl_easy_cleanup(h);
+        }
+    };
+    CurlGuard guard{curl};
+    cancelFlag.store(false, std::memory_order_release);
+
+    // The multipart body is built in memory: boundary + one "file" field.
+    const std::string boundary = "----projv-asr-boundary-7d3a9c1f";
+    std::string body;
+    body.reserve(wavBytes.size() + 256);
+    body += "--" + boundary + "\r\n";
+    body += "Content-Disposition: form-data; name=\"file\"; filename=\"speech.wav\"\r\n";
+    body += "Content-Type: audio/wav\r\n\r\n";
+    body += wavBytes;
+    body += "\r\n--" + boundary + "--\r\n";
+
+    BlockContext blockCtx;
+    blockCtx.cancelFlag = &cancelFlag;
+
+    std::string url = config.baseUrl;
+    if (!url.empty() && url.back() != '/') url += '/';
+    url += "v1/tools/asr";
+
+    std::string auth = "Authorization: Bearer " + config.apiKey;
+    curl_slist* headers = nullptr;
+    headers = curl_slist_append(
+        headers, ("Content-Type: multipart/form-data; boundary=" + boundary).c_str());
+    headers = curl_slist_append(headers, "Accept: application/json");
+    headers = curl_slist_append(headers, auth.c_str());
+    curl_easy_setopt(curl, CURLOPT_HTTPHEADER, headers);
+    curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, blockWriteCallback);
+    curl_easy_setopt(curl, CURLOPT_WRITEDATA, &blockCtx);
+    // Upload + recognition can take longer than the default 60 s send timeout.
+    curl_easy_setopt(curl, CURLOPT_TIMEOUT, 180L);
+
+    long status = 0;
+    const int rc = postWithRetry(curl, url, body, &status);
+    curl_slist_free_all(headers);
+    if (httpStatus) *httpStatus = status;
+    if (rc != CURLE_OK) {
+        error = curl_error::describe(rc, curl_easy_strerror((CURLcode)rc));
+        return false;
+    }
+    if (status != 200) {
+        error = transcribeErrorMessage(status, blockCtx.body);
+        return false;
+    }
+    const nlohmann::json j = nlohmann::json::parse(blockCtx.body, nullptr, false);
+    if (j.is_discarded() || !j.is_object()) {
+        error = "cannot read the speech response";
+        return false;
+    }
+    out.text = j.value("text", std::string());
+    out.durationMs = j.value("duration_ms", 0);
+    return true;
+}
+
 std::string DeepSeekClient::searchWeb(const std::string& query, int count, bool needContent,
                                       std::string* errorOut) {
     if (trimWs(query).empty()) {

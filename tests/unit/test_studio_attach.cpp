@@ -1,0 +1,138 @@
+// Design 06, parts 2 + 3: the pure pieces a unit test can reach without a window --
+// the attachment serialization, the image-path passthrough, findFileRefs and the
+// WAV builder, and the ASR error mapping.
+#include "doctest.h"
+
+#include "client/deepseek.h"
+#include "studio/studio_audio.h"
+#include "studio/studio_paths.h"
+#include "view/bubble_model.h"
+#include "view/view_model.h"
+
+#include <filesystem>
+#include <fstream>
+#include <string>
+
+namespace fs = std::filesystem;
+
+namespace {
+
+std::string writeTemp(const fs::path& p, const std::string& content) {
+    std::error_code ec;
+    fs::create_directories(p.parent_path(), ec);
+    std::ofstream f(p, std::ios::binary);
+    f << content;
+    return p.generic_string();
+}
+
+} // namespace
+
+TEST_CASE("composeInput: attachments are quoted @ for images, bare paths for files") {
+    view_model::Pill img;
+    img.kind = "image";
+    img.target = "C:/my folder/pic.png";
+    img.label = "pic.png";
+    view_model::Pill file;
+    file.kind = "file";
+    file.target = "C:/proj/notes.md";
+    file.label = "notes.md";
+    view_model::InputView in;
+    in.text = "what is this?";
+    in.attachments = {img, file};
+    CHECK(view_model::composeInput(in) ==
+          "@\"C:/my folder/pic.png\" C:/proj/notes.md what is this?");
+}
+
+TEST_CASE("imagePaths travel from Message.images through the bubble to the ChatRow") {
+    Message m = Message::User("what is this?");
+    ImageAttachment att;
+    att.path = "C:/tmp/a.png";
+    m.images.push_back(att);
+    const auto bubbles = bubble_model::deriveBubbles(m);
+    REQUIRE(bubbles.size() == 1);
+    REQUIRE(bubbles[0].imagePaths.size() == 1);
+    CHECK(bubbles[0].imagePaths[0] == "C:/tmp/a.png");
+    // The TUI text keeps the "[Image] a.png" line; only imagePaths is new.
+    CHECK(bubbles[0].content.find("[Image] a.png") != std::string::npos);
+    view_model::Source src;
+    src.bubbles = bubbles;
+    const view_model::Screen s = view_model::build(src);
+    REQUIRE(s.chat.size() == 1);
+    REQUIRE(s.chat[0].imagePaths.size() == 1);
+    CHECK(s.chat[0].imagePaths[0] == "C:/tmp/a.png");
+}
+
+TEST_CASE("findFileRefs: absolute, relative, quoted, code and URL") {
+    std::error_code ec;
+    const fs::path root = fs::temp_directory_path(ec) / "projv_test_refs";
+    fs::remove_all(root, ec);
+    const std::string a = writeTemp(root / "a.txt", "a");
+    const std::string spaced = writeTemp(root / "my folder" / "b.txt", "b");
+    const std::string wsFile = writeTemp(root / "ws" / "notes.md", "n");
+    fs::create_directories(root / "adir", ec);
+    const std::string ws = (root / "ws").generic_string();
+
+    // Plain absolute path, relative path against the workspace, duplicate removed.
+    const std::string text = "see " + a + " and ./notes.md and again " + a + " end";
+    const auto refs = studio::findFileRefs(text, ws);
+    REQUIRE(refs.size() == 2);
+    CHECK(refs[0].find("a.txt") != std::string::npos);
+    CHECK(fs::path(refs[1]) == fs::path(wsFile).lexically_normal());
+
+    // Quoted and bare paths with spaces; a directory is not a reference.
+    CHECK(studio::findFileRefs("\"" + spaced + "\"", ws).size() == 1);
+    CHECK(studio::findFileRefs("open " + spaced + " now", ws).size() == 1);
+    CHECK(studio::findFileRefs("\"" + (root / "adir").generic_string() + "\"", ws).empty());
+
+    // Code spans, code blocks and URLs do not count.
+    CHECK(studio::findFileRefs("`" + a + "`", ws).empty());
+    CHECK(studio::findFileRefs("```\n" + a + "\n```", ws).empty());
+    CHECK(studio::findFileRefs("https://example.com/" + a, ws).empty());
+    // A missing path and a bare word are not references.
+    CHECK(studio::findFileRefs(a + ".missing", ws).empty());
+    CHECK(studio::findFileRefs("notes.md", ws).empty());
+    fs::remove_all(root, ec);
+}
+
+TEST_CASE("buildWav: 16 kHz mono 16-bit PCM, capped at 120 s and under 8 MiB") {
+    std::vector<int16_t> pcm(16, 0x1234);
+    const std::string wav = studio::audio::buildWav(pcm.data(), pcm.size());
+    REQUIRE(wav.size() == 44u + 32u);
+    CHECK(wav.compare(0, 4, "RIFF") == 0);
+    CHECK(wav.compare(8, 4, "WAVE") == 0);
+    CHECK(wav.compare(12, 4, "fmt ") == 0);
+    CHECK(wav.compare(36, 4, "data") == 0);
+    auto u32 = [&wav](size_t off) {
+        return static_cast<unsigned>(static_cast<unsigned char>(wav[off])) |
+               (static_cast<unsigned>(static_cast<unsigned char>(wav[off + 1])) << 8) |
+               (static_cast<unsigned>(static_cast<unsigned char>(wav[off + 2])) << 16) |
+               (static_cast<unsigned>(static_cast<unsigned char>(wav[off + 3])) << 24);
+    };
+    auto u16 = [&wav](size_t off) {
+        return static_cast<unsigned>(static_cast<unsigned char>(wav[off])) |
+               (static_cast<unsigned>(static_cast<unsigned char>(wav[off + 1])) << 8);
+    };
+    CHECK(u16(20) == 1);         // PCM
+    CHECK(u16(22) == 1);         // mono
+    CHECK(u32(24) == 16000);     // 16 kHz
+    CHECK(u16(34) == 16);        // 16-bit
+    CHECK(u32(40) == 32u);       // data size
+    // A longer buffer is truncated to exactly 120 s: 16000 * 120 * 2 bytes.
+    std::vector<int16_t> big(studio::audio::kMaxSamples + 1000, 0);
+    const std::string wavBig = studio::audio::buildWav(big.data(), big.size());
+    CHECK(wavBig.size() == 44u + studio::audio::kMaxSamples * 2u);
+    CHECK(wavBig.size() < studio::audio::kMaxWavBytes);
+}
+
+TEST_CASE("transcribeErrorMessage: every documented status has a readable line") {
+    using C = DeepSeekClient;
+    CHECK(C::transcribeErrorMessage(400, "").find("400") != std::string::npos);
+    CHECK(C::transcribeErrorMessage(408, "").find("408") != std::string::npos);
+    CHECK(C::transcribeErrorMessage(413, "").find("shorter") != std::string::npos);
+    CHECK(C::transcribeErrorMessage(429, "").find("later") != std::string::npos);
+    CHECK(C::transcribeErrorMessage(503, "").find("busy") != std::string::npos);
+    CHECK(C::transcribeErrorMessage(504, "").find("504") != std::string::npos);
+    CHECK(C::transcribeErrorMessage(418, "").find("418") != std::string::npos);
+    CHECK(C::transcribeErrorMessage(400, "{\"error\":{\"message\":\"bad file\"}}").find("bad file") !=
+          std::string::npos);
+}

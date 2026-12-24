@@ -116,6 +116,10 @@ struct Frame {
     // text field. They never overlap -- chrome::composerSplit is the only thing
     // that places them, and a unit test asserts it.
     layout::Rect composerBar;
+    // The attachment capsules row (design 06, part 2), between the strip and the
+    // text field. Empty while there are no attachments -- the composer keeps its
+    // old height and layout then.
+    layout::Rect composerAttach;
     layout::Rect composerText;
     // The strip reserves this much of its right end for the state (spinner + word), so
     // the capsules and chips can never be drawn under it.
