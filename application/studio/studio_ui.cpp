@@ -756,7 +756,9 @@ bool drawBubbleExtras(const Metrics& m, const view_model::ChatRow& row, float te
         ImGui::SetCursorScreenPos(ImVec2(start.x, y + side + gap));
     }
     // ---- file-reference capsules (design 06, 2.1) --------------------------
-    std::vector<std::string> refs;
+    // The cached vector is read in place (no copy per frame).
+    std::vector<std::string> computed;
+    const std::vector<std::string>* refsPtr = nullptr;
     const std::string ws = app.screen().workspace;
     if (!row.key.empty()) {
         // Cached by row key + workspace (+ the text it was computed from): stat()
@@ -773,10 +775,12 @@ bool drawBubbleExtras(const Metrics& m, const view_model::ChatRow& row, float te
             c.workspace = ws;
             c.refs = findFileRefs(row.text, ws);
         }
-        refs = c.refs;
+        refsPtr = &c.refs;
     } else {
-        refs = findFileRefs(row.text, ws);
+        computed = findFileRefs(row.text, ws);
+        refsPtr = &computed;
     }
+    const std::vector<std::string>& refs = *refsPtr;
     if (refs.empty()) return clicked;
     const float ch = tokens::linePx(m, Type::Small) + 2.0f * gap;
     const float iconW = tokens::linePx(m, Type::Small);
@@ -915,7 +919,11 @@ bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, in
                 drawRowBody(m, row, blockId, false);
             }
             if (!row.collapsed && (row.kind == "user" || row.kind == "assistant" ||
-                                   row.kind == "speaker" || row.kind == "text")) {
+                                   row.kind == "speaker" || row.kind == "text") &&
+                ImGui::IsRectVisible(ImVec2(1.0f, 1.0f))) {
+                // Only rows on screen build extras: with a 4000-row transcript every
+                // off-screen row would otherwise parse its paths and probe the disk
+                // every frame -- the first frame after a load froze for a long time.
                 const float exW = std::max(
                     40.0f, ImGui::GetContentRegionAvail().x - 2.0f * tokens::spacePx(m, Space::Lg));
                 clicked |= drawBubbleExtras(m, row, exW, app);
@@ -2010,6 +2018,10 @@ void drawVoiceOverlay(App& app) {
         const ImVec2 wsz = ImGui::GetWindowSize();
         ImGui::SetCursorScreenPos(wpos);
         ImGui::PushID("voicemask");
+        // The mask is submitted first, so it has to let the buttons submitted after
+        // it take the hover: without AllowOverlap ImGui gives the click to the mask
+        // and Stop / cancel never fire (the recording could not be stopped).
+        ImGui::SetNextItemAllowOverlap();
         ImGui::InvisibleButton("##mask", ImVec2(wsz.x, wsz.y));
         ImGui::PopID();
         // The wheel still scrolls the chat; accumulate the fractional notches.

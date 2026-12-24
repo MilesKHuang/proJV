@@ -643,6 +643,8 @@ void drawModals(App& app) {
             const ImVec2 wsz = ImGui::GetWindowSize();
             ImGui::SetCursorScreenPos(wpos);
             ImGui::PushID("preview");
+            // Let the close cross submitted after the mask take its clicks.
+            ImGui::SetNextItemAllowOverlap();
             if (ImGui::InvisibleButton("##mask", ImVec2(wsz.x, wsz.y))) app.closeModal();
             ImGui::PopID();
             const float pad = tokens::spacePx(m, Space::Lg);
