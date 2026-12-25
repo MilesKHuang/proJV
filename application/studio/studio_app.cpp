@@ -12,6 +12,7 @@
 #include "studio/studio_audio.h"
 #include "studio/studio_image.h"
 #include "studio/studio_paths.h"
+#include "studio/studio_ui.h"
 #include "client/deepseek.h"
 #include "studio/design/path_text.h"
 #include "studio/wish_glow.h"
@@ -521,14 +522,20 @@ void App::buildSquadCards(view_model::Source& s) {
             else
                 card.status = "stopped"; // stopped after …, crashed …, or no terminal line at all
             // The name: the session's runId -> name map first, then this pane's last
-            // run, then the transcript just before the card (design 06, fix 2).
+            // run, then the transcript just before the card (design 06, fix 2). The
+            // fallback scan -- a directory listing plus a walk back through the
+            // bubbles -- runs once per run: the answer, found or not, is remembered
+            // in the same map ("" = looked, nothing found).
             auto named = squadRunNames_.find(card.runId);
             if (named != squadRunNames_.end())
                 card.name = named->second;
-            else if (pane.lastSquadRunId == card.runId)
+            else if (pane.lastSquadRunId == card.runId && !pane.lastSquadRunName.empty())
                 card.name = pane.lastSquadRunName;
-            else
-                card.name = squadNameFromHistory(bubbles, groupStart, installedSquads());
+            else {
+                std::string found = squadNameFromHistory(bubbles, groupStart, installedSquads());
+                squadRunNames_.emplace(card.runId, found);
+                card.name = std::move(found);
+            }
         }
         // The deliverable: live, the on_converge output from the frozen definition
         // (and a document when there is none); from the database, the last document.
@@ -574,7 +581,9 @@ void App::buildSquadCards(view_model::Source& s) {
             SquadCardData card;
             card.runId = pane.lastSquadRunId;
             auto named = squadRunNames_.find(card.runId);
-            card.name = named != squadRunNames_.end() ? named->second : pane.lastSquadRunName;
+            card.name = named != squadRunNames_.end() && !named->second.empty()
+                            ? named->second
+                            : pane.lastSquadRunName;
             const SquadRunView live = squadRun();
             if (live.running && live.runId == card.runId) {
                 card.running = true;
@@ -844,6 +853,7 @@ void App::activatePane(int index) {
     // The image textures belong to the viewed session (design 06, section 5): a
     // pane switch releases them; the next frame decodes what it needs again.
     studio::images::clear();
+    clearBubbleRefsCache();
     showingDaily_ = false; // a session card is the way back from the daily view
     active_ = index;
     // Focusing a sleeping slot IS the one wake trigger: the slot gets its instance
@@ -878,6 +888,7 @@ void App::shutdown() {
     voiceCancel();
     voiceJoin(); // the worker touches App members: join before anything is torn down
     studio::images::clear(); // the GL context is still current here
+    clearBubbleRefsCache();
     wish_glow::shutdown(); // the GL context is still current here
     for (auto& pane : panes_) {
         if (pane && pane->rt && pane->slot == SlotState::Awake && pane->state == Pane::State::Ready)
@@ -1799,17 +1810,18 @@ void App::addDroppedPaths(const std::vector<std::string>& paths) {
     int added = 0;
     bool visionNote = false;
     std::string problem;
+    // The classification/limits live in studio_paths.* (classifyDrop) so the unit
+    // tests pin the same rules the drops obey. The context is built once and kept
+    // current as paths are added (one pass over N paths, not N passes over N).
+    DropContext ctx;
+    ctx.hasPill = !pills_.empty();
+    ctx.targets.reserve(attachments_.size() + paths.size());
+    ctx.isImage.reserve(attachments_.size() + paths.size());
+    for (const auto& a : attachments_) {
+        ctx.targets.push_back(a.target);
+        ctx.isImage.push_back(a.kind == "image");
+    }
     for (const std::string& raw : paths) {
-        // The classification/limits live in studio_paths.* (classifyDrop) so the
-        // unit tests pin the same rules the drops obey.
-        DropContext ctx;
-        ctx.hasPill = !pills_.empty();
-        ctx.targets.reserve(attachments_.size());
-        ctx.isImage.reserve(attachments_.size());
-        for (const auto& a : attachments_) {
-            ctx.targets.push_back(a.target);
-            ctx.isImage.push_back(a.kind == "image");
-        }
         const DropDecision d = classifyDrop(raw, ctx);
         if (d.kind == DropKind::Skip) {
             if (!d.error.empty()) problem = d.error;
@@ -1821,6 +1833,8 @@ void App::addDroppedPaths(const std::vector<std::string>& paths) {
         pill.target = d.target;
         pill.label = d.label;
         attachments_.push_back(std::move(pill));
+        ctx.targets.push_back(d.target);
+        ctx.isImage.push_back(d.kind == DropKind::Image);
         ++added;
         // design 06, section 4: a model without vision still takes the capsule --
         // the send is what the engine refuses, and the receipt says so.
@@ -1859,21 +1873,32 @@ float App::voiceSeconds() const {
 }
 
 void App::voiceJoin() {
-    if (voiceWorker_.joinable()) voiceWorker_.join();
-    voiceWorkerBusy_.store(false);
+    // Window close / shutdown only: ask every in-flight request to stop (curl's
+    // progress callback aborts the transfer) and join. Nothing on the normal flow
+    // joins a request that is still in flight.
+    for (auto& j : voiceJobs_) j->cancel.store(true, std::memory_order_release);
+    for (auto& j : voiceJobs_)
+        if (j->thread.joinable()) j->thread.join();
+    voiceJobs_.clear();
 }
 
-void App::voiceAppendText(const std::string& text) {
+void App::voiceAppendText(const std::string& text, bool* fellBack) {
     // Append + reload the field, WITHOUT injectPromptText's fixed "sent ... -> prompt"
-    // receipt. There is no voice lock any more, so the user may have switched panes
-    // while the request was in flight: the text goes to the pane the recording
-    // started in (falling back to the active one when that pane is gone).
+    // receipt. There is no voice lock, so the user may have switched panes while the
+    // request was in flight: the text goes to the pane the recording started in (the
+    // Daily view counts as one). Only when that pane is gone does it fall back to the
+    // current one -- and then *fellBack tells the caller to say so in the receipt.
     if (text.empty()) return;
     Pane* target = nullptr;
-    if (voicePane_ >= 0 && voicePane_ < kMaxPanes && panes_[static_cast<size_t>(voicePane_)] &&
-        panes_[static_cast<size_t>(voicePane_)]->slot == SlotState::Awake)
+    if (voiceDaily_) {
+        target = &dailyView_;
+    } else if (voicePane_ >= 0 && voicePane_ < kMaxPanes && slotFilled(voicePane_)) {
         target = panes_[static_cast<size_t>(voicePane_)].get();
-    if (!target) target = &active();
+    }
+    if (!target) {
+        target = &active();
+        if (fellBack) *fellBack = true;
+    }
     target->input = voice::joinInput(target->input, text);
     if (target == &active()) promptReload_ = true;
 }
@@ -1886,9 +1911,10 @@ void App::voiceCancel() {
         voiceStartMs_ = 0;
         return;
     }
-    // Transcribing: the generation moves on so the worker's result is dropped when
-    // it arrives; the thread is joined in voicePoll / voiceJoin.
+    // Transcribing: the generation moves on and the request is aborted, so the
+    // dropped job's result is ignored; voicePoll joins it once it is done.
     voiceGen_.fetch_add(1);
+    for (auto& j : voiceJobs_) j->cancel.store(true, std::memory_order_release);
     voice_ = VoiceState::Idle;
     setReceipt("voice: cancelled");
 }
@@ -1923,34 +1949,24 @@ void App::voiceToggle() {
             setReceipt("voice: set the API key first (config)");
             return;
         }
-        voiceJoin();
-        {
-            std::lock_guard<std::mutex> lk(voiceMutex_);
-            voiceResultDone_ = false;
-            voiceResultOk_ = false;
-            voiceResultText_.clear();
-            voiceResultError_.clear();
-        }
-        const unsigned gen = voiceGen_.fetch_add(1) + 1;
+        // A new job; an older one that is still running (it was cancelled, curl is
+        // aborting) finishes on its own and is joined by voicePoll.
+        auto job = std::make_shared<VoiceJob>();
+        job->gen = voiceGen_.fetch_add(1) + 1;
         auto payload = std::make_shared<std::string>(std::move(wav));
-        voiceWorkerBusy_.store(true);
         voice_ = VoiceState::Transcribing;
-        voiceWorker_ = std::thread([this, cfg, payload, gen]() {
+        job->thread = std::thread([job, cfg, payload]() {
             std::unique_ptr<DeepSeekClient> client(new DeepSeekClient());
             client->setConfig(cfg);
             DeepSeekClient::Transcript tr;
             std::string err;
-            const bool ok = client->transcribeAudio(*payload, tr, err);
-            {
-                std::lock_guard<std::mutex> lk(voiceMutex_);
-                voiceResultDone_ = true;
-                voiceResultOk_ = ok;
-                voiceResultGen_ = gen;
-                voiceResultText_ = tr.text;
-                voiceResultError_ = err;
-            }
-            voiceWorkerBusy_.store(false);
+            const bool ok = client->transcribeAudio(*payload, tr, err, nullptr, &job->cancel);
+            job->ok = ok;
+            job->text = tr.text;
+            job->error = err;
+            job->done.store(true, std::memory_order_release);
         });
+        voiceJobs_.push_back(std::move(job));
         return;
     }
     // Idle -> Recording: only on an idle pane, with a key, no modal, and a mic.
@@ -1972,38 +1988,53 @@ void App::voiceToggle() {
         return;
     }
     voice_ = VoiceState::Recording;
-    voicePane_ = focusedSlot(); // the transcription goes back to THIS pane
+    voiceDaily_ = showingDaily_;   // the transcription goes back to where recording started
+    voicePane_ = focusedSlot();    // (Daily is not a slot: voiceDaily_ names it)
     voiceStartMs_ = monotonicMs();
     setReceipt("recording -- press the mic again to stop, or Esc to cancel");
 }
 
 void App::voicePoll() {
-    if (voiceWorker_.joinable() && !voiceWorkerBusy_.load()) voiceWorker_.join();
     if (voice_ == VoiceState::Recording && voiceStartMs_ >= 0 && voice::autoStop(audio::seconds()))
         voiceToggle(); // 120 s ceiling: stop and transcribe
-    if (voice_ != VoiceState::Transcribing) return;
-    bool done = false, ok = false;
-    unsigned gen = 0;
-    std::string text, error;
-    {
-        std::lock_guard<std::mutex> lk(voiceMutex_);
-        done = voiceResultDone_;
-        ok = voiceResultOk_;
-        gen = voiceResultGen_;
-        text = voiceResultText_;
-        error = voiceResultError_;
-        if (done) voiceResultDone_ = false;
+    if (voice_ == VoiceState::Transcribing) {
+        const unsigned gen = voiceGen_.load();
+        VoiceJob* finished = nullptr;
+        for (auto& j : voiceJobs_)
+            if (j->gen == gen && j->done.load(std::memory_order_acquire)) {
+                finished = j.get();
+                break;
+            }
+        if (finished && voice::acceptsResult(voice_, finished->gen, gen)) {
+            const bool ok = finished->ok;
+            const std::string text = finished->text;
+            const std::string error = finished->error;
+            voice_ = VoiceState::Idle;
+            if (!ok) {
+                setReceipt("voice: " + (error.empty() ? std::string("recognition failed") : error));
+            } else if (text.empty()) {
+                setReceipt("voice: no speech recognized");
+            } else {
+                bool fellBack = false;
+                voiceAppendText(text, &fellBack);
+                setReceipt(fellBack ? "voice: " + std::to_string(text.size()) +
+                                          " chars added to the current pane (the pane it started "
+                                          "in was closed)"
+                                    : "voice: " + std::to_string(text.size()) +
+                                          " chars added to the prompt");
+            }
+        }
     }
-    if (!done || !voice::acceptsResult(voice_, gen, voiceGen_.load())) return;
-    voice_ = VoiceState::Idle;
-    if (voiceWorker_.joinable() && !voiceWorkerBusy_.load()) voiceWorker_.join();
-    if (!ok) {
-        setReceipt("voice: " + (error.empty() ? std::string("recognition failed") : error));
-    } else if (text.empty()) {
-        setReceipt("voice: no speech recognized");
-    } else {
-        voiceAppendText(text);
-        setReceipt("voice: " + std::to_string(text.size()) + " chars added to the prompt");
+    // A job whose result was consumed or dropped (cancelled) is joined here; done
+    // jobs are already finished, so the join never blocks the UI on the network.
+    for (auto it = voiceJobs_.begin(); it != voiceJobs_.end();) {
+        VoiceJob& j = **it;
+        if (!j.done.load(std::memory_order_acquire)) {
+            ++it;
+            continue;
+        }
+        if (j.thread.joinable()) j.thread.join();
+        it = voiceJobs_.erase(it);
     }
 }
 
@@ -2073,6 +2104,7 @@ std::vector<App::WishRow> App::wishRows() const {
 // ---- modals --------------------------------------------------------------
 
 void App::openModal(const std::string& name) {
+    previewPath_.clear(); // another modal replaces the image preview (if it was open)
     if (name == "config") {
         openConfigModal();
         return;
@@ -2439,7 +2471,7 @@ void App::cancelTurn() {
 
 void App::approveTool(int action) {
     if (runtime_) runtime_->approveTool(action);
-    modal_ = "none";
+    closeModal();
 }
 
 bool App::approvedAlways() const {
@@ -2449,6 +2481,7 @@ bool App::approvedAlways() const {
 void App::newChat() {
     if (!runtime_) return;
     runtime_->newChat();
+    clearBubbleRefsCache(); // the old transcript's rows are gone
     // A new chat has no database until the first submit creates one lazily, so the
     // manifest row is cleared now and the real path is written on the next TurnStart.
     if (!showingDaily_ && slotFilled(active_)) {
@@ -2482,6 +2515,7 @@ void App::setModel(const std::string& id) {
 void App::switchToDialog(const std::string& dbPath) {
     if (!runtime_) return;
     runtime_->switchToDialog(dbPath);
+    clearBubbleRefsCache(); // another session's transcript
     // The caller is holding the path it is opening (the Open dialog, or the manifest
     // restore): record it and its title right away, so the manifest never names a
     // session the pane is not actually on.
@@ -3137,6 +3171,9 @@ void App::tick() {
     // The voice flow first: a finished transcription or the 120 s ceiling must be
     // handled even while a modal-less screen is up.
     voicePoll();
+    // previewPath_ belongs to the preview modal: when any other modal took the
+    // screen over (approval, config, ...) the path is stale and dropped here.
+    if (modal_ != "preview") previewPath_.clear();
     // The window is usable with zero sessions: the daily view is on screen instead.
     if (paneCount() == 0 && !showingDaily_) return;
     bindActive();
@@ -3295,7 +3332,7 @@ void App::tick() {
     if (runtime_ && phaseOf(runtime_) == AgentPhase::AwaitApproval) {
         if (modal_ != "approval") openApprovalModal();
     } else if (modal_ == "approval") {
-        modal_ = "none";
+        closeModal();
     } else {
         for (int i = 0; i < kMaxPanes; ++i) {
             Pane* owned = panes_[static_cast<size_t>(i)].get();

@@ -41,6 +41,10 @@ void drawModals(App& app);
 // Squad window's bubbles use the 500000+ id space, apart from the chat rows' ids.
 void drawChatMarkdown(int blockId, const std::string& text, float width);
 
+// Drop the per-row file-reference cache (design 06, 2.1): the viewed session changed
+// (pane switch, new chat, session switch) or the app is shutting down.
+void clearBubbleRefsCache();
+
 // The bands of the main window for one frame, plus the metrics they were
 // resolved at. Published so the composer and the modals can align to the same
 // grid the shell used.

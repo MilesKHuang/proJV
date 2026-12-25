@@ -36,15 +36,19 @@ void cancel() {}
 #include "miniaudio.h"
 
 #include <algorithm>
-#include <mutex>
+#include <atomic>
 #include <vector>
 
 namespace studio {
 namespace audio {
 namespace {
 
-std::mutex g_mutex;
+// The capture buffer is allocated once per recording (start) at kMaxSamples; the
+// audio callback only memcpy's into it and publishes the new length with an atomic
+// store. No lock and no allocation run on the device thread: a mutex held by the
+// UI thread's seconds() call there would stall the capture and drop samples.
 std::vector<int16_t> g_samples;
+std::atomic<size_t> g_count{0};
 ma_device g_device;
 bool g_inited = false;
 bool g_running = false;
@@ -54,11 +58,12 @@ void dataCallback(ma_device* dev, void* out, const void* in, ma_uint32 frames) {
     (void)out;
     if (!in) return;
     const int16_t* pcm = static_cast<const int16_t*>(in);
-    std::lock_guard<std::mutex> lk(g_mutex);
-    if (g_samples.size() >= kMaxSamples) return;
-    const size_t room = kMaxSamples - g_samples.size();
+    const size_t have = g_count.load(std::memory_order_relaxed);
+    if (have >= kMaxSamples) return;
+    const size_t room = kMaxSamples - have;
     const size_t n = std::min<size_t>(room, static_cast<size_t>(frames));
-    g_samples.insert(g_samples.end(), pcm, pcm + n);
+    std::memcpy(g_samples.data() + have, pcm, n * sizeof(int16_t));
+    g_count.store(have + n, std::memory_order_release);
 }
 
 } // namespace
@@ -67,10 +72,8 @@ bool available() { return true; }
 
 bool start(std::string* err) {
     if (g_running) return true;
-    {
-        std::lock_guard<std::mutex> lk(g_mutex);
-        g_samples.clear();
-    }
+    g_count.store(0, std::memory_order_relaxed);
+    if (g_samples.size() != kMaxSamples) g_samples.resize(kMaxSamples);
     if (g_inited) {
         ma_device_uninit(&g_device);
         g_inited = false;
@@ -98,8 +101,8 @@ bool start(std::string* err) {
 bool recording() { return g_running; }
 
 float seconds() {
-    std::lock_guard<std::mutex> lk(g_mutex);
-    return static_cast<float>(g_samples.size()) / static_cast<float>(kSampleRate);
+    return static_cast<float>(g_count.load(std::memory_order_acquire)) /
+           static_cast<float>(kSampleRate);
 }
 
 bool stop(std::string* wavOut, std::string* err) {
@@ -113,34 +116,28 @@ bool stop(std::string* wavOut, std::string* err) {
         g_inited = false;
     }
     g_running = false;
-    std::vector<int16_t> samples;
-    {
-        std::lock_guard<std::mutex> lk(g_mutex);
-        samples.swap(g_samples);
-    }
-    if (samples.empty()) {
+    // The device is stopped: no callback can run, the count is stable. The WAV
+    // copies the samples, then the capture buffer is released.
+    const size_t count = std::min<size_t>(g_count.load(std::memory_order_acquire), kMaxSamples);
+    if (count > 0 && wavOut) *wavOut = buildWav(g_samples.data(), count);
+    std::vector<int16_t>().swap(g_samples);
+    g_count.store(0, std::memory_order_relaxed);
+    if (count == 0) {
         if (err) *err = "no audio was captured";
         return false;
     }
-    if (samples.size() > kMaxSamples) samples.resize(kMaxSamples);
-    if (wavOut) *wavOut = buildWav(samples.data(), samples.size());
     return true;
 }
 
 void cancel() {
-    if (!g_running && !g_inited) {
-        std::lock_guard<std::mutex> lk(g_mutex);
-        g_samples.clear();
-        return;
-    }
     if (g_inited) {
         ma_device_stop(&g_device);
         ma_device_uninit(&g_device);
         g_inited = false;
     }
     g_running = false;
-    std::lock_guard<std::mutex> lk(g_mutex);
-    g_samples.clear();
+    std::vector<int16_t>().swap(g_samples);
+    g_count.store(0, std::memory_order_relaxed);
 }
 
 } // namespace audio

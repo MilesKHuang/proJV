@@ -64,7 +64,7 @@ class DeepSeekClient {
         int durationMs = 0;
     };
     bool transcribeAudio(const std::string& wavBytes, Transcript& out, std::string& error,
-                         long* httpStatus = nullptr);
+                         long* httpStatus = nullptr, std::atomic<bool>* cancel = nullptr);
     // HTTP status -> the readable one-line reason (400/408/413/429/503/504 mapped).
     static std::string transcribeErrorMessage(long httpStatus, const std::string& body);
 
@@ -86,8 +86,13 @@ class DeepSeekClient {
     // libcurl helpers
     void* createEasyHandle();
     void initLibcurl();
+    // POST with the retry policy. `resetBody` (when given) is emptied before every
+    // attempt: the write callback appends, so a retry must not glue the previous
+    // attempt's error body to the new answer. `cancel` (when given) aborts the
+    // retries and is handed to the progress callback so the transfer itself stops.
     int postWithRetry(void* curl, const std::string& url, const std::string& body,
-                      long* outHttpStatus);
+                      long* outHttpStatus, std::string* resetBody = nullptr,
+                      std::atomic<bool>* cancel = nullptr);
 
     // POST a JSON body to {baseUrl}{path} with Bearer auth + retry.
     // Returns a CURLcode (0 == CURLE_OK); the body and HTTP status are out params.

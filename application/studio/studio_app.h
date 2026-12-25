@@ -701,24 +701,31 @@ class App {
     std::vector<view_model::Pill> pills_;
     std::vector<view_model::Pill> attachments_; // composer attachments (design 06, part 2)
     std::string previewPath_;                   // the image the "preview" modal shows
-    // Voice (design 06, part 3): one one-shot request at a time; a cancelled job's
-    // result is dropped by generation. The worker touches only these members.
+    // Voice (design 06, part 3): one-shot transcription requests. A job owns its
+    // result: the worker publishes with a release store on `done`, the UI reads it
+    // after an acquire load (no mutex), a cancelled job's result is dropped by
+    // generation, and a finished job is joined on a later poll -- the UI thread
+    // never joins a request that is still in flight. `cancel` is handed to curl's
+    // progress callback, so cancelling aborts the transfer itself.
+    struct VoiceJob {
+        std::atomic<bool> done{false};
+        std::atomic<bool> cancel{false};
+        bool ok = false;      // written by the worker before `done`
+        unsigned gen = 0;
+        std::string text;     // written by the worker before `done`
+        std::string error;    // written by the worker before `done`
+        std::thread thread;
+    };
     VoiceState voice_ = VoiceState::Idle;
     std::atomic<unsigned> voiceGen_{0};
-    std::thread voiceWorker_;
-    std::mutex voiceMutex_;
-    bool voiceResultDone_ = false;
-    bool voiceResultOk_ = false;
-    unsigned voiceResultGen_ = 0;
-    std::string voiceResultText_;
-    std::string voiceResultError_;
-    std::atomic<bool> voiceWorkerBusy_{false};
+    std::vector<std::shared_ptr<VoiceJob>> voiceJobs_; // in flight, joined once done
     long long voiceStartMs_ = 0;  // <0: demo Recording (frozen timer)
     long long voiceElapsedMs_ = 0; // the frozen timer of a demo overlay
     int voicePane_ = -1;           // the pane the recording started in (result target)
+    bool voiceDaily_ = false;      // the recording started in the Daily view
     void voicePoll();
     void voiceJoin();
-    void voiceAppendText(const std::string& text);
+    void voiceAppendText(const std::string& text, bool* fellBack);
     std::vector<InsertRow> insertRows_;
     bool insertOpen_ = false;
     bool demoInsert_ = false;

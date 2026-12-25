@@ -109,6 +109,13 @@ static int progressCallback(void* userdata, curl_off_t, curl_off_t, curl_off_t, 
     return 0;
 }
 
+// The same abort for the blocking calls that pass a bare flag (ASR): returning
+// non-zero makes libcurl stop the transfer (upload or wait) within a second.
+static int flagProgressCallback(void* userdata, curl_off_t, curl_off_t, curl_off_t, curl_off_t) {
+    auto* flag = static_cast<std::atomic<bool>*>(userdata);
+    return (flag && flag->load(std::memory_order_acquire)) ? 1 : 0;
+}
+
 // -- Blocking (non-streaming) write callback context -------------------------
 struct BlockContext {
     std::string body;
@@ -223,9 +230,18 @@ std::string DeepSeekClient::buildRequestBody(const ChatRequest& request) {
 }
 
 int DeepSeekClient::postWithRetry(void* curl, const std::string& url, const std::string& body,
-                                  long* outHttpStatus) {
+                                  long* outHttpStatus, std::string* resetBody,
+                                  std::atomic<bool>* cancel) {
+    auto cancelled = [cancel]() {
+        return cancel && cancel->load(std::memory_order_acquire);
+    };
     int retries = 0;
     while (true) {
+        if (cancelled()) return (int)CURLE_ABORTED_BY_CALLBACK;
+        // The write callbacks append their body: without this, a retried request
+        // (e.g. 429 with a JSON body, then 200) would hand back both bodies glued
+        // together and the caller's JSON parse would fail on a successful answer.
+        if (resetBody) resetBody->clear();
         curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
         curl_easy_setopt(curl, CURLOPT_POSTFIELDS, body.data());
         curl_easy_setopt(curl, CURLOPT_POSTFIELDSIZE, (long)body.size());
@@ -238,7 +254,8 @@ int DeepSeekClient::postWithRetry(void* curl, const std::string& url, const std:
 
         if (res == CURLE_OK) {
             if (*outHttpStatus == 200 || *outHttpStatus == 0) return (int)res;
-            if (isRetryableHttpStatus(*outHttpStatus) && retries < retryConfig_.maxRetries) {
+            if (isRetryableHttpStatus(*outHttpStatus) && retries < retryConfig_.maxRetries &&
+                !cancelled()) {
                 ++retries;
                 debugLogWarnf("[DeepSeek] HTTP %ld retryable, attempt %d/%d", *outHttpStatus,
                               retries, retryConfig_.maxRetries);
@@ -250,7 +267,7 @@ int DeepSeekClient::postWithRetry(void* curl, const std::string& url, const std:
         }
 
         // Network-level error -> retry if we haven't exceeded limit
-        if (retries < retryConfig_.maxRetries) {
+        if (retries < retryConfig_.maxRetries && !cancelled()) {
             ++retries;
             debugLogWarnf("[DeepSeek] curl_easy_perform error %d, retry %d/%d", (int)res, retries,
                           retryConfig_.maxRetries);
@@ -437,7 +454,7 @@ ChatResponse DeepSeekClient::sendMessage(const ChatRequest& request, std::string
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &blockCtx);
 
     long httpStatus = 0;
-    int rc = postWithRetry(curl, url, body, &httpStatus);
+    int rc = postWithRetry(curl, url, body, &httpStatus, &blockCtx.body, &cancelFlag);
     curl_slist_free_all(headers);
 
     if (rc != CURLE_OK) {
@@ -754,7 +771,7 @@ int DeepSeekClient::postJson(const std::string& path, const std::string& body, s
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &blockCtx);
 
     long status = 0;
-    int rc = postWithRetry(curl, url, body, &status);
+    int rc = postWithRetry(curl, url, body, &status, &blockCtx.body, &cancelFlag);
     curl_slist_free_all(headers);
 
     outBody = std::move(blockCtx.body);
@@ -793,7 +810,8 @@ std::string DeepSeekClient::transcribeErrorMessage(long status, const std::strin
 }
 
 bool DeepSeekClient::transcribeAudio(const std::string& wavBytes, Transcript& out,
-                                     std::string& error, long* httpStatus) {
+                                     std::string& error, long* httpStatus,
+                                     std::atomic<bool>* cancel) {
     out = Transcript{};
     error.clear();
     CURL* curl = (CURL*)createEasyHandle();
@@ -808,7 +826,10 @@ bool DeepSeekClient::transcribeAudio(const std::string& wavBytes, Transcript& ou
         }
     };
     CurlGuard guard{curl};
-    cancelFlag.store(false, std::memory_order_release);
+    if (!cancel) {
+        cancelFlag.store(false, std::memory_order_release);
+        cancel = &cancelFlag;
+    }
 
     // The multipart body is built in memory: boundary + one "file" field.
     const std::string boundary = "----projv-asr-boundary-7d3a9c1f";
@@ -821,7 +842,7 @@ bool DeepSeekClient::transcribeAudio(const std::string& wavBytes, Transcript& ou
     body += "\r\n--" + boundary + "--\r\n";
 
     BlockContext blockCtx;
-    blockCtx.cancelFlag = &cancelFlag;
+    blockCtx.cancelFlag = cancel;
 
     std::string url = config.baseUrl;
     if (!url.empty() && url.back() != '/') url += '/';
@@ -838,9 +859,13 @@ bool DeepSeekClient::transcribeAudio(const std::string& wavBytes, Transcript& ou
     curl_easy_setopt(curl, CURLOPT_WRITEDATA, &blockCtx);
     // Upload + recognition can take longer than the default 60 s send timeout.
     curl_easy_setopt(curl, CURLOPT_TIMEOUT, 180L);
+    // `cancel` aborts the transfer itself (upload or wait), not just the retries.
+    curl_easy_setopt(curl, CURLOPT_NOPROGRESS, 0L);
+    curl_easy_setopt(curl, CURLOPT_XFERINFOFUNCTION, flagProgressCallback);
+    curl_easy_setopt(curl, CURLOPT_XFERINFODATA, cancel);
 
     long status = 0;
-    const int rc = postWithRetry(curl, url, body, &status);
+    const int rc = postWithRetry(curl, url, body, &status, &blockCtx.body, cancel);
     curl_slist_free_all(headers);
     if (httpStatus) *httpStatus = status;
     if (rc != CURLE_OK) {

@@ -12,10 +12,11 @@ namespace studio {
 
 // The file paths a bubble text mentions: absolute (C:\..., C:/..., /..., \\server...)
 // and relative (./..., ../...) tokens that resolve to an existing regular file --
-// relative paths against `workspace`. Markdown code spans, code blocks and link
-// segments are skipped (the tokenizer is markdown_text::parseMarkdown, the same one
-// the TUI renders). Quoted paths ("..." / '...') are taken whole; a bare candidate
-// greedily matches the longest existing prefix, so `C:\my folder\a.txt` hits too.
+// relative paths against `workspace`. Markdown code spans, code blocks, link
+// segments and http(s) URLs are skipped (the tokenizer is
+// markdown_text::parseMarkdown, the same one the TUI renders). Quoted paths
+// ("..." / '...') are taken whole; a bare candidate greedily matches the longest
+// existing prefix, so `C:\my folder\a.txt` hits too.
 // Directories are not file references. Duplicates are removed; the returned paths
 // are resolved (absolute), in text order.
 std::vector<std::string> findFileRefs(const std::string& text, const std::string& workspace);

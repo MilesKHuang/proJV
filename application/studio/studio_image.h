@@ -17,6 +17,13 @@ namespace images {
 // The longest edge (px) an image is kept at after decoding. Preview draws into a
 // window no larger than this; the thumbnail scales the same texture down.
 inline constexpr int kMaxEdge = 2048;
+// What may be decoded at all: a file over the byte cap is not read, and a picture
+// over the pixel cap / edge limit is refused before stb_image allocates w*h*4 (the
+// engine only limits the encoded file size, so a "decompression bomb" PNG within
+// 30 MiB could otherwise ask for gigabytes).
+inline constexpr unsigned long long kMaxFileBytes = 64ull * 1024 * 1024;
+inline constexpr int kMaxDim = 16384;
+inline constexpr long long kMaxPixels = 64ll * 1024 * 1024;
 
 // Decoded state of one path. `ok` false means the file cannot be shown (WebP,
 // unreadable, not an image): the UI draws its placeholder instead.
@@ -35,9 +42,8 @@ ImageInfo info(const std::string& path);
 // False when the image is not decodable (nothing is drawn).
 bool drawFit(const std::string& path, const layout::Rect& box, ImU32 tint);
 
-// Drop one path's texture (a file removed from disk) and everything (pane switch,
-// shutdown).
-void release(const std::string& path);
+// The cache lives for the viewed session: App::activatePane / App::shutdown call
+// clear() (the GL context is current there) and the next frame decodes what it needs.
 void clear();
 
 } // namespace images

@@ -207,9 +207,12 @@ screenshot can show that state.
   the Studio drops the trailing `[Image] <name>` lines from what it draws and shows
   thumbnails under the text (click -> preview). File paths in a user/assistant text get
   one row of reference capsules below the text (`studio_paths.*` `findFileRefs`:
-  absolute/relative/quoted/greedy-with-spaces, existing files only, code and links
-  skipped); a click opens the file with `openLocalPath`. Both consume the click, so the
-  text-selection surface stays out of it.
+  absolute/relative/quoted/greedy-with-spaces, existing files only, code, links and
+  http(s) URLs skipped); a click opens the file with `openLocalPath`. Both consume the
+  click, so the text-selection surface stays out of it. A row builds its extras once
+  it is at or above the bottom of the viewport and keeps them while it scrolls up
+  (no height changes under the reader); the per-row reference cache is dropped when
+  the viewed session changes (pane switch, new chat, session switch).
 - **Voice**: the mic button at the end of the field row records 16 kHz mono 16-bit PCM
   (miniaudio, `studio_audio.*`; Windows WASAPI, Linux best effort, macOS not available),
   uploads the WAV to `POST {baseUrl}v1/tools/asr` (`DeepSeekClient::transcribeAudio`,
@@ -217,8 +220,13 @@ screenshot can show that state.
   no lock: the same mic button is the whole control (while recording it is a stop square
   with the elapsed time `0:07` beside it -- press it again to stop and transcribe; while
   transcribing it shows `transcribing` and a press cancels; Esc cancels too). The text
-  goes to the pane the recording started in. Only an idle pane with an API key can
-  start; errors (400/408/413/429/503/504, no mic, no key, silence) come back as receipts.
+  goes to the pane the recording started in (the Daily view counts as one); if that
+  pane was closed meanwhile the text goes to the current pane and the receipt says so.
+  A cancelled or finished request never blocks the window: cancelling aborts the upload
+  (curl progress callback) and a finished job is joined on a later poll. Only an idle
+  pane with an API key can start; errors (400/408/413/429/503/504, no mic, no key,
+  silence) come back as receipts. Images are bounded before decoding (file <= 64 MiB,
+  edge <= 16384, <= 64 MP); a retried request clears its response body per attempt.
 - **Design-05 leftovers fixed**: a run card with no terminal line (or `stopped after`) is
   `stopped`, not `done`; runId -> name is remembered per session with a transcript
   fallback (`/<squad>` line or `[squad] '<name>' started`); the wish glow keeps its own

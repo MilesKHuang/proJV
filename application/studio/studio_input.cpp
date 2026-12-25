@@ -426,8 +426,9 @@ void drawPrompt(App& app, const Frame& f) {
     }
 
     // ---- the microphone button (design 06, part 3) --------------------------
-    // Idle: a mic. Recording: a stop square. Disabled-looking while a modal is up;
-    // the click itself answers with a receipt when a precondition is missing.
+    // Idle: a mic. Recording: a stop square. A click while a modal is up is ignored
+    // (the dialog owns the pointer); otherwise the click answers with a receipt when
+    // a precondition is missing.
     if (!f.composerText.empty()) {
         const App::VoiceState vs = app.voiceState();
         const bool rec = vs == App::VoiceState::Recording;

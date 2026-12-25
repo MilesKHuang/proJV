@@ -87,6 +87,33 @@ bool pathTerminatorAt(const std::string& s, size_t e) {
     return false;
 }
 
+// A URL (http:// / https://) is prose, not a file reference: skip the whole token.
+// Without this the '/' after "https:" starts a "//host/..." candidate and
+// resolveRegularFile stats it -- on Windows a UNC lookup on the UI thread.
+size_t urlEnd(const std::string& s, size_t i) {
+    size_t e = 0;
+    if (s.compare(i, 7, "http://") == 0)
+        e = i + 7;
+    else if (s.compare(i, 8, "https://") == 0)
+        e = i + 8;
+    else
+        return i;
+    if (i > 0 && (std::isalnum(static_cast<unsigned char>(s[i - 1])) || s[i - 1] == '_'))
+        return i; // not a word start ("xhttp://")
+    while (e < s.size()) {
+        const unsigned char c = static_cast<unsigned char>(s[e]);
+        if (c == ' ' || c == '\t' || c == '\n' || c == '\r') break;
+        if (c < 0x80) {
+            if (c == '"' || c == '\'' || c == '<' || c == '>' || c == ')' || c == ']' || c == '}')
+                break;
+        } else if (pathTerminatorAt(s, e)) {
+            break; // CJK punctuation ends the URL too (no space before it)
+        }
+        ++e;
+    }
+    return e;
+}
+
 // The image headers the engine accepts (sniffImageMime): JPEG, PNG, GIF, WebP.
 bool sniffImageHead(const std::vector<unsigned char>& h) {
     if (h.size() >= 3 && h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF) return true; // JPEG
@@ -126,6 +153,10 @@ std::vector<std::string> findFileRefs(const std::string& text, const std::string
             const std::string& s = seg.text;
             size_t i = 0;
             while (i < s.size()) {
+                if (const size_t ue = urlEnd(s, i); ue > i) {
+                    i = ue;
+                    continue;
+                }
                 // A quoted path: "C:\my folder\a.txt" / './notes.md'.
                 if ((s[i] == '"' || s[i] == '\'') &&
                     (i == 0 || !std::isalnum(static_cast<unsigned char>(s[i - 1])))) {

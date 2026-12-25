@@ -311,7 +311,7 @@ struct Glow {
     int h = 0;
 };
 Glow g;
-float gGlowTime = 0.0f; // see draw(): accumulated at 0.5x while the idle pass dims
+double gGlowTime = 0.0; // see draw(): accumulated at 0.5x while the idle pass dims
 
 GLuint compile(GLenum type, const char* src) {
     const GLuint s = GlApi::CreateShader(type);
@@ -439,8 +439,9 @@ void draw(App& app, const layout::Rect& chat) {
     // by 0.5 while the idle pass dims the field would halve the timestamp and jump the
     // pattern's phase on every 0<->1 switch of wishGlowDim(). Accumulate so the motion
     // only slows down / speeds up, continuously.
-    gGlowTime += ImGui::GetIO().DeltaTime * (app.wishGlowDim() ? 0.5f : 1.0f);
-    const float t = gGlowTime;
+    gGlowTime += static_cast<double>(std::min(ImGui::GetIO().DeltaTime, 0.1f)) *
+                 (app.wishGlowDim() ? 0.5 : 1.0);
+    const float t = static_cast<float>(gGlowTime);
 
     GLint fboPrev = 0;
     GLint vp[4] = {0, 0, 0, 0};
@@ -484,7 +485,7 @@ void shutdown() {
     if (GlApi::DeleteVertexArrays && g.vao) GlApi::DeleteVertexArrays(1, &g.vao);
     if (g.tex && glIsTexture(g.tex)) glDeleteTextures(1, &g.tex);
     g = Glow{};
-    gGlowTime = 0.0f;
+    gGlowTime = 0.0;
 }
 
 } // namespace wish_glow

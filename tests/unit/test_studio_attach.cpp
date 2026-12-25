@@ -93,6 +93,12 @@ TEST_CASE("findFileRefs: absolute, relative, quoted, code and URL") {
     CHECK(studio::findFileRefs("`" + a + "`", ws).empty());
     CHECK(studio::findFileRefs("```\n" + a + "\n```", ws).empty());
     CHECK(studio::findFileRefs("https://example.com/" + a, ws).empty());
+    // A URL token is skipped as a whole (the '/' after "https:" never becomes a
+    // "//host" candidate) and the text after it is still scanned.
+    CHECK(studio::findFileRefs("see https://example.com/x and " + a, ws).size() == 1);
+    CHECK(studio::findFileRefs("(http://example.com/x)," + a, ws).size() == 1);
+    CHECK(studio::findFileRefs("https://example.com/x，见 " + a, ws).size() == 1);
+    CHECK(studio::findFileRefs("http://example.com/./notes.md", ws).empty());
     // A missing path and a bare word are not references.
     CHECK(studio::findFileRefs(a + ".missing", ws).empty());
     CHECK(studio::findFileRefs("notes.md", ws).empty());

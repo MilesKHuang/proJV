@@ -176,14 +176,19 @@ workspace 的行丢弃，最多保留文件顺序前 15 条，重复 / 缺失 / 
 - **已发送气泡**：`Bubble.imagePaths` / `ChatRow.imagePaths` 透传图片路径；Studio 显示时去掉尾部
   `[Image] <name>` 行并在文字下方画缩略图（点击预览）。用户/助手正文里的文件路径在文字下方画一行
   引用胶囊（`studio_paths.*` `findFileRefs`：绝对/相对/引号/带空格贪心，只留存在的文件，跳过
-  code 与链接），点击用 `openLocalPath` 打开；两者都消耗点击，不触发选字。
+  code、链接与 http(s) URL），点击用 `openLocalPath` 打开；两者都消耗点击，不触发选字。
+  一行在到达视口底边（含上方所有行）时才构建 extras 并在向上滚动时保留（不让读者脚下内容
+  变高）；引用缓存随被看会话切换而清空（切 pane、新会话、切会话）。
 - **语音**：输入框右端的麦克风按钮录 16 kHz 单声道 16 位 PCM（miniaudio，`studio_audio.*`；
   Windows WASAPI、Linux best effort、macOS 不可用），停止后把 WAV 上传到
   `POST {baseUrl}v1/tools/asr`（`DeepSeekClient::transcribeAudio`，multipart `file`），结果追加
   到输入框。**没有覆盖层、不锁界面**：同一个麦克风按钮就是全部控制——录音中变成停止方块并在旁边
   显示计时 `0:07`（再点一次停止并识别），识别中显示 `transcribing`（再点一次取消），Esc 也能取消；
-  文字回到开始录音时所在的那个 pane。只有空闲 pane 且有 API key 才能开始；错误（400/408/413/429/503/504、
-  无麦克风、无 key、静音）都给 receipt。
+  文字回到开始录音时所在的那个 pane（Daily 视图也算一个）；那个 pane 已被关掉时放进当前 pane，
+  receipt 会说明。取消或结束的请求不会卡住窗口：取消会中止上传（curl 进度回调），已完成的 job
+  在后续 poll 里 join。只有空闲 pane 且有 API key 才能开始；错误（400/408/413/429/503/504、
+  无麦克风、无 key、静音）都给 receipt。图片解码前先限界（文件 ≤ 64 MiB、边长 ≤ 16384、≤ 64 MP）；
+  重试请求每次重试前清空响应体。
 - **design 05 收尾**：无终态行（或 `stopped after`）的 run 卡为 `stopped`；runId → 名字按会话记录并
   带历史兜底（`/<squad>` 行或 `[squad] '<name>' started` 工具结果）；wish 背景用自己的时钟
   （变暗只减速、无相位跳变），着色器 3 层、频率 2.8、拉伸 1.5、法线步长 2 texel。

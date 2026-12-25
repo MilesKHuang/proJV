@@ -55,11 +55,23 @@ using ui::Palette;
 
 // One text surface for the whole chat: it owns the selection and the layout cache.
 TextSurface g_surface;
-// The chat scroll region's visible band in screen coords (set by drawChat each
-// frame): drawChatRow only builds bubble extras for rows inside it (plus two
-// screens of slack above).
-float g_chatViewTop = 0.0f;
+// The bottom edge of the chat scroll region in screen coords (set by drawChat each
+// frame): drawChatRow builds bubble extras for every row whose top is above it
+// (the visible rows and everything above them). Rows below the viewport build no
+// extras until they scroll up into view -- extras appearing below the fold cannot
+// move what is on screen, and once built a row keeps its extras while it scrolls
+// up, so no row changes height while it is visible (no scroll jump).
 float g_chatViewBottom = 0.0f;
+// The file-reference capsules computed per row (design 06, 2.1): keyed by row key,
+// recomputed when the row text or workspace changes. It lives for the viewed
+// session like the image cache: App::activatePane / newChat / switchToDialog /
+// shutdown call clearBubbleRefsCache().
+struct BubbleRefCacheEntry {
+    std::string text;
+    std::string workspace;
+    std::vector<std::string> refs;
+};
+std::unordered_map<std::string, BubbleRefCacheEntry> g_bubbleRefCache;
 // The frame of the last drawFrame call: the composer, the slash menu and the
 // modals align to the grid the shell computed, not to their own idea of it.
 Frame g_frame;
@@ -771,13 +783,7 @@ bool drawBubbleExtras(const Metrics& m, const view_model::ChatRow& row, float te
     if (!row.key.empty()) {
         // Cached by row key + workspace (+ the text it was computed from): stat()
         // must not run for every candidate of every visible bubble every frame.
-        struct Cached {
-            std::string text;
-            std::string workspace;
-            std::vector<std::string> refs;
-        };
-        static std::unordered_map<std::string, Cached> cache;
-        Cached& c = cache[row.key];
+        BubbleRefCacheEntry& c = g_bubbleRefCache[row.key];
         if (c.text != row.text || c.workspace != ws) {
             c.text = row.text;
             c.workspace = ws;
@@ -869,14 +875,17 @@ bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, in
     // moment a block could hold children of its own.
     const int blockId = blockSeq++ * 10;
     bool clicked = false;
-    // Bubble extras (thumbnails, file references) are only built for rows near the
-    // visible band: with a 4000-row transcript every off-screen row would parse its
-    // paths and probe the disk every frame (the first frame after a load froze).
-    // The band test uses the scroll rect drawChat published, not a clip rect: an
-    // AutoResizeY child's own clip rect is empty for the whole frame.
+    // Bubble extras (thumbnails, file references) are built for the rows whose top is
+    // above the scroll region's bottom edge -- the visible rows and everything above
+    // them -- and for no row below the fold. Rows below the fold stay unbuilt until
+    // they scroll into view: extras appearing below the viewport cannot move what is
+    // on screen, and a row that has its extras keeps them as it scrolls up (a
+    // band-limited rule made rows grow/shrink as they crossed its edge while
+    // scrolling, moving the content under the reader). The rarer cost -- a long
+    // transcript computes its refs once on the first frame -- replaces a per-frame
+    // walk over every off-screen row.
     const float rowTopY = ImGui::GetCursorScreenPos().y;
-    const float viewH = std::max(1.0f, g_chatViewBottom - g_chatViewTop);
-    const bool rowNearView = rowTopY < g_chatViewBottom && rowTopY > g_chatViewTop - 2.0f * viewH;
+    const bool rowNearView = rowTopY < g_chatViewBottom;
     ImGui::PushID(index);
     if (carded) {
         ImGui::PushStyleColor(ImGuiCol_ChildBg, bubbleBg(row));
@@ -1037,9 +1046,8 @@ void drawChat(App& app, const Frame& f) {
     const bool overOverlay = over(f.chatRail) || over(f.agentStrip);
     const bool open = ui::beginScroll("##chat", inner, m, p.surface);
     // The scroll region's visible band, for the per-row "is it on screen?" test in
-    // drawChatRow (bubble extras are only built for rows near the view: an
+    // drawChatRow (bubble extras are only built for rows above the bottom edge: an
     // AutoResizeY child's own clip rect cannot be used for that test).
-    g_chatViewTop = inner.y;
     g_chatViewBottom = inner.y + inner.h;
     const int req = app.takeScrollRequest();
     // How far the reader is from the end of the transcript AS THEY LAST SAW IT.
@@ -1674,17 +1682,30 @@ namespace {
 // one row is one type tier and the count is a division, not a guess.
 constexpr int kComposerMaxRows = 7;
 
-int composerRowCount(const std::string& text, const Metrics& m, float composerW) {
+int composerRowCount(const std::string& text, const Metrics& m, float fieldW) {
     // Two rows by default: one line of typing plus the line you are about to
     // write is the difference between a search box and a prompt.
     if (text.empty()) return 2;
     const float innerW =
-        std::max(1.0f, composerW - 2.0f * tokens::spacePx(m, Space::Md) - m.scrollbar);
+        std::max(1.0f, fieldW - 2.0f * tokens::spacePx(m, Space::Md) - m.scrollbar);
     const fit::Measure measure = [&m](const std::string& s) {
         return ui::measure(m, s, Type::Mono, true);
     };
     const int rows = fit::wrappedRowCount(text, innerW, measure);
     return std::min(kComposerMaxRows, std::max(2, rows));
+}
+
+// The right end of the field row is given to the mic button and, while recording or
+// transcribing, its label (studio_input.cpp, drawPrompt). composerRowCount measures
+// against the width the text really gets, so the label width is reserved here too:
+// "0:00" is the widest the elapsed-time label gets (it is M:SS up to 2:00).
+float voiceTagReserve(const App& app, const Metrics& m) {
+    const App::VoiceState vs = app.voiceState();
+    if (vs == App::VoiceState::Recording)
+        return ui::measure(m, "0:00", Type::Small, false) + tokens::spacePx(m, Space::Xs);
+    if (vs == App::VoiceState::Transcribing)
+        return ui::measure(m, "transcribing", Type::Small, false) + tokens::spacePx(m, Space::Xs);
+    return 0.0f;
 }
 
 Frame computeFrame(App& app, const Metrics& m) {
@@ -1756,7 +1777,13 @@ Frame computeFrame(App& app, const Metrics& m) {
                              ui::measure(m, s.statusText, Type::Body, false) +
                              2.0f * tokens::spacePx(m, Space::Sm);
     f.composerStatusW = std::max(0.0f, std::min(statusWant, footerW * 0.40f));
-    f.composerRows = composerRowCount(app.inputText(), m, promptW);
+    // The field the text really gets: the composer minus its own inset (composerSplit
+    // pads by Sm on both sides) and minus the mic button and its label on the right
+    // (studio_input.cpp, drawPrompt).
+    const float fieldW = std::max(
+        1.0f, promptW - 2.0f * tokens::spacePx(m, Space::Sm) - m.controlH -
+                  tokens::spacePx(m, Space::Xs) - voiceTagReserve(app, m));
+    f.composerRows = composerRowCount(app.inputText(), m, fieldW);
     const float promptRowH = tokens::typePx(m, Type::Mono);
     // The control strip is a row of its own ABOVE the field (design 03, 5.4): the
     // capsules and the pills never share a rect with the text, so a click aimed at
@@ -2084,5 +2111,7 @@ void drawChatMarkdown(int blockId, const std::string& text, float width) {
     g_surface.setClip(mn.x, mn.y, mx.x, mx.y);
     g_surface.drawBlock(blockId, text, true, width, 0);
 }
+
+void clearBubbleRefsCache() { g_bubbleRefCache.clear(); }
 
 } // namespace studio

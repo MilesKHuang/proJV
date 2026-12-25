@@ -1,7 +1,9 @@
 #include "studio/studio_image.h"
 
+#include <climits>
 #include <cstdint>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <unordered_map>
 #include <vector>
@@ -81,14 +83,25 @@ ImageInfo info(const std::string& path) {
     auto it = cache().find(path);
     if (it != cache().end()) return it->second.info;
     Entry e;
-    std::ifstream f(path, std::ios::binary);
+    // Bounds first, decode second: the file size is checked before it is read, and
+    // stb_image's header read gives the dimensions before the w*h*4 allocation.
+    std::error_code ec;
+    const auto fsize = std::filesystem::file_size(std::filesystem::u8path(path), ec);
     std::vector<unsigned char> bytes;
-    if (f) bytes.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    if (!ec && fsize > 0 && fsize <= kMaxFileBytes) {
+        std::ifstream f(path, std::ios::binary);
+        if (f) bytes.assign(std::istreambuf_iterator<char>(f), std::istreambuf_iterator<char>());
+    }
     int w = 0, h = 0, comp = 0;
-    unsigned char* px = bytes.empty()
-                            ? nullptr
-                            : stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &w,
-                                                    &h, &comp, 4);
+    const bool headerOk =
+        !bytes.empty() && bytes.size() <= static_cast<size_t>(INT_MAX) &&
+        stbi_info_from_memory(bytes.data(), static_cast<int>(bytes.size()), &w, &h, &comp) != 0 &&
+        w > 0 && h > 0 && w <= kMaxDim && h <= kMaxDim &&
+        static_cast<long long>(w) * h <= kMaxPixels;
+    unsigned char* px =
+        headerOk ? stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &w, &h,
+                                         &comp, 4)
+                 : nullptr;
     if (px && w > 0 && h > 0) {
         std::vector<unsigned char> buf(px, px + static_cast<size_t>(w) * static_cast<size_t>(h) * 4u);
         stbi_image_free(px);
@@ -129,17 +142,8 @@ bool drawFit(const std::string& path, const layout::Rect& box, ImU32 tint) {
     return true;
 }
 
-void release(const std::string& path) {
-    auto it = cache().find(path);
-    if (it == cache().end()) return;
-    if (it->second.tex != 0) {
-        const GLuint t = static_cast<GLuint>(it->second.tex);
-        glDeleteTextures(1, &t);
-    }
-    cache().erase(it);
-}
-
 void clear() {
+    if (cache().empty()) return; // also the startup path, before any GL context exists
     for (auto& kv : cache())
         if (kv.second.tex != 0) {
             const GLuint t = static_cast<GLuint>(kv.second.tex);
