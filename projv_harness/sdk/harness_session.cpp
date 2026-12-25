@@ -13,7 +13,6 @@
 
 #include "platform/fs_compat.h"
 
-
 namespace projv {
 
 void Harness::Impl::stop() {
@@ -219,7 +218,8 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
     // The role is text and the blocks are text: an embedded session never scans the
     // install for prompts, and it never writes config.toml -- the host owns both.
     rt.setRoleText(cfg.role);
-    for (const Block& b : cfg.blocks) rt.addContextBlock(b.name, b.text);
+    for (const Block& b : cfg.blocks)
+        rt.addContextBlock(b.name, b.text);
     rt.setDynamicBlocks(cfg.dynamicBlocks);
     rt.setMemoryPrompt(cfg.memoryPrompt);
     rt.setMaxToolIters(cfg.maxToolIters);
@@ -362,7 +362,8 @@ Harness::Harness(const HarnessConfig& cfg) : impl_(std::make_unique<Impl>()) {
         // SDK ever writes. No config.toml, ever -- setConfigWrites(false) above made
         // sure the engine does not either.
         std::vector<std::string> grants = cfg.approvalGrants;
-        for (const std::string& g : readGrantFile(cfg.rememberGrantsIn)) grants.push_back(g);
+        for (const std::string& g : readGrantFile(cfg.rememberGrantsIn))
+            grants.push_back(g);
         agent->setPersistentGrants(grants);
         agent->onGrantPersist = [this](const std::string& command) {
             appendGrantFile(impl_->cfg.rememberGrantsIn, command);

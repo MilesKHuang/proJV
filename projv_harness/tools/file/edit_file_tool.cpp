@@ -18,7 +18,6 @@ static constexpr const char* TOOL_PARAM_REPLACE = "Text to replace the search te
 #include <sstream>
 #include "platform/fs_compat.h"
 
-
 // extractStringArg is now in json_utils.h
 
 void registerEditFileTool(ToolRegistry& registry, const ToolPaths& paths) {

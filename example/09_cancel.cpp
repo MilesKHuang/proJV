@@ -18,6 +18,5 @@ int main(int argc, char** argv) {
         h.cancel();
     }).detach();
     const std::string answer = h.ask("read every file in src/ and summarise each one");
-    std::printf("   after cancel: %zu char(s), failed=%d\n", answer.size(),
-                h.turnFailed() ? 1 : 0);
+    std::printf("   after cancel: %zu char(s), failed=%d\n", answer.size(), h.turnFailed() ? 1 : 0);
 }

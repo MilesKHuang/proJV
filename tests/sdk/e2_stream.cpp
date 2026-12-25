@@ -81,12 +81,15 @@ int main(int argc, char** argv) {
 
     // 4: three lines queued behind one another, drained in order.
     {
-        projv::HarnessConfig cfg = ex::config(ws, argc, argv, [](const std::vector<projv::TestMessage>&) {
-            return projv::TestReply("queued line done");
-        });
+        projv::HarnessConfig cfg =
+            ex::config(ws, argc, argv, [](const std::vector<projv::TestMessage>&) {
+                return projv::TestReply("queued line done");
+            });
         int turns = 0;
         projv::Harness h(cfg);
-        h.onEvent = [&turns](const projv::Event& e) { turns += e.kind == projv::EventKind::TurnEnd; };
+        h.onEvent = [&turns](const projv::Event& e) {
+            turns += e.kind == projv::EventKind::TurnEnd;
+        };
         h.submitAsync("first");
         h.submitAsync("second");
         h.submitAsync("third");

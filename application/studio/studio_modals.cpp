@@ -655,8 +655,8 @@ void drawModals(App& app) {
                          std::to_string(im.origH > 0 ? im.origH : im.h);
             const float lw = std::min(ui::measure(m, label, Type::Body, false), wsz.x - 3.0f * pad);
             ui::textAt(m, Rect{wpos.x + pad, wpos.y + pad, lw, headH},
-                       ui::fitLine(m, label, lw, Type::Body, false), p.text, Type::Body, false, 0.0f,
-                       0.5f);
+                       ui::fitLine(m, label, lw, Type::Body, false), p.text, Type::Body, false,
+                       0.0f, 0.5f);
             const Rect closeBox{wpos.x + wsz.x - pad - headH, wpos.y + pad, headH, headH};
             if (ui::iconButton(m, closeBox, "x")) app.closeModal();
             const Rect imgBox{wpos.x + pad, wpos.y + 2.0f * pad + headH, wsz.x - 2.0f * pad,

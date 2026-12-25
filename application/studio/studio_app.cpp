@@ -398,8 +398,7 @@ void App::tickSquadUi(long long nowMs) {
             ui.narrRunId = run.runId;
             ui.narr.assign(ui.snapCfg.agents.size(), std::vector<std::string>{});
         }
-        if (ui.narr.size() != ui.snapCfg.agents.size())
-            ui.narr.resize(ui.snapCfg.agents.size());
+        if (ui.narr.size() != ui.snapCfg.agents.size()) ui.narr.resize(ui.snapCfg.agents.size());
         for (const AgentStatus& s : squadAgentStatuses()) {
             int ai = -1;
             for (size_t i = 0; i < ui.snapCfg.agents.size(); ++i)
@@ -512,7 +511,8 @@ void App::buildSquadCards(view_model::Source& s) {
             card.status = "running";
             card.progress = runtime_ ? runtime_->squadStatus() : std::string();
             card.name = run.name;
-            if (!run.runId.empty() && !run.name.empty()) squadRunNames_.emplace(run.runId, run.name);
+            if (!run.runId.empty() && !run.name.empty())
+                squadRunNames_.emplace(run.runId, run.name);
         } else {
             if (sysAll.find("finished after") != std::string::npos)
                 card.status = "done";
@@ -520,7 +520,7 @@ void App::buildSquadCards(view_model::Source& s) {
                      sysAll.find("Cancelled") != std::string::npos)
                 card.status = "cancelled";
             else
-                card.status = "stopped"; // stopped after …, crashed …, or no terminal line at all
+                card.status = "stopped"; // stopped after ..., crashed ..., or no terminal line at all
             // The name: the session's runId -> name map first, then this pane's last
             // run, then the transcript just before the card (design 06, fix 2). The
             // fallback scan -- a directory listing plus a walk back through the
@@ -886,7 +886,7 @@ void App::activatePane(int index) {
 void App::shutdown() {
     stopSampling();
     voiceCancel();
-    voiceJoin(); // the worker touches App members: join before anything is torn down
+    voiceJoin();             // the worker touches App members: join before anything is torn down
     studio::images::clear(); // the GL context is still current here
     clearBubbleRefsCache();
     wish_glow::shutdown(); // the GL context is still current here
@@ -1838,8 +1838,7 @@ void App::addDroppedPaths(const std::vector<std::string>& paths) {
         ++added;
         // design 06, section 4: a model without vision still takes the capsule --
         // the send is what the engine refuses, and the receipt says so.
-        if (d.kind == DropKind::Image && runtime_ &&
-            !modelSupportsVision(runtime_->config().model))
+        if (d.kind == DropKind::Image && runtime_ && !modelSupportsVision(runtime_->config().model))
             visionNote = true;
     }
     if (!problem.empty())
@@ -1876,7 +1875,8 @@ void App::voiceJoin() {
     // Window close / shutdown only: ask every in-flight request to stop (curl's
     // progress callback aborts the transfer) and join. Nothing on the normal flow
     // joins a request that is still in flight.
-    for (auto& j : voiceJobs_) j->cancel.store(true, std::memory_order_release);
+    for (auto& j : voiceJobs_)
+        j->cancel.store(true, std::memory_order_release);
     for (auto& j : voiceJobs_)
         if (j->thread.joinable()) j->thread.join();
     voiceJobs_.clear();
@@ -1914,7 +1914,8 @@ void App::voiceCancel() {
     // Transcribing: the generation moves on and the request is aborted, so the
     // dropped job's result is ignored; voicePoll joins it once it is done.
     voiceGen_.fetch_add(1);
-    for (auto& j : voiceJobs_) j->cancel.store(true, std::memory_order_release);
+    for (auto& j : voiceJobs_)
+        j->cancel.store(true, std::memory_order_release);
     voice_ = VoiceState::Idle;
     setReceipt("voice: cancelled");
 }
@@ -1988,8 +1989,8 @@ void App::voiceToggle() {
         return;
     }
     voice_ = VoiceState::Recording;
-    voiceDaily_ = showingDaily_;   // the transcription goes back to where recording started
-    voicePane_ = focusedSlot();    // (Daily is not a slot: voiceDaily_ names it)
+    voiceDaily_ = showingDaily_; // the transcription goes back to where recording started
+    voicePane_ = focusedSlot();  // (Daily is not a slot: voiceDaily_ names it)
     voiceStartMs_ = monotonicMs();
     setReceipt("recording -- press the mic again to stop, or Esc to cancel");
 }
@@ -3068,7 +3069,8 @@ void App::demoAttachments(bool preview) {
         for (int y = 0; y < h; ++y)
             for (int x = 0; x < w; ++x) {
                 unsigned char* p = &rgb[(static_cast<size_t>(y) * static_cast<size_t>(w) +
-                                         static_cast<size_t>(x)) * 3u];
+                                         static_cast<size_t>(x)) *
+                                        3u];
                 p[0] = static_cast<unsigned char>(40 + (x * 180) / w + phase);
                 p[1] = static_cast<unsigned char>(70 + (y * 150) / h);
                 p[2] = static_cast<unsigned char>(150 + ((x + y) * 80) / (w + h));

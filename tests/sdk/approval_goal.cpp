@@ -43,8 +43,8 @@ int main(int argc, char** argv) {
 
     // --- Always: asked once, then never again ---------------------------------
     {
-        projv::HarnessConfig cfg = ex::config(ws, argc, argv,
-                                              [cmd](const auto& m) { return twice(m, cmd); });
+        projv::HarnessConfig cfg =
+            ex::config(ws, argc, argv, [cmd](const auto& m) { return twice(m, cmd); });
         cfg.approvalMode = projv::ApprovalMode::Balanced;
         projv::Harness h(cfg);
         int asked = 0;
@@ -60,8 +60,8 @@ int main(int argc, char** argv) {
 
     // --- Once: the identical command asks again -------------------------------
     {
-        projv::HarnessConfig cfg = ex::config(ws, argc, argv,
-                                              [cmd](const auto& m) { return twice(m, cmd); });
+        projv::HarnessConfig cfg =
+            ex::config(ws, argc, argv, [cmd](const auto& m) { return twice(m, cmd); });
         cfg.approvalMode = projv::ApprovalMode::Balanced;
         projv::Harness h(cfg);
         int asked = 0;
@@ -76,8 +76,8 @@ int main(int argc, char** argv) {
 
     // --- Strict refuses to remember -------------------------------------------
     {
-        projv::HarnessConfig cfg = ex::config(ws, argc, argv,
-                                              [cmd](const auto& m) { return twice(m, cmd); });
+        projv::HarnessConfig cfg =
+            ex::config(ws, argc, argv, [cmd](const auto& m) { return twice(m, cmd); });
         cfg.approvalMode = projv::ApprovalMode::Strict;
         projv::Harness h(cfg);
         int asked = 0;

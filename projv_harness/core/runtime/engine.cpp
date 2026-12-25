@@ -109,7 +109,7 @@ bool Engine::initializeCore() {
     if (!memoryFilePath().empty()) memory::ensureMemoryFile(memoryFilePath());
 
     // The main agent is built by the factory like every other one (design "Agent
-    // 工厂化", Phase 1). It is the plan's one borrowing case (§5.2): the session owns
+    // factory", Phase 1). It is the plan's one borrowing case (section 5.2): the session owns
     // the table -- MCP syncs into it, the capability map describes it -- so the handle
     // holds a reference and frees nothing.
     agent_archetype::Spec mainSpec;

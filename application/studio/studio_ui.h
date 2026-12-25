@@ -59,9 +59,9 @@ struct Frame {
     layout::Rect leftDaily;
     layout::Rect leftTabs;
     layout::Rect leftContent;
-    layout::Rect leftRail;  // collapsed column: the narrow rail with the expand chevron
-    layout::Rect leftEdge;  // drag handle: left column <-> chat (the gutter)
-    layout::Rect dockEdge;  // drag handle: chat <-> dock (the gutter)
+    layout::Rect leftRail; // collapsed column: the narrow rail with the expand chevron
+    layout::Rect leftEdge; // drag handle: left column <-> chat (the gutter)
+    layout::Rect dockEdge; // drag handle: chat <-> dock (the gutter)
     // One pane's row in the Sessions page: a title line plus three thin metric
     // bars. Published so the band's height and the rows it draws agree.
     float sessionsRowH = 0.0f;

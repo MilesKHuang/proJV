@@ -22,7 +22,8 @@ int main(int argc, char** argv) {
             projv::TestReply r;
             if (round == 0) {
                 r.text = "starting it";
-                r.calls.push_back({"exec_shell", R"({"command":"cmd /c echo demo","background":true})"});
+                r.calls.push_back(
+                    {"exec_shell", R"({"command":"cmd /c echo demo","background":true})"});
             } else {
                 r.text = "noted";
             }

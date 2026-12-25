@@ -10,7 +10,6 @@
 #include <sstream>
 #include "platform/app/paths.h"
 
-
 namespace mcp {
 namespace {
 

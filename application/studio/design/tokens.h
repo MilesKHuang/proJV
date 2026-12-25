@@ -71,9 +71,9 @@ struct Metrics {
     float line[kTypeCount] = {}; // line height per tier
     float space[kSpaceCount] = {};
     float radius[kRadiusCount] = {};
-    float controlH = 0.0f;   // button / input height
-    float rowH = 0.0f;       // one list or hint row
-    float iconSize = 0.0f;   // square glyph box
+    float controlH = 0.0f; // button / input height
+    float rowH = 0.0f;     // one list or hint row
+    float iconSize = 0.0f; // square glyph box
 
     // ---- component metrics (the design language, not per-call arithmetic) ----
     // These are the four numbers a layout may NOT re-derive:
@@ -92,7 +92,7 @@ struct Metrics {
     float iconButton = 0.0f;
     float cardH = 0.0f;
     float chipH = 0.0f;
-    float cardW = 0.0f; // the narrowest a role card may get before a row holds fewer
+    float cardW = 0.0f;      // the narrowest a role card may get before a row holds fewer
     float hairline = 1.0f;   // separator / border width (never below 1 px)
     float pagePad = 0.0f;    // window edge margin
     float gutter = 0.0f;     // gap between major regions

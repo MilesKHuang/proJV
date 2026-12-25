@@ -70,16 +70,15 @@ class FrameBench : public ftxui::ComponentBase {
   public:
     FrameBench(ftxui::Component inner, int target, std::string outPath,
                std::function<void()> onDone)
-        : inner_(std::move(inner)), target_(target < 2 ? 2 : target),
-          outPath_(std::move(outPath)), onDone_(std::move(onDone)) {}
+        : inner_(std::move(inner)), target_(target < 2 ? 2 : target), outPath_(std::move(outPath)),
+          onDone_(std::move(onDone)) {}
 
     ftxui::Element OnRender() override {
         if (frames_ == 0) start_ = std::chrono::steady_clock::now();
         ++frames_;
         if (frames_ >= target_) {
-            const auto secs = std::chrono::duration<double>(std::chrono::steady_clock::now() -
-                                                            start_)
-                                  .count();
+            const auto secs =
+                std::chrono::duration<double>(std::chrono::steady_clock::now() - start_).count();
             if (FILE* f = std::fopen(outPath_.c_str(), "wb")) {
                 std::fprintf(f, "frames %d\nseconds %.3f\nfps %.1f\nrender_ms %.3f\n", frames_,
                              secs, secs > 0 ? frames_ / secs : 0.0,
@@ -95,9 +94,9 @@ class FrameBench : public ftxui::ComponentBase {
         ftxui::animation::RequestAnimationFrame();
         const auto t0 = std::chrono::steady_clock::now();
         ftxui::Element e = inner_->Render();
-        renderMs_ += std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() -
-                                                             t0)
-                         .count();
+        renderMs_ +=
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0)
+                .count();
         return e;
     }
 

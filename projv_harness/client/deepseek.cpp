@@ -232,9 +232,7 @@ std::string DeepSeekClient::buildRequestBody(const ChatRequest& request) {
 int DeepSeekClient::postWithRetry(void* curl, const std::string& url, const std::string& body,
                                   long* outHttpStatus, std::string* resetBody,
                                   std::atomic<bool>* cancel) {
-    auto cancelled = [cancel]() {
-        return cancel && cancel->load(std::memory_order_acquire);
-    };
+    auto cancelled = [cancel]() { return cancel && cancel->load(std::memory_order_acquire); };
     int retries = 0;
     while (true) {
         if (cancelled()) return (int)CURLE_ABORTED_BY_CALLBACK;
@@ -551,16 +549,17 @@ std::vector<ModelInfo> DeepSeekClient::fetchModels(std::string* errorOut) {
 // Output caps. One search call used to be able to return 25 KB of text (about 7K
 // tokens): four of them exceed any mobile context window and leave compaction
 // nothing it may drop. The totals are what the budget is sized around.
-static constexpr size_t kSearchItemChars = 1200;        // one result entry
-static constexpr size_t kSearchTotalChars = 6000;       // one web_search call
-static constexpr size_t kSearchContentTrunc = 2000;     // need_content=true per item
-static constexpr size_t kFetchContentTrunc = 4000;      // page markdown
+static constexpr size_t kSearchItemChars = 1200;    // one result entry
+static constexpr size_t kSearchTotalChars = 6000;   // one web_search call
+static constexpr size_t kSearchContentTrunc = 2000; // need_content=true per item
+static constexpr size_t kFetchContentTrunc = 4000;  // page markdown
 
 // Cut to at most maxBytes without splitting a UTF-8 sequence.
 static std::string utf8Head(const std::string& s, size_t maxBytes) {
     if (s.size() <= maxBytes) return s;
     size_t n = maxBytes;
-    while (n > 0 && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80) --n;
+    while (n > 0 && (static_cast<unsigned char>(s[n]) & 0xC0) == 0x80)
+        --n;
     return s.substr(0, n);
 }
 

@@ -21,7 +21,9 @@ using namespace ftxui;
 namespace mcp_view {
 namespace {
 
-std::vector<McpServerState> rows(TuiApp& app) { return app.mcpServers(); }
+std::vector<McpServerState> rows(TuiApp& app) {
+    return app.mcpServers();
+}
 
 std::string selectedName(const std::vector<McpServerState>& list, int index) {
     if (index < 0 || index >= static_cast<int>(list.size())) return std::string();

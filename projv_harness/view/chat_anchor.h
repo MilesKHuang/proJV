@@ -29,7 +29,7 @@ struct Row {
 
 // What the reader is looking at: which row starts the viewport, and the pixel inside it.
 struct Anchor {
-    int index = 0;   // -1 = the list was empty
+    int index = 0;       // -1 = the list was empty
     float within = 0.0f; // 0 .. row.h
 };
 

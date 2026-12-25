@@ -424,8 +424,8 @@ void draw(App& app, const layout::Rect& chat) {
     // streaming / running / in-progress state fields. A theme switch only changes
     // these uniforms.
     const ui::Palette p = ui::palette();
-    const ImU32 c0 = studio_theme::mix(p.window, studio_theme::field(&ThemeColors::phaseStreaming),
-                                       0.55f);
+    const ImU32 c0 =
+        studio_theme::mix(p.window, studio_theme::field(&ThemeColors::phaseStreaming), 0.55f);
     const ImU32 c1 =
         studio_theme::mix(p.surface, studio_theme::field(&ThemeColors::statusRunning), 0.50f);
     const ImU32 c2 =
@@ -473,9 +473,9 @@ void draw(App& app, const layout::Rect& chat) {
     if (app.busy()) alpha *= 1.10f;
     alpha = std::min(alpha, 0.14f);
     const ImU32 tint = IM_COL32(255, 255, 255, static_cast<int>(alpha * 255.0f + 0.5f));
-    ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(g.tex),
-                                         ImVec2(chat.x, chat.y), ImVec2(chat.right(), chat.bottom()),
-                                         ImVec2(0.0f, 1.0f), ImVec2(1.0f, 0.0f), tint);
+    ImGui::GetWindowDrawList()->AddImage(static_cast<ImTextureID>(g.tex), ImVec2(chat.x, chat.y),
+                                         ImVec2(chat.right(), chat.bottom()), ImVec2(0.0f, 1.0f),
+                                         ImVec2(1.0f, 0.0f), tint);
 }
 
 void shutdown() {

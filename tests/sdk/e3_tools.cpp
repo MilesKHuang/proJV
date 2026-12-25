@@ -24,8 +24,7 @@ std::string newestDb(const std::filesystem::path& dir) {
     std::string newest;
     std::error_code ec;
     for (const auto& e : std::filesystem::directory_iterator(dir, ec))
-        if (e.is_regular_file(ec) && e.path().extension() == ".db" &&
-            e.path().string() > newest)
+        if (e.is_regular_file(ec) && e.path().extension() == ".db" && e.path().string() > newest)
             newest = e.path().string();
     return newest;
 }
@@ -53,8 +52,7 @@ int main(int argc, char** argv) {
     else
         cfg.testResponder = askClock;
     cfg.customTools.push_back(
-        {"get_local_time", "Return the current local time.", {},
-         [&calls](const std::string&) {
+        {"get_local_time", "Return the current local time.", {}, [&calls](const std::string&) {
              ++calls;
              return std::string("2026-01-01 00:00");
          }});

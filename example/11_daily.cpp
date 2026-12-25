@@ -34,6 +34,6 @@ int main(int argc, char** argv) {
         std::printf("[daily] due: %s\n  would submit: %.90s...\n", task.id.c_str(),
                     task.submission.c_str());
     };
-    daily.setClock(2026, 12, 11, 9, 0);  // a fixed moment, so this runs any hour
+    daily.setClock(2026, 12, 11, 9, 0); // a fixed moment, so this runs any hour
     std::printf("%d task(s) due; files under %s\n", daily.pollOnce(0), daily.root().c_str());
 }

@@ -15,7 +15,6 @@
 #include "platform/fs_compat.h"
 #include <future>
 
-
 namespace projv {
 
 namespace {
@@ -165,13 +164,15 @@ bool Harness::use(const CustomTool& tool) {
     Engine::CustomTool c;
     c.def.name = tool.name;
     c.def.description = tool.description;
-    for (const ToolParam& p : tool.parameters) c.def.parameters.push_back(toEngine(p));
+    for (const ToolParam& p : tool.parameters)
+        c.def.parameters.push_back(toEngine(p));
     c.run = tool.run;
     impl_->rt.addCustomTool(c);
     return true;
 }
 
-std::vector<SquadInfo> Harness::listSquads() const {    std::vector<SquadInfo> out;
+std::vector<SquadInfo> Harness::listSquads() const {
+    std::vector<SquadInfo> out;
     if (!impl_->ok) return out;
     const std::string dir = impl_->rt.squadsDir();
     if (dir.empty()) return out;

@@ -35,5 +35,6 @@ int main(int argc, char** argv) {
         return projv::ApprovalAnswer::Always; // Once = this time, Deny = never
     };
     h.ask("delete a.txt twice");
-    for (const std::string& cmd : h.grants()) std::printf("   remember: %s\n", cmd.c_str());
+    for (const std::string& cmd : h.grants())
+        std::printf("   remember: %s\n", cmd.c_str());
 }

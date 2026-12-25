@@ -476,7 +476,10 @@ class App {
     const std::string& modal() const { return modal_; }
     int debugKeys() const { return debugKeys_; }
     void openModal(const std::string& name);
-    void closeModal() { modal_ = "none"; previewPath_.clear(); }
+    void closeModal() {
+        modal_ = "none";
+        previewPath_.clear();
+    }
     ConfigForm& configForm() { return form_; }
     // The form buffer behind a config row, keyed by the row's LABEL. Numbers shift
     // the day a row is inserted above one of them -- which is exactly how the
@@ -710,19 +713,19 @@ class App {
     struct VoiceJob {
         std::atomic<bool> done{false};
         std::atomic<bool> cancel{false};
-        bool ok = false;      // written by the worker before `done`
+        bool ok = false; // written by the worker before `done`
         unsigned gen = 0;
-        std::string text;     // written by the worker before `done`
-        std::string error;    // written by the worker before `done`
+        std::string text;  // written by the worker before `done`
+        std::string error; // written by the worker before `done`
         std::thread thread;
     };
     VoiceState voice_ = VoiceState::Idle;
     std::atomic<unsigned> voiceGen_{0};
     std::vector<std::shared_ptr<VoiceJob>> voiceJobs_; // in flight, joined once done
-    long long voiceStartMs_ = 0;  // <0: demo Recording (frozen timer)
-    long long voiceElapsedMs_ = 0; // the frozen timer of a demo overlay
-    int voicePane_ = -1;           // the pane the recording started in (result target)
-    bool voiceDaily_ = false;      // the recording started in the Daily view
+    long long voiceStartMs_ = 0;                       // <0: demo Recording (frozen timer)
+    long long voiceElapsedMs_ = 0;                     // the frozen timer of a demo overlay
+    int voicePane_ = -1;      // the pane the recording started in (result target)
+    bool voiceDaily_ = false; // the recording started in the Daily view
     void voicePoll();
     void voiceJoin();
     void voiceAppendText(const std::string& text, bool* fellBack);

@@ -3,7 +3,6 @@
 #include <cctype>
 #include "platform/fs_compat.h"
 
-
 const char* const kWorkspaceViolationPrefix = "__WORKSPACE_VIOLATION__:";
 
 namespace {
@@ -151,7 +150,7 @@ std::string ToolPaths::resolve(const std::string& rawPath, bool forWrite,
     }
     // A turn that declared `mayWrite = false` (a read-only helper, a research lane):
     // the boundary itself refuses the write, so the promise does not depend on which
-    // tools the caller happened to whitelist (design "Agent 工厂化", §5.5 and Phase 7).
+    // tools the caller happened to whitelist (design "Agent factory", §5.5 and Phase 7).
     if (forWrite && readOnlyTurn()) {
         return std::string(kWorkspaceViolationPrefix) + " Path '" + rawPath +
                "' cannot be written: this turn is read-only."

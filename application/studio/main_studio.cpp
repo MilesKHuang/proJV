@@ -93,7 +93,8 @@ struct ShotArgs {
     std::string voice;          // --demo-voice recording|transcribing: the voice overlay
     bool palette = false;       // the visual system panel: theme cards over the editor
     bool paletteEditor = false; // the same panel, on its colour-editing layer
-    bool frameStats = false;    // --frame-stats: write ms/frame beside the screenshot, and nowhere else
+    bool frameStats =
+        false; // --frame-stats: write ms/frame beside the screenshot, and nowhere else
 };
 
 ShotArgs shotWanted(int argc, char** argv) {
@@ -293,8 +294,8 @@ LRESULT WINAPI wndProc(HWND hwnd, UINT msg, WPARAM w, LPARAM l) {
             if (len == 0) continue;
             std::wstring wpath(len + 1, L'\0');
             DragQueryFileW(drop, i, &wpath[0], len + 1);
-            const int bytes = WideCharToMultiByte(CP_UTF8, 0, wpath.c_str(), -1, nullptr, 0,
-                                                  nullptr, nullptr);
+            const int bytes =
+                WideCharToMultiByte(CP_UTF8, 0, wpath.c_str(), -1, nullptr, 0, nullptr, nullptr);
             if (bytes <= 1) continue;
             std::string utf8(static_cast<size_t>(bytes - 1), '\0');
             WideCharToMultiByte(CP_UTF8, 0, wpath.c_str(), -1, &utf8[0], bytes, nullptr, nullptr);
@@ -481,12 +482,11 @@ int runStudio(int argc, char** argv) {
     // off for the same reason: a user's real desk must not decide the bytes of an
     // acceptance artifact, and such a run must not overwrite that desk. `--demo-*`
     // without --screenshot is one too: it used to restore and overwrite the real desk.
-    const bool oneShot = dumpOnly || !shot.path.empty() || shot.demo || shot.sleep ||
-                         shot.agents || shot.todo || shot.task || shot.composer ||
-                         shot.insert || shot.palette || shot.paletteEditor ||
-                         shot.streamEvery > 0 || !shot.tab.empty() || shot.wish >= 0 ||
-                         !shot.squad.empty() || shot.attachments || shot.preview ||
-                         !shot.voice.empty();
+    const bool oneShot = dumpOnly || !shot.path.empty() || shot.demo || shot.sleep || shot.agents ||
+                         shot.todo || shot.task || shot.composer || shot.insert || shot.palette ||
+                         shot.paletteEditor || shot.streamEvery > 0 || !shot.tab.empty() ||
+                         shot.wish >= 0 || !shot.squad.empty() || shot.attachments ||
+                         shot.preview || !shot.voice.empty();
     if (oneShot) {
         app.setDailyScheduleEnabled(false);
         app.setStatePersistenceEnabled(false);
@@ -519,8 +519,10 @@ int runStudio(int argc, char** argv) {
     if (shot.todo) app.demoTodo();
     if (shot.task) app.demoTask();
     // Which page of the left column the picture shows (the default is Sessions).
-    if (shot.tab == "files") app.setLeftTab(studio::LeftTab::Files);
-    else if (shot.tab == "sessions") app.setLeftTab(studio::LeftTab::Sessions);
+    if (shot.tab == "files")
+        app.setLeftTab(studio::LeftTab::Files);
+    else if (shot.tab == "sessions")
+        app.setLeftTab(studio::LeftTab::Sessions);
     if (shot.insert) app.setDemoInsert(true);
     if (shot.attachments) app.demoAttachments(shot.preview);
     if (!shot.voice.empty()) app.demoVoice(shot.voice);
@@ -550,7 +552,7 @@ int runStudio(int argc, char** argv) {
         } else {
             std::fprintf(stderr, "cannot write %s\n", dumpPath.c_str());
         }
-    app.shutdown();
+        app.shutdown();
         return 0;
     }
 
@@ -561,7 +563,7 @@ int runStudio(int argc, char** argv) {
     ImGui_ImplWin32_EnableDpiAwareness();
     if (!createWindow(L"proJV (studio)")) {
         std::fputs("proJV studio: cannot create the window / GL context\n", stderr);
-    app.shutdown();
+        app.shutdown();
         return 1;
     }
     if (!shot.path.empty()) {
@@ -761,9 +763,9 @@ int runStudio(int argc, char** argv) {
         }
 
         ++frameMsCount;
-        frameMsTotal += std::chrono::duration<double, std::milli>(
-                            std::chrono::steady_clock::now() - frameStart)
-                            .count();
+        frameMsTotal +=
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - frameStart)
+                .count();
         // The turn thread posts nothing, so the loop redraws on its own deadline and
         // picks up streamed text without an event to wait for.
         nextFrame += std::chrono::milliseconds(kFrameBudgetMs);
@@ -778,8 +780,8 @@ int runStudio(int argc, char** argv) {
     // measurement is written beside the screenshot, same name, .frame.txt. A run that did not
     // ask for a measurement must not leave a file behind.
     if (shot.frameStats && frameMsCount > 0) {
-        const std::string out = shot.path.empty() ? std::string("frame_cost.txt")
-                                                  : (shot.path + ".frame.txt");
+        const std::string out =
+            shot.path.empty() ? std::string("frame_cost.txt") : (shot.path + ".frame.txt");
         if (FILE* f = std::fopen(out.c_str(), "wb")) {
             std::fprintf(f, "frames %d\nms_per_frame %.3f\n", frameMsCount,
                          frameMsTotal / frameMsCount);

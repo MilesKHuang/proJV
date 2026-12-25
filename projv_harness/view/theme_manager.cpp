@@ -6,7 +6,6 @@
 #include <fstream>
 #include <sstream>
 
-
 const char* ThemeManager::builtinName0 = "Obsidian";
 const char* ThemeManager::builtinName1 = "Light";
 

@@ -114,7 +114,9 @@ bool Harness::openSession(const std::string& dbPath) {
     return impl_->rt.useSessionFile(dbPath);
 }
 
-bool Harness::canUndo() const { return impl_->ok && impl_->rt.snapshotsAvailable(); }
+bool Harness::canUndo() const {
+    return impl_->ok && impl_->rt.snapshotsAvailable();
+}
 
 int Harness::turns() const {
     std::lock_guard<std::mutex> lk(impl_->mutex);
@@ -137,7 +139,10 @@ void Harness::clearGrants() {
     }
 }
 
-HarnessState Harness::state() const { return snapshotOf(impl_->rt); }std::vector<TaskState> Harness::tasks() const {
+HarnessState Harness::state() const {
+    return snapshotOf(impl_->rt);
+}
+std::vector<TaskState> Harness::tasks() const {
     std::vector<TaskState> out;
     if (!impl_->ok) return out;
     for (const bg_task::Snapshot& s : impl_->rt.taskSnapshots()) {
@@ -213,7 +218,8 @@ TodoView Harness::todo() const {
     const TodoData d = impl_->rt.copyTodoData();
     out.pending = d.pendingTodo;
     out.briefs = d.pendingBriefs;
-    for (const std::string& line : d.overviewSummary) out.overview += line + "\n";
+    for (const std::string& line : d.overviewSummary)
+        out.overview += line + "\n";
     return out;
 }
 
@@ -243,7 +249,9 @@ std::vector<SquadAgentState> Harness::squadAgents() const {
     return out;
 }
 
-std::string Harness::squadStatus() const { return impl_->rt.squadStatus(); }
+std::string Harness::squadStatus() const {
+    return impl_->rt.squadStatus();
+}
 
 SquadRunView Harness::squadRun() const {
     SquadRunView out;
@@ -256,7 +264,9 @@ SquadRunView Harness::squadRun() const {
     return out;
 }
 
-std::vector<std::string> Harness::installedSquads() const { return impl_->rt.installedSquads(); }
+std::vector<std::string> Harness::installedSquads() const {
+    return impl_->rt.installedSquads();
+}
 
 std::vector<McpServerState> Harness::mcpServers() const {
     std::vector<McpServerState> out;
@@ -326,7 +336,8 @@ bool Harness::setApprovalMode(ApprovalMode mode) {
 std::vector<std::string> Harness::models() const {
     std::vector<std::string> out;
     if (!impl_->ok) return out;
-    for (const ModelInfo& m : impl_->rt.getAvailableModels()) out.push_back(m.id);
+    for (const ModelInfo& m : impl_->rt.getAvailableModels())
+        out.push_back(m.id);
     return out;
 }
 
@@ -334,7 +345,9 @@ void Harness::refreshModels() {
     if (impl_->ok) impl_->rt.refreshModels();
 }
 
-bool Harness::modelsLoading() const { return impl_->ok && impl_->rt.modelsLoading(); }
+bool Harness::modelsLoading() const {
+    return impl_->ok && impl_->rt.modelsLoading();
+}
 
 std::vector<std::string> readGrantFile(const std::string& path) {
     std::vector<std::string> out;
@@ -343,7 +356,8 @@ std::vector<std::string> readGrantFile(const std::string& path) {
     if (!in) return out;
     std::string line;
     while (std::getline(in, line)) {
-        while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+            line.pop_back();
         if (!line.empty()) out.push_back(line);
     }
     return out;

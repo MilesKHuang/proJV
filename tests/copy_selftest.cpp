@@ -194,8 +194,8 @@ int main() {
     ImGui::GetPlatformIO().Platform_SetClipboardTextFn = setClipboard;
     std::printf("faces: %s\n", g_cjkGlyphReady ? "mono + CJK" : "default (no CJK face found)");
 
-    // 1 + 2. A mixed Latin/CJK line: "Hi 中文 AB" (2 ASCII, space, 2 CJK, space, 2
-    // ASCII). Dragging from column 3 to column 5 must copy exactly 中文; the OLD
+    // 1 + 2. A mixed Latin/CJK line: "Hi <2 CJK> AB" (2 ASCII, space, 2 CJK, space, 2
+    // ASCII). Dragging from column 3 to column 5 must copy exactly the 2 CJK chars; the OLD
     // model ("2 x width('M')" per CJK) put the caret a couple of characters off, so
     // the highlight and the copy disagreed.
     {
@@ -206,23 +206,23 @@ int main() {
         if (!lines.empty()) {
             const auto& ln = lines[0];
             // With a real CJK face, prove the premise of the fix: a Chinese glyph is
-            // NOT two Latin cells. "H" advances by a Latin width, 中 by its own; if
+            // NOT two Latin cells. "H" advances by a Latin width, the CJK glyph by its own; if
             // they happened to be exactly 2:1 the old model would not have drifted,
             // and it always does.
             if (g_cjkGlyphReady && ln.charX.size() >= 5) {
                 const float latin = ln.charX[1] - ln.charX[0];  // H -> i
-                const float cjkAdv = ln.charX[4] - ln.charX[3]; // 中 -> 文
+                const float cjkAdv = ln.charX[4] - ln.charX[3]; // CJK glyph 1 -> glyph 2
                 check(cjkAdv > latin * 2.05f || cjkAdv < latin * 1.95f,
                       "a CJK advance is not exactly 2 Latin cells (the old model's premise fails)",
                       "latin=" + std::to_string(latin) + " cjk=" + std::to_string(cjkAdv));
             }
-            const float x0 = pxOnCol(ln, 3); // inside 中
-            const float x1 = pxOnCol(ln, 5); // end of 文
+            const float x0 = pxOnCol(ln, 3); // inside the first CJK glyph
+            const float x1 = pxOnCol(ln, 5); // end of the second CJK glyph
             const float y = midY(ln);
             dragAndCopy(io, surface, body, x0, y, x1, y);
 
-            const std::string expect = "\xe4\xb8\xad\xe6\x96\x87"; // 中文
-            check(g_copied == expect, "drag over 中文 copies exactly 中文",
+            const std::string expect = "\xe4\xb8\xad\xe6\x96\x87"; // the 2 CJK chars
+            check(g_copied == expect, "drag over the 2 CJK chars copies exactly them",
                   "got [" + g_copied + "], expected [" + expect + "]");
             check(surface.selectedText() == g_copied,
                   "clipboard equals the selection's own text (highlight == copy)");
@@ -241,8 +241,8 @@ int main() {
             const float midLeft = ln.x0 + ln.charX[3];
             const float midRight = ln.x0 + ln.charX[4];
             check(x0 >= midLeft - 1.0f && x0 <= midRight + 1.0f,
-                  "the drag started on the first selected glyph (中)",
-                  "x0=" + std::to_string(x0) + " 中=[" + std::to_string(midLeft) + "," +
+                  "the drag started on the first selected glyph (CJK glyph 1)",
+                  "x0=" + std::to_string(x0) + " cjk=[" + std::to_string(midLeft) + "," +
                       std::to_string(midRight) + "]");
         }
     }
@@ -254,13 +254,13 @@ int main() {
         const Lines lines = frame(io, surface, body, nullptr);
         if (!lines.empty()) {
             const auto& ln = lines[0];
-            const float x0 = pxOnCol(ln, 3); // inside 中
-            const float x1 = pxOnCol(ln, 5); // end of 文
+            const float x0 = pxOnCol(ln, 3); // inside the first CJK glyph
+            const float x1 = pxOnCol(ln, 5); // end of the second CJK glyph
             const float y = midY(ln);
             // Start on the RIGHT and drag LEFT.
             dragAndCopy(io, surface, body, x1, y, x0, y);
             const std::string expect = "\xe4\xb8\xad\xe6\x96\x87";
-            check(g_copied == expect, "a backwards drag copies the same 中文 forward",
+            check(g_copied == expect, "a backwards drag copies the same 2 CJK chars forward",
                   "got [" + g_copied + "], expected [" + expect + "]");
         }
     }

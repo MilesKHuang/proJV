@@ -360,8 +360,8 @@ struct HarnessState {
     std::string activity; // the one-line thing happening now (tool name, "Ready", ...)
     int promptTokens = 0;
     int completionTokens = 0;
-    int todoOpen = 0;    // items still open in the checklist
-    int todoTotal = 0;   // items on the checklist at all
+    int todoOpen = 0;  // items still open in the checklist
+    int todoTotal = 0; // items on the checklist at all
     bool wishActive = false;
     bool busy = false;
     // The strings a status line paints. They are here, not derived by the host, because the
@@ -395,8 +395,8 @@ struct TaskState {
 
 // One saved session, newest first (design 02, 3.5).
 struct SessionEntry {
-    std::string path;    // the database file
-    std::string title;   // the database's title, may be empty
+    std::string path;        // the database file
+    std::string title;       // the database's title, may be empty
     long long updatedAt = 0; // unix seconds, for a sort the host can trust
 };
 
@@ -404,14 +404,14 @@ struct SessionEntry {
 // to render a conversation without touching the engine's types: it is a copy of the row,
 // not a reference to it, so a host that keeps a list cannot be broken by the next turn.
 struct ChatItem {
-    long long id = 0;       // database row id, stable across a reload
-    std::string role;       // user | assistant | tool | system
-    std::string text;       // content
-    std::string name;       // tool name (role == tool)
-    std::string toolCallId; // pairs a tool row with its call
-    std::string reasoning;  // assistant reasoning, may be empty
-    std::string diff;       // unified diff of a write, may be empty
-    std::string squadRunId; // groups a squad's rows into one block
+    long long id = 0;                // database row id, stable across a reload
+    std::string role;                // user | assistant | tool | system
+    std::string text;                // content
+    std::string name;                // tool name (role == tool)
+    std::string toolCallId;          // pairs a tool row with its call
+    std::string reasoning;           // assistant reasoning, may be empty
+    std::string diff;                // unified diff of a write, may be empty
+    std::string squadRunId;          // groups a squad's rows into one block
     std::vector<ScriptedCall> calls; // the assistant row's tool calls
     // An attached image, as the row carries it: path, mime, and the data URL a renderer
     // needs. Dropping these made an attached image vanish from the transcript.
@@ -447,9 +447,9 @@ struct PendingApproval {
 // The checklist, as a host draws it (design 02, 3.6): the markdown body plus what the
 // engine remembers about it. Small on purpose -- the dock shows three lines, not a model.
 struct TodoView {
-    std::string pending;                 // the checklist markdown, "" when none
-    std::vector<std::string> briefs;     // one line per completed step
-    std::string overview;                // archived work, for the panel
+    std::string pending;             // the checklist markdown, "" when none
+    std::vector<std::string> briefs; // one line per completed step
+    std::string overview;            // archived work, for the panel
 };
 
 // One squad agent's row in the dock.
@@ -469,9 +469,9 @@ struct SquadAgentState {
 // One session runs at most one squad at a time, so this is the current run, not history.
 struct SquadRunView {
     bool running = false;
-    std::string name;   // installed squad folder name ("bigbang")
-    std::string topic;  // the topic this run was started with
-    std::string runId;  // "squad-<epoch-ms>", the id on the run's messages
+    std::string name;  // installed squad folder name ("bigbang")
+    std::string topic; // the topic this run was started with
+    std::string runId; // "squad-<epoch-ms>", the id on the run's messages
 };
 
 // One MCP server, for the settings dialog.
@@ -489,7 +489,6 @@ struct McpServerState {
     std::string connState; // connecting | ready | failed | stopped
     std::string lastError;
 };
-
 
 // One session: one workspace, one agent, one tool table, one serialized turn queue.
 // Not copyable, not movable: it owns a worker thread and a platform process runner.

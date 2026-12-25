@@ -26,7 +26,8 @@ int main(int argc, char** argv) {
 
     const std::string answer = h.ask("Hello proJV");
     t.check(!answer.empty(), "ask() returns text");
-    if (argc == 1) t.check(answer.find("Hello proJV") != std::string::npos, "the question reached the turn");
+    if (argc == 1)
+        t.check(answer.find("Hello proJV") != std::string::npos, "the question reached the turn");
 
     // W1: ask() is not submit(). "/compress" is a command there and a question here.
     const std::string slash = h.ask("/compress");

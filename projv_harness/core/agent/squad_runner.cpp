@@ -330,7 +330,7 @@ void SquadRunner::loadAgents() {
         // Forgetting it here made every role call the API with an empty key (401).
         auto client = std::make_unique<DeepSeekClient>();
         client->setConfig(cfg_);
-        // Every role gets its OWN table (design "Agent 工厂化", Phase 1). They used to
+        // Every role gets its OWN table (design "Agent factory", Phase 1). They used to
         // share the session's, so each worker's constructor re-registered
         // update_todo/wish_decide on it -- the last worker won -- and the same table
         // was written by every lane during construction.
@@ -369,13 +369,13 @@ void SquadRunner::loadAgents() {
         spec.toolDefs = defs;
         spec.defaultMaxIters = config_.maxToolIters;
         spec.reportProtocol = true;
-        // The worker's boundary is the session's (design "Agent 工厂化", §5.2.1): the
+        // The worker's boundary is the session's (design "Agent factory", 5.2.1): the
         // spec carries it, so the tools registered below enforce the same roots the
         // session does, and `Agent::setWorkspacePath` names the right folder.
         spec.workspace = childPaths_.workspace();
         for (const ToolRoot& r : childPaths_.roots())
             if (!r.path.empty() && r.path != spec.workspace) spec.extraRoots.push_back(r.path);
-        // This worker runs its own child processes (design §5.2.2): one agent's cancel
+        // This worker runs its own child processes (design 5.2.2): one agent's cancel
         // must not reach another agent's shell.
         spec.ownsProcess = childTools_ != nullptr;
         const agent_archetype::ToolBuilders builders =
@@ -430,7 +430,7 @@ void SquadRunner::loadAgents() {
                         auto j = nlohmann::json::parse(args);
                         id = j.value("agent_id", std::string(""));
                         msg = j.value("message", std::string(""));
-                        // Structured dispatch (design "Agent 工厂化", §5.5): the
+                        // Structured dispatch (design "Agent factory", 5.5): the
                         // dispatcher may name the files this worker is allowed to
                         // write. Absent means "the whole workspace", as before.
                         if (j.contains("files") && j["files"].is_array())

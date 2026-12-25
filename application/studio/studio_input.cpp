@@ -106,9 +106,9 @@ void drawPrompt(App& app, const Frame& f) {
     // The mic sits at the right end of the field row (design 06, part 3): the text
     // field gives up exactly that much width so the two never overlap.
     const float micSide = m.controlH;
-    const layout::Rect micBox{f.composerText.right() - micSide,
-                              f.composerText.y + std::max(0.0f, (f.composerText.h - micSide) * 0.5f),
-                              micSide, micSide};
+    const layout::Rect micBox{
+        f.composerText.right() - micSide,
+        f.composerText.y + std::max(0.0f, (f.composerText.h - micSide) * 0.5f), micSide, micSide};
     // The mic button is the whole control (no overlay): while recording it shows a
     // stop square with the elapsed time beside it, while transcribing a spinner.
     const App::VoiceState vsNow = app.voiceState();
@@ -121,10 +121,9 @@ void drawPrompt(App& app, const Frame& f) {
     } else if (vsNow == App::VoiceState::Transcribing) {
         voiceTag = "transcribing";
     }
-    const float voiceTagW = voiceTag.empty()
-                                ? 0.0f
-                                : ui::measure(m, voiceTag, Type::Small, false) +
-                                      tokens::spacePx(m, Space::Xs);
+    const float voiceTagW = voiceTag.empty() ? 0.0f
+                                             : ui::measure(m, voiceTag, Type::Small, false) +
+                                                   tokens::spacePx(m, Space::Xs);
     layout::Rect fieldBox = f.composerText;
     fieldBox.w = std::max(1.0f, fieldBox.w - micSide - tokens::spacePx(m, Space::Xs) - voiceTagW);
     const float radius = tokens::radiusPx(m, Radius::Md);
@@ -160,10 +159,9 @@ void drawPrompt(App& app, const Frame& f) {
     // every one of them need two clicks.
     const bool overOverlay = overRect(f.chatRail) || overRect(f.agentStrip) || overRect(bar) ||
                              overRect(f.composerAttach) || overRect(micBox);
-    const bool clickUnclaimed = !modalOpen && ImGui::IsMouseClicked(ImGuiMouseButton_Left) &&
-                                !ImGui::IsAnyItemActive() &&
-                                ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) &&
-                                !overOverlay;
+    const bool clickUnclaimed =
+        !modalOpen && ImGui::IsMouseClicked(ImGuiMouseButton_Left) && !ImGui::IsAnyItemActive() &&
+        ImGui::IsWindowHovered(ImGuiHoveredFlags_ChildWindows) && !overOverlay;
     bool barClicked = false;
 
     // ---- the control strip ------------------------------------------------
@@ -336,9 +334,7 @@ void drawPrompt(App& app, const Frame& f) {
         float ax = att.x;
         int shown = 0;
         const std::vector<view_model::Pill>& items = app.attachments();
-        auto tip = [](const view_model::Pill& a) {
-            return "full path: " + a.target;
-        };
+        auto tip = [](const view_model::Pill& a) { return "full path: " + a.target; };
         for (size_t i = 0; i < items.size(); ++i) {
             const view_model::Pill& a = items[i];
             const bool image = a.kind == "image";
@@ -359,8 +355,8 @@ void drawPrompt(App& app, const Frame& f) {
                 ui::icon(m, art, actions::Icon::File, p.textDim);
             }
             const layout::Rect lab{art.right() + padA, box.y, labelW, box.h};
-            ui::textAt(m, lab, ui::fitLine(m, a.label, labelW, Type::Small, false), p.text, Type::Small,
-                       false, 0.0f, 0.5f);
+            ui::textAt(m, lab, ui::fitLine(m, a.label, labelW, Type::Small, false), p.text,
+                       Type::Small, false, 0.0f, 0.5f);
             // The open-preview hit area covers thumbnail + name; only an image opens.
             const layout::Rect openBox{box.x, box.y, lab.right() - box.x, box.h};
             if (image) {
@@ -418,7 +414,8 @@ void drawPrompt(App& app, const Frame& f) {
             ImGui::InvisibleButton("##more", ImVec2(mb.w, mb.h));
             if (ImGui::IsItemHovered()) {
                 std::string all;
-                for (const auto& a : items) all += (all.empty() ? "" : "\n") + a.target;
+                for (const auto& a : items)
+                    all += (all.empty() ? "" : "\n") + a.target;
                 ImGui::SetTooltip("%s", all.c_str());
             }
             ui::popWidgetId();
@@ -434,10 +431,10 @@ void drawPrompt(App& app, const Frame& f) {
         const bool rec = vs == App::VoiceState::Recording;
         const bool trans = vs == App::VoiceState::Transcribing;
         const char* tip =
-            rec ? "recording -- click to stop (Esc cancels)"
-                : trans ? "transcribing -- click to cancel"
-                        : "voice input: click, speak, click again -- the recording is uploaded to "
-                          "DeepSeek and billed by audio length";
+            rec     ? "recording -- click to stop (Esc cancels)"
+            : trans ? "transcribing -- click to cancel"
+                    : "voice input: click, speak, click again -- the recording is uploaded to "
+                      "DeepSeek and billed by audio length";
         if (!voiceTag.empty()) {
             const float tagW = voiceTagW - tokens::spacePx(m, Space::Xs);
             ui::textAt(m, layout::Rect{micBox.x - voiceTagW, micBox.y, tagW, micBox.h}, voiceTag,

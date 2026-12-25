@@ -18,11 +18,16 @@ bool validUtf8(const std::string& s) {
     while (i < s.size()) {
         const unsigned char c = static_cast<unsigned char>(s[i]);
         size_t n = 0;
-        if (c < 0x80) n = 1;
-        else if ((c & 0xE0) == 0xC0) n = 2;
-        else if ((c & 0xF0) == 0xE0) n = 3;
-        else if ((c & 0xF8) == 0xF0) n = 4;
-        else return false;
+        if (c < 0x80)
+            n = 1;
+        else if ((c & 0xE0) == 0xC0)
+            n = 2;
+        else if ((c & 0xF0) == 0xE0)
+            n = 3;
+        else if ((c & 0xF8) == 0xF0)
+            n = 4;
+        else
+            return false;
         if (i + n > s.size()) return false;
         for (size_t k = 1; k < n; ++k)
             if ((static_cast<unsigned char>(s[i + k]) & 0xC0) != 0x80) return false;
@@ -39,13 +44,14 @@ TEST_CASE("toolArgsHead: a short string is returned untouched") {
 
 TEST_CASE("toolArgsHead: cutting a CJK argument never splits a character") {
     std::string args = "{\"q\":\"";
-    for (int i = 0; i < 200; ++i) args += "\xE4\xB8\xAD"; // "中" x200, 3 bytes each
+    for (int i = 0; i < 200; ++i)
+        args += "\xE4\xB8\xAD"; // U+4E2D x200, 3 bytes each
     for (size_t head = 400; head <= 406; ++head) {
         const std::string h = events::toolArgsHead(args, head);
         const size_t cut = h.find(" ...");
         REQUIRE(cut != std::string::npos);
         CHECK(cut <= head);
-        CHECK(head - cut <= 3);                      // backed off at most one character
+        CHECK(head - cut <= 3); // backed off at most one character
         CHECK(validUtf8(h.substr(0, cut)));
         CHECK(h.find("chars)") != std::string::npos);
     }
@@ -53,7 +59,8 @@ TEST_CASE("toolArgsHead: cutting a CJK argument never splits a character") {
 
 TEST_CASE("toolArgsHead: the head stays serialisable after a cut") {
     std::string args = "{\"q\":\"";
-    for (int i = 0; i < 200; ++i) args += "\xE4\xB8\xAD";
+    for (int i = 0; i < 200; ++i)
+        args += "\xE4\xB8\xAD";
     events::Event e(events::Kind::ToolCall, 1);
     e.name = "web_search";
     e.text = events::toolArgsHead(args, 401);

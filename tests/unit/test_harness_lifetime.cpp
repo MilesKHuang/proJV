@@ -6,8 +6,8 @@
 // sdk.h, so the implicit destruction order destroyed them first and ~Impl only
 // joined the worker afterwards. A turn still finishing then called a destroyed
 // std::function. The Android demo hit exactly that (SIGSEGV inside the onEvent
-// lambda) when closing a harness while the model was in a tool call: "定位"
-// closed the Places harness mid-turn.
+// lambda) when closing a harness while the model was in a tool call: the "Places"
+// app closed its harness mid-turn.
 //
 // The test: start a turn whose scripted reply takes a moment, destroy the
 // harness while it is running, and require that the worker was joined before

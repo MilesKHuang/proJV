@@ -35,10 +35,11 @@ std::wstring widen(const std::string& utf8) {
 // The system's own sentence for one ShellExecute error code, without the trailing CRLF.
 std::string systemError(DWORD code) {
     wchar_t* buf = nullptr;
-    const DWORD len = FormatMessageW(
-        FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-        nullptr, code, 0, reinterpret_cast<LPWSTR>(&buf), 0, nullptr);
-    std::wstring msg = (len > 0 && buf) ? std::wstring(buf, len) : L"the system refused the request";
+    const DWORD len = FormatMessageW(FORMAT_MESSAGE_ALLOCATE_BUFFER | FORMAT_MESSAGE_FROM_SYSTEM |
+                                         FORMAT_MESSAGE_IGNORE_INSERTS,
+                                     nullptr, code, 0, reinterpret_cast<LPWSTR>(&buf), 0, nullptr);
+    std::wstring msg =
+        (len > 0 && buf) ? std::wstring(buf, len) : L"the system refused the request";
     if (buf) LocalFree(buf);
     while (!msg.empty() && (msg.back() == L'\r' || msg.back() == L'\n' || msg.back() == L' '))
         msg.pop_back();

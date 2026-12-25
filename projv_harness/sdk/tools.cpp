@@ -71,7 +71,7 @@ struct HelperCancel {
     }
 };
 
-// One task of a fan-out batch (design "Agent 工厂化", §4: `readonly_agent` is gone).
+// One task of a fan-out batch (design "Agent factory", §4: `readonly_agent` is gone).
 // What the deleted wrapper did is three lines of factory call plus the forwarding
 // builder: the helper gets its OWN table and boundary, its tools are the session's
 // implementations, and it is read-only by spec, not by convention.
@@ -115,10 +115,10 @@ std::string askReadOnly(DeepSeekClient& client, ToolRegistry& session, const Too
 // The capability tools -- the ones that touch files, processes and the web. One
 // implementation, two callers: the session's own table (with the session's paths and
 // runner), and each squad worker's private table (with that worker's paths and ITS
-// runner, design "Agent 工厂化" §5.2.2). Registering them twice from two places is how
+// runner, design "Agent factory" §5.2.2). Registering them twice from two places is how
 // the two tables would drift.
 void Engine::registerCapabilityTools(ToolRegistry& reg, const ToolPaths& paths,
-                                             IProcessRunner* runner) {
+                                     IProcessRunner* runner) {
     // BuiltinTools::NoShell keeps every tool that works in-process and drops the
     // ones that need a child process: exec_shell and task_output (a background
     // task IS a shell), and format_file (it runs clang-format). This is the dial

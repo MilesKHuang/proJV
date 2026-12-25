@@ -554,7 +554,7 @@ bool Engine::runSquadBlocking(const std::string& name, const std::string& topic,
     auto runner =
         std::make_shared<SquadRunner>(config_, &tools_, cbs, buildSharedContext(), squadsDir_);
     runner->setCancelProbe([this]() { return tools_.isCancelled(); });
-    // Each role is a real process owner (design "Agent 工厂化", §5.2.2): the runtime is
+    // Each role is a real process owner (design "Agent factory", section 5.2.2): the runtime is
     // the only layer that may name tools/, so it lends the squad the registrar, and the
     // factory gives every worker its own runner. One lane's cancel can no longer reach
     // another lane's shell.

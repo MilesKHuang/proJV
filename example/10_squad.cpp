@@ -18,7 +18,8 @@ int main(int argc, char** argv) {
     const std::vector<projv::SquadInfo> squads = h.listSquads();
     if (squads.empty())
         return std::puts("no squads found: put one in projv_files/squads/<name>/config.json"), 0;
-    for (const auto& s : squads) std::printf("installed: %-8s %s\n", s.name.c_str(), s.description.c_str());
+    for (const auto& s : squads)
+        std::printf("installed: %-8s %s\n", s.name.c_str(), s.description.c_str());
 
     h.onEvent = [](const projv::Event& e) {
         if (e.kind == projv::EventKind::SquadEvent)

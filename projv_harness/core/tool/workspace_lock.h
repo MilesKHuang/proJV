@@ -1,6 +1,6 @@
 // core/tool/workspace_lock -- one mutex per workspace for destructive shell commands.
 //
-// Why this exists (design "Agent 工厂化", §5.7). Agents are isolated by their file
+// Why this exists (design "Agent factory", 5.7). Agents are isolated by their file
 // boundary, so two agents with different workspaces cannot fight. Two agents with the
 // SAME workspace can: one is building while the other removes the build directory, and
 // neither tool can see the other. The plan rejects solving that in the dispatcher (it

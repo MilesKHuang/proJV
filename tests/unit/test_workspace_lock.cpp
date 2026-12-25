@@ -1,4 +1,4 @@
-// proJV tests -- the workspace lock (design "Agent 工厂化", §5.7).
+// proJV tests -- the workspace lock (design "Agent factory", §5.7).
 //
 // Two agents in the same workspace can build and delete at the same moment; neither
 // tool can see the other. The lock is one mutex per workspace, taken only by

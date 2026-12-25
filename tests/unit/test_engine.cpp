@@ -98,7 +98,7 @@ TEST_SUITE("events") {
         CHECK(d["text"].get<std::string>().find("+++ b/") != std::string::npos);
     }
 
-    // The kinds `projv run` prints and nothing produced before design 08.7 §3.
+    // The kinds `projv run` prints and nothing produced before design 08.7 section 3.
     // The serializer is what the new producers (Agent::onDelta / onToolCallStart /
     // onToolResultDone) hand their fields to, so this pins the wire shape they emit.
     TEST_CASE("the streamed and tool kinds keep their documented shape") {

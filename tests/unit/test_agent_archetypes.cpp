@@ -86,10 +86,10 @@ TEST_CASE("archetypes: an undeclared agent still runs the entry point's own row"
     CHECK_FALSE(asMain.reportProtocol);
 }
 
-// ---- the factory's input (design "Agent 工厂化", Phase 1) ---------------------
+// ---- the factory's input (design "Agent factory", Phase 1) ---------------------
 
 TEST_CASE("spec: a preset carries its own boundary, not a session's") {
-    // The plan's §5.2.1 in one assertion: two agents may live inside one session and
+    // The plan's section 5.2.1 in one assertion: two agents may live inside one session and
     // still have different file boundaries, because the boundary travels in the Spec
     // instead of being captured once by every tool at registration.
     ToolPaths a("D:/work/alpha");
@@ -166,7 +166,7 @@ TEST_CASE("spec: a default spec is a worker with nothing pinned") {
     const bool kindDefaultIters = s.defaultMaxIters == 0; // 0 = the kind's own row
     CHECK(kindDefaultIters);
 }
-// ---- the factory (design "Agent 工厂化", Phase 1) -----------------------------
+// ---- the factory (design "Agent factory", Phase 1) -----------------------------
 
 TEST_CASE("factory: two agents from two specs have their own table and boundary") {
     // The two things that used to be shared, in one case: the tool table (so a helper
@@ -217,7 +217,7 @@ TEST_CASE("factory: an update_todo call through one agent's table stays there") 
 // ---- Phase 3: an agent can own its processes ----------------------------------
 
 TEST_CASE("factory: a spec that owns its processes gets its own runner") {
-    // The plan's §5.2.2 / R6b: one lane's cancel must not reach another lane's shell.
+    // The plan's section 5.2.2 / R6b: one lane's cancel must not reach another lane's shell.
     // That needs a runner per agent, and the property to pin is that two agents from
     // two specs do not share one.
     DeepSeekClient client;

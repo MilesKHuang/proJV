@@ -28,7 +28,7 @@ struct TodoData {
 
     // Set by the first update_todo(done) that finds open items: the second one
     // archives anyway. Cleared by init/update, so it never carries over to a new
-    // checklist (design 08.7 §5).
+    // checklist (design 08.7, section 5).
     bool doneConfirmed = false;
 };
 

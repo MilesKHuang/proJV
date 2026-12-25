@@ -22,7 +22,6 @@
 #include <vector>
 #include "platform/app/paths.h"
 
-
 namespace snapshot {
 namespace {
 

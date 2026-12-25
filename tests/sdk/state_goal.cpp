@@ -9,9 +9,8 @@ int main(int argc, char** argv) {
     ex::Checks c;
     const std::filesystem::path ws = ex::tmpDir("projv_state_goal");
 
-    projv::HarnessConfig cfg = ex::config(ws, argc, argv, [](const auto&) {
-        return projv::TestReply("a short answer");
-    });
+    projv::HarnessConfig cfg =
+        ex::config(ws, argc, argv, [](const auto&) { return projv::TestReply("a short answer"); });
     projv::Harness h(cfg);
     c.check(h.ok(), "harness initialized");
 
@@ -42,9 +41,9 @@ int main(int argc, char** argv) {
         if (ex::rounds(msgs) == 0) {
             r.text = "planning";
             r.calls.push_back(
-                {"update_todo",
-                 std::string("{\"action\":\"init\",\"tasks\":") +
-                     ex::json("Tasks:\n- [x] done\n- [ ] open\n- [*] running") + "}"});
+                {"update_todo", std::string("{\"action\":\"init\",\"tasks\":") +
+                                    ex::json("Tasks:\n- [x] done\n- [ ] open\n- [*] running") +
+                                    "}"});
         } else {
             r.text = "noted";
         }

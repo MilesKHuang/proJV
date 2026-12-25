@@ -107,8 +107,8 @@ std::string tooltip(Id id, const State& st) {
     case Id::Mcp:
         // The count is what makes the corner dot legible: "1 down" without "of 3"
         // is a number the reader has to go and check.
-        what = std::to_string(st.mcpServers) + " server(s), " +
-               std::to_string(st.mcpTools) + " tool(s)";
+        what = std::to_string(st.mcpServers) + " server(s), " + std::to_string(st.mcpTools) +
+               " tool(s)";
         if (st.mcpDown > 0) what += " - " + std::to_string(st.mcpDown) + " not connected";
         break;
     case Id::Config:

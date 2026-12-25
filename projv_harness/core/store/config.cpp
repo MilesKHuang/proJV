@@ -10,7 +10,6 @@
 #include <algorithm>
 #include <cstdio>
 
-
 // The TOML reader and writer is toml11 (header-only, C++11 and later).
 //
 // Why not the bundled toml++: that release leans on C++20-only library calls
@@ -164,8 +163,8 @@ bool loadTomlConfig(AppConfig& cfg, const std::string& path) {
     if (hasKey(tbl, "approval_mode")) {
         cfg.approvalMode = parseApprovalMode(stringOr(tbl, "approval_mode", ""));
     } else if (hasKey(tbl, "auto_approve")) {
-        cfg.approvalMode = boolOr(tbl, "auto_approve", true) ? ApprovalMode::Balanced
-                                                              : ApprovalMode::Strict;
+        cfg.approvalMode =
+            boolOr(tbl, "auto_approve", true) ? ApprovalMode::Balanced : ApprovalMode::Strict;
         debugLog("[Config] auto_approve is retired; mapped to approval_mode");
     }
     // Grants: exact command texts the user allowed forever. An array of strings
@@ -269,8 +268,7 @@ bool saveApiKey(const std::string& key) {
         if (!hasKey(tbl, "python_path")) tbl["python_path"] = std::string();
         if (!hasKey(tbl, "clang_format_path")) tbl["clang_format_path"] = std::string();
         if (!hasKey(tbl, "context_window")) tbl["context_window"] = std::int64_t(0);
-        if (!hasKey(tbl, "reasoning_effort"))
-            tbl["reasoning_effort"] = kReasoningEffortDefault();
+        if (!hasKey(tbl, "reasoning_effort")) tbl["reasoning_effort"] = kReasoningEffortDefault();
         if (!hasKey(tbl, "osc_status")) tbl["osc_status"] = true;
         if (!hasKey(tbl, "subagent_fanout")) tbl["subagent_fanout"] = true;
         if (!hasKey(tbl, "subagent_max_parallel")) tbl["subagent_max_parallel"] = std::int64_t(16);

@@ -280,7 +280,8 @@ std::string stripTrailingImageLines(std::string text, const std::vector<std::str
         names.push_back(sep == std::string::npos ? p : p.substr(sep + 1));
     }
     while (!text.empty()) {
-        while (!text.empty() && (text.back() == '\n' || text.back() == '\r')) text.pop_back();
+        while (!text.empty() && (text.back() == '\n' || text.back() == '\r'))
+            text.pop_back();
         bool cut = false;
         for (const std::string& n : names) {
             const std::string line = "[Image] " + n;
@@ -568,8 +569,7 @@ void drawWishCard(App& app, const Metrics& m, const view_model::ChatRow& row) {
                 dl->AddTriangleFilled(ImVec2(cx - r * 0.6f, cy - r), ImVec2(cx - r * 0.6f, cy + r),
                                       ImVec2(cx + r * 0.7f, cy), tri);
         }
-        const std::string head =
-            child.label + " (" + std::to_string(count) + ")";
+        const std::string head = child.label + " (" + std::to_string(count) + ")";
         ui::textAt(m, Rect{hbox.x + lh + step, hbox.y, std::max(1.0f, availW - lh - step), rowH},
                    head, hovered ? p.text : p.textDim, Type::Small, false, 0.0f, 0.5f);
         if (hit) app.toggleRowCollapsed(child.key);
@@ -688,8 +688,8 @@ void drawSquadCard(App& app, const Metrics& m, const view_model::ChatRow& row, i
         if (child.collapsed) continue;
         if (child.kind == "squaddeliver") {
             if (child.markdown) {
-                g_surface.drawBlock(blockId + 1, child.text, true, std::max(40.0f, availW - 2.0f * step),
-                                    0);
+                g_surface.drawBlock(blockId + 1, child.text, true,
+                                    std::max(40.0f, availW - 2.0f * step), 0);
             } else {
                 ImGui::PushStyleColor(ImGuiCol_Text, p.text);
                 ImGui::PushTextWrapPos(0.0f);
@@ -701,7 +701,8 @@ void drawSquadCard(App& app, const Metrics& m, const view_model::ChatRow& row, i
             for (const auto& ln : child.children) {
                 const bool sys = ln.label == "system";
                 const bool doc = ln.label == "document";
-                const std::string who = sys ? std::string("system") : (doc ? std::string("document") : ln.label);
+                const std::string who =
+                    sys ? std::string("system") : (doc ? std::string("document") : ln.label);
                 ImU32 col = (sys || doc) ? p.textDim : p.text;
                 if (ln.vote)
                     col = ln.text.rfind("DISSENT", 0) == 0
@@ -724,8 +725,8 @@ void drawSquadCard(App& app, const Metrics& m, const view_model::ChatRow& row, i
     {
         const float cr = tokens::radiusPx(m, Radius::Md);
         const float bw = std::max(2.0f, m.hairline * 2.0f);
-        dl->AddRectFilled(ImVec2(o.x - padX, o.y + cr), ImVec2(o.x - padX + bw, end.y - cr), chipCol,
-                          bw * 0.5f);
+        dl->AddRectFilled(ImVec2(o.x - padX, o.y + cr), ImVec2(o.x - padX + bw, end.y - cr),
+                          chipCol, bw * 0.5f);
     }
 }
 
@@ -756,7 +757,8 @@ bool drawBubbleExtras(const Metrics& m, const view_model::ChatRow& row, float te
             const layout::Rect box{x, y, side, side};
             if (!images::drawFit(path, box, IM_COL32_WHITE)) {
                 ui::fillRound(box, p.surface, tokens::radiusPx(m, Radius::Sm));
-                ui::icon(m, layout::Rect{x + side * 0.25f, y + side * 0.25f, side * 0.5f, side * 0.5f},
+                ui::icon(m,
+                         layout::Rect{x + side * 0.25f, y + side * 0.25f, side * 0.5f, side * 0.5f},
                          actions::Icon::Image, p.textDim);
             }
             ui::stroke(box, p.border, m.hairline, tokens::radiusPx(m, Radius::Sm));
@@ -807,8 +809,7 @@ bool drawBubbleExtras(const Metrics& m, const view_model::ChatRow& row, float te
         const std::string& path = refs[k];
         const size_t sep = path.find_last_of("/\\");
         const std::string name = sep == std::string::npos ? path : path.substr(sep + 1);
-        const float lw =
-            std::min(ui::measure(m, name, Type::Small, false), 180.0f * m.factor);
+        const float lw = std::min(ui::measure(m, name, Type::Small, false), 180.0f * m.factor);
         const float cw = gap + iconW + gap * 0.5f + lw + gap;
         if (x + cw > maxX && k > 0) break;
         const layout::Rect box{x, start.y, cw, ch};
@@ -845,7 +846,8 @@ bool drawBubbleExtras(const Metrics& m, const view_model::ChatRow& row, float te
         ImGui::InvisibleButton("##more", ImVec2(mb.w, mb.h));
         if (ImGui::IsItemHovered()) {
             std::string all;
-            for (const auto& r : refs) all += (all.empty() ? "" : "\n") + r;
+            for (const auto& r : refs)
+                all += (all.empty() ? "" : "\n") + r;
             ImGui::SetTooltip("%s", all.c_str());
         }
         ui::popWidgetId();
@@ -947,9 +949,8 @@ bool drawChatRow(const Frame& f, const view_model::ChatRow& row, float width, in
             if (rowNearView && !row.collapsed &&
                 (row.kind == "user" || row.kind == "assistant" || row.kind == "speaker" ||
                  row.kind == "text")) {
-                const float exW =
-                    std::max(40.0f, ImGui::GetContentRegionAvail().x -
-                                        2.0f * tokens::spacePx(m, Space::Lg));
+                const float exW = std::max(40.0f, ImGui::GetContentRegionAvail().x -
+                                                      2.0f * tokens::spacePx(m, Space::Lg));
                 clicked |= drawBubbleExtras(m, row, exW, app);
             }
         }
@@ -1065,16 +1066,17 @@ void drawChat(App& app, const Frame& f) {
         // keeps its own surface). Screen coordinates, so it does not scroll with rows.
         if (app.wishGlow() > 0.001f) wish_glow::draw(app, f.chat);
         if (req != 0) ui::scrollBy(-static_cast<float>(req) * tokens::linePx(m, Type::Body));
-        // The team band is an OVERLAY, not part of the layout, not part of the layout: nothing is reserved, so a band
-        // whose height changes (a squad starting, a role joining, a run ending) cannot move the
-        // transcript -- and, unlike a reservation whose height is measured with a screen
-        // coordinate, it cannot feed the scroll offset back into itself either. The transcript
-        // is clipped to the band's bottom, so rows scroll UNDER the cards; at the very top the
-        // first line sits under them until the reader scrolls, which is the price of the model.
+        // The team band is an OVERLAY, not part of the layout, not part of the layout: nothing is
+        // reserved, so a band whose height changes (a squad starting, a role joining, a run ending)
+        // cannot move the transcript -- and, unlike a reservation whose height is measured with a
+        // screen coordinate, it cannot feed the scroll offset back into itself either. The
+        // transcript is clipped to the band's bottom, so rows scroll UNDER the cards; at the very
+        // top the first line sits under them until the reader scrolls, which is the price of the
+        // model.
         if (!f.agentStrip.empty()) {
             const float clipTop = f.agentStrip.bottom() + tokens::spacePx(m, Space::Sm);
-            ImGui::PushClipRect(ImVec2(inner.x, clipTop), ImVec2(inner.x + inner.w, inner.y + inner.h),
-                                true);
+            ImGui::PushClipRect(ImVec2(inner.x, clipTop),
+                                ImVec2(inner.x + inner.w, inner.y + inner.h), true);
             clipBandTop = true;
         }
         const float avail = ImGui::GetContentRegionAvail().x;
@@ -1524,9 +1526,10 @@ void drawChatRail(App& app, const Frame& f) {
         if (run.running) {
             ImDrawList* dl = ImGui::GetWindowDrawList();
             const float breath = static_cast<float>(app.screen().spinnerFrame % 4) / 3.0f;
-            const ImU32 dot = (static_cast<ImU32>(studio_theme::field(&ThemeColors::statusRunning)) &
-                               ~IM_COL32_A_MASK) |
-                              (static_cast<ImU32>(90.0f + 165.0f * breath) << IM_COL32_A_SHIFT);
+            const ImU32 dot =
+                (static_cast<ImU32>(studio_theme::field(&ThemeColors::statusRunning)) &
+                 ~IM_COL32_A_MASK) |
+                (static_cast<ImU32>(90.0f + 165.0f * breath) << IM_COL32_A_SHIFT);
             dl->AddCircleFilled(ImVec2(box.right() - side * 0.22f, box.y + side * 0.22f),
                                 std::max(2.0f, side * 0.085f), dot);
         }
@@ -1780,9 +1783,9 @@ Frame computeFrame(App& app, const Metrics& m) {
     // The field the text really gets: the composer minus its own inset (composerSplit
     // pads by Sm on both sides) and minus the mic button and its label on the right
     // (studio_input.cpp, drawPrompt).
-    const float fieldW = std::max(
-        1.0f, promptW - 2.0f * tokens::spacePx(m, Space::Sm) - m.controlH -
-                  tokens::spacePx(m, Space::Xs) - voiceTagReserve(app, m));
+    const float fieldW =
+        std::max(1.0f, promptW - 2.0f * tokens::spacePx(m, Space::Sm) - m.controlH -
+                           tokens::spacePx(m, Space::Xs) - voiceTagReserve(app, m));
     f.composerRows = composerRowCount(app.inputText(), m, fieldW);
     const float promptRowH = tokens::typePx(m, Type::Mono);
     // The control strip is a row of its own ABOVE the field (design 03, 5.4): the
@@ -1792,12 +1795,10 @@ Frame computeFrame(App& app, const Metrics& m) {
     const float textH = static_cast<float>(f.composerRows) * promptRowH + 2.0f * composePad;
     // The attachment capsules row only exists while there are attachments: no
     // attachments, no extra height, the composer is exactly what it was.
-    const float attachRowH =
-        app.attachments().empty()
-            ? 0.0f
-            : tokens::linePx(m, Type::Small) + 3.0f * tokens::spacePx(m, Space::Xs);
-    const float composerH =
-        m.controlH + composePad * 0.5f + attachRowH + textH + 2.0f * composePad;
+    const float attachRowH = app.attachments().empty() ? 0.0f
+                                                       : tokens::linePx(m, Type::Small) +
+                                                             3.0f * tokens::spacePx(m, Space::Xs);
+    const float composerH = m.controlH + composePad * 0.5f + attachRowH + textH + 2.0f * composePad;
     // The footer is read at arm's length: the status line and the service bar both
     // sit on the Body tier. They were Small (13.5 px), which reads as a caption.
     const float statusBarH = tokens::linePx(m, Type::Body) + 2.0f * tokens::spacePx(m, Space::Xs);
@@ -2112,6 +2113,8 @@ void drawChatMarkdown(int blockId, const std::string& text, float width) {
     g_surface.drawBlock(blockId, text, true, width, 0);
 }
 
-void clearBubbleRefsCache() { g_bubbleRefCache.clear(); }
+void clearBubbleRefsCache() {
+    g_bubbleRefCache.clear();
+}
 
 } // namespace studio

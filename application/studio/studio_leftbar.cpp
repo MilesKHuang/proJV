@@ -229,12 +229,11 @@ void drawSessionRow(App& app, const Metrics& m, const Rect& row, int index) {
               ready ? gauges::fraction(cpuPct, 100.0) : 0.0, ready ? p.accent : dim,
               ready ? "this session's processes, percent of the whole machine" : notReadyWhy);
     y += metricH + gap * 0.5f;
-    metricBar(m, Rect{row.x + padX, y, barW, metricH}, "MEM", memValue,
-              ready
-                  ? gauges::fraction(static_cast<double>(sample.rssBytes), 1024.0 * 1024.0 * 1024.0)
-                  : 0.0,
-              ready ? p.info : dim,
-              ready ? "resident memory of this session's processes" : notReadyWhy);
+    metricBar(
+        m, Rect{row.x + padX, y, barW, metricH}, "MEM", memValue,
+        ready ? gauges::fraction(static_cast<double>(sample.rssBytes), 1024.0 * 1024.0 * 1024.0)
+              : 0.0,
+        ready ? p.info : dim, ready ? "resident memory of this session's processes" : notReadyWhy);
     y += metricH + gap * 0.5f;
     metricBar(m, Rect{row.x + padX, y, barW, metricH}, "GPU",
               ready ? gauges::percentLabel(gpuPct) : std::string("-"),
@@ -393,8 +392,8 @@ void drawSessionsPanel(App& app, const Frame& f, const Rect& box) {
         if (app.slotFilled(target)) {
             ImGui::TextUnformatted(app.paneTitle(target).c_str());
             ImGui::Separator();
-            if (ImGui::MenuItem("Make this the active pane",
-                                nullptr, target == app.activePane() && !app.showingDaily()))
+            if (ImGui::MenuItem("Make this the active pane", nullptr,
+                                target == app.activePane() && !app.showingDaily()))
                 app.activatePane(target);
             if (ImGui::MenuItem("Close this pane")) app.closePane(target);
         }

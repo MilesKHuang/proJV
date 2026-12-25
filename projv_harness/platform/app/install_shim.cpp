@@ -14,7 +14,6 @@
 #include <sstream>
 #include <system_error>
 
-
 #ifdef _WIN32
 #include <windows.h>
 #else

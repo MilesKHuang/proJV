@@ -17,7 +17,6 @@ static constexpr const char* TOOL_PARAM_SEARCH_PATH =
 #include <fstream>
 #include <regex>
 
-
 namespace {
 
 // Escape everything regex-special, then turn the two wildcards into regex.

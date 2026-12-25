@@ -62,13 +62,17 @@ std::vector<unsigned char> downscale(std::vector<unsigned char> px, int& w, int&
                         if (sx >= w || sy >= h) continue;
                         const unsigned char* p =
                             &px[(static_cast<size_t>(sy) * static_cast<size_t>(w) +
-                                 static_cast<size_t>(sx)) * 4u];
-                        for (int c = 0; c < 4; ++c) sum[c] += p[c];
+                                 static_cast<size_t>(sx)) *
+                                4u];
+                        for (int c = 0; c < 4; ++c)
+                            sum[c] += p[c];
                         ++n;
                     }
-                unsigned char* o =
-                    &out[(static_cast<size_t>(y) * static_cast<size_t>(nw) + static_cast<size_t>(x)) * 4u];
-                for (int c = 0; c < 4; ++c) o[c] = static_cast<unsigned char>(sum[c] / (n ? n : 1));
+                unsigned char* o = &out[(static_cast<size_t>(y) * static_cast<size_t>(nw) +
+                                         static_cast<size_t>(x)) *
+                                        4u];
+                for (int c = 0; c < 4; ++c)
+                    o[c] = static_cast<unsigned char>(sum[c] / (n ? n : 1));
             }
         px.swap(out);
         w = nw;
@@ -99,11 +103,12 @@ ImageInfo info(const std::string& path) {
         w > 0 && h > 0 && w <= kMaxDim && h <= kMaxDim &&
         static_cast<long long>(w) * h <= kMaxPixels;
     unsigned char* px =
-        headerOk ? stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &w, &h,
-                                         &comp, 4)
-                 : nullptr;
+        headerOk
+            ? stbi_load_from_memory(bytes.data(), static_cast<int>(bytes.size()), &w, &h, &comp, 4)
+            : nullptr;
     if (px && w > 0 && h > 0) {
-        std::vector<unsigned char> buf(px, px + static_cast<size_t>(w) * static_cast<size_t>(h) * 4u);
+        std::vector<unsigned char> buf(px,
+                                       px + static_cast<size_t>(w) * static_cast<size_t>(h) * 4u);
         stbi_image_free(px);
         const int ow = w, oh = h;
         if (w > kMaxEdge || h > kMaxEdge) buf = downscale(std::move(buf), w, h);

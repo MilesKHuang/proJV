@@ -16,8 +16,8 @@ int main(int argc, char** argv) {
     std::filesystem::create_directories(b);
 
     auto cfgFor = [&](const std::filesystem::path& ws) {
-        projv::HarnessConfig cfg = ex::config(ws, argc, argv,
-                                              [](const auto&) { return projv::TestReply("hi"); });
+        projv::HarnessConfig cfg =
+            ex::config(ws, argc, argv, [](const auto&) { return projv::TestReply("hi"); });
         cfg.persistToDisk = true;
         return cfg;
     };
@@ -66,8 +66,8 @@ int main(int argc, char** argv) {
 
     // And a harness without persistToDisk never writes a database at all.
     {
-        projv::HarnessConfig cfg = ex::config(a, argc, argv,
-                                              [](const auto&) { return projv::TestReply("hi"); });
+        projv::HarnessConfig cfg =
+            ex::config(a, argc, argv, [](const auto&) { return projv::TestReply("hi"); });
         projv::Harness hd(cfg);
         hd.ask("no database please");
         c.check(hd.sessions().empty(), "persistToDisk=false writes no session file");

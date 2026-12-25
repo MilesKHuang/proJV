@@ -10,7 +10,6 @@
 #include <system_error>
 #include <vector>
 
-
 namespace {
 
 std::string normalize(const std::string& p) {

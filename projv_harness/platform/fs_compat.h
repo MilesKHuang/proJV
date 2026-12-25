@@ -91,7 +91,9 @@ inline path relative(const path& p, const path& base, std::error_code& ec) {
 
 // 4. u8path: no boost equivalent. On macOS the narrow encoding is already
 //    UTF-8, so the UTF-8 path and the native path are the same bytes.
-inline path u8path(const std::string& s) { return path(s); }
+inline path u8path(const std::string& s) {
+    return path(s);
+}
 
 } // namespace projv_fs
 

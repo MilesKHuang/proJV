@@ -1,4 +1,4 @@
-// proJV tests -- the compactor has no state (design "Agent 工厂化", §5.3.1).
+// proJV tests -- the compactor has no state (design "Agent factory", section 5.3.1).
 //
 // The plan splits "ask the model for a summary" from "decide what to do with it". The
 // value of the split is that the first half cannot drop history even by mistake: it

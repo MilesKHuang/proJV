@@ -12,7 +12,7 @@
 // tools are registered against the boundary built from the Spec, and the agent is
 // wired to that table and nothing else.
 //
-// The plan's §5.2 keeps one exception: the MAIN agent borrows the session's table,
+// The plan's section 5.2 keeps one exception: the MAIN agent borrows the session's table,
 // because MCP syncs into it and the capability map describes it. That is the overload
 // below -- same wiring, the handle just does not own the registry.
 #include "core/agent/agent_archetypes.h"

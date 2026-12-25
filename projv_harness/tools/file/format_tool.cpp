@@ -16,7 +16,6 @@
 #include <string>
 #include <vector>
 
-
 namespace {
 
 // clang-format on a single file takes tens to hundreds of milliseconds.

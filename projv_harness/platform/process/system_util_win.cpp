@@ -16,7 +16,6 @@
 #include <system_error>
 #include <utility>
 
-
 class SystemUtilWin : public ISystemUtil {
   public:
     std::string GetExeDir() override {

@@ -110,7 +110,7 @@ class Engine {
     // The [MEMORY] block's prompt text; empty = the built-in header.
     void setMemoryPrompt(const std::string& prompt) { memoryPrompt_ = prompt; }
     // A host capability: a plain function the model can call. Not a plugin -- it is
-    // registered into THIS session's table by the host that owns the process (§6.3).
+    // registered into THIS session's table by the host that owns the process (section 6.3).
     struct CustomTool {
         ToolDefinition def;
         ToolExecutor run;
@@ -189,7 +189,7 @@ class Engine {
     // Register the capability tools (files, shell, web, memory) into `reg`, against
     // `paths` and `runner`. One implementation, two callers: the session's own table,
     // and each squad worker's private table -- which is where that worker gets its own
-    // process runner (design "Agent 工厂化", §5.2.2). Public because the squad runner
+    // process runner (design "Agent factory", section 5.2.2). Public because the squad runner
     // is handed this as a callback; only this translation unit may name tools/.
     void registerCapabilityTools(ToolRegistry& reg, const ToolPaths& paths, IProcessRunner* runner);
     // Everything TuiApp::initialize() used to do, minus the theme, the terminal
@@ -453,11 +453,11 @@ class Engine {
     std::atomic<bool> toolsReloadRequested_{false};
     Storage storage_;
     // The one Sink every agent in this session writes through (design
-    // "Agent 工厂化", §5.3). Rebound, not rebuilt, when the session file
+    // "Agent factory", section 5.3). Rebound, not rebuilt, when the session file
     // changes: an agent is reused across panes.
     persist::StorageSink sink_;
     Agent* agent_ = nullptr;
-    // The main agent's handle (design "Agent 工厂化", Phase 1): the agent is built by
+    // The main agent's handle (design "Agent factory", Phase 1): the agent is built by
     // the factory, and this is what owns it. The table it borrows is `tools_`, below.
     agent_archetype::AgentHandle mainHandle_;
     IProcessRunner* procRunner_ = nullptr;

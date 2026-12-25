@@ -41,7 +41,8 @@ struct Pen {
         dl->AddLine(at(ax, ay), at(bx, by), c, t);
     }
     void poly(const float* xy, int n, ImU32 c, bool closed = false) const {
-        for (int i = 0; i + 3 < 2 * n; i += 2) line(xy[i], xy[i + 1], xy[i + 2], xy[i + 3], c);
+        for (int i = 0; i + 3 < 2 * n; i += 2)
+            line(xy[i], xy[i + 1], xy[i + 2], xy[i + 3], c);
         if (closed && n > 2) {
             const int k = 2 * (n - 1);
             line(xy[k], xy[k + 1], xy[0], xy[1], c);
@@ -282,8 +283,8 @@ void icon(const Metrics& m, const Rect& box, actions::Icon id, ImU32 color) {
     }
     case actions::Icon::Crown: {
         // The supervisor badge: three peaks on a band.
-        const float xy[] = {0.10f, 0.72f, 0.10f, 0.28f, 0.30f, 0.48f, 0.50f, 0.20f,
-                            0.70f, 0.48f, 0.90f, 0.28f, 0.90f, 0.72f};
+        const float xy[] = {0.10f, 0.72f, 0.10f, 0.28f, 0.30f, 0.48f, 0.50f,
+                            0.20f, 0.70f, 0.48f, 0.90f, 0.28f, 0.90f, 0.72f};
         g.poly(xy, 7, c);
         g.line(0.10f, 0.84f, 0.90f, 0.84f, c);
         break;
@@ -436,7 +437,7 @@ bool fabButton(const Metrics& m, const Rect& box, actions::Icon id, bool on, con
 void iconCornerDot(const Metrics& m, const Rect& box, ImU32 color) {
     const float r = std::max(1.5f, m.hairline * 2.0f);
     ImGui::GetWindowDrawList()->AddCircleFilled(ImVec2(box.x + box.w - r * 1.2f, box.y + r * 1.2f),
-                                               r, color, 10);
+                                                r, color, 10);
 }
 
 } // namespace ui

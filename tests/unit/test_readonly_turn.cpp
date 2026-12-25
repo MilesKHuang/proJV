@@ -1,4 +1,4 @@
-// proJV tests -- a read-only turn cannot write (design "Agent 工厂化", §5.5).
+// proJV tests -- a read-only turn cannot write (design "Agent factory", §5.5).
 //
 // `mayWrite` used to be a field nothing read: the read-only helper was safe only
 // because its whitelist happened to exclude every write tool. Phase 7 puts the rule

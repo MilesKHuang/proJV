@@ -214,8 +214,8 @@ float agentChipW(const Metrics& m, const std::string& name, bool liveInfo) {
     return w;
 }
 
-bool agentChipAt(const void* id, int slot, const Metrics& m, const Rect& box, const std::string& name,
-                 int act, bool liveInfo, const std::string& tip) {
+bool agentChipAt(const void* id, int slot, const Metrics& m, const Rect& box,
+                 const std::string& name, int act, bool liveInfo, const std::string& tip) {
     const ui::Palette p = ui::palette();
     bool hov = false;
     const bool hit = hitBoxP(id, slot, box, &hov);
@@ -392,8 +392,8 @@ float drawActionRow(App& app, const Metrics& m, const SquadAction& a, const Squa
         cx += w + small;
     };
     if (!a.emit.empty()) {
-        const std::string word = a.emit == "message" ? "message"
-                                 : a.emit == "vote"    ? "vote"
+        const std::string word = a.emit == "message"    ? "message"
+                                 : a.emit == "vote"     ? "vote"
                                  : a.emit == "document" ? "document"
                                                         : a.emit;
         tag(word, p.textDim);
@@ -449,9 +449,12 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             int nw = 0, ne = 0, ni = 0;
             for (const SquadAgent& a : cfg.agents) {
                 const int act = activityOf(a.id);
-                if (act == 2) ++nw;
-                else if (act == 3) ++ne;
-                else ++ni;
+                if (act == 2)
+                    ++nw;
+                else if (act == 3)
+                    ++ne;
+                else
+                    ++ni;
             }
             std::string counts = std::to_string(nw) + " working";
             if (ne > 0) counts += " · " + std::to_string(ne) + " error";
@@ -485,8 +488,8 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                         if (!s.statusMessage.empty()) tip += "\nlast: " + s.statusMessage;
                     }
             }
-            if (agentChipAt(&cfg.agents[i], 4000 + static_cast<int>(i), m, Rect{cx, y, cw, rh}, label,
-                            act, live, tip))
+            if (agentChipAt(&cfg.agents[i], 4000 + static_cast<int>(i), m, Rect{cx, y, cw, rh},
+                            label, act, live, tip))
                 ui.contextAgent = static_cast<int>(i);
             cx += cw + small;
         }
@@ -549,7 +552,7 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
     // 2 + 3. the loop box and the step boxes inside it
     if (!cfg.roundSteps.empty()) {
         const float boxTop = y;
-        const float sx = x + gap;       // the step boxes sit inset inside the loop box
+        const float sx = x + gap; // the step boxes sit inset inside the loop box
         const float sright = right - gap;
         y += small;
         {
@@ -563,15 +566,16 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                     ? ("round " + std::to_string(nowRound) + " / " + std::to_string(cfg.maxRounds))
                     : ("max " + std::to_string(cfg.maxRounds) + " rounds");
             tag(hx, y, rounds,
-                (live && nowRound > 0) ? studio_theme::field(&ThemeColors::statusRunning) : p.textDim);
+                (live && nowRound > 0) ? studio_theme::field(&ThemeColors::statusRunning)
+                                       : p.textDim);
             if (cfg.converge != "none") tag(hx, y, "stop: votes agree", p.textDim);
             if (!cfg.loopDetect.empty())
                 tag(hx, y, "stop: " + cfg.loopDetect + " unchanged", p.textDim);
-            if (!cfg.stopWhenFlag.empty())
-                tag(hx, y, "stop flag: " + cfg.stopWhenFlag, p.textDim);
+            if (!cfg.stopWhenFlag.empty()) tag(hx, y, "stop flag: " + cfg.stopWhenFlag, p.textDim);
             if (!cfg.stopWhenSlot.empty())
-                tag(hx, y, "stop: " + cfg.stopWhenSlot +
-                               (cfg.stopWhenValue.empty() ? "" : " == " + cfg.stopWhenValue),
+                tag(hx, y,
+                    "stop: " + cfg.stopWhenSlot +
+                        (cfg.stopWhenValue.empty() ? "" : " == " + cfg.stopWhenValue),
                     p.textDim);
             if (cfg.dynamicDispatch) tag(hx, y, "dynamic dispatch", p.textDim);
             if (!cfg.dispatchTool.empty()) tag(hx, y, "dispatch: " + cfg.dispatchTool, p.textDim);
@@ -582,8 +586,8 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             const float sTop = y;
             {
                 float hx = sx + gap;
-                ImGui::GetWindowDrawList()->AddRectFilled(ImVec2(sx, sTop), ImVec2(sright, sTop + rh),
-                                                          p.surfaceAlt, 0.0f);
+                ImGui::GetWindowDrawList()->AddRectFilled(
+                    ImVec2(sx, sTop), ImVec2(sright, sTop + rh), p.surfaceAlt, 0.0f);
                 const std::string sl = "step[" + std::to_string(si) + "]";
                 const float sw = ui::measure(m, sl, Type::Small, false);
                 ui::textAt(m, Rect{hx, y, sw, rh}, sl,
@@ -591,8 +595,9 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                            Type::Small, false, 0.0f, 0.5f);
                 hx += sw + gap;
                 const std::string when = st.when == "round==1" ? "round 1 only"
-                                         : st.when == "round>1" ? "round 2+"
-                                         : (st.when.empty() ? "every round" : st.when);
+                                         : st.when == "round>1"
+                                             ? "round 2+"
+                                             : (st.when.empty() ? "every round" : st.when);
                 tag(hx, y, when, p.textDim);
                 if (st.parallel) tag(hx, y, "parallel", p.textDim);
                 if (hot[si]) tag(hx, y, "now", studio_theme::field(&ThemeColors::statusRunning));
@@ -639,8 +644,8 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                            hov ? p.text : p.textDim, Type::Small, false, 0.0f, 0.5f);
                 if (!st.actions[ai].emit.empty()) {
                     float tx = ax + hw + gap;
-                    const std::string w = st.actions[ai].emit == "message" ? "message"
-                                          : st.actions[ai].emit == "vote"  ? "vote"
+                    const std::string w = st.actions[ai].emit == "message"    ? "message"
+                                          : st.actions[ai].emit == "vote"     ? "vote"
                                           : st.actions[ai].emit == "document" ? "document"
                                                                               : st.actions[ai].emit;
                     tag(tx, y, w + " x" + std::to_string(n), p.textDim);
@@ -693,8 +698,8 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
     // 5. the config fold: the fields that are not part of the diagram, verbatim.
     {
         static int foldKey = 0;
-        const bool open = foldHeader(app, m, &foldKey, std::string("sqcfg:") + cfg.name, "config", x,
-                                     y, width);
+        const bool open =
+            foldHeader(app, m, &foldKey, std::string("sqcfg:") + cfg.name, "config", x, y, width);
         y += rh;
         if (open) {
             const float tx = x + tokens::spacePx(m, Space::Md);
@@ -709,15 +714,17 @@ void drawSquadDiagram(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             if (!cfg.description.empty()) line("description: " + cfg.description);
             line("max_rounds " + std::to_string(cfg.maxRounds) + " / max_tool_iters " +
                  std::to_string(cfg.maxToolIters) + " / max_parallel " +
-                 std::to_string(cfg.maxParallel) + " / max_fanout " + std::to_string(cfg.maxFanout));
-            line("converge " + cfg.converge + " / loop_detect " + cfg.loopDetect + " / stop_when flag '" +
-                 cfg.stopWhenFlag + "' slot '" + cfg.stopWhenSlot + "' equals '" + cfg.stopWhenValue +
-                 "'");
-            line("tool_mode " + cfg.toolMode + " / thinking " + cfg.thinking + " / submit_reserve " +
-                 std::to_string(cfg.submitReserve) + " / dynamic_dispatch " +
+                 std::to_string(cfg.maxParallel) + " / max_fanout " +
+                 std::to_string(cfg.maxFanout));
+            line("converge " + cfg.converge + " / loop_detect " + cfg.loopDetect +
+                 " / stop_when flag '" + cfg.stopWhenFlag + "' slot '" + cfg.stopWhenSlot +
+                 "' equals '" + cfg.stopWhenValue + "'");
+            line("tool_mode " + cfg.toolMode + " / thinking " + cfg.thinking +
+                 " / submit_reserve " + std::to_string(cfg.submitReserve) + " / dynamic_dispatch " +
                  (cfg.dynamicDispatch ? "true" : "false") + " / dispatch_tool " + cfg.dispatchTool);
             std::string tools;
-            for (const auto& t : cfg.tools) tools += (tools.empty() ? "" : ", ") + t;
+            for (const auto& t : cfg.tools)
+                tools += (tools.empty() ? "" : ", ") + t;
             line("tools: " + (tools.empty() ? std::string("(all)") : tools));
         }
         y += small;
@@ -743,8 +750,8 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
 
     // header: who, and the way back to the diagram
     const std::string head = disp + "  (" + a.id + ")";
-    ui::textAt(m, Rect{x, y, std::min(ui::measure(m, head, Type::Body, false), width * 0.6f), rh}, head,
-               p.text, Type::Body, false, 0.0f, 0.5f);
+    ui::textAt(m, Rect{x, y, std::min(ui::measure(m, head, Type::Body, false), width * 0.6f), rh},
+               head, p.text, Type::Body, false, 0.0f, 0.5f);
     {
         const float bw = ui::buttonWidth(m, "Back to diagram", ui::Btn::Ghost);
         if (ui::buttonAt(m, Rect{x + width - bw, y, bw, rh}, "Back to diagram", ui::Btn::Ghost))
@@ -768,8 +775,8 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                                         : p.textDim);
             const std::string line =
                 "state: " + word + " · " + std::to_string(s.msgCount) + " message(s)";
-            ui::textAt(m, Rect{x, y, width, rh}, ui::fitLine(m, line, width, Type::Small, false), wc,
-                       Type::Small, false, 0.0f, 0.5f);
+            ui::textAt(m, Rect{x, y, width, rh}, ui::fitLine(m, line, width, Type::Small, false),
+                       wc, Type::Small, false, 0.0f, 0.5f);
             y += rh;
         }
     }
@@ -804,8 +811,7 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
                               ImGuiWindowFlags_NoScrollWithMouse)) {
             ui::text(m, kind, kindCol, Type::Caption);
             ImGui::Dummy(ImVec2(1.0f, tokens::spacePx(m, Space::Xs)));
-            drawChatMarkdown(500000 + (mdSeq++) * 10,
-                             body.empty() ? std::string("(empty)") : body,
+            drawChatMarkdown(500000 + (mdSeq++) * 10, body.empty() ? std::string("(empty)") : body,
                              std::max(1.0f, ImGui::GetContentRegionAvail().x));
         }
         ImGui::EndChild();
@@ -820,7 +826,7 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             if (s.id != a.id) continue;
             liveWord = s.activity == AgentActivity::Working ? "working"
                        : s.activity == AgentActivity::Error ? "error"
-                                                             : "idle";
+                                                            : "idle";
             liveText = s.statusMessage;
         }
     }
@@ -839,7 +845,8 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
         for (const std::string& t : *narr)
             if (!inMine(t)) ++extra;
     ui::textAt(m, Rect{x, y, width, rh},
-               "this run · " + std::to_string(mine.size() + static_cast<size_t>(extra)) + " line(s)",
+               "this run · " + std::to_string(mine.size() + static_cast<size_t>(extra)) +
+                   " line(s)",
                p.textDim, Type::Small, false, 0.0f, 0.5f);
     y += rh + small;
     if (narr) {
@@ -848,8 +855,8 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             if (t.rfind("\xe2\x86\x92 ", 0) == 0) {
                 // a tool line ("-> toolname"): small mono, dim, no bubble
                 ui::textAt(m, Rect{x + gap, y, width - gap, rh},
-                           ui::fitLine(m, t, width - gap, Type::Small, true), p.textDim, Type::Small,
-                           true, 0.0f, 0.5f);
+                           ui::fitLine(m, t, width - gap, Type::Small, true), p.textDim,
+                           Type::Small, true, 0.0f, 0.5f);
                 y += rh;
             } else {
                 bubble("said", t, p.textDim);
@@ -879,28 +886,34 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
     const float ax = x + tokens::spacePx(m, Space::Md);
     for (const SquadStep& st : cfg.roundSteps)
         for (const SquadAction& act : st.actions)
-            if (act.agent == a.id) y = drawActionRow(app, m, act, cfg, none, false, ax, y, x + width);
+            if (act.agent == a.id)
+                y = drawActionRow(app, m, act, cfg, none, false, ax, y, x + width);
     for (const SquadStep& st : cfg.onConverge)
         for (const SquadAction& act : st.actions)
-            if (act.agent == a.id) y = drawActionRow(app, m, act, cfg, none, false, ax, y, x + width);
+            if (act.agent == a.id)
+                y = drawActionRow(app, m, act, cfg, none, false, ax, y, x + width);
     y += small;
 
     // ---- the prompt file (folded) ------------------------------------------
     const std::string dir =
-        (std::filesystem::path(app.squadsDir()) / (live ? app.squadRun().name : ui.selected)).string();
+        (std::filesystem::path(app.squadsDir()) / (live ? app.squadRun().name : ui.selected))
+            .string();
     if (!a.promptFile.empty()) {
         std::ifstream in(std::filesystem::path(dir) / a.promptFile, std::ios::binary);
         std::string promptText;
-        if (in) promptText.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        if (in)
+            promptText.assign((std::istreambuf_iterator<char>(in)),
+                              std::istreambuf_iterator<char>());
         const std::string pl = "prompt   " + a.promptFile;
-        ui::textAt(m, Rect{x, y, width, rh}, ui::fitLine(m, pl, width, Type::Small, false), p.textDim,
-                   Type::Small, false, 0.0f, 0.5f);
+        ui::textAt(m, Rect{x, y, width, rh}, ui::fitLine(m, pl, width, Type::Small, false),
+                   p.textDim, Type::Small, false, 0.0f, 0.5f);
         y += rh;
         static int promptKey = 0;
         if (foldHeader(app, m, &promptKey, "sqctx:prompt", "prompt text", x, y, width)) {
             y += rh;
             const float tw = std::max(1.0f, width - tokens::spacePx(m, Space::Md));
-            const std::string body = promptText.empty() ? std::string("(cannot read the file)") : promptText;
+            const std::string body =
+                promptText.empty() ? std::string("(cannot read the file)") : promptText;
             ImGui::PushStyleColor(ImGuiCol_Text, p.text);
             ui::pushType(m, Type::Small, true);
             ImGui::SetCursorScreenPos(ImVec2(x + tokens::spacePx(m, Space::Md), y));
@@ -914,7 +927,8 @@ void drawSquadContext(App& app, const Metrics& m, const SquadConfig& cfg, bool l
             y += rh;
         }
         if (a.thinking == "off") {
-            ui::textAt(m, Rect{x, y, width, rh}, "thinking: off", p.textDim, Type::Small, false, 0.0f, 0.5f);
+            ui::textAt(m, Rect{x, y, width, rh}, "thinking: off", p.textDim, Type::Small, false,
+                       0.0f, 0.5f);
             y += rh;
         }
     }
@@ -947,12 +961,14 @@ void drawSquadWindow(App& app, const Frame& frame) {
     ImGui::SetNextWindowSizeConstraints(ImVec2(420.0f * m.factor, 320.0f * m.factor),
                                         ImVec2(1200.0f * m.factor, 1000.0f * m.factor));
     ImGui::PushStyleVar(ImGuiStyleVar_WindowPadding, ImVec2(m.pagePad, padY));
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize, m.hairline); // a real border: ImGui's edge resize grips need it
-    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding, 0.0f); // square outer: the OS window is a rectangle, rounded corners showed square corner outside
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowBorderSize,
+                        m.hairline); // a real border: ImGui's edge resize grips need it
+    ImGui::PushStyleVar(ImGuiStyleVar_WindowRounding,
+                        0.0f); // square outer: the OS window is a rectangle, rounded corners showed
+                               // square corner outside
     ImGui::PushStyleColor(ImGuiCol_WindowBg, p.window);
-    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar |
-                                   ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse |
-                                   ImGuiWindowFlags_NoScrollbar |
+    const ImGuiWindowFlags flags = ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoMove |
+                                   ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoScrollbar |
                                    ImGuiWindowFlags_NoScrollWithMouse |
                                    ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_NoDocking;
     if (ImGui::Begin("Squad", nullptr, flags)) {
@@ -1040,15 +1056,15 @@ void drawSquadWindow(App& app, const Frame& frame) {
             rx -= selW + gap;
         }
         {
-            const std::string name = runMode ? (run.name.empty() ? ui.selected : run.name) : ui.selected;
+            const std::string name =
+                runMode ? (run.name.empty() ? ui.selected : run.name) : ui.selected;
             const std::string title = "Squad - " + (name.empty() ? std::string("(none)") : name);
             // the wordmark's own treatment (drawHeader): a badge, Small tier, textDim on
             // surface, padded by spacePx(Sm)
             const float titlePadX = tokens::spacePx(m, Space::Sm);
             const float markH = tokens::linePx(m, Type::Small) + 2.0f * small;
-            const float tw =
-                std::min(ui::measure(m, title, Type::Small, false) + 2.0f * titlePadX,
-                         std::max(1.0f, rx - origin.x));
+            const float tw = std::min(ui::measure(m, title, Type::Small, false) + 2.0f * titlePadX,
+                                      std::max(1.0f, rx - origin.x));
             ui::badge(m, Rect{origin.x, origin.y + (headerH - markH) * 0.5f, tw, markH},
                       ui::fitLine(m, title, tw - 2.0f * titlePadX, Type::Small, false), p.textDim,
                       p.surface);
@@ -1080,8 +1096,7 @@ void drawSquadWindow(App& app, const Frame& frame) {
         // size minus what is above the body -- relative to the window, not the screen
         // (a window dragged down the screen collapsed the body to 1 px otherwise).
         const float bodyTop = bandBottom + gap;
-        const Rect bodyBox{wpos.x + m.pagePad, bodyTop,
-                           std::max(1.0f, wsz.x - 2.0f * m.pagePad),
+        const Rect bodyBox{wpos.x + m.pagePad, bodyTop, std::max(1.0f, wsz.x - 2.0f * m.pagePad),
                            std::max(1.0f, wsz.y - padY - (bodyTop - wpos.y))};
         const bool bodyOpen = ui::beginScroll("##sqbody", bodyBox, m, p.window);
         if (bodyOpen) {

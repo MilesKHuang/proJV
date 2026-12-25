@@ -247,7 +247,7 @@ Agent::CompactionResult Agent::compactSession(bool force) {
         if (!tc.empty()) input += tc + "\n\n";
     }
     input += session.buildCompactionInput(plan);
-    // The model call is a stateless function (design "Agent 工厂化", §5.3.1): it owns
+    // The model call is a stateless function (design "Agent factory", sec 5.3.1): it owns
     // no session and no storage, so it cannot drop history by accident. What follows --
     // apply, cursor, database row -- stays here, because those need the knowledge the
     // function must not have.
@@ -319,7 +319,7 @@ std::string Agent::summarizeConversationForSharing() {
     if (local.size() < 6000) return local;
 
     // 3. Ask the model, with the compactor's own prompt -- through the same stateless
-    //    function the A class uses (design "Agent 工厂化", §5.3.1). Read-only: nothing
+    //    function the A class uses (design "Agent factory", sec 5.3.1). Read-only: nothing
     //    is applied to the session, so a squad run can never rewrite the conversation.
     const std::string s = compactor::summarize(client, model_, loadPromptFile("compactor.md"),
                                                local, std::min(configMaxTokens, 2048));

@@ -50,8 +50,8 @@ TEST_CASE("fs_compat: the operations every call site uses behave the same") {
 
     // Iteration with the permission-skipping option, as the file tools use it.
     int seen = 0;
-    for (auto it = fs::recursive_directory_iterator(base, fs::directory_options::skip_permission_denied,
-                                                   ec);
+    for (auto it = fs::recursive_directory_iterator(
+             base, fs::directory_options::skip_permission_denied, ec);
          it != fs::recursive_directory_iterator(); it.increment(ec)) {
         ++seen;
     }

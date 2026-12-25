@@ -41,7 +41,8 @@ int main(int argc, char** argv) {
     std::vector<Range> reported;
     projv::ToolTable tools;
     tools.registerTool(
-        {"report_numbers", "Report the range of integers this worker counted.",
+        {"report_numbers",
+         "Report the range of integers this worker counted.",
          {{"from", "integer", "first integer", true}, {"to", "integer", "last integer", true}},
          [&reported](const std::string& args) {
              Range r;
@@ -78,15 +79,16 @@ int main(int argc, char** argv) {
                                                      ",\"to\":" + std::to_string(range.to) + "}"});
             return r;
         });
-    sr.setResponder("boss", [&reported](const std::string& verb,
-                                        const std::vector<projv::TestMessage>&) {
-        long long total = 0;
-        for (const auto& r : reported)
-            for (int i = r.from; i <= r.to; ++i) total += i;
-        projv::TestReply reply;
-        reply.calls.push_back({verb, "{\"summary\":\"total=" + std::to_string(total) + "\"}"});
-        return reply;
-    });
+    sr.setResponder(
+        "boss", [&reported](const std::string& verb, const std::vector<projv::TestMessage>&) {
+            long long total = 0;
+            for (const auto& r : reported)
+                for (int i = r.from; i <= r.to; ++i)
+                    total += i;
+            projv::TestReply reply;
+            reply.calls.push_back({verb, "{\"summary\":\"total=" + std::to_string(total) + "\"}"});
+            return reply;
+        });
 
     sr.run("counting", "count 1..10");
 
@@ -99,7 +101,8 @@ int main(int argc, char** argv) {
     int covered = 0;
     for (size_t i = 0; i < reported.size(); ++i) {
         covered += reported[i].to - reported[i].from + 1;
-        for (int n = reported[i].from; n <= reported[i].to; ++n) sum += n;
+        for (int n = reported[i].from; n <= reported[i].to; ++n)
+            sum += n;
         if (i > 0 && reported[i].from != reported[i - 1].to + 1) tiled = false;
     }
     t.check(tiled, "no gap and no overlap: the ranges tile 1..10");
@@ -109,7 +112,8 @@ int main(int argc, char** argv) {
         t.check(sr.lastDoc().find("total=55") != std::string::npos,
                 "the supervisor's document carries the sum");
         bool document = false;
-        for (const auto& e : events) document |= e.kind == "document";
+        for (const auto& e : events)
+            document |= e.kind == "document";
         t.check(document, "the document came out as a squad event");
     }
 

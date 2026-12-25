@@ -61,8 +61,7 @@ int main(int argc, char** argv) {
             if (body.empty()) body = b;
         };
         h.onEvent = [&](const projv::Event& e) {
-            if (e.kind == projv::EventKind::ToolResult)
-                results.emplace_back(e.name, e.ok);
+            if (e.kind == projv::EventKind::ToolResult) results.emplace_back(e.name, e.ok);
         };
         h.ask("try the shell and read a file");
         c.check(!body.empty(), "the request body seam fired");
@@ -124,8 +123,7 @@ int main(int argc, char** argv) {
         };
         projv::Harness h(cfg);
         h.onEvent = [&](const projv::Event& e) {
-            if (e.kind == projv::EventKind::ToolResult)
-                results.emplace_back(e.name, e.ok);
+            if (e.kind == projv::EventKind::ToolResult) results.emplace_back(e.name, e.ok);
         };
         h.ask("write twice and read once");
         c.check(results.size() == 3, "canWrite: three tool results came back");

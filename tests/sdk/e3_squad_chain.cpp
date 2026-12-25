@@ -17,8 +17,8 @@ void installSquad(const std::filesystem::path& root) {
 }
 
 // A role that closes its turn with the verb the round pins.
-std::function<projv::TestReply(const std::string&, const std::vector<projv::TestMessage>&)> role(
-    const std::string& summary) {
+std::function<projv::TestReply(const std::string&, const std::vector<projv::TestMessage>&)>
+role(const std::string& summary) {
     return [summary](const std::string& verb, const std::vector<projv::TestMessage>&) {
         projv::TestReply r;
         r.calls.push_back({verb, "{\"summary\":" + ex::json(summary) + "}"});
@@ -67,7 +67,8 @@ int main(int argc, char** argv) {
         }
         if (e.kind == projv::EventKind::TurnEnd && e.reason == "squad_done") ++squadTurns;
     };
-    t.check(h.activate(projv::Func::Squad, squads[0], "look at the repo"), "activate(Squad) queued");
+    t.check(h.activate(projv::Func::Squad, squads[0], "look at the repo"),
+            "activate(Squad) queued");
     h.waitIdle();
 
     t.check(events >= 2, "the squad phase emitted its role narration");
@@ -78,8 +79,9 @@ int main(int argc, char** argv) {
     // read it -- which is what makes the phase a result and not a dead end.
     const std::string after = h.ask("what did the squad say?");
     t.check(!after.empty(), "the harness still answers after a squad phase");
-    if (argc == 1) t.check(after.find("the squad said") != std::string::npos,
-                           "the next turn saw the squad's narration");
+    if (argc == 1)
+        t.check(after.find("the squad said") != std::string::npos,
+                "the next turn saw the squad's narration");
 
     std::error_code ec;
     std::filesystem::remove_all(ws, ec);

@@ -12,8 +12,8 @@ int main() {
     projv::Harness h(projv::demoConfig());
     h.onState = [](const projv::HarnessState& s) {
         std::printf("   %-9s %-20s %d+%d tok  todo %d/%d  wish=%d\n", s.phase.c_str(),
-                    s.activity.c_str(), s.promptTokens, s.completionTokens, s.todoOpen,
-                    s.todoTotal, s.wishActive ? 1 : 0);
+                    s.activity.c_str(), s.promptTokens, s.completionTokens, s.todoOpen, s.todoTotal,
+                    s.wishActive ? 1 : 0);
     };
     h.ask("what is this project?");
     std::printf("   after the turn: phase=%s busy=%d turns=%d\n", h.state().phase.c_str(),

@@ -1,4 +1,4 @@
-// proJV tests -- the sink is the only door (design "Agent 工厂化", §5.3 / G5).
+// proJV tests -- the sink is the only door (design "Agent factory", 5.3 / G5).
 //
 // Before this, an Agent held a `Storage*` and called it directly: "the runtime is the
 // only writer" was true because nobody had written the other version. The sink makes

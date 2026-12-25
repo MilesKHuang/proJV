@@ -83,8 +83,7 @@ class SystemStatsAndroid final : public ISystemStats {
             if (wake_.wait_for(lk, std::chrono::milliseconds(200), [this] { return !running_; }))
                 return;
             const long long now = monotonicMs();
-            const bool doProc =
-                procMs_ <= 0 || (now - atMs_ >= procMs_) || atMs_ == 0;
+            const bool doProc = procMs_ <= 0 || (now - atMs_ >= procMs_) || atMs_ == 0;
             if (doProc) atMs_ = now;
         }
     }

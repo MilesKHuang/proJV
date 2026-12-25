@@ -4,7 +4,7 @@
 // binary, so geometry that lives inside a draw function cannot be pinned. These
 // are pure arithmetic on floats: the read path (computeFrame) and the drag path
 // (the invisible handles) call the SAME functions, so the limits a drag stops at
-// are the limits a resize respects (design 08.7 §4).
+// are the limits a resize respects (design 08.7 section 4).
 #pragma once
 
 #include "studio/design/layout.h"

@@ -13,7 +13,6 @@
 
 #include "platform/fs_compat.h"
 
-
 namespace projv {
 
 void ensurePlatform() {
@@ -168,13 +167,15 @@ HarnessConfig demoConfig(const std::string& workspace, const std::string& apiKey
             for (const TestMessage& m : msgs)
                 if (m.role == "user") last = m.content;
             return TestReply("(no API key: this is the built-in canned answer)\n"
-                             "You asked: " + last);
+                             "You asked: " +
+                             last);
         };
     }
     return cfg;
 }
 
-HarnessDirectories projvFilesExample(std::string root) {    HarnessDirectories d;
+HarnessDirectories projvFilesExample(std::string root) {
+    HarnessDirectories d;
     if (root.empty()) return d;
     d.root = root;
     const fs::path base(root);

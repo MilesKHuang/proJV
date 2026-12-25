@@ -29,9 +29,9 @@ std::vector<std::string> findFileRefs(const std::string& text, const std::string
 enum class DropKind { Skip, Image, File };
 
 struct DropContext {
-    bool hasPill = false;              // a command pill is live: nothing may be added
-    std::vector<std::string> targets;  // the attachments already in the composer
-    std::vector<bool> isImage;         // parallel to targets
+    bool hasPill = false;             // a command pill is live: nothing may be added
+    std::vector<std::string> targets; // the attachments already in the composer
+    std::vector<bool> isImage;        // parallel to targets
 };
 
 struct DropDecision {

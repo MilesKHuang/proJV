@@ -30,8 +30,8 @@ int main(int argc, char** argv) {
             projv::TestReply r;
             if (ex::rounds(msgs) == 0) {
                 r.text = "reading";
-                r.calls.push_back({"read_file", std::string("{\"path\":") + ex::json(file.string()) +
-                                                    "}"});
+                r.calls.push_back(
+                    {"read_file", std::string("{\"path\":") + ex::json(file.string()) + "}"});
             } else {
                 r.text = "done";
             }
@@ -66,7 +66,9 @@ int main(int argc, char** argv) {
             return r;
         });
         projv::Harness h(cfg);
-        c.check(h.use({"local_time", "returns the local time", {},
+        c.check(h.use({"local_time",
+                       "returns the local time",
+                       {},
                        [&called](const std::string&) {
                            ++called;
                            return std::string("12:00");

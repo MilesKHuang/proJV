@@ -1,4 +1,4 @@
-// core/agent/compactor -- one model call, no state (design "Agent 工厂化", §5.3.1).
+// core/agent/compactor -- one model call, no state (design "Agent factory", §5.3.1).
 //
 // The plan splits compaction into "ask the model for a summary" and "decide what to do
 // with it". This file is the first half, and the split is the point: a function that

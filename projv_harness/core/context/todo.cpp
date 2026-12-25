@@ -237,7 +237,7 @@ void registerTodoTool(ToolRegistry& registry, TodoData* data, std::mutex* mtx) {
 
         if (action == "done") {
             std::lock_guard<std::mutex> lock(*mtx);
-            // Soft validation (design 08.7 §5): the checklist IS the definition of
+            // Soft validation (design 08.7, section 5): the checklist IS the definition of
             // done, so archiving it with lines still open takes a second, explicit
             // call. A hard refusal would trap a model that legitimately cleared
             // every line by other means, and the reminders alone are useless

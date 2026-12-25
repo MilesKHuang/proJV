@@ -72,14 +72,17 @@ void addRef(std::vector<std::string>& out, const std::string& abs) {
 
 // Can a candidate path end right before s[e]? Space/tab and the terminators a path
 // is usually followed by: ASCII punctuation outside a path, and the UTF-8 CJK
-// punctuation (，。；：！？（） etc.) that directly follows a path in Chinese text --
-// without this a path glued to a full-width paren ("...txt（说明") never matched.
+// punctuation (U+FF0C, U+3002, U+FF1B, U+FF1A, U+FF01, U+FF1F, U+FF08, U+FF09 etc.)
+// that directly follows a path in Chinese text --
+// without this a path glued to a full-width paren ("...txt" + U+FF08 + text) never
+// matched.
 bool pathTerminatorAt(const std::string& s, size_t e) {
     if (e >= s.size()) return true;
     const unsigned char c = static_cast<unsigned char>(s[e]);
     if (c == ' ' || c == '\t') return true;
     if (c < 0x80) return std::strchr(",;:!?)]}\"'", c) != nullptr;
-    // U+3000 block (、。〈〉《》「」) and U+FF00 block (！？：；，（） fullwidth forms).
+    // U+3000 block (U+3001, U+3002, U+3008..U+300B, U+300C, U+300D) and U+FF00 block
+    // (U+FF01, U+FF1F, U+FF1A, U+FF1B, U+FF0C, U+FF08, U+FF09 fullwidth forms).
     if (e + 2 < s.size() && (c == 0xE3 || c == 0xEF)) {
         const unsigned char c1 = static_cast<unsigned char>(s[e + 1]);
         return (c == 0xE3 && c1 == 0x80) || (c == 0xEF && c1 == 0xBC);
@@ -117,8 +120,8 @@ size_t urlEnd(const std::string& s, size_t i) {
 // The image headers the engine accepts (sniffImageMime): JPEG, PNG, GIF, WebP.
 bool sniffImageHead(const std::vector<unsigned char>& h) {
     if (h.size() >= 3 && h[0] == 0xFF && h[1] == 0xD8 && h[2] == 0xFF) return true; // JPEG
-    if (h.size() >= 8 && h[0] == 0x89 && h[1] == 'P' && h[2] == 'N' && h[3] == 'G' && h[4] == 0x0D &&
-        h[5] == 0x0A && h[6] == 0x1A && h[7] == 0x0A)
+    if (h.size() >= 8 && h[0] == 0x89 && h[1] == 'P' && h[2] == 'N' && h[3] == 'G' &&
+        h[4] == 0x0D && h[5] == 0x0A && h[6] == 0x1A && h[7] == 0x0A)
         return true; // PNG
     if (h.size() >= 6 && h[0] == 'G' && h[1] == 'I' && h[2] == 'F' && h[3] == '8' &&
         (h[4] == '7' || h[4] == '9') && h[5] == 'a')
@@ -133,7 +136,8 @@ bool sniffImageHead(const std::vector<unsigned char>& h) {
 std::string dropKey(const std::string& p) {
 #ifdef _WIN32
     std::string k = p;
-    for (char& c : k) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+    for (char& c : k)
+        c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
     return k;
 #else
     return p;
@@ -184,7 +188,8 @@ std::vector<std::string> findFileRefs(const std::string& text, const std::string
                     for (size_t k = ends.size(); k-- > 0;) {
                         size_t t = ends[k];
                         // trailing sentence punctuation is not part of the path
-                        while (t > i && std::strchr(".,;:!?)]}\"'", s[t - 1]) != nullptr) --t;
+                        while (t > i && std::strchr(".,;:!?)]}\"'", s[t - 1]) != nullptr)
+                            --t;
                         if (t <= i) continue;
                         std::string abs;
                         if (resolveRegularFile(s.substr(i, t - i), workspace, &abs)) {
@@ -262,7 +267,8 @@ DropDecision classifyDrop(const std::string& raw, const DropContext& ctx) {
             return d;
         }
         // Conservative encoded size: 4/3 of the file bytes (design 06, section 4).
-        const unsigned long long est = (total + static_cast<unsigned long long>(size)) * 4ull / 3ull;
+        const unsigned long long est =
+            (total + static_cast<unsigned long long>(size)) * 4ull / 3ull;
         if (est > image_input::kMaxTotalEncodedBytes) {
             d.error = "images exceed the 32 MiB encoded budget: " + raw;
             return d;

@@ -1,4 +1,4 @@
-#include "core/mcp/mcp_manager.h"  // --mcp-check: a probe
+#include "core/mcp/mcp_manager.h" // --mcp-check: a probe
 // proJV TUI -- FTXUI event loop + App wiring (replaces the ImGui/GLFW main loop).
 #include "tui/terminal.h"
 #include "tui/app_tui.h"
@@ -162,7 +162,6 @@ void insertPastedText(std::string& input, int& cursor, const std::string& clip) 
     input.insert(static_cast<size_t>(cursor), cleaned);
     cursor += static_cast<int>(cleaned.size());
 }
-
 
 // One cell width for the activity strip and one for the dock. 39 + a 1 column
 // gap puts exactly three cells on a 120 column terminal (3*39+2 = 119) and two

@@ -8,7 +8,6 @@
 #include "platform/fs_compat.h"
 #include <algorithm>
 
-
 // -- Tool description strings --------------------------------------------
 static constexpr const char* TOOL_MD_FILE_DESC =
     "Write or edit markdown (.md) design documents. "

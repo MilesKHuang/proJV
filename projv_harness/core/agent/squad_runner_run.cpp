@@ -525,7 +525,7 @@ std::string SquadRunner::handleRequestAgent(const std::string& id, const std::st
     rp.maxFanout = config_.maxFanout;     // how many one reply may carry
     rp.submitTool = verb;
     rp.forceSubmit = false;
-    // The dispatcher names the files this worker may write (design "Agent 工厂化",
+    // The dispatcher names the files this worker may write (design "Agent factory",
     // §5.5): before this, `TurnParams::writeFiles` had a consumer and no producer, so
     // the batch scope could never be narrower than the whole workspace.
     rp.writeFiles = files;

@@ -20,7 +20,6 @@
 #include <mach-o/dyld.h> // _NSGetExecutablePath: the executable path without /proc
 #endif
 
-
 class SystemUtilLinux : public ISystemUtil {
   public:
     std::string GetExeDir() override {

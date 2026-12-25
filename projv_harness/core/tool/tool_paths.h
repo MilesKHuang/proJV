@@ -92,7 +92,7 @@ bool writeScopeActive();
 bool writeScopeAllows(const std::string& resolvedPath);
 std::string describeWriteScope();
 
-// --- per-thread read-only turn (design "Agent 工厂化", §5.5 / Phase 7) --------
+// --- per-thread read-only turn (design "Agent factory", 5.5 / Phase 7) --------
 //
 // A turn dispatched with `mayWrite = false` (a read-only helper, a research lane)
 // must not be able to write even if it holds a write tool: the boundary refuses it,

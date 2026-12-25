@@ -37,7 +37,6 @@ static constexpr size_t MAX_WRITE_CONTENT_SIZE = 8 * 1024;
 #include <regex>
 #include <algorithm>
 
-
 // -- Directories to skip during recursive traversal -----------------
 // Shared by findSimilarFiles and grep_files to avoid crawling huge
 // build-artifact / VCS / dependency directories that would freeze the UI.
@@ -54,10 +53,10 @@ static const std::vector<std::string> kSkipDirs = {
 // reason: a match inside them is noise that costs context tokens.
 static bool isBinaryFileExt(const std::string& extIn) {
     static const char* const kBin[] = {
-        ".exe",  ".dll",     ".obj",  ".pdb",   ".so",   ".a",     ".o",    ".dylib",
-        ".db",   ".db-wal",  ".db-shm", ".db-journal", ".sqlite", ".sqlite3", ".class",
-        ".jar",  ".apk",     ".zip",  ".gz",    ".png",  ".jpg",   ".jpeg", ".gif",
-        ".webp", ".pdf",     ".ico",  ".ttf",   ".woff", ".woff2", ".mp3",  ".mp4"};
+        ".exe", ".dll",    ".obj",    ".pdb",        ".so",     ".a",       ".o",     ".dylib",
+        ".db",  ".db-wal", ".db-shm", ".db-journal", ".sqlite", ".sqlite3", ".class", ".jar",
+        ".apk", ".zip",    ".gz",     ".png",        ".jpg",    ".jpeg",    ".gif",   ".webp",
+        ".pdf", ".ico",    ".ttf",    ".woff",       ".woff2",  ".mp3",     ".mp4"};
     std::string ext = extIn;
     std::transform(ext.begin(), ext.end(), ext.begin(),
                    [](unsigned char c) { return static_cast<char>(std::tolower(c)); });

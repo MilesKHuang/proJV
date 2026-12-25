@@ -20,9 +20,9 @@ int main(int argc, char** argv) {
         projv::TestReply r;
         if (ex::rounds(msgs) == 0) {
             r.text = "starting it in the background";
-            r.calls.push_back({"exec_shell",
-                               std::string("{\"command\":") + ex::json("cmd /c echo bg-goal") +
-                                   ",\"background\":true}"});
+            r.calls.push_back({"exec_shell", std::string("{\"command\":") +
+                                                 ex::json("cmd /c echo bg-goal") +
+                                                 ",\"background\":true}"});
         } else {
             r.text = "noted";
         }
@@ -45,7 +45,8 @@ int main(int argc, char** argv) {
         std::this_thread::sleep_for(std::chrono::milliseconds(100));
     h.waitIdle();
     c.check(h.tasks().size() == 1, "still one task, not a new one");
-    c.check(notices >= 1 || taskEvents >= 1, "the finished task was reported without a new message");
+    c.check(notices >= 1 || taskEvents >= 1,
+            "the finished task was reported without a new message");
     c.check(h.turns() >= 2, "the report was a turn of its own");
     return c.exitCode("tasks_goal");
 }

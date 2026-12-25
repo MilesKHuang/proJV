@@ -42,12 +42,11 @@ int dbFiles(const std::filesystem::path& dir, const std::string& prefix = "") {
 }
 
 // A harness whose fake just says ok; `persist` decides whether a database exists.
-projv::HarnessConfig config(const std::filesystem::path& ws, bool persist, int argc,
-                            char** argv) {
-    projv::HarnessConfig cfg = ex::config(ws, argc, argv,
-                                          [](const std::vector<projv::TestMessage>&) {
-                                              return projv::TestReply("report written");
-                                          });
+projv::HarnessConfig config(const std::filesystem::path& ws, bool persist, int argc, char** argv) {
+    projv::HarnessConfig cfg =
+        ex::config(ws, argc, argv, [](const std::vector<projv::TestMessage>&) {
+            return projv::TestReply("report written");
+        });
     cfg.persistToDisk = persist;
     return cfg;
 }
@@ -71,7 +70,8 @@ int main(int argc, char** argv) {
         std::error_code ec;
         const std::string want = (ws / "daily" / "reports" / "daily" / "2026-12-10.md").string();
         bool named = false;
-        for (const auto& task : due) named |= task.submission.find(want) != std::string::npos;
+        for (const auto& task : due)
+            named |= task.submission.find(want) != std::string::npos;
         t.check(named, "the submission names the report path inside the daily root");
         t.check(daily.pollOnce(62000) == 0, "a task does not run twice for the same slot");
     }

@@ -25,7 +25,6 @@
 #include <fstream>
 #include <iterator>
 
-
 namespace projv {
 namespace {
 
@@ -184,8 +183,10 @@ struct DailyScheduler::Impl {
         host.newDay = [this](const std::string& dbPath) {
             if (!persists) return true;
             if (harness->isBusy()) return false;
-            if (owner->onNewDay) owner->onNewDay();
-            else harness->newChat();
+            if (owner->onNewDay)
+                owner->onNewDay();
+            else
+                harness->newChat();
             return harness->loadSession(dbPath);
         };
         host.notice = [this](const std::string& text) {

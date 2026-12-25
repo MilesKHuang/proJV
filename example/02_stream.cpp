@@ -12,8 +12,7 @@ int main(int argc, char** argv) {
     projv::Harness h(cfg);
     h.onEvent = [](const projv::Event& e) {
         if (e.kind == projv::EventKind::TextDelta) std::fputs(e.text.c_str(), stdout);
-        if (e.kind == projv::EventKind::ToolCall)
-            std::printf("\n[tool] %s\n", e.name.c_str());
+        if (e.kind == projv::EventKind::ToolCall) std::printf("\n[tool] %s\n", e.name.c_str());
     };
     h.ask("List the files in this directory and say what the project is.");
 }

@@ -14,7 +14,6 @@
 #include <optional>
 #include <string>
 
-
 namespace {
 // The detection cache. `tryWhere` is the expensive part (see autoDetectPython).
 // File scope rather than a function-local static so resetPythonCache() can clear

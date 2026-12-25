@@ -32,7 +32,6 @@
 #include <fstream>
 #include <string>
 
-
 namespace {
 
 class NoNotifier final : public ISystemNotifier {
@@ -72,8 +71,7 @@ bool setAutostart(bool enabled, std::string* error) {
     // accident ("cannot resolve the executable path"); say why instead, until a
     // launchd LaunchAgent implementation exists.
     (void)enabled;
-    if (error)
-        *error = "autostart is not supported on macOS yet (it needs a launchd LaunchAgent)";
+    if (error) *error = "autostart is not supported on macOS yet (it needs a launchd LaunchAgent)";
     debugLogf("[autostart] refused on macOS: no LaunchAgent support");
     return false;
 #else

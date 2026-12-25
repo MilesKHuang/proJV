@@ -96,7 +96,7 @@ class SquadRunner {
     static std::vector<std::string> listSquads(const std::string& squadsDir);
     static void ensureDefaultSquads(const std::string& squadsDir);
 
-    // How a worker's tool table is filled (design "Agent 工厂化", §5.2.2). The
+    // How a worker's tool table is filled (design "Agent factory", 5.2.2). The
     // assembly point supplies this: only that layer may name tools/, and it registers
     // each worker's shell against THAT worker's own process runner -- which is what
     // stops one lane's cancel from killing another lane's child.
@@ -144,7 +144,7 @@ class SquadRunner {
     // declaration order, ~Agent() calls cancel() (which touches its client by
     // reference), so an Agent must die before the client it points at.
     std::map<std::string, std::unique_ptr<DeepSeekClient>> clients_;
-    // One handle per role: the agent AND the table it owns (design "Agent 工厂化",
+    // One handle per role: the agent AND the table it owns (design "Agent factory",
     // Phase 1). The map used to hold a bare unique_ptr<Agent>, which required the
     // registry to live somewhere else -- and that somewhere was the session's, shared
     // by every worker.

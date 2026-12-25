@@ -5,13 +5,19 @@
 // Not in this release: no CoreAudio, no Info.plist, no signing.
 namespace studio {
 namespace audio {
-bool available() { return false; }
+bool available() {
+    return false;
+}
 bool start(std::string* err) {
     if (err) *err = "voice input is not available on this platform";
     return false;
 }
-bool recording() { return false; }
-float seconds() { return 0.0f; }
+bool recording() {
+    return false;
+}
+float seconds() {
+    return 0.0f;
+}
 bool stop(std::string*, std::string* err) {
     if (err) *err = "voice input is not available on this platform";
     return false;
@@ -68,7 +74,9 @@ void dataCallback(ma_device* dev, void* out, const void* in, ma_uint32 frames) {
 
 } // namespace
 
-bool available() { return true; }
+bool available() {
+    return true;
+}
 
 bool start(std::string* err) {
     if (g_running) return true;
@@ -98,7 +106,9 @@ bool start(std::string* err) {
     return true;
 }
 
-bool recording() { return g_running; }
+bool recording() {
+    return g_running;
+}
 
 float seconds() {
     return static_cast<float>(g_count.load(std::memory_order_acquire)) /

@@ -89,13 +89,13 @@ inline void apply(Agent& a, Kind k) {
     }
 }
 
-// ---- the factory's input (design "Agent 工厂化", Phase 1) --------------------
+// ---- the factory's input (design "Agent factory", Phase 1) ------------------
 //
 // `Decl` says what a KIND may do. `Spec` says what ONE agent is, on top of its kind:
 // where its files live, which tools it gets, which prompt it carries. The two are
 // separate on purpose -- a kind is shared by every instance, a spec belongs to one.
 //
-// The boundary fields are the substance of the plan's §5.2.1: today `ToolPaths` is
+// The boundary fields are the substance of the plan's section 5.2.1: today `ToolPaths` is
 // built once per session and captured by the tools, so every agent inside a session
 // shares one boundary. A Spec carries its own `workspace/extraRoots/writeFiles`, and
 // `Agent::create` will build a private `ToolPaths` from them -- "different workspace"
@@ -116,7 +116,7 @@ struct Spec {
     std::string systemPrompt;    // "" = the kind's own
     int defaultMaxIters = 0;     // 0 = the kind's row
     bool reportProtocol = false; // the entry point still decides for main
-    // Give this agent its own IProcessRunner (design §5.2.2 / R6b). A squad worker
+    // Give this agent its own IProcessRunner (design section 5.2.2 / R6b). A squad worker
     // must have one: sharing the session's means one lane's cancel kills another
     // lane's shell.
     bool ownsProcess = false;
@@ -145,7 +145,7 @@ inline Spec readonlyWorkerSpec(const ToolPaths& roots, int maxIters = 4) {
     // and asks for prose instead of an empty tool name.
     s.roleName = "reader";
     // The helper's whole instruction, here and not at the call site: the two must not
-    // drift, and every caller wants the same one (design "Agent 工厂化", §4).
+    // drift, and every caller wants the same one (design "Agent factory", section 4).
     s.systemPrompt =
         "You are a read-only helper. You may read files, list directories, search files "
         "and content, and search or fetch the web. You cannot write, edit or run "
@@ -204,7 +204,7 @@ AgentHandle create(DeepSeekClient& client, const Spec& spec, const ToolBuilders&
 // the table and the boundary cannot disagree.
 ToolPaths boundaryOf(const Spec& spec);
 
-// The main agent's shape (plan §5.2: "main 引用 tools_"): the session owns the table
+// The main agent's shape (plan section 5.2: "main borrows tools_"): the session owns the table
 // -- MCP syncs into it, the capability map describes it -- and the agent borrows it.
 // The handle's `tools` stays null, so destroying the handle never frees the session's
 // registry.

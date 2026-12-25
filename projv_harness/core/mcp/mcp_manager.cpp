@@ -15,7 +15,6 @@
 namespace mcp {
 namespace {
 
-
 std::string describeError(const nlohmann::json& e) {
     if (!e.is_object()) return e.dump();
     std::string msg = e.value("message", std::string("protocol error"));

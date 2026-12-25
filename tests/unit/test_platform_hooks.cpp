@@ -20,7 +20,9 @@
 
 namespace {
 
-ToolPaths oneRoot() { return ToolPaths("/tmp/ws-hook"); }
+ToolPaths oneRoot() {
+    return ToolPaths("/tmp/ws-hook");
+}
 
 } // namespace
 
@@ -35,7 +37,8 @@ TEST_CASE("host write hook: absent means the roots alone decide") {
 TEST_CASE("host write hook: a veto refuses the write but never the read") {
     ToolPaths p = oneRoot();
     std::string out;
-    setHostWriteHook([&](const std::string& path) { return path.find("ok.txt") != std::string::npos; });
+    setHostWriteHook(
+        [&](const std::string& path) { return path.find("ok.txt") != std::string::npos; });
 
     CHECK(hostWriteAllowed("/tmp/ws-hook/ok.txt"));
     CHECK(p.resolve("/tmp/ws-hook/ok.txt", true, out).empty());

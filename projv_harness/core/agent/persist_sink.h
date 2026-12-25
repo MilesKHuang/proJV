@@ -1,6 +1,6 @@
 // core/agent/persist_sink.h -- the only door an Agent has to the database.
 //
-// Why this exists (design "Agent 工厂化", §5.3 / G5). An Agent used to hold a
+// Why this exists (design "Agent factory", §5.3 / G5). An Agent used to hold a
 // `Storage*` and call it directly: insertMessage, setTodoState, setWishState,
 // setCompactState, plus three reads. "The runtime is the only writer" was therefore a
 // convention -- true because nobody had written the other version yet -- and a

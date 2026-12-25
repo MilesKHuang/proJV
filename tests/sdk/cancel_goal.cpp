@@ -21,9 +21,8 @@ int main(int argc, char** argv) {
         projv::TestReply r;
         if (ex::rounds(msgs) == 0) {
             r.text = "sleeping";
-            r.calls.push_back({"exec_shell", std::string("{\"command\":") +
-                                                 ex::json(ex::slowCommand()) +
-                                                 "}"});
+            r.calls.push_back(
+                {"exec_shell", std::string("{\"command\":") + ex::json(ex::slowCommand()) + "}"});
         } else {
             r.text = "afterwards";
         }
@@ -46,9 +45,9 @@ int main(int argc, char** argv) {
 
     const auto started = std::chrono::steady_clock::now();
     h.ask("run a 30 second command");
-    const auto took = std::chrono::duration_cast<std::chrono::seconds>(
-                          std::chrono::steady_clock::now() - started)
-                          .count();
+    const auto took =
+        std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - started)
+            .count();
 
     c.check(cancels == 1, "cancel() was called once");
     c.check(took < 20, "the turn returned instead of waiting out the command");

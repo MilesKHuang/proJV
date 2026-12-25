@@ -75,8 +75,8 @@ Split composerSplit(const layout::Rect& box, float barH, float pad) {
     const float barH_eff = std::max(0.0f, avail - gap - textH);
     Split out;
     out.bar = layout::Rect{box.x + pad, box.y + pad, inner, barH_eff};
-    out.text = layout::Rect{box.x + pad, out.bar.bottom() + (barH_eff > 0.0f ? gap : 0.0f), inner,
-                            textH};
+    out.text =
+        layout::Rect{box.x + pad, out.bar.bottom() + (barH_eff > 0.0f ? gap : 0.0f), inner, textH};
     return out;
 }
 

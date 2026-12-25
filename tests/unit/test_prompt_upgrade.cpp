@@ -245,11 +245,10 @@ TEST_CASE("prompt upgrade: the compactor is told not to copy the last summary") 
     // A compaction copied the previous summary's shape, including a "Next step" that
     // described work already finished. One sentence, inserted after the fabricate rule
     // -- an anchor every shipped copy has carried since the seed existed.
-    const std::string old =
-        "## Hard Rules\n"
-        "- Keep the summary under 500 words.\n"
-        "- Do NOT fabricate information not present in the input.\n"
-        "\n### Goal\n";
+    const std::string old = "## Hard Rules\n"
+                            "- Keep the summary under 500 words.\n"
+                            "- Do NOT fabricate information not present in the input.\n"
+                            "\n### Goal\n";
     const std::string once = upgradeSeededPrompt("compactor.md", old);
     CHECK(once.find("Do NOT simply copy the last compacted message") != std::string::npos);
     CHECK(once.find("CURRENT working state") != std::string::npos);
