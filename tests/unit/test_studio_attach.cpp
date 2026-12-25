@@ -10,10 +10,13 @@
 #include "view/bubble_model.h"
 #include "view/view_model.h"
 
+#include <atomic>
+#include <chrono>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <string>
+#include <thread>
 
 namespace fs = std::filesystem;
 
@@ -187,6 +190,36 @@ TEST_CASE("transcribeAudio against the real endpoint (opt-in: PROJV_ASR_KEY)") {
     CHECK(status == 200);
     CHECK(ok);
     CHECK(tr.durationMs >= 0);
+}
+
+TEST_CASE("transcribeAudio: cancel aborts an in-flight request (opt-in: PROJV_ASR_SLOW_KEY)") {
+    // Needs PROJV_ASR_BASE pointing at a server that accepts the upload and never
+    // answers: the flag is set after 400 ms and curl's progress callback must abort
+    // the transfer long before the 180 s timeout.
+    const char* key = std::getenv("PROJV_ASR_SLOW_KEY");
+    if (!key || !*key) return; // not pointed at a slow server: skipped
+    DeepSeekClient client;
+    AppConfig cfg;
+    cfg.apiKey = key;
+    if (const char* base = std::getenv("PROJV_ASR_BASE"); base && *base) cfg.baseUrl = base;
+    client.setConfig(cfg);
+    std::vector<int16_t> pcm(static_cast<size_t>(studio::audio::kSampleRate), 0); // 1 s silence
+    const std::string wav = studio::audio::buildWav(pcm.data(), pcm.size());
+    std::atomic<bool> cancel{false};
+    std::thread flagger([&cancel] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(400));
+        cancel.store(true, std::memory_order_release);
+    });
+    DeepSeekClient::Transcript tr;
+    std::string err;
+    const auto t0 = std::chrono::steady_clock::now();
+    const bool ok = client.transcribeAudio(wav, tr, err, nullptr, &cancel);
+    const double ms =
+        std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - t0).count();
+    flagger.join();
+    MESSAGE("elapsed_ms=", ms, " err=", err);
+    CHECK_FALSE(ok);
+    CHECK(ms < 4000.0); // aborted by the progress callback (about 1 Hz), not the timeout
 }
 
 TEST_CASE("classifyDrop: image by header, file, directory, duplicates, limits, pill lock") {
