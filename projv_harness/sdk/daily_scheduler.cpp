@@ -123,12 +123,6 @@ DailyRoutine parseRoutine(const std::string& json) {
     return out;
 }
 
-std::string readFileText(const std::string& path) {
-    std::ifstream in(path, std::ios::binary);
-    if (!in) return std::string();
-    return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-}
-
 struct DailyScheduler::Impl {
     DailyScheduler* owner = nullptr;
     Harness* harness = nullptr;
@@ -240,9 +234,6 @@ const std::string& DailyScheduler::error() const {
 const std::string& DailyScheduler::title() const {
     return impl_->driver->title();
 }
-int DailyScheduler::dbDays() const {
-    return impl_->dbDays;
-}
 const std::string& DailyScheduler::currentDay() const {
     static const std::string kEmpty;
     return impl_->driver ? impl_->driver->currentDay() : kEmpty;
@@ -256,10 +247,6 @@ void DailyScheduler::setClock(int year, int month, int day, int hour, int minute
     if (!impl_->driver) return;
     const daily::Now fixed = makeNow(year, month, day, hour, minute, weekday);
     impl_->driver->setClock([fixed] { return fixed; });
-}
-
-void DailyScheduler::clearClock() {
-    if (impl_->driver) impl_->driver->setClock(nullptr);
 }
 
 } // namespace projv

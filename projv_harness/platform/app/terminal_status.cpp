@@ -309,12 +309,6 @@ void error(const std::string& msg) {
     setState("error", "", msg, -1);
 }
 
-void clear() {
-    auto& s = g();
-    std::lock_guard<std::mutex> lk(s.mutex);
-    setState("clear", "", "", -1);
-}
-
 void flushIfDirty() {
     auto& s = g();
     std::string seq;

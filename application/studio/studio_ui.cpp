@@ -1271,7 +1271,6 @@ void drawRoleCard(const Metrics& m, const layout::Rect& box, const view_model::A
     const Palette p = ui::palette();
     const float pad = tokens::spacePx(m, Space::Sm);
     const float lamp = tokens::linePx(m, Type::Caption);
-    const float lineH = tokens::linePx(m, Type::Caption);
     // A card, the way a web panel does it: its own surface, a hairline, a real inset.
     // The flat strip was one row of text with a lamp in front, and it read as a log
     // line rather than as a thing that has a state.
@@ -1279,7 +1278,6 @@ void drawRoleCard(const Metrics& m, const layout::Rect& box, const view_model::A
     ui::fillRound(box, p.surface, radius);
     ui::stroke(box, p.border, m.hairline, radius);
     const layout::Rect in = box.inset(pad, pad, pad, pad);
-    (void)lineH;
     const ImU32 slotCol =
         studio_theme::fromHex(ThemeManager::instance().displayed().*
                               speaker_slots::paletteField(static_cast<size_t>(a.slot)));

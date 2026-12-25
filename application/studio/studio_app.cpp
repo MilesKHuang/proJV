@@ -188,7 +188,6 @@ bool App::initialize() {
         loadTomlConfig(cfg, "");
         cfg.themeName = name;
         saveConfig(cfg);
-        themeStatus_ = "theme: " + name;
     };
 
     // Frame one is the DAILY pane, not a session. Sessions start at zero, so the
@@ -832,7 +831,6 @@ void App::adoptFinishedPanes() {
                 if (!runtime_) return;
                 runtime_->config().themeName = name;
                 saveConfig(runtime_->config());
-                themeStatus_ = "theme: " + name;
             };
             slashAll_ = slash_menu::all(pane.rt->installedSquads(), pane.rt->squadsDir());
             refreshModels();
@@ -2412,15 +2410,11 @@ void App::themeApply() {
     if (themeField_ >= 0 && themeField_ < static_cast<int>(themeColorFields().size()))
         tc.*(themeColorFields()[static_cast<size_t>(themeField_)].member) = themeHex_;
     ThemeManager::instance().applyCustom(tc);
-    themeStatus_ = "theme: custom";
 }
 
 void App::themeSave() {
     themeApply();
-    if (ThemeManager::instance().exportToFile(ThemeManager::instance().current().name))
-        themeStatus_ = "theme saved: " + ThemeManager::instance().current().name;
-    else
-        themeStatus_ = "theme save failed";
+    ThemeManager::instance().exportToFile(ThemeManager::instance().current().name);
 }
 
 void App::palettePick(int index) {
@@ -2440,7 +2434,7 @@ void App::applyTheme(const std::string& name) {
     // Animated: a theme is a whole window repaint, and an instant one reads as a
     // flicker (reported). 12 display frames is about 0.4 s at the window's 30 fps --
     // long enough to follow the change, short enough not to feel like a transition.
-    if (ThemeManager::instance().animateTo(name, 12)) themeStatus_ = "theme: " + name;
+    ThemeManager::instance().animateTo(name, 12);
 }
 
 // ---- actions -------------------------------------------------------------
@@ -2538,7 +2532,7 @@ void App::saveApiKey() {
 
 void App::setMcpEnabled(const std::string& name, bool on) {
     if (!runtime_) return;
-    refuseIfBusy(&themeStatus_);
+    refuseIfBusy(nullptr);
     if (busy()) return;
     runtime_->setMcpEnabled(name, on);
 }

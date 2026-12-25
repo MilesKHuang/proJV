@@ -20,7 +20,6 @@ class StorageSink final : public Sink {
     // Point at another database. Null means "nothing is open": every write is dropped
     // and every read reports nothing, which is what a session before initialize() is.
     void rebind(Storage* storage) { storage_ = storage; }
-    Storage* target() const { return storage_; }
 
     void appendMessage(Message msg) override;
     void commitTodo(const std::string& pending, const std::string& overview,

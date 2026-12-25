@@ -27,11 +27,6 @@ std::vector<Row> stack_of(int count, float h, int already = 0) {
     return rows;
 }
 
-// What the reader would see at this offset: which row starts the viewport and where.
-float screenYOf(const std::vector<Row>& rows, const Anchor& a) {
-    return rows[static_cast<size_t>(a.index)].y - rows[static_cast<size_t>(a.index)].y;
-}
-
 } // namespace
 
 TEST_CASE("chat anchor: the row under the viewport top is found, and clamped") {

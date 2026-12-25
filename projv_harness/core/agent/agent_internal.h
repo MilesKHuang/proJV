@@ -42,8 +42,6 @@ static constexpr const char* USER_REJECTED_PREFIX = "[User rejected the followin
 
 static constexpr const char* WS_VIOLATION_GUIDANCE_NO_WS = "(not set -- defaults to exe dir)";
 
-static constexpr const char* SESSION_CLEARED = "Session cleared.";
-
 static constexpr const char* WISH_SYSTEM_PREFIX = "[WISH] ";
 
 // How often the turn thread may publish a status snapshot (design 01, 4.2.2).

@@ -64,7 +64,6 @@ void working(const std::string& msg = "", int progress = -1);
 void blocked(const std::string& kind, const std::string& msg);
 void done(const std::string& msg = "");
 void error(const std::string& msg);
-void clear();
 
 // Write the pending state if it changed. Call from the UI thread (FTXUI render
 // callback / streaming tick).

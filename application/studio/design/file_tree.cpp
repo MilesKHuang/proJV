@@ -73,6 +73,10 @@ std::vector<Run> splitRuns(const std::string& name) {
 
 } // namespace
 
+namespace {
+
+// The ordering rule: text runs sort before number runs at the same position (the
+// reference's tag ordering); numbers compare by value, never by text.
 bool entryLess(const Entry& a, const Entry& b) {
     if (a.isDir != b.isDir) return a.isDir;
     const std::vector<Run> ra = splitRuns(a.name);
@@ -89,6 +93,8 @@ bool entryLess(const Entry& a, const Entry& b) {
     if (ra.size() != rb.size()) return ra.size() < rb.size();
     return a.name < b.name; // same key: deterministic, never a tie in the sort
 }
+
+} // namespace
 
 void sortEntries(std::vector<Entry>& entries) {
     std::stable_sort(entries.begin(), entries.end(), entryLess);
@@ -159,13 +165,11 @@ void Tree::refreshNode(Node& node) {
     node.children.clear();
     node.loaded = false;
     node.error.clear();
-    node.truncated = false;
     if (!node.entry.isDir) return;
     std::string err;
     const std::vector<Entry> entries = listDirectory(node.entry.path, &err);
     node.error = err;
     node.loaded = true;
-    node.truncated = static_cast<int>(entries.size()) >= kMaxChildren;
     node.children.reserve(entries.size());
     for (const Entry& e : entries) {
         Node child;

@@ -41,10 +41,9 @@ constexpr bool kCaseInsensitiveOrder = true;
 constexpr bool kCaseInsensitiveOrder = false;
 #endif
 
-// The ordering rule, exposed so the panel and the tests use the same one.
-// Text runs sort before number runs at the same position (the reference's tag
-// ordering); numbers compare by value, never by text.
-bool entryLess(const Entry& a, const Entry& b);
+// Sort entries into Explorer order: folders first, digit runs compared as numbers
+// (the ordering rule itself lives in file_tree.cpp). Exposed so the panel and the
+// tests sort a directory the same way.
 void sortEntries(std::vector<Entry>& entries);
 
 // One level of a directory. `error` is set when the directory could not be read
@@ -53,7 +52,6 @@ struct Node {
     Entry entry;
     bool loaded = false;
     std::string error;
-    bool truncated = false; // more than kMaxChildren entries; the rest is not listed
     std::vector<Node> children;
 };
 
@@ -72,7 +70,6 @@ struct Row {
     int depth = 0;
     bool isDir = false;
     bool expanded = false;
-    bool outside = false; // filled by the panel: outside the agent's allowed roots
 };
 
 // The whole tree: a root, which directories are expanded, and their children.

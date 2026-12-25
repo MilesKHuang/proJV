@@ -49,10 +49,6 @@ int displayColumns(const std::string& utf8);
 // does not fit, and "" only for empty input or a non-positive width.
 std::string ellipsize(const std::string& text, float width, const Measure& measure);
 
-// Cut `text` after the last code point whose measured width is <= `width`.
-// Empty input, or width <= 0, gives "".
-std::string prefixThatFits(const std::string& text, float width, const Measure& measure);
-
 // Index of the largest tier that fits on ONE line, `sizes` ordered largest
 // first. Returns count-1 when even the smallest overflows, 0 for count <= 0.
 // `unitWidth` is the string's width at 1 px of font size (see UnitMeasure).

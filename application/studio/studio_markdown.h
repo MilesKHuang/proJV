@@ -16,9 +16,6 @@
 
 namespace studio_md {
 
-// Measure one line of text in pixels at the current font (UTF-8 aware).
-float textWidth(const std::string& utf8);
-
 // Wrap one paragraph of styled segments to `wrapWidth` pixels. Returns lines, each
 // a list of segments that fit. Pure apart from the font measurement.
 std::vector<std::vector<markdown_text::Segment>>

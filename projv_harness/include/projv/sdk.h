@@ -729,7 +729,6 @@ struct DailyRoutine {
 // Parse routine.json. False + `error` when the text is not a routine.
 bool parseRoutine(const std::string& json, DailyRoutine& out, std::string& error);
 DailyRoutine parseRoutine(const std::string& json); // throws std::runtime_error
-std::string readFileText(const std::string& path);  // "" when unreadable
 
 // A task that is due, as onDue() receives it. `submission` is the line the scheduler
 // built (task header, prompt, output path, format) and what it submits by default;
@@ -760,7 +759,6 @@ class DailyScheduler {
     const std::string& root() const;
     const std::string& error() const;
     const std::string& title() const; // the routine's paneTitle ("Daily" before the first read)
-    int dbDays() const;
 
     // Called when a task comes due, BEFORE the default submit. Set it to drive the
     // turn yourself (h.submitAsync(t.submission) or anything else); leave it unset
@@ -790,9 +788,8 @@ class DailyScheduler {
     int pollOnce(long long nowMs);
 
     // Pin the wall clock the schedule is evaluated against (a test/example seam;
-    // weekday -1 = derive from the date). Cleared by clearClock().
+    // weekday -1 = derive from the date).
     void setClock(int year, int month, int day, int hour, int minute, int weekday = -1);
-    void clearClock();
 
     // The day database in use ("YYYY-MM-DD.db"), "" before the first poll.
     const std::string& currentDay() const;

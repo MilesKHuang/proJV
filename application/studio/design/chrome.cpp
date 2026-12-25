@@ -15,7 +15,6 @@ float roomFor(float contentW, float share, float factor) {
     const float reserved = 240.0f * safe(factor, 1.0f);
     return std::min(contentW * share, std::max(0.0f, contentW - reserved));
 }
-} // namespace
 
 float clampFrac(float value, float lo, float hi) {
     if (hi < lo) hi = lo;
@@ -26,6 +25,7 @@ float clampPx(float value, float lo, float hi) {
     if (hi < lo) hi = lo;
     return std::max(lo, std::min(value, hi));
 }
+} // namespace
 
 float leftWidth(bool open, float contentW, float frac, float factor) {
     if (!open) return 0.0f;

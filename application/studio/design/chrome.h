@@ -22,9 +22,6 @@ constexpr float kLeftMaxFrac = 0.40f;
 constexpr float kDockMinPx = 220.0f;
 constexpr float kDockMaxFrac = 0.50f;
 
-float clampFrac(float value, float lo, float hi);
-float clampPx(float value, float lo, float hi);
-
 // The left column: `frac` of the content width, floored at kLeftMinPx (scaled by
 // the DPI factor) and capped at kLeftMaxFrac of it.
 float leftWidth(bool open, float contentW, float frac, float factor);

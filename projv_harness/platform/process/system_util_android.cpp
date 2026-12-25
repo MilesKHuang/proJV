@@ -30,14 +30,6 @@ void projv::android::setHostDirs(const std::string& filesDir, const std::string&
     g_cacheDir = cacheDir;
 }
 
-std::string projv::android::filesDir() {
-    return g_filesDir;
-}
-
-std::string projv::android::cacheDir() {
-    return g_cacheDir;
-}
-
 class SystemUtilAndroid : public ISystemUtil {
   public:
     std::string GetExeDir() override { return g_filesDir.empty() ? std::string("/") : g_filesDir; }

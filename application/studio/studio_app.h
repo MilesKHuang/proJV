@@ -555,7 +555,6 @@ class App {
 
     bool busy() const { return runtime_ && runtime_->isBusy(); }
     bool approvedAlways() const;
-    const std::string& themeStatus() const { return themeStatus_; }
     float dpiScale() const { return dpiScale_; }
     void setDpiScale(float s) { dpiScale_ = s; }
 
@@ -789,7 +788,6 @@ class App {
     std::string themeHex_;
     bool paletteEdit_ = false;
     int themeField_ = 0;
-    std::string themeStatus_;
     int listSelected_ = 0;
     std::vector<std::string> listPaths_; // paths, parallel to listRows_
     std::vector<std::string> listRows_;  // what the open dialog draws

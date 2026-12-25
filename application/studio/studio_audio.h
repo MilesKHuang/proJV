@@ -26,7 +26,6 @@ bool available();
 // False + a readable reason when there is no microphone / it cannot be opened.
 bool start(std::string* err);
 
-bool recording();
 // Seconds captured so far (0 when not recording).
 float seconds();
 

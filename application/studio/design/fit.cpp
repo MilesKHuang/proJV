@@ -77,6 +77,10 @@ int displayColumns(const std::string& utf8) {
     return cols;
 }
 
+namespace {
+
+// Cut `text` after the last code point whose measured width is <= `width`. Empty
+// input, or width <= 0, gives "".
 std::string prefixThatFits(const std::string& text, float width, const Measure& measure) {
     if (text.empty() || width <= 0.0f || !measure) return std::string();
     if (measure(text) <= width) return text;
@@ -97,6 +101,8 @@ std::string prefixThatFits(const std::string& text, float width, const Measure& 
     }
     return best;
 }
+
+} // namespace
 
 std::string ellipsize(const std::string& text, float width, const Measure& measure) {
     if (text.empty()) return std::string();

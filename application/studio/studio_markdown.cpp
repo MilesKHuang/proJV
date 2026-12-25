@@ -83,10 +83,15 @@ void drawRun(const std::string& text, Style style, ImU32 overrideColor) {
 
 } // namespace
 
+namespace {
+
+// Measure one line of text in pixels at the current font (UTF-8 aware).
 float textWidth(const std::string& utf8) {
     if (utf8.empty()) return 0.0f;
     return ImGui::CalcTextSize(utf8.c_str(), nullptr, false, -1.0f).x;
 }
+
+} // namespace
 
 std::vector<std::vector<Segment>> wrap(const std::vector<Segment>& segs, float wrapWidth) {
     std::vector<std::vector<Segment>> lines;

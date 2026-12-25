@@ -42,10 +42,6 @@ struct Rect {
     }
     Rect inset(float l, float t, float r, float b) const;
     Rect inset(float all) const { return inset(all, all, all, all); }
-    Rect shrink(float dw, float dh) const { return inset(dw, dh, dw, dh); }
-    // Same box with a new height, keeping the top edge (bands stacked downwards).
-
-    // The bottom `amount` pixels of this box.
 };
 
 struct Edges {
@@ -56,7 +52,6 @@ struct Edges {
 
     static Edges all(float v) { return Edges{v, v, v, v}; }
     static Edges xy(float x, float y) { return Edges{x, y, x, y}; }
-    static Edges top(float v) { return Edges{0.0f, v, 0.0f, 0.0f}; }
     float horizontal() const { return l + r; }
     float vertical() const { return t + b; }
 };
@@ -94,12 +89,6 @@ struct Node {
     static Node col(float gap = 0.0f);
     static Node none(); // a leaf box, sized by the parent
 
-    Node& size(float w, float h) {
-        policyW = policyH = Policy::Fixed;
-        fixedW = w;
-        fixedH = h;
-        return *this;
-    }
     Node& width(float w) {
         policyW = Policy::Fixed;
         fixedW = w;
@@ -123,11 +112,6 @@ struct Node {
     Node& wPercent(float fraction) {
         policyW = Policy::Percent;
         percentW = fraction;
-        return *this;
-    }
-    Node& hPercent(float fraction) {
-        policyH = Policy::Percent;
-        percentH = fraction;
         return *this;
     }
     Node& maxsize(float w, float h) {
@@ -165,9 +149,6 @@ struct Node {
 // when this returns; children always sit inside the parent's padding box (a
 // child that cannot fit is clamped, never pushed outside).
 void solve(Node& root, Rect area);
-
-// The size a node would like on its own (padding + content), ignoring Grow and
-// Percent. Exposed for callers that must reserve space before solving.
 
 } // namespace layout
 } // namespace studio

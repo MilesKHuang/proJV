@@ -12,9 +12,6 @@ bool start(std::string* err) {
     if (err) *err = "voice input is not available on this platform";
     return false;
 }
-bool recording() {
-    return false;
-}
 float seconds() {
     return 0.0f;
 }
@@ -104,10 +101,6 @@ bool start(std::string* err) {
     }
     g_running = true;
     return true;
-}
-
-bool recording() {
-    return g_running;
 }
 
 float seconds() {
